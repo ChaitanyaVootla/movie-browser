@@ -704,6 +704,20 @@ anonymous detail page before declaring the cutover done.**
   can log, then promote. (Which is also why we keep the forged-referer shed at the
   origin: on Cloudflare requests are unmetered, so edge-blocking saves nothing and
   costs us all ClickHouse visibility.)
+- **WAF rule #3 (Nov 29 2026): managed challenge on discussion SUB-pages**
+  (`/discuss/` anywhere, or a path ending `/discussions` other than the hub
+  `/discussions`), exempting `authjs.session-token`, `cf.client.bot` and our box IPs.
+  Why: a robots-ignoring, JS-running residential fleet (normal Chrome UAs, US/BR,
+  sessions ≈ requests, referer = the previous discuss page) walked the per-episode
+  shells via their prev/next links — ~650k/day, **42% of all origin renders**, origin
+  traffic 0.8M→1.4M/day from Nov 26, Node pinned (static `robots.txt` 100ms–1.2s on
+  localhost). After the rule it was ~2ms. A client-side nav to a challenged page gets
+  a 403 RSC response and Next falls back to a hard navigation onto the challenge
+  page — correct. **Do NOT judge it with the built-in browser pane / Playwright:** an
+  automated browser never clears the challenge, so "stuck on Just a moment…" there
+  proves nothing about humans. Lift it when discussions carry real content (same
+  trigger as the robots `Disallow`). Rule id `4e8051910a144d5e8249a20bdae39441` in
+  ruleset `34c604f497724e30aefc60f9fba3bab6`.
 - **Alerting: Free is email-only and does NOT include Origin Error Rate** (Enterprise)
   or Health Checks (Pro+). Cloudflare will not tell us the origin is 5xx-ing — keep
   our own monitoring.
