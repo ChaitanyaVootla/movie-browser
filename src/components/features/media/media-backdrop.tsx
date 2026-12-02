@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { getBackdropSources } from "@/lib/image";
+import { useMissedImageError } from "./use-missed-image-error";
 
 interface MediaBackdropProps {
   item: {
@@ -33,6 +34,9 @@ export function MediaBackdrop({
   overlay = "light",
 }: MediaBackdropProps) {
   const [useFallback, setUseFallback] = useState(false);
+  // Every source failed: drop the <img> (bg-hero-base shows) instead of
+  // leaving the browser's broken-image icon and alt text up.
+  const [failed, setFailed] = useState(false);
 
   const title = item.title || item.name || "Media";
   const backdropSources = getBackdropSources(
@@ -41,13 +45,20 @@ export function MediaBackdrop({
   );
 
   const backdropSrc = useFallback ? backdropSources.fallback : backdropSources.primary;
-  const hasBackdrop = backdropSrc && (item.backdrop_path || !useFallback);
+  const hasBackdrop = !failed && backdropSrc && (item.backdrop_path || !useFallback);
 
   const handleImageError = () => {
     if (!useFallback && backdropSources.fallback) {
       setUseFallback(true);
+    } else {
+      setFailed(true);
     }
   };
+
+  // Server-rendered (home hero carousel): an error before hydration never
+  // reaches onError, so re-check each <img> on mount. See the hook.
+  const mobileImgRef = useMissedImageError(backdropSrc, handleImageError);
+  const desktopImgRef = useMissedImageError(backdropSrc, handleImageError);
 
   return (
     <div
@@ -69,6 +80,7 @@ export function MediaBackdrop({
           <div className="relative w-full aspect-video md:hidden flex-shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              ref={mobileImgRef}
               src={backdropSrc}
               alt={`${title} backdrop`}
               className="w-full h-full object-cover object-[center_20%]"
@@ -99,6 +111,7 @@ export function MediaBackdrop({
             <div className="relative h-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
+                ref={desktopImgRef}
                 src={backdropSrc}
                 alt={`${title} backdrop`}
                 className="h-full w-auto max-w-none"

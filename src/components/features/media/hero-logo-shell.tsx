@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { CDN_IMAGE_BASE, TMDB_IMAGE_BASE } from "@/lib/constants";
 import { useHeroMedia } from "./hero-media-context";
+import { useMissedImageError } from "./use-missed-image-error";
 
 interface HeroLogoShellProps {
   /** Media ID - only thing needed to render CDN logo */
@@ -37,6 +38,11 @@ type LoadState = "cdn" | "tmdb" | "text" | "pending";
  * 2. On CDN error → try TMDB logo URL if available (from props or context)
  * 3. If waiting for data from context → show loading skeleton
  * 4. If all image sources fail → show title text
+ *
+ * The CDN <img> is server-rendered (and preloaded), so for a title with no CDN
+ * logo it usually fails BEFORE hydration, when no React onError listener exists.
+ * `useMissedImageError` re-checks the element on mount so the chain still runs
+ * (otherwise the broken-image icon + alt text stays up forever).
  */
 export function HeroLogoShell({
   mediaId,
@@ -98,6 +104,7 @@ export function HeroLogoShell({
 
   // Determine current image source
   const currentSrc = loadState === "cdn" ? cdnUrl : loadState === "tmdb" ? tmdbUrl : null;
+  const imgRef = useMissedImageError(currentSrc, handleError);
 
   // Loading/pending state - show skeleton while waiting for context data
   if (loadState === "pending") {
@@ -148,7 +155,8 @@ export function HeroLogoShell({
     <div data-testid="hero-logo" style={vtStyle} className="relative">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={currentSrc!}
+        ref={imgRef}
+        src={currentSrc ?? undefined}
         alt={fallbackText || "logo"}
         className={cn(
           "object-contain object-left drop-shadow-lg",

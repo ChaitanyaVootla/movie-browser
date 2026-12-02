@@ -69,6 +69,18 @@ navigation, via shell components inside `page.tsx`:
 - Same URLs used in home carousel, so images are already cached
 - `HeroBackdropShell` / `HeroLogoShell` need only the route ID — they render
   immediately while data-dependent content streams in via in-page Suspense.
+- **A server-rendered `<img>` can fail before hydration, and React never replays
+  that `error` event** (Dec 2026). The CDN logo for an obscure title is often
+  missing (the bucket answers `403` with an XML body, not a 404), and the detail
+  page even preloads it, so it fails before React attaches `onError`. The shell
+  stayed in its "cdn" state, showed the browser's broken-image icon, and later
+  showed the title as raw alt text once the streamed data arrived
+  (`/movie/1716222/paket-santet`). Any plain `<img>` with an `onError` fallback
+  that is in the server HTML must also check `img.complete && img.naturalWidth === 0`
+  on mount: use `useMissedImageError(src, onError)`
+  (`components/features/media/use-missed-image-error.ts`), as `HeroLogoShell`, `MediaBackdrop` and
+  `HeroBackdropShell` do. `next/image` already handles this itself (it re-assigns
+  `src` on mount when `onError` is set). Tests: `media/hero-image-fallback.test.tsx`.
 
 ### Detail-page `loading.tsx` requires proxy status authority (June 2026)
 

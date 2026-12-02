@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { CDN_IMAGE_BASE, TMDB_IMAGE_BASE } from "@/lib/constants";
 import { useHeroMedia } from "./hero-media-context";
+import { useMissedImageError } from "./use-missed-image-error";
 
 interface HeroBackdropShellProps {
   /** Media ID - only thing needed to render CDN backdrop */
@@ -107,6 +108,10 @@ export function HeroBackdropShell({
 
   // Determine current image source
   const currentSrc = loadState === "cdn" ? cdnUrl : loadState === "tmdb" ? tmdbUrl : null;
+  // The CDN <img>s are server-rendered, so a missing backdrop can fail before
+  // hydration (no React listener yet); re-check each on mount. See the hook.
+  const mobileImgRef = useMissedImageError(currentSrc, handleError);
+  const desktopImgRef = useMissedImageError(currentSrc, handleError);
 
   // Show backdrop image when we have a source and not in failed/pending state
   const showBackdrop = loadState !== "failed" && loadState !== "pending";
@@ -142,6 +147,7 @@ export function HeroBackdropShell({
           <div className="relative w-full aspect-video md:hidden flex-shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              ref={mobileImgRef}
               src={currentSrc}
               alt="backdrop"
               className="w-full h-full object-cover object-[center_20%]"
@@ -171,6 +177,7 @@ export function HeroBackdropShell({
             <div className="relative h-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
+                ref={desktopImgRef}
                 src={currentSrc}
                 alt="backdrop"
                 className="h-full w-auto max-w-none"
