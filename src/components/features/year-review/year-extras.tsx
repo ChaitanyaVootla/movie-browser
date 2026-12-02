@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { SCOPE_COUNTS } from "@/lib/features/scope-counts.generated";
+import { scopePath, scopesWithPage } from "@/lib/features/scopes";
 import { tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import type {
@@ -205,18 +207,28 @@ export function FranchiseSplit({ franchises }: { franchises: FranchiseData }) {
 
 export function LanguageMix({
   languages,
+  year,
   level = "h2",
 }: {
   languages: LanguageData;
+  year: number;
   level?: HeadingLevel;
 }) {
   const { sample, rows } = languages;
   if (rows.length === 0) return null;
   const max = Math.max(1, ...rows.map((row) => row.count));
+  // A language links to its own page for the year when the snapshot knows it has one.
+  const pages = new Map(
+    scopesWithPage("language", SCOPE_COUNTS[year]).map((scope) => [
+      scope.code,
+      scopePath(scope, year),
+    ])
+  );
   return (
     <section aria-labelledby="language-heading" className="space-y-5">
       <Intro id="language-heading" level={level} heading="Languages on screen">
         Original language of the {sample} most popular films of the year on TMDB, as listed there.
+        {pages.size > 0 && " A language opens its own page for the year."}
       </Intro>
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span
@@ -235,7 +247,18 @@ export function LanguageMix({
             key={row.code}
             className="grid grid-cols-[8.5rem_minmax(0,1fr)_2.5rem] items-center gap-3"
           >
-            <span className="truncate text-sm font-medium">{row.name}</span>
+            {pages.has(row.code) ? (
+              <Link
+                href={pages.get(row.code) ?? ""}
+                prefetch={false}
+                className={cn(textLink, "min-w-0 text-sm font-medium underline")}
+              >
+                <span className="truncate">{row.name}</span>
+                <span className="sr-only"> films of {year}</span>
+              </Link>
+            ) : (
+              <span className="truncate text-sm font-medium">{row.name}</span>
+            )}
             <div className={styles.barTrack}>
               <span
                 className={styles.barFill}

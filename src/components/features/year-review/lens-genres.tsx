@@ -86,7 +86,7 @@ export function GenresLens({
         </section>
       )}
 
-      <LanguageMix languages={data.languages} level={level} />
+      <LanguageMix languages={data.languages} year={year} level={level} />
       {!hub && <RuntimeExtremes runtimes={data.runtimes} />}
       {!hub && <FranchiseSplit franchises={data.franchises} />}
     </>

@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { FeatureCard } from "@/components/features/features/feature-card";
 import { PageMain } from "@/components/features/layout/page-main";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { SPOTLIGHT_PATH } from "@/lib/features/paths";
+import { SCOPE_COUNTS } from "@/lib/features/scope-counts.generated";
+import { SCOPE_SITEMAP_YEARS, scopePath, scopesWithPage, type Scope } from "@/lib/features/scopes";
 import { groupFeatures, toFeatureCard, type FeaturePage } from "@/lib/features/registry";
 import { breadcrumbList } from "@/lib/seo/jsonld";
 
@@ -49,6 +52,48 @@ function FeatureGrid({ features }: { features: FeaturePage[] }) {
         />
       ))}
     </div>
+  );
+}
+
+/**
+ * The newest year the snapshot has counts for: the directory lists only
+ * countries and languages known to have a page that year (no dead links, no
+ * TMDB call from this page).
+ */
+const DIRECTORY_YEAR = [...SCOPE_SITEMAP_YEARS]
+  .sort((a, b) => b - a)
+  .find((year) => SCOPE_COUNTS[year] !== undefined);
+
+function ScopeDirectory({
+  heading,
+  blurb,
+  scopes,
+  year,
+}: {
+  heading: string;
+  blurb: string;
+  scopes: Scope[];
+  year: number;
+}) {
+  if (scopes.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <SectionHeading>{heading}</SectionHeading>
+      <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{blurb}</p>
+      <ul className="flex flex-wrap gap-x-4">
+        {scopes.map((scope) => (
+          <li key={scope.slug}>
+            <Link
+              href={scopePath(scope, year)}
+              prefetch={false}
+              className="inline-flex min-h-10 items-center rounded-sm text-sm font-medium text-foreground/85 underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {scope.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -102,6 +147,22 @@ export default function SpotlightPage() {
             <SectionHeading>Any time</SectionHeading>
             <FeatureGrid features={evergreen} />
           </section>
+        )}
+        {DIRECTORY_YEAR !== undefined && (
+          <>
+            <ScopeDirectory
+              heading={`By country, ${DIRECTORY_YEAR}`}
+              blurb={`One country's films of ${DIRECTORY_YEAR}: its cinema releases as listed on TMDB, the top films, the languages they are in and the series that premiered. Every page has a switcher to other years, back to 1970.`}
+              scopes={scopesWithPage("country", SCOPE_COUNTS[DIRECTORY_YEAR])}
+              year={DIRECTORY_YEAR}
+            />
+            <ScopeDirectory
+              heading={`By language, ${DIRECTORY_YEAR}`}
+              blurb={`The films of ${DIRECTORY_YEAR} in one language, from every country that made them.`}
+              scopes={scopesWithPage("language", SCOPE_COUNTS[DIRECTORY_YEAR])}
+              year={DIRECTORY_YEAR}
+            />
+          </>
         )}
       </div>
     </PageMain>

@@ -46,3 +46,12 @@ have no `.md` twin, so fetch the URL as written.
 - [Most popular film genres of 2026](https://themoviebrowser.com/year/2026/genres)
 
 Each year has the same seven pages: replace 2026 in the URLs above with 2025 or 2024.
+
+One country's or one language's films in one year, for 47 countries, 30 languages
+and any year from 1970: the count as listed on TMDB, the most voted and
+highest-scored films, the box office, the series that premiered, and the
+languages a country's films are in (or the countries a language's films came from).
+
+- [Indian films of 2026](https://themoviebrowser.com/country/india/2026): the pattern is /country/{country}/{year}, with the country in lowercase and hyphens (united-states, south-korea)
+- [Telugu films of 2026](https://themoviebrowser.com/language/telugu/2026): the pattern is /language/{language}/{year} (hindi, tamil, spanish, mandarin, cantonese)
+- A country or a language with fewer than five films listed in a year has no page for that year (404). The lists on [Spotlight](https://themoviebrowser.com/spotlight) show which have one this year.

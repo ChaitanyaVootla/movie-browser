@@ -5,12 +5,16 @@ paths:
   - "src/app/spotlight/**"
   - "src/app/universe/**"
   - "src/app/year/**"
+  - "src/app/country/**"
+  - "src/app/language/**"
   - "src/components/features/features/**"
   - "src/components/features/universe/**"
   - "src/components/features/year-review/**"
+  - "src/components/features/scope-year/**"
   - "src/server/services/universes/**"
   - "src/server/services/year-review.ts"
   - "src/server/services/year-metrics.ts"
+  - "src/server/services/scope-year.ts"
   - "src/components/features/movie/hero-carousel.tsx"
   - "scripts/snapshot-feature-links.ts"
   - "scripts/lib/feature-routes.json"
@@ -21,8 +25,10 @@ paths:
 Long, designed pages about one universe or one year: `/universe/{slug}` (Dune,
 Middle-earth, Avengers: Doomsday) and `/year/{year}` for 2026, 2025 and 2024, each
 with seven lens pages and a year switcher. Built on branch `spike/universe-pages`
-(Nov to Dec 2026). The design rules (always dark, scoped tokens, per-page typeface,
-condensed navbar, the home Spotlight section, what stays mandatory) are in
+(Nov to Dec 2026). Since 3 Dec 2026 (branch `feat/country-language-pages`) also
+`/country/{slug}/{year}` and `/language/{slug}/{year}`: one country's or one
+language's films in one year, for any year from 1970 (its own section below).
+The design rules (always dark, scoped tokens, per-page typeface, condensed navbar, the home Spotlight section, what stays mandatory) are in
 `DESIGN.md` → Feature pages. This file is the engineering side.
 
 **Naming.** The section is called **Spotlight** everywhere a visitor can read it:
@@ -61,7 +67,9 @@ Then run the snapshot and add the page to `public/llms.txt`:
 npx tsx scripts/snapshot-feature-links.ts
 ```
 
-It writes two generated files (commit both):
+It writes three generated files (commit all three; the third,
+`src/lib/features/scope-counts.generated.ts`, is described under "A country or a
+language in a year" below):
 
 - `src/lib/features/links.generated.ts`, two things in one file:
   - TMDB id → feature ids, for movies, series and people. Curated entries give
@@ -373,6 +381,126 @@ them through `discoverFilms` / `discoverSeries` in `year-metrics.ts`. Rules:
   is left out; the page counts how many were.
 - The three home-panel figures come from the snapshot script; rerun it after
   changing a definition.
+
+## A country or a language in a year (`/country/*`, `/language/*`)
+
+`/country/india/2026`, `/language/telugu/2019`: 47 countries x 30 languages x
+every year from 1970, about 4,400 possible URLs. ONE template for both scopes.
+A `Scope` (`{ type, code, name, slug, adjective }`) picks the TMDB query; nothing
+else forks.
+
+| What | Where |
+|------|-------|
+| Slug tables, years, paths, the page / index / sitemap rules and the three link rules (plain data, tested) | `src/lib/features/scopes.ts` (+ `scopes.test.ts`) |
+| Which months to ask TMDB about (pure, tested) | `src/lib/features/scope-months.ts` (+ test) |
+| Title, description, canonical, robots (pure, tested) | `src/lib/features/scope-meta.ts` |
+| The data: at most 26 TMDB calls | `src/server/services/scope-year.ts` |
+| The page, and what the two routes share | `components/features/scope-year/{scope-year-page,scope-route}.tsx` |
+| Routes (each only names its scope type and exports the ISR settings) | `src/app/{country,language}/[slug]/[year]/page.tsx`, and `[slug]/page.tsx` for the redirect |
+| Counted films per scope for the review years (GENERATED) | `src/lib/features/scope-counts.generated.ts` |
+
+**The two counts** (definitions.ts is still the one place for definitions):
+- a country: its own cinema releases, `homeReleaseQuery`, the same query the
+  countries lens sends, so India 2026 reads 734 on both pages and the lens's
+  cached answer is reused;
+- a language: `filmQuery` (the one definition of a film, at least one vote)
+  plus `with_original_language`. No release-type filter: there is no one
+  "home" region for a language.
+The two do not add up, and the page says so: India x Telugu is 134 (no vote
+floor) while Telugu worldwide is 79 (vote floor).
+
+**Twenty-six calls a page at most, and the number is the design.** Crawlers
+walk long tails and these are thousands of URLs, so `MAX_CALLS` is a budget,
+not a guess: 4 fixed (most voted, by gross, by score, series), 12 at most for
+the months, 2 at most for the neighbouring years, and 8 shared by the cross
+cut (at most 5, one exact count per language or per country) and the grosses
+of the top films by gross (3 to 5; discover returns no revenue, and
+`revenue.desc` happily lists films with none). Measured on 3 Dec 2026: India
+2026 makes 25, Telugu 2026 makes 23, a finished year with five cross rows 26.
+Do not add a call without taking one away. `getScopeLead` is the first call
+alone: the metadata, the 404 decision, the redirect and the year switcher use
+it, so a scope with no page costs ONE call.
+
+**The months are exact, and that was the first thing the owner sent back.** The
+first version (12 calls a page) placed the 29 films of the ranked lists by
+month: "Jan, 4 of 29". A sample of 29 of 734 says nothing about when Indian
+films open. Now one call per month that has begun gives the month's
+`total_results` and its most voted film (`scope-months.ts`: a month that has
+not begun makes no call, tested). A film is placed by its PRIMARY release
+date for both scopes, so every counted film is in exactly one month and the
+months add up to the count (India 2026: 734 and 734). Placing a country's
+films by their home release date would count a film twice when TMDB lists a
+limited and then a wide release. The genre mix has no exact answer short of a
+call per genre, so it is counted over every film those calls and the ranked
+lists returned: 220 of India's 734, and ALL of Telugu's 79, in which case the
+page says "all" (`sample.whole`), not "a sample".
+
+**Which URL is a page** (all decided in `generateMetadata`, no `loading.tsx`,
+so the statuses are real):
+- unknown slug, or a year outside 1970 to the calendar year: 404, no TMDB call;
+- fewer than `SCOPE_MIN_FILMS` (5) counted films: 404 (cached for a day like
+  any ISR answer, so a crawler costs one call a day per thin URL);
+- 5 to 19 films: the page renders with `robots: noindex, follow`
+  (`SCOPE_INDEX_MIN_FILMS`, 20). Thin pages are what cost this site Google's
+  trust (`seo-search-console.md`);
+- **TMDB did not answer: THROW, never 404.** `discover` turns a failure into
+  an empty list, which here would be a cached 404 for a page that exists.
+  `discoverOrNull` returns null on failure and the route throws (a 500 is not
+  cached).
+- `/country/{slug}` and `/language/{slug}` redirect to the latest year that
+  has a page: the calendar year, or the year before while the new one is
+  under five films (every January). **307, not 308**: the brief asked for a
+  308, but the target moves, browsers cache a 308 for good, and a 308 tells
+  search engines the bare URL is gone.
+
+**Sitemap and links.** Only `SCOPE_SITEMAP_YEARS` (the review years) x scopes
+at or above the index floor go in the sitemap: 203 URLs on 2 Dec 2026. The
+snapshot script works it out (one call per scope per year, 231, of which 141
+are the countries lens's own cached calls), writes
+`scope-counts.generated.ts` and appends the URLs to `feature-routes.json`;
+`registry.test.ts` fails if the two disagree. Widen the sitemap by changing
+that one constant and rerunning the script. Everything that links to these
+pages without calling TMDB reads the generated counts and only offers scopes
+that have a page: the two directories on `/spotlight` and the languages chart
+on the genres lens. The countries lens links from its live `filmCount`.
+
+**No link on a country or language page may lead to a 404** (three rules in
+`scopes.ts`, tested; the first version left two of them unchecked and offered
+every scope for unchecked years behind `rel="nofollow"`):
+- the year switcher shows a year only when `yearHasPage` of that year's count
+  (the neighbouring page's own first call, so it is cached for the reader who
+  follows it). A direct neighbour with no page is left out; nothing hunts
+  further, so a scope can have a gap the switcher does not cross;
+- a cross-cut row links only from `SCOPE_CROSS_LINK_MIN_FILMS` (20) films on
+  this page, and for a snapshot year only when the target is known to have a
+  page (`crossRowHasLink`). Outside the snapshot years this is a margin, not
+  a proof: the other page counts its films its own way;
+- "another country / language" (`jumpScopes`): for a snapshot year, every
+  scope with a page; for any other year, a fixed list of 14 countries and 11
+  languages that had at least 14 counted films in every year sampled (1970,
+  1980, 1995 for all, six more years for the weaker ones). Brazil and
+  Argentina are NOT on it (11 and 9 films in 1992, when their industries had
+  nearly stopped), nor China and Russia (3 and 0 in 1970: Soviet films are
+  not `RU`), nor Tamil, Telugu and Cantonese.
+
+**Wording traps.**
+- A language whose name is also a country's adjective says "-language"
+  (`scopeFilmsPhrase`): "French films of 2026" is `/country/france`,
+  "French-language films of 2026" is `/language/french`. Without it 16 pairs
+  of pages had the same title. "Telugu films" stays as it is.
+- TMDB's language codes are its own: `zh` is Mandarin, `cn` is Cantonese.
+- The score list's vote floor is relative (`scopeScoreFloor`): a tenth of the
+  votes of the scope's most voted film, never under 50. The year review's
+  1,000 would empty most of these pages (India's most voted film of 2026 has
+  183 votes) and a fixed 50 would let a few dozen fans top the American list.
+- A country's gross list drops entries with no votes: the home-release query
+  has no vote floor, and a big gross on an unrated entry is the junk the box
+  office audit found.
+
+**Formatting trap on this machine.** The working tree is CRLF
+(`core.autocrlf=true`) and `.prettierrc` writes LF, so `prettier --write` on a
+folder rewrites every file in it and `git status` lists them all as modified.
+Run prettier on the files you edited, with `--end-of-line auto`.
 
 ## Dev-only switch: `DEV_DISABLE_SCRAPER_SHED`
 

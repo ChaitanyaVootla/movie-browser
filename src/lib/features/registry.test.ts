@@ -16,6 +16,8 @@ import {
   SERIES_FEATURES,
 } from "./links.generated";
 import { SPOTLIGHT_PATH, isSpotlightPath } from "./paths";
+import { SCOPE_COUNTS } from "./scope-counts.generated";
+import { scopeSitemapPaths } from "./scopes";
 import {
   FEATURES,
   groupFeatures,
@@ -209,6 +211,8 @@ describe("generated snapshot (regenerate with scripts/snapshot-feature-links.ts)
     const expected = [
       SPOTLIGHT_PATH,
       ...FEATURES.flatMap((f) => [f.href, ...f.subpages.map((sub) => sub.href)]),
+      // Country and language pages: the sitemap years x the scopes above the index floor.
+      ...scopeSitemapPaths(SCOPE_COUNTS),
     ].sort();
     expect(urls).toEqual(expected);
   });

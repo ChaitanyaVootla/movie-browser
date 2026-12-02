@@ -303,6 +303,19 @@ export function WorldSection({
                           Top 5<span className="sr-only"> films from {country.name}</span>
                         </a>
                       )}
+                      {country.pageHref && (
+                        <Link
+                          href={country.pageHref}
+                          prefetch={false}
+                          className={cn(
+                            focusRing,
+                            "inline-flex min-h-10 flex-none items-center rounded-sm pl-2 font-semibold text-foreground/85 underline-offset-4 hover:underline lg:min-h-7",
+                            !detailAnchors && "ml-auto"
+                          )}
+                        >
+                          Its page<span className="sr-only">: {country.name}</span>
+                        </Link>
+                      )}
                     </p>
                   )}
                 </li>

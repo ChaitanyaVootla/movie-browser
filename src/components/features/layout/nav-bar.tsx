@@ -4,14 +4,23 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Search, Sparkles, Compass, Shield, Library, User, Spotlight, type LucideIcon } from "lucide-react";
+import {
+  Search,
+  Sparkles,
+  Compass,
+  Shield,
+  Library,
+  User,
+  Spotlight,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CountrySelector } from "./country-selector";
 import { UserMenu, LoginDialog, useLoginDialog, SettingsMenu } from "@/components/features/auth";
 import { NotificationBell } from "@/components/features/notifications/notification-bell";
 import { useSearch } from "@/components/features/search/search-context";
 import { useUsername } from "@/hooks/use-username";
-import { SPOTLIGHT_PATH, isSpotlightPath } from "@/lib/features/paths";
+import { SPOTLIGHT_PATH, isImmersivePath, isSpotlightPath } from "@/lib/features/paths";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 
@@ -64,7 +73,7 @@ export function NavBar() {
   // the navbar shrinks to two small floating clusters with no bar behind them,
   // slides away while the reader scrolls down and comes back on the way up.
   // Those pages are always dark, so the over-imagery (white) treatment applies.
-  const isImmersive = Boolean(pathname?.startsWith("/universe/") || pathname?.startsWith("/year/"));
+  const isImmersive = isImmersivePath(pathname);
   const [navHidden, setNavHidden] = useState(false);
   const overHero = (!isScrolled && Boolean(isHeroRoute)) || isImmersive;
   const floatingCluster = isImmersive
@@ -250,7 +259,9 @@ export function NavBar() {
           </div>
 
           {/* Right side: Search & Actions */}
-          <div className={cn("flex items-center", isImmersive ? "gap-1.5" : "gap-3", floatingCluster)}>
+          <div
+            className={cn("flex items-center", isImmersive ? "gap-1.5" : "gap-3", floatingCluster)}
+          >
             {/* Desktop Search Trigger - Compact */}
             <button
               data-testid="nav-search"

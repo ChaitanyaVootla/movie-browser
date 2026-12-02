@@ -648,7 +648,7 @@ index, the home Spotlight section, the hero slide, the Spotlight banner on title
 person pages and the
 sitemap all read it. `/spotlight` itself is a normal site page, not an immersive one.
 
-### Immersive pages (`/universe/*`, `/year/*`)
+### Immersive pages (`/universe/*`, `/year/*`, `/country/*`, `/language/*`)
 
 These routes are the one place the site's quiet system steps back and a page gets its
 own art direction. What they MAY do, and nothing else may:
@@ -667,6 +667,19 @@ own art direction. What they MAY do, and nothing else may:
   | Year in review | `--yr-` | `bulb #ffcf4a`, `paper #f3ecdf`, `celluloid #1b1510`, plus the dock's layout offsets |
 
   A new page adds a row here before it adds the tokens.
+
+  **A country or a language in a year** (`/country/{slug}/{year}`,
+  `/language/{slug}/{year}`, one template for both) adds NO tokens and no
+  typeface: it wears the year review's (`--yr-`, `--font-year-display`) and is
+  built from the year review's own pieces (the knockout numerals over stills,
+  `Intro`, `PosterGrid`, `GrossList`, the bar rows, the film strip). Its hero is
+  the year in numerals, then the flag and "Indian films" (or the language's
+  phrase) in the display face, uppercase, then the count as the figure with the
+  sentence that says what it counts. It has no dock: a plain row in the flow
+  (the way back to Spotlight on the left, the year switcher on the right, as
+  40px pills) sits above the numerals, and the wrapper's `md:pt-14` clears the
+  condensed navbar. A new section on these pages reuses a year review recipe;
+  it does not invent one.
 - **A per-page display typeface**, loaded with `next/font` and exposed as a scoped CSS
   variable (`--font-universe-display`, `--font-lore-display` / `--font-lore`,
   `--font-year-display`). Display type only: body copy stays Montserrat unless the

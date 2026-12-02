@@ -291,8 +291,16 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /* ───────────── TMDB leaves ───────────── */
 
-/** One discover page. A failure degrades to an empty list. */
-export function discover(kind: "movie" | "tv", params: Record<string, string>): Promise<List> {
+/**
+ * One discover page, or null when TMDB or the shape of its answer fails. For a
+ * caller that must tell "TMDB has nothing" (an empty list) from "TMDB did not
+ * answer" (null): the country and language pages 404 on the first and throw on
+ * the second, so an outage is never cached as a missing page.
+ */
+export function discoverOrNull(
+  kind: "movie" | "tv",
+  params: Record<string, string>
+): Promise<List | null> {
   return limit(async () => {
     try {
       const raw = await fetchFromTMDB<unknown>(`/discover/${kind}`, {
@@ -302,9 +310,17 @@ export function discover(kind: "movie" | "tv", params: Record<string, string>): 
       });
       return listSchema.parse(raw);
     } catch {
-      return EMPTY_LIST;
+      return null;
     }
   });
+}
+
+/** One discover page. A failure degrades to an empty list. */
+export async function discover(
+  kind: "movie" | "tv",
+  params: Record<string, string>
+): Promise<List> {
+  return (await discoverOrNull(kind, params)) ?? EMPTY_LIST;
 }
 
 export function todayIso(): string {
@@ -331,14 +347,20 @@ function notAfterToday(
 }
 
 /**
- * One page of films of the year, by the one definition of a film
+ * Discover parameters for films of the year, by the one definition of a film
  * (definitions.ts). A caller's own vote floor replaces the minimum of one.
  */
-export function discoverFilms(params: Record<string, string>): Promise<List> {
-  return discover(
-    "movie",
-    notAfterToday({ ...FILM_FILTER, ...params }, "primary_release_year", "primary_release_date.lte")
+export function filmQuery(params: Record<string, string>): Record<string, string> {
+  return notAfterToday(
+    { ...FILM_FILTER, ...params },
+    "primary_release_year",
+    "primary_release_date.lte"
   );
+}
+
+/** One page of films of the year (`filmQuery`). */
+export function discoverFilms(params: Record<string, string>): Promise<List> {
+  return discover("movie", filmQuery(params));
 }
 
 /**
@@ -356,11 +378,19 @@ export function discoverFilms(params: Record<string, string>): Promise<List> {
  * Club was the most voted "2026 film from the United States" and Pan's
  * Labyrinth Mexico's. The cost: a film that premiered at a festival one year
  * and reached cinemas at home the next is counted in neither.
+ *
+ * `params` narrows or re-sorts the same set (another `sort_by`, a vote floor, a
+ * language); it must not widen it. The default order and key order are what
+ * the countries lens sends, so a country page reuses that cached answer.
  */
-export function discoverHomeReleases(year: number, country: string): Promise<List> {
+export function homeReleaseQuery(
+  year: number,
+  country: string,
+  params: Record<string, string> = {}
+): Record<string, string> {
   const today = todayIso();
   const end = `${year}-12-31`;
-  return discover("movie", {
+  return {
     primary_release_year: String(year),
     region: country,
     with_origin_country: country,
@@ -371,18 +401,35 @@ export function discoverHomeReleases(year: number, country: string): Promise<Lis
     without_genres: EXCLUDED_FILM_GENRES.join(","),
     without_keywords: EXCLUDED_FILM_KEYWORDS.join(","),
     sort_by: "vote_count.desc",
-  });
+    ...params,
+  };
+}
+
+/** One page of a country's own cinema releases of the year (`homeReleaseQuery`). */
+export function discoverHomeReleases(year: number, country: string): Promise<List> {
+  return discover("movie", homeReleaseQuery(year, country));
 }
 
 /**
- * One page of series of the year, by the one definition of a series
- * (definitions.ts). A caller's own vote floor replaces the minimum of one.
+ * Discover parameters for series of the year, by the one definition of a
+ * series (definitions.ts). A caller's own vote floor replaces the minimum of one.
  */
-export function discoverSeries(params: Record<string, string>): Promise<List> {
-  return discover(
-    "tv",
-    notAfterToday({ ...SERIES_FILTER, ...params }, "first_air_date_year", "first_air_date.lte")
+export function seriesQuery(params: Record<string, string>): Record<string, string> {
+  return notAfterToday(
+    { ...SERIES_FILTER, ...params },
+    "first_air_date_year",
+    "first_air_date.lte"
   );
+}
+
+/** One page of series of the year (`seriesQuery`). */
+export function discoverSeries(params: Record<string, string>): Promise<List> {
+  return discover("tv", seriesQuery(params));
+}
+
+/** A film's reported worldwide gross, or 0 when TMDB lists none or does not answer. One call. */
+export async function filmRevenue(id: number): Promise<number> {
+  return (await movieDetail(id, false))?.revenue ?? 0;
 }
 
 function movieDetail(id: number, withCredits: boolean): Promise<Detail | null> {
@@ -415,7 +462,7 @@ export function toTitle(item: ListItem, mediaType: "movie" | "series"): YearTitl
   };
 }
 
-function dedupe(items: ListItem[]): ListItem[] {
+export function dedupe(items: ListItem[]): ListItem[] {
   const seen = new Set<number>();
   const unique: ListItem[] = [];
   for (const item of items) {
@@ -490,13 +537,13 @@ const getGrossers = cache(async (year: number): Promise<ListItem[]> => {
  * these lists, nine-figure grosses on entries with no votes at all, is already
  * out: a film needs a vote to be counted.)
  */
-function isCredibleGross(item: ListItem): boolean {
+export function isCredibleGross(item: ListItem): boolean {
   return !DISPUTED_GROSS.has(item.id);
 }
 
 /* ───────────── Builders ───────────── */
 
-function languageName(code: string, names: Intl.DisplayNames): string {
+export function languageName(code: string, names: Intl.DisplayNames): string {
   const override = LANGUAGE_OVERRIDES[code];
   if (override) return override;
   try {
@@ -583,7 +630,7 @@ function buildRuntimes(top: ListItem[], details: Map<number, Detail>): RuntimeDa
   };
 }
 
-function buildGenres(popular: ListItem[]): MakeupData["genres"] {
+export function buildGenres(popular: ListItem[]): MakeupData["genres"] {
   const rows = new Map<number, GenreRow>();
   for (const item of popular) {
     for (const id of item.genre_ids ?? []) {

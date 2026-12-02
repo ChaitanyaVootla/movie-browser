@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { SCOPE_MIN_FILMS, scopeByCode, scopePath } from "@/lib/features/scopes";
 import { flagUrl } from "@/lib/flags";
 import { cn } from "@/lib/utils";
 import { Link as MorphLink } from "@/lib/view-transitions";
@@ -31,6 +32,12 @@ import styles from "./year.module.css";
 /** Countries listed beside the globe in the hub section before "Show all". */
 const HUB_COUNTRIES = 12;
 
+/** The country's own page for the year, when it has enough films to have one. */
+function countryPage(country: YearCountry, year: number): string | null {
+  const scope = scopeByCode("country", country.code);
+  return scope && country.filmCount >= SCOPE_MIN_FILMS ? scopePath(scope, year) : null;
+}
+
 /** Anchor for a country block: its ISO code, lowercased. */
 function countryAnchor(code: string): string {
   return code.toLowerCase();
@@ -38,6 +45,7 @@ function countryAnchor(code: string): string {
 
 function CountryBlock({ country, year }: { country: YearCountry; year: number }) {
   const flag = flagUrl(country.code);
+  const page = countryPage(country, year);
   return (
     <details id={countryAnchor(country.code)} className={cn(styles.countryBlock, styles.anchor)}>
       <summary className={styles.countrySummary}>
@@ -92,6 +100,13 @@ function CountryBlock({ country, year }: { country: YearCountry; year: number })
             </li>
           ))}
         </ol>
+        {page && (
+          <p className="pt-1">
+            <Link href={page} prefetch={false} className={cn(textLink, "text-sm font-semibold")}>
+              {country.name} in {year}: languages, box office and series
+            </Link>
+          </p>
+        )}
       </div>
     </details>
   );
@@ -119,6 +134,7 @@ export function CountriesLens({
     code: country.code,
     name: country.name,
     filmCount: country.filmCount,
+    pageHref: countryPage(country, year),
     topTitle: country.films[0]?.title ?? null,
     topHref: country.films[0]?.href ?? null,
   }));

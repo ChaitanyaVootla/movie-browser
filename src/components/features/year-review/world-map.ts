@@ -164,6 +164,8 @@ export interface GlobeCountry {
   name: string;
   /** The country's own cinema releases of the year, as listed on TMDB (definitions.ts). */
   filmCount: number;
+  /** `/country/{slug}/{year}`, or null when the country has too few films for a page. */
+  pageHref: string | null;
   topTitle: string | null;
   topHref: string | null;
 }

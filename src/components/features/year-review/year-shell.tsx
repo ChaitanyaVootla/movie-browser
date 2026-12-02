@@ -5,7 +5,11 @@ import { LensDock } from "./lens-dock";
 import { LENSES, lensTransitionName, type LensPart } from "./lenses";
 import styles from "./year.module.css";
 
-const display = Big_Shoulders({
+/**
+ * The display face of the year review. Exported for the country and language
+ * pages, which wear the same numerals (one font declaration, not two).
+ */
+export const yearDisplay = Big_Shoulders({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-year-display",
@@ -41,7 +45,7 @@ export function YearShell({ year, children }: { year: number; children: ReactNod
     <div
       // No top padding for the navbar: the dock is the first thing in the flow
       // and sits in the navbar's row (year.module.css, `--yr-dock-top`).
-      className={cn(styles.page, display.variable, "dark min-h-dvh text-foreground")}
+      className={cn(styles.page, yearDisplay.variable, "dark min-h-dvh text-foreground")}
       // The whole page is black, so the status bar stays black too (ThemeColorSync).
       data-hero-root
     >

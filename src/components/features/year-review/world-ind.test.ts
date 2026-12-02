@@ -5,6 +5,7 @@ import { geoArea, geoContains } from "d3-geo";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import { describe, expect, it } from "vitest";
+import { COUNTRY_SCOPES } from "@/lib/features/scopes";
 import { countLevel, oklchToRgb, parseOklch, parseWorldMap, rampColor } from "./world-map";
 
 /*
@@ -37,11 +38,8 @@ const NOT_PAKISTAN_OR_CHINA: Record<string, Point> = {
   Tawang: [91.86, 27.59],
 };
 
-// Every country year-review.ts asks TMDB about must exist on the map.
-const REVIEW_COUNTRIES =
-  "US IN JP KR GB FR CN ES DE IT BR MX TH ID PH NG CA AU RU TR IR EG ZA AR CO CL SE DK NO FI NL BE PL PT GR IE HK TW VN MY BD PK SA AE IL NZ KE".split(
-    " "
-  );
+// Every country the review and the country pages ask TMDB about must exist on the map.
+const REVIEW_COUNTRIES = COUNTRY_SCOPES.map((scope) => scope.code);
 
 const raw: unknown = JSON.parse(readFileSync(FILE, "utf8"));
 

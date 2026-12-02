@@ -167,8 +167,7 @@ function yearFeature(year: number): FeaturePage {
     source: { type: "year", year },
     href: hubPath(year),
     title: `${year} in film and TV`,
-    blurb:
-      "The year by box office, TMDB score, countries, people, streaming, calendar and genres",
+    blurb: "The year by box office, TMDB score, countries, people, streaming, calendar and genres",
     kind: "Year in review",
     until: extras?.until,
     updated: extras?.updated ?? DEFAULT_UPDATED,

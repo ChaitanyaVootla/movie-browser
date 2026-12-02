@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { VOTE_FLOORS } from "@/components/features/year-review/definitions";
+import { COUNTRY_SCOPES } from "@/lib/features/scopes";
 import {
   discover,
   discoverFilms,
@@ -79,6 +80,8 @@ export interface YearMonth {
 export interface YearCountry {
   code: string;
   name: string;
+  /** Its slug in `/country/{slug}/{year}`. */
+  slug: string;
   /**
    * Feature films from the country that TMDB lists with a cinema release in
    * that same country dated in the year (up to today in a running year). No
@@ -126,69 +129,13 @@ export interface YearHub {
   genres: MakeupData;
 }
 
-/**
- * The countries the review covers: sixteen of the larger film industries,
- * then the rest by region. The page ranks them by `filmCount`; this order only
- * breaks ties. One cached discover call each. Every code here must exist in public/data/world-ind.json (the
- * globe's map); world-ind.test.ts checks the same list.
+/*
+ * The countries the review covers are `COUNTRY_SCOPES` (src/lib/features/scopes.ts):
+ * the same table gives each country its page, `/country/{slug}/{year}`. The
+ * review ranks them by `filmCount`; the table's order only breaks ties. One
+ * cached discover call each. Every code must exist in
+ * public/data/world-ind.json (the globe's map); world-ind.test.ts checks it.
  */
-const COUNTRIES = [
-  // the original sixteen
-  "US",
-  "IN",
-  "JP",
-  "KR",
-  "GB",
-  "FR",
-  "CN",
-  "ES",
-  "DE",
-  "IT",
-  "BR",
-  "MX",
-  "TH",
-  "ID",
-  "PH",
-  "NG",
-  // Americas and Oceania
-  "CA",
-  "AR",
-  "CO",
-  "CL",
-  "AU",
-  "NZ",
-  // Europe
-  "RU",
-  "SE",
-  "DK",
-  "NO",
-  "FI",
-  "NL",
-  "BE",
-  "PL",
-  "PT",
-  "GR",
-  "IE",
-  // Middle East and Africa
-  "TR",
-  "IR",
-  "EG",
-  "SA",
-  "AE",
-  "IL",
-  "ZA",
-  "KE",
-  // Asia
-  "HK",
-  "TW",
-  "VN",
-  "MY",
-  "BD",
-  "PK",
-];
-
-/** Intl's formal names that are too long for a list row. */
-const SHORT_NAMES: Record<string, string> = { HK: "Hong Kong" };
 
 function pad(value: number): string {
   return String(value).padStart(2, "0");
@@ -308,20 +255,20 @@ export const getBest = cache(async (year: number): Promise<BestData> => {
 });
 
 export const getCountries = cache(async (year: number): Promise<CountriesData> => {
-  const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
   const rows = await Promise.all(
-    COUNTRIES.map(async (code): Promise<YearCountry> => {
+    COUNTRY_SCOPES.map(async ({ code, name, slug }): Promise<YearCountry> => {
       // One call gives both: the count, and the twenty most voted of the counted films.
       const list = await discoverHomeReleases(year, code);
       return {
         code,
-        name: SHORT_NAMES[code] ?? regionNames.of(code) ?? code,
+        name,
+        slug,
         filmCount: list.total_results,
         films: list.results.slice(0, COUNTRY_FILMS).map((item) => toTitle(item, "movie")),
       };
     })
   );
-  // `sort` is stable, so equal counts keep the order of `COUNTRIES`.
+  // `sort` is stable, so equal counts keep the table's order.
   const countries = rows
     .filter((row) => row.filmCount > 0 && row.films.length > 0)
     .sort((a, b) => b.filmCount - a.filmCount);

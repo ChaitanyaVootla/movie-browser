@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { PAGE_PADDING_X } from "@/lib/design";
 import { tmdbImage } from "@/lib/universes/format";
@@ -36,12 +36,22 @@ export function CalendarStrip({
   yearOver,
   level = "h2",
   className = "mt-10 md:mt-14",
+  caption,
+  unit = "feature films",
 }: {
   months: YearMonth[];
   /** A finished year has no month still running. */
   yearOver: boolean;
   level?: HeadingLevel;
   className?: string;
+  /**
+   * What the strip shows, in place of the year review's sentence. Required
+   * whenever `movieCount` is not every film of the month (the country and
+   * language pages count a sample), together with `unit`.
+   */
+  caption?: ReactNode;
+  /** What a frame's number counts, under the number. */
+  unit?: string;
 }) {
   const maxMonth = Math.max(1, ...months.map((month) => month.movieCount));
   return (
@@ -51,13 +61,17 @@ export function CalendarStrip({
           <SectionHeading as={level}>
             <span id="months-heading">The year on one strip</span>
           </SectionHeading>
-          <p className="text-sm text-muted-foreground">
-            For each month, the film with the most TMDB votes, the series with the most that
-            premiered beside it, and the number of {FILM_PHRASE} TMDB lists as released in it.{" "}
-            {FILM_SENTENCE}
-            {yearOver
-              ? ""
-              : " The newest months will rise as films gather their first votes, and a month still running is ordered by TMDB popularity."}
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            {caption ?? (
+              <>
+                For each month, the film with the most TMDB votes, the series with the most that
+                premiered beside it, and the number of {FILM_PHRASE} TMDB lists as released in it.{" "}
+                {FILM_SENTENCE}
+                {yearOver
+                  ? ""
+                  : " The newest months will rise as films gather their first votes, and a month still running is ordered by TMDB popularity."}
+              </>
+            )}
           </p>
         </div>
         <div className={styles.stripViewport}>
@@ -93,7 +107,7 @@ export function CalendarStrip({
                       >
                         {number.format(month.movieCount)}
                       </span>
-                      <span className="text-xs font-medium text-white/75">feature films</span>
+                      <span className="text-xs font-medium text-white/75">{unit}</span>
                     </p>
                     <span className={styles.frameLevel} aria-hidden="true" />
                   </div>
