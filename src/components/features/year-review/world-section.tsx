@@ -3,15 +3,8 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  Component,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Bar } from "@/components/features/spotlight/bar";
 import { flagUrl } from "@/lib/flags";
 import { cn } from "@/lib/utils";
 import { Expandable } from "./expandable";
@@ -270,12 +263,7 @@ export function WorldSection({
                           <span className="sr-only"> films</span>
                         </span>
                       </span>
-                      <span className={cn(styles.barTrack, "block")}>
-                        <span
-                          className={styles.barFill}
-                          style={{ "--share": country.filmCount / max } as CSSProperties}
-                        />
-                      </span>
+                      <Bar share={country.filmCount / max} />
                     </span>
                   </button>
                   {country.topTitle && country.topHref && (

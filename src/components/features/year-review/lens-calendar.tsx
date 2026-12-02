@@ -1,14 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { SectionHeading } from "@/components/features/layout/section-heading";
+import { Intro, type HeadingLevel } from "@/components/features/spotlight/intro";
 import { PAGE_PADDING_X } from "@/lib/design";
+import { NO_HOOKS, hookFor, type TitleHooks } from "@/lib/features/title-hooks";
 import { tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import type { CalendarData, YearMonth, YearTitle } from "@/server/services/year-review";
 import { FILM_PHRASE, FILM_SENTENCE } from "./definitions";
 import { Expandable } from "./expandable";
-import { Intro, PosterGrid, type HeadingLevel } from "./lens-parts";
+import { PosterGrid } from "./lens-parts";
 import { isYearOver } from "./lenses";
 import { ReleaseWeekdays } from "./year-extras";
 import { focusRing, formatDay, number } from "./year-format";
@@ -38,6 +39,7 @@ export function CalendarStrip({
   className = "mt-10 md:mt-14",
   caption,
   unit = "feature films",
+  hooks = NO_HOOKS,
 }: {
   months: YearMonth[];
   /** A finished year has no month still running. */
@@ -52,16 +54,15 @@ export function CalendarStrip({
   caption?: ReactNode;
   /** What a frame's number counts, under the number. */
   unit?: string;
+  /** One-liners for each month's top film (lens-hooks.ts `calendarHookTitles`). */
+  hooks?: TitleHooks;
 }) {
   const maxMonth = Math.max(1, ...months.map((month) => month.movieCount));
   return (
     <section aria-labelledby="months-heading" className={cn(styles.stripSection, className)}>
       <div className={styles.stripSticky}>
-        <div className={cn(PAGE_PADDING_X, "mb-4 space-y-1")}>
-          <SectionHeading as={level}>
-            <span id="months-heading">The year on one strip</span>
-          </SectionHeading>
-          <p className="max-w-3xl text-sm text-muted-foreground">
+        <div className={cn(PAGE_PADDING_X, "mb-4")}>
+          <Intro id="months-heading" level={level} heading="The year on one strip">
             {caption ?? (
               <>
                 For each month, the film with the most TMDB votes, the series with the most that
@@ -72,12 +73,13 @@ export function CalendarStrip({
                   : " The newest months will rise as films gather their first votes, and a month still running is ordered by TMDB popularity."}
               </>
             )}
-          </p>
+          </Intro>
         </div>
         <div className={styles.stripViewport}>
           <ol className={styles.strip}>
             {months.map((month) => {
               const top = month.films[0];
+              const hook = hookFor(hooks, top);
               const poster = tmdbImage(top?.posterPath ?? null, "w500");
               return (
                 <li
@@ -113,18 +115,28 @@ export function CalendarStrip({
                   </div>
                   <div className="p-3">
                     {top ? (
-                      <p className="text-sm font-semibold leading-snug">
-                        <Link
-                          href={top.href}
-                          prefetch={false}
-                          className={cn(
-                            focusRing,
-                            "inline-flex min-h-10 items-center underline-offset-4 hover:underline"
-                          )}
-                        >
-                          {top.title}
-                        </Link>
-                      </p>
+                      <>
+                        <p className="text-sm font-semibold leading-snug">
+                          <Link
+                            href={top.href}
+                            prefetch={false}
+                            className={cn(
+                              focusRing,
+                              "inline-flex min-h-10 items-center underline-offset-4 hover:underline"
+                            )}
+                          >
+                            {top.title}
+                          </Link>
+                        </p>
+                        {hook && (
+                          <p
+                            className="text-xs leading-snug text-muted-foreground line-clamp-2"
+                            data-hook=""
+                          >
+                            {hook}
+                          </p>
+                        )}
+                      </>
                     ) : (
                       <p className="flex min-h-10 items-center text-sm text-muted-foreground">
                         No releases yet

@@ -1,5 +1,7 @@
 import { PAGE_PADDING_X } from "@/lib/design";
+import { NO_HOOKS, type TitleHooks } from "@/lib/features/title-hooks";
 import { cn } from "@/lib/utils";
+import { getTitleHooks } from "@/server/services/title-hooks";
 import {
   getBest,
   getBoxOffice,
@@ -15,6 +17,7 @@ import { CalendarLens, CalendarStrip } from "./lens-calendar";
 import { CountriesLens } from "./lens-countries";
 import { getLensView } from "./lens-data";
 import { GenresLens } from "./lens-genres";
+import { bestHookTitles, boxOfficeHookTitles, calendarHookTitles } from "./lens-hooks";
 import { LensHeader, LensJsonLd, MoreLenses } from "./lens-parts";
 import { PeopleLens } from "./lens-people";
 import { StreamingLens } from "./lens-streaming";
@@ -27,12 +30,38 @@ import { isYearOver, type LensSlug } from "./lenses";
  * Each loader is request-cached, so the view and the body share one fetch.
  */
 
-async function LensBody({ year, slug }: { year: number; slug: LensSlug }) {
+/**
+ * The AI one-liners the lens shows (its lead cards, top grosses, months), in
+ * one read-only query. The loaders are request-cached, so this reads the same
+ * data the body renders and adds no TMDB call.
+ */
+async function lensHooks(year: number, slug: LensSlug): Promise<TitleHooks> {
+  switch (slug) {
+    case "best":
+      return getTitleHooks(bestHookTitles(await getBest(year)));
+    case "box-office":
+      return getTitleHooks(boxOfficeHookTitles(await getBoxOffice(year)));
+    case "calendar":
+      return getTitleHooks(calendarHookTitles((await getCalendar(year)).months));
+    default:
+      return NO_HOOKS;
+  }
+}
+
+async function LensBody({
+  year,
+  slug,
+  hooks,
+}: {
+  year: number;
+  slug: LensSlug;
+  hooks: TitleHooks;
+}) {
   switch (slug) {
     case "box-office":
-      return <BoxOfficeLens year={year} data={await getBoxOffice(year)} />;
+      return <BoxOfficeLens year={year} data={await getBoxOffice(year)} hooks={hooks} />;
     case "best":
-      return <BestLens year={year} data={await getBest(year)} />;
+      return <BestLens year={year} data={await getBest(year)} hooks={hooks} />;
     case "countries":
       return <CountriesLens year={year} data={await getCountries(year)} />;
     case "people":
@@ -48,15 +77,20 @@ async function LensBody({ year, slug }: { year: number; slug: LensSlug }) {
 
 export async function LensPage({ year, slug }: { year: number; slug: LensSlug }) {
   const view = await getLensView(year, slug);
+  const hooks = await lensHooks(year, slug);
   return (
     <>
       <LensJsonLd year={year} view={view} />
       <LensHeader view={view} />
       {slug === "calendar" && (
-        <CalendarStrip months={(await getCalendar(year)).months} yearOver={isYearOver(year)} />
+        <CalendarStrip
+          months={(await getCalendar(year)).months}
+          yearOver={isYearOver(year)}
+          hooks={hooks}
+        />
       )}
       <div className={cn(PAGE_PADDING_X, "space-y-14 pb-12 pt-12 md:space-y-20 md:pt-16")}>
-        <LensBody year={year} slug={slug} />
+        <LensBody year={year} slug={slug} hooks={hooks} />
         <MoreLenses year={year} current={slug} />
       </div>
     </>

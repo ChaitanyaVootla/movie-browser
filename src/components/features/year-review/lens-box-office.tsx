@@ -1,8 +1,10 @@
 import type { CSSProperties } from "react";
+import { Intro } from "@/components/features/spotlight/intro";
+import { hookFor, type TitleHooks } from "@/lib/features/title-hooks";
 import { cn } from "@/lib/utils";
 import type { BoxOfficeData, BoxOfficeRow } from "@/server/services/year-metrics";
 import { Expandable } from "./expandable";
-import { Intro } from "./lens-parts";
+import { GROSS_HOOK_ROWS } from "./lens-hooks";
 import { isYearOver, type LensDepth } from "./lenses";
 import { GrossList } from "./poster-tile";
 import { HitsAndMisses } from "./year-extras";
@@ -27,10 +29,13 @@ function budgetLine(row: BoxOfficeRow): string {
 export function BoxOfficeLens({
   year,
   data,
+  hooks,
   depth = "full",
 }: {
   year: number;
   data: BoxOfficeData;
+  /** One-liners for the first rows (lens-hooks.ts `boxOfficeHookTitles`). */
+  hooks: TitleHooks;
   depth?: LensDepth;
 }) {
   const hub = depth === "hub";
@@ -50,7 +55,7 @@ export function BoxOfficeLens({
 
   const list = (
     <GrossList
-      rows={rows.map((row) => ({
+      rows={rows.map((row, index) => ({
         id: row.id,
         title: row.title,
         href: row.href,
@@ -58,6 +63,7 @@ export function BoxOfficeLens({
         note: budgetLine(row),
         gross: compactMoney.format(row.revenue),
         share: row.revenue / max,
+        hook: index < GROSS_HOOK_ROWS ? hookFor(hooks, row) : null,
       }))}
       // On the hub, rows past the cut wait behind "Show all".
       headCount={hub ? HUB_ROWS : undefined}

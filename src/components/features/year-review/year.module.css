@@ -6,6 +6,9 @@
   --yr-bulb: #ffcf4a;
   --yr-paper: #f3ecdf;
   --yr-celluloid: #1b1510;
+  /* What the shared Spotlight pieces (spotlight/kit.module.css) take from this page. */
+  --kit-accent: var(--yr-bulb);
+  --kit-display: var(--font-year-display), "Arial Narrow", sans-serif;
   /* The floating pill dock: 40px pills, 3px of padding and a 1px border all round. */
   --yr-dock-h: 3rem;
   /*
@@ -276,42 +279,7 @@
   }
 }
 
-/* ───────────── Bars ───────────── */
-
-.barTrack {
-  position: relative;
-  height: 0.625rem;
-  /* clip, not hidden: `hidden` makes this a scroll container, and view() on the
-     fill would then track this 10px box instead of the page */
-  overflow: clip;
-  border-radius: 9999px;
-  background: rgb(255 255 255 / 0.08);
-}
-
-.barFill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(var(--share) * 100%);
-  border-radius: 9999px;
-  background: var(--viz-1);
-  transform-origin: left;
-}
-
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .barFill {
-      animation: grow linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 28%;
-    }
-
-    @keyframes grow {
-      from {
-        transform: scaleX(0);
-      }
-    }
-  }
-}
+/* Bars: the shared `Bar` (components/features/spotlight/bar.tsx, kit.module.css). */
 
 /*
  * Display-face numbers set inline. Leading is pinned at 1 here rather than left

@@ -1,12 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Intro } from "@/components/features/spotlight/intro";
 import { SCOPE_MIN_FILMS, scopeByCode, scopePath } from "@/lib/features/scopes";
 import { flagUrl } from "@/lib/flags";
 import { cn } from "@/lib/utils";
 import { Link as MorphLink } from "@/lib/view-transitions";
 import type { CountriesData, YearCountry } from "@/server/services/year-review";
 import { COUNTRY_FILM_SENTENCE, COUNTRY_LIMIT_SENTENCE } from "./definitions";
-import { Intro, Thumb } from "./lens-parts";
+import { Thumb } from "./lens-parts";
 import { lensPath, yearSpan, type LensDepth } from "./lenses";
 import hubStyles from "./year-hub.module.css";
 import { WorldSection } from "./world-section";
@@ -142,9 +143,13 @@ export function CountriesLens({
     const listed = Math.min(HUB_COUNTRIES, countries.length);
     return (
       <section aria-labelledby="world-heading" className="space-y-1">
-        <Intro id="world-heading" level="h3" heading="Around the world">
-          {countries.length} countries, ranked by their own cinema releases {yearSpan(year)}, the
-          top {listed} shown. {COUNTRY_FILM_SENTENCE} {COUNTRY_LIMIT_SENTENCE}
+        <Intro
+          id="world-heading"
+          level="h3"
+          heading="Around the world"
+          lead={`${countries.length} countries, ranked by their own cinema releases ${yearSpan(year)}, the top ${listed} shown.`}
+        >
+          {COUNTRY_FILM_SENTENCE} {COUNTRY_LIMIT_SENTENCE}
         </Intro>
         <WorldSection countries={globeCountries} listLimit={HUB_COUNTRIES} />
         <p className="pt-8">
@@ -165,9 +170,12 @@ export function CountriesLens({
   return (
     <>
       <section aria-labelledby="world-heading" className="space-y-1">
-        <Intro id="world-heading" heading="Around the world">
-          {/* The page's opening note already defines a count; it is not said twice. */}
-          {countries.length} countries, ranked by their own cinema releases {yearSpan(year)}.
+        <Intro
+          id="world-heading"
+          heading="Around the world"
+          lead={`${countries.length} countries, ranked by their own cinema releases ${yearSpan(year)}.`}
+        >
+          {COUNTRY_FILM_SENTENCE} {COUNTRY_LIMIT_SENTENCE}
         </Intro>
         {/* Client island: the list is server-rendered, the globe loads beside it. */}
         <WorldSection detailAnchors countries={globeCountries} />

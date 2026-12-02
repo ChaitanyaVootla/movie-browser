@@ -1,21 +1,24 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Intro } from "@/components/features/spotlight/intro";
+import type { TitleHooks } from "@/lib/features/title-hooks";
 import { cn } from "@/lib/utils";
 import { VOTE_FLOORS, type BestData, type YearTitle } from "@/server/services/year-review";
 import { FEATURE_MINUTES, SERIES_PHRASE } from "./definitions";
-import { Expandable } from "./expandable";
-import { Intro, PosterGrid, Thumb } from "./lens-parts";
+import { RankedTitles, Thumb } from "./lens-parts";
 import type { LensDepth } from "./lenses";
 import { number, textLink } from "./year-format";
 import styles from "./year.module.css";
 
 /*
  * SPIKE: /year/[year]/best. Top 20 films, top 20 series, and the top film per
- * genre, all by TMDB user score above a stated vote floor (definitions.ts). On the hub (`depth="hub"`) it is the two ranked grids: the top 8 of
- * each shown (one row on desktop), the rest in the same grid behind "Show all".
+ * genre, all by TMDB user score above a stated vote floor (definitions.ts).
+ * Each ranked list opens with its first title large, with our one-liner
+ * (`RankedTitles`). On the hub (`depth="hub"`) it is the two ranked lists: the
+ * lead and the next 8 shown (one row on desktop), the rest in the same grid
+ * behind "Show all".
  */
 
-/** Films, and series, shown in the hub section before "Show all". */
+/** Grid tiles (after the lead card) shown in the hub section before "Show all". */
 const HUB_TITLES = 8;
 const HUB_GRID = "sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8 xl:grid-cols-8";
 
@@ -24,35 +27,16 @@ function scoreCaption(title: YearTitle): string | null {
   return `${title.score.toFixed(1)} from ${number.format(title.votes)} votes`;
 }
 
-/** On the hub, a grid longer than the cut gets a "Show all" under it. */
-function BestGrid({
-  id,
-  titles,
-  noun,
-  hub,
-  children,
-}: {
-  id: string;
-  titles: YearTitle[];
-  noun: string;
-  hub: boolean;
-  children: ReactNode;
-}) {
-  if (!hub || titles.length <= HUB_TITLES) return children;
-  return (
-    <Expandable id={id} more={`Show all ${titles.length} ${noun}`} less="Show fewer">
-      {children}
-    </Expandable>
-  );
-}
-
 export function BestLens({
   year,
   data,
+  hooks,
   depth = "full",
 }: {
   year: number;
   data: BestData;
+  /** One-liners for the lead card of each list (lens-hooks.ts `bestHookTitles`). */
+  hooks: TitleHooks;
   depth?: LensDepth;
 }) {
   const hub = depth === "hub";
@@ -60,6 +44,8 @@ export function BestLens({
   const { films, series } = data;
   const grid = hub ? HUB_GRID : undefined;
   const headCount = hub ? HUB_TITLES : undefined;
+  const expand = (id: string, total: number, noun: string) =>
+    hub ? { id, more: `Show all ${total} ${noun}`, less: "Show fewer" } : undefined;
   return (
     <>
       <section aria-labelledby="best-films-heading" className="space-y-6">
@@ -73,15 +59,14 @@ export function BestLens({
           ranked, so a few hundred early fans cannot put a film on top.
         </Intro>
         {films.length > 0 ? (
-          <BestGrid id="best-films-list" titles={films} noun="films" hub={hub}>
-            <PosterGrid
-              titles={films}
-              caption={scoreCaption}
-              ranked
-              headCount={headCount}
-              className={grid}
-            />
-          </BestGrid>
+          <RankedTitles
+            titles={films}
+            caption={scoreCaption}
+            hooks={hooks}
+            headCount={headCount}
+            expand={expand("best-films-list", films.length, "films")}
+            className={grid}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">No film has enough votes yet.</p>
         )}
@@ -98,15 +83,14 @@ export function BestLens({
           because series gather votes more slowly than films.
         </Intro>
         {series.length > 0 ? (
-          <BestGrid id="best-series-list" titles={series} noun="series" hub={hub}>
-            <PosterGrid
-              titles={series}
-              caption={scoreCaption}
-              ranked
-              headCount={headCount}
-              className={grid}
-            />
-          </BestGrid>
+          <RankedTitles
+            titles={series}
+            caption={scoreCaption}
+            hooks={hooks}
+            headCount={headCount}
+            expand={expand("best-series-list", series.length, "series")}
+            className={grid}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">No series has enough votes yet.</p>
         )}

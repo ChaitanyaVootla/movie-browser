@@ -13,6 +13,8 @@ import {
   type ScopeType,
 } from "@/lib/features/scopes";
 import { getScopeFilmCount, getScopeLead, getScopeYear } from "@/server/services/scope-year";
+import { getTitleHooks } from "@/server/services/title-hooks";
+import { scopeHookTitles } from "@/components/features/year-review/lens-hooks";
 import { ScopeYearPage, type ScopeJump } from "./scope-year-page";
 
 /*
@@ -92,7 +94,9 @@ export async function ScopeYearRoute({
   // A thrown render is a 500 that is never cached; a blank page would be cached for a day.
   if (!data) throw unanswered(scope, year);
   if (scopeStanding(data.filmCount) === "missing") notFound();
-  return <ScopeYearPage data={data} jump={jumpFor(year)} />;
+  // The AI one-liners: one read-only database read, none on failure. No TMDB call.
+  const hooks = await getTitleHooks(scopeHookTitles(data));
+  return <ScopeYearPage data={data} jump={jumpFor(year)} hooks={hooks} />;
 }
 
 /**

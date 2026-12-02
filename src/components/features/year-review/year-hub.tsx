@@ -1,11 +1,12 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SectionHeading } from "@/components/features/layout/section-heading";
+import { FigureLine } from "@/components/features/spotlight/figure-line";
+import { InfoNote } from "@/components/features/spotlight/info-note";
 import { CountUp } from "@/components/features/stats/count-up";
 import { PAGE_PADDING_X } from "@/lib/design";
+import type { TitleHooks } from "@/lib/features/title-hooks";
 import { UNIVERSES } from "@/lib/universes";
-import { tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import { Link as MorphLink } from "@/lib/view-transitions";
 import type { YearHub as YearHubData } from "@/server/services/year-review";
@@ -29,6 +30,7 @@ import {
   type LensSlug,
 } from "./lenses";
 import { focusRing, number } from "./year-format";
+import { YearNumerals } from "./year-numerals";
 import chapter from "./year-hub.module.css";
 import styles from "./year.module.css";
 
@@ -58,13 +60,13 @@ import styles from "./year.module.css";
  * - Only the hero stills are `priority`; every other image is lazy.
  */
 
-function LensBody({ slug, hub }: { slug: LensSlug; hub: YearHubData }) {
+function LensBody({ slug, hub, hooks }: { slug: LensSlug; hub: YearHubData; hooks: TitleHooks }) {
   const { year } = hub;
   switch (slug) {
     case "box-office":
-      return <BoxOfficeLens year={year} data={hub.boxOffice} depth="hub" />;
+      return <BoxOfficeLens year={year} data={hub.boxOffice} hooks={hooks} depth="hub" />;
     case "best":
-      return <BestLens year={year} data={hub.best} depth="hub" />;
+      return <BestLens year={year} data={hub.best} hooks={hooks} depth="hub" />;
     case "countries":
       return <CountriesLens year={year} data={hub.countries} depth="hub" />;
     case "people":
@@ -81,6 +83,7 @@ function LensBody({ slug, hub }: { slug: LensSlug; hub: YearHubData }) {
             yearOver={isYearOver(year)}
             level="h3"
             className=""
+            hooks={hooks}
           />
           <CalendarMonths months={hub.calendar.months} />
         </>
@@ -140,19 +143,14 @@ function Chapter({
         >
           {view.heading}
         </h2>
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span
-            className={styles.chapterFigure}
-            style={{ viewTransitionName: lensTransitionName(view.slug, "figure") }}
-          >
-            {view.figure}
-          </span>
-          {view.unit && (
-            <span className="text-base font-medium text-muted-foreground md:text-lg">
-              {view.unit}
-            </span>
-          )}
-        </p>
+        <FigureLine
+          figure={view.figure}
+          unit={view.unit}
+          figureClassName={styles.chapterFigure}
+          figureStyle={{ viewTransitionName: lensTransitionName(view.slug, "figure") }}
+          noteId={`${view.slug}-figure`}
+          note={view.note}
+        />
         <p className="max-w-2xl text-base leading-snug text-foreground/90 md:text-lg">
           {view.context}
         </p>
@@ -165,7 +163,16 @@ function Chapter({
   );
 }
 
-export function YearHub({ hub, views }: { hub: YearHubData; views: LensView[] }) {
+export function YearHub({
+  hub,
+  views,
+  hooks,
+}: {
+  hub: YearHubData;
+  views: LensView[];
+  /** AI one-liners for the hub's lead cards, top grosses and months (`hubHookTitles`). */
+  hooks: TitleHooks;
+}) {
   const { year, totals } = hub;
   const busiest = [...hub.calendar.months].sort((a, b) => b.movieCount - a.movieCount)[0];
   const others = otherYears(year);
@@ -177,26 +184,7 @@ export function YearHub({ hub, views }: { hub: YearHubData; views: LensView[] })
       <header className={cn(styles.hero, PAGE_PADDING_X, "pt-6 md:pt-8")}>
         <h1>
           {/* The numerals are cut out of stills from the year's most popular films. */}
-          <span className={styles.marquee}>
-            <span className={styles.wall} aria-hidden="true">
-              {hub.heroStills.map((path) => (
-                <span key={path} className={styles.wallPoster}>
-                  <Image
-                    src={`${tmdbImage(path, "w780")}`}
-                    alt=""
-                    fill
-                    priority
-                    sizes="24vw"
-                    unoptimized
-                    className="object-cover"
-                  />
-                </span>
-              ))}
-            </span>
-            <span className={styles.numerals}>{year}</span>
-            {/* Outline twin, drawn from an attribute so the h1 text is not doubled. */}
-            <span className={styles.numeralsEdge} aria-hidden="true" data-text={year} />
-          </span>
+          <YearNumerals year={year} stills={hub.heroStills} />
           <span className="mt-4 block text-xl font-semibold tracking-tight md:text-2xl">
             The year in film and TV
           </span>
@@ -210,9 +198,12 @@ export function YearHub({ hub, views }: { hub: YearHubData; views: LensView[] })
           <span className="font-semibold text-foreground tabular-nums">
             <CountUp value={totals.series} />
           </span>{" "}
-          {SERIES_PHRASE} that premiered. A feature film here runs {FEATURE_MINUTES} minutes or more
-          and has at least one TMDB vote, and a series has one too, so shorts, TV movies, stand-up
-          specials, reality and talk shows and entries nobody has rated are left out.
+          {SERIES_PHRASE} that premiered.
+          <InfoNote id="year-totals" about="the year's totals">
+            A feature film here runs {FEATURE_MINUTES} minutes or more and has at least one TMDB
+            vote, and a series has one too, so shorts, TV movies, stand-up specials, reality and
+            talk shows and entries nobody has rated are left out.
+          </InfoNote>
           {/* Finished years only: a running year's newest months have few votes yet. */}
           {busiest &&
             isYearOver(year) &&
@@ -247,7 +238,7 @@ export function YearHub({ hub, views }: { hub: YearHubData; views: LensView[] })
       <div className="pt-6 md:pt-10">
         {views.map((view, index) => (
           <Chapter key={view.slug} year={year} view={view} index={index} total={views.length}>
-            <LensBody slug={view.slug} hub={hub} />
+            <LensBody slug={view.slug} hub={hub} hooks={hooks} />
           </Chapter>
         ))}
       </div>

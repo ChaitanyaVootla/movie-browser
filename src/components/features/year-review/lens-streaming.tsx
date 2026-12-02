@@ -1,11 +1,12 @@
-import type { CSSProperties } from "react";
+import { Bar } from "@/components/features/spotlight/bar";
+import { Intro } from "@/components/features/spotlight/intro";
 import { cn } from "@/lib/utils";
-import type { StreamingData, YearTitle } from "@/server/services/year-review";
+import type { StreamingData } from "@/server/services/year-review";
 import { SERIES_SENTENCE } from "./definitions";
 import { Expandable } from "./expandable";
-import { Intro, PosterGrid } from "./lens-parts";
+import { PosterGrid } from "./lens-parts";
 import type { LensDepth } from "./lenses";
-import { focusRing, formatDay, number } from "./year-format";
+import { focusRing, number, premiereCaption } from "./year-format";
 import styles from "./year.module.css";
 
 /*
@@ -27,13 +28,6 @@ function anchorFor(name: string): string {
     .replace(/\+/g, " plus")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-}
-
-function premiereCaption(title: YearTitle): string | null {
-  const day = formatDay(title.date);
-  const score = title.score !== null ? `TMDB ${title.score.toFixed(1)}` : null;
-  if (day && score) return `${day}, ${score}`;
-  return day ?? score;
 }
 
 export function StreamingLens({
@@ -75,12 +69,7 @@ export function StreamingLens({
                     <span className="text-xs text-muted-foreground">new series</span>
                   </span>
                 </p>
-                <span className={cn(styles.barTrack, "block")}>
-                  <span
-                    className={styles.barFill}
-                    style={{ "--share": row.seriesCount / max } as CSSProperties}
-                  />
-                </span>
+                <Bar share={row.seriesCount / max} />
               </div>
               {row.series.length > HUB_SERIES ? (
                 <Expandable
@@ -125,12 +114,7 @@ export function StreamingLens({
                 <span className="truncate text-sm font-semibold underline-offset-4 group-hover:underline md:text-base">
                   {row.name}
                 </span>
-                <span className={cn(styles.barTrack, "block")}>
-                  <span
-                    className={styles.barFill}
-                    style={{ "--share": row.seriesCount / max } as CSSProperties}
-                  />
-                </span>
+                <Bar share={row.seriesCount / max} />
                 <span className={cn(styles.total, "text-right text-xl leading-none tabular-nums")}>
                   {number.format(row.seriesCount)}
                 </span>
@@ -149,10 +133,11 @@ export function StreamingLens({
             aria-labelledby={`${id}-heading`}
             className={cn(styles.anchor, "space-y-6")}
           >
-            <Intro id={`${id}-heading`} heading={`New on ${row.name} in ${year}`}>
-              The {row.series.length} most popular on TMDB of the {number.format(row.seriesCount)}{" "}
-              series TMDB lists as premiering on {row.name} in {year}, with the premiere date.
-            </Intro>
+            <Intro
+              id={`${id}-heading`}
+              heading={`New on ${row.name} in ${year}`}
+              lead={`The ${row.series.length} most popular on TMDB of the ${number.format(row.seriesCount)} series TMDB lists as premiering on ${row.name} in ${year}, with the premiere date.`}
+            />
             <PosterGrid
               titles={row.series}
               caption={premiereCaption}

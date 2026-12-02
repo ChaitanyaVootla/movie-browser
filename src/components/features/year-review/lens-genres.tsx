@@ -1,12 +1,11 @@
-import type { CSSProperties } from "react";
+import { Bar } from "@/components/features/spotlight/bar";
+import { Intro } from "@/components/features/spotlight/intro";
 import type { MakeupData } from "@/server/services/year-metrics";
 import { Expandable } from "./expandable";
-import { Intro } from "./lens-parts";
 import type { LensDepth } from "./lenses";
 import { TitleLinks } from "./poster-tile";
 import { FranchiseSplit, LanguageMix, RuntimeExtremes } from "./year-extras";
 import { percent } from "./year-format";
-import styles from "./year.module.css";
 
 /*
  * SPIKE: /year/[year]/genres. The genre mix with examples, then languages,
@@ -37,12 +36,7 @@ export function GenresLens({
             <RowHeading className="truncate text-sm font-semibold md:text-base">
               {genre.name}
             </RowHeading>
-            <div className={styles.barTrack}>
-              <span
-                className={styles.barFill}
-                style={{ "--share": genre.count / max } as CSSProperties}
-              />
-            </div>
+            <Bar share={genre.count / max} />
             <p className="text-right text-sm tabular-nums">
               <span className="font-semibold">{genre.count}</span>{" "}
               <span className="text-muted-foreground">

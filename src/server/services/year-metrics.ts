@@ -168,6 +168,8 @@ export interface YearTitle {
   title: string;
   href: string;
   posterPath: string | null;
+  /** A 16:9 still, for the large lead card of a ranked list. */
+  backdropPath: string | null;
   /** TMDB score, or null under 50 votes. */
   score: number | null;
   votes: number;
@@ -456,6 +458,7 @@ export function toTitle(item: ListItem, mediaType: "movie" | "series"): YearTitl
     title,
     href: getMediaPath(mediaType, item.id, title),
     posterPath: item.poster_path ?? null,
+    backdropPath: item.backdrop_path ?? null,
     score: votes >= 50 ? (item.vote_average ?? null) : null,
     votes,
     date: item.release_date ?? item.first_air_date ?? null,

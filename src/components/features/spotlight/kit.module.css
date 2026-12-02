@@ -1,0 +1,251 @@
+/*
+ * Shared pieces of the Spotlight pages (year in review, a country or a language
+ * in a year). Recipes in DESIGN.md -> Feature pages -> Shared pieces.
+ *
+ * Nothing here names a page's tokens. A page sets `--kit-accent` and
+ * `--kit-display` on its wrapper (year.module.css does) and these fall back to
+ * the text colour and the body face without them.
+ */
+
+/* ───────────── Info note: the "how this is counted" popover ───────────── */
+
+/*
+ * A 40px target around a 16px glyph. The negative margins give the space back,
+ * so a heading with a note is no taller or wider than one without.
+ */
+.noteButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -0.625rem -0.5rem -0.625rem -0.25rem;
+  border-radius: 9999px;
+  vertical-align: middle;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: color 150ms;
+}
+
+.noteButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -6px;
+}
+
+@media (hover: hover) {
+  .noteButton:hover {
+    color: var(--foreground);
+  }
+}
+
+/*
+ * The note is a native popover (the `popover` attribute): it is in the server
+ * HTML, opens in the top layer above every clip and stacking context, and
+ * closes on Escape or a click outside, with no JavaScript.
+ *
+ * NEVER set `display` here: the browser hides a closed popover with
+ * `display: none` from its own stylesheet, and any author `display` wins over
+ * that and shows every note on the page at once.
+ *
+ * Default placement, for phones and for browsers without CSS anchor
+ * positioning: a card along the bottom of the screen, above the bottom nav.
+ */
+.note {
+  inset: auto 1rem calc(env(safe-area-inset-bottom, 0px) + 4.5rem) 1rem;
+  width: auto;
+  max-width: 26rem;
+  max-height: min(60dvh, 26rem);
+  margin: 0 auto;
+  padding: 0.875rem 1rem 1rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  text-wrap: pretty;
+  white-space: normal;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.55);
+}
+
+.note::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.noteLabel {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+/* From tablet width, where the browser can do it: under the icon that opened it. */
+@supports (anchor-name: --a) {
+  @media (min-width: 640px) {
+    .note {
+      inset: auto;
+      top: calc(anchor(bottom) + 0.125rem);
+      left: anchor(left);
+      width: max-content;
+      max-width: min(24rem, calc(100vw - 2rem));
+      margin: 0;
+      position-try-fallbacks:
+        flip-inline,
+        flip-block,
+        flip-block flip-inline;
+    }
+
+    .note::backdrop {
+      background: transparent;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .note {
+    opacity: 0;
+    translate: 0 0.25rem;
+    transition:
+      opacity 140ms ease-out,
+      translate 140ms ease-out,
+      overlay 140ms allow-discrete,
+      display 140ms allow-discrete;
+  }
+
+  .note:popover-open {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .note:popover-open {
+      opacity: 0;
+      translate: 0 0.25rem;
+    }
+  }
+}
+
+/* ───────────── Figure line: one big number and what it counts ───────────── */
+
+.figureUnit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+/* ───────────── Bars ───────────── */
+
+.barTrack {
+  position: relative;
+  display: block;
+  height: 0.625rem;
+  /* clip, not hidden: `hidden` makes this a scroll container, and view() on the
+     fill would then track this 10px box instead of the page */
+  overflow: clip;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.barFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--share) * 100%);
+  border-radius: 9999px;
+  background: var(--viz-1);
+  transform-origin: left;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .barFill {
+      animation: grow linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 28%;
+    }
+
+    @keyframes grow {
+      from {
+        transform: scaleX(0);
+      }
+    }
+  }
+}
+
+/* ───────────── Lead title: the first of a ranked list, large ───────────── */
+
+.lead {
+  container-type: inline-size;
+}
+
+.leadGrid {
+  display: grid;
+  gap: 1rem;
+  max-width: 62rem;
+}
+
+/* Side by side once the card itself is wide enough, whatever the viewport. */
+@container (min-width: 40rem) {
+  .leadGrid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: center;
+    gap: 1.75rem;
+  }
+}
+
+.leadArt {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--muted);
+}
+
+.leadArt img {
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .leadGrid:hover .leadArt img {
+    transform: scale(1.03);
+  }
+}
+
+/* A poster standing in for a missing still: keep the faces, not the billing block. */
+.leadArtPoster img {
+  object-position: center 22%;
+}
+
+/* The numeral sits on the art's corner, cut by a shade so it reads on any still. */
+.leadShade {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 55%;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.78), transparent);
+  pointer-events: none;
+}
+
+.leadRank {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.875rem;
+  font-family: var(--kit-display, inherit);
+  font-size: clamp(3.5rem, 16cqw, 5.5rem);
+  font-weight: 900;
+  line-height: 0.85;
+  color: var(--kit-accent, #fff);
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.7);
+  pointer-events: none;
+}
+
+.leadHook {
+  max-width: 34rem;
+  text-wrap: pretty;
+}

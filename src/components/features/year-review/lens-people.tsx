@@ -1,10 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Intro } from "@/components/features/spotlight/intro";
 import { tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import type { PeopleData, PersonRow } from "@/server/services/year-metrics";
 import { Expandable } from "./expandable";
-import { Intro } from "./lens-parts";
 import { isYearOver, type LensDepth } from "./lenses";
 import { focusRing, textLink } from "./year-format";
 import styles from "./year.module.css";
@@ -140,12 +140,17 @@ export function PeopleLens({
 
       {!hub && data.directors.length > 0 && (
         <section aria-labelledby="directors-heading" className="space-y-6">
-          <Intro id="directors-heading" heading={`The directors behind the films of ${year}`}>
+          <Intro
+            id="directors-heading"
+            heading={`The directors behind the films of ${year}`}
+            lead={
+              repeatDirectors > 0
+                ? `${repeatDirectors} directed more than one.`
+                : "None directed more than one, which is usual: few directors release two films in a year."
+            }
+          >
             Directors of the same {data.sample} films, ordered by how many of them they directed and
-            then by the film&apos;s popularity on TMDB.{" "}
-            {repeatDirectors > 0
-              ? `${repeatDirectors} directed more than one.`
-              : "None directed more than one, which is usual: few directors release two films in a year."}
+            then by the film&apos;s popularity on TMDB.
           </Intro>
           <PersonList people={data.directors} />
         </section>

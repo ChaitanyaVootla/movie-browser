@@ -672,7 +672,8 @@ own art direction. What they MAY do, and nothing else may:
   `/language/{slug}/{year}`, one template for both) adds NO tokens and no
   typeface: it wears the year review's (`--yr-`, `--font-year-display`) and is
   built from the year review's own pieces (the knockout numerals over stills,
-  `Intro`, `PosterGrid`, `GrossList`, the bar rows, the film strip). Its hero is
+  `YearNumerals`; then the shared kit below: `Intro`, `FigureLine`, `RankedTitles`,
+  `GrossList`, `Bar`, the film strip). Its hero is
   the year in numerals, then the flag and "Indian films" (or the language's
   phrase) in the display face, uppercase, then the count as the figure with the
   sentence that says what it counts. It has no dock: a plain row in the flow
@@ -709,6 +710,46 @@ What stays mandatory on an immersive page:
   blocked-TMDB fallback can only reroute an image element).
 - Links to titles and people use the site's own detail-page URLs.
 - ISR rules: no `auth()`, `headers()`, `cookies()` or `searchParams` in the tree.
+
+### Shared pieces (`components/features/spotlight/`)
+
+The year review, its lens pages and the country and language pages are built from
+one kit. Use it; do not copy its markup into a page.
+
+- **The rule.** An explanation of how something is counted (the definition, the
+  sample, the vote floor, the caveats) goes in an info note, never as a paragraph
+  between two lists. A visible `lead` under a heading is ONE line and states a fact
+  ("47 countries, ranked by their own cinema releases in 2026."). Every sentence
+  stays in the server HTML either way.
+- **`InfoNote`** (`info-note.tsx`): a small "i" button (40px target around a 16px
+  glyph, `--muted-foreground`) and the note it opens, labelled "How this is counted".
+  It is a native popover (`popover="auto"` + `popovertarget`), not the Radix one, so
+  the note is in the server HTML, needs no client JavaScript and opens in the top
+  layer above any clip or sticky scene. On phones (and without CSS anchor
+  positioning) the note is a card along the bottom of the screen above the bottom
+  nav, over a light scrim; from 640px it is anchored under the icon that opened it,
+  at most 24rem wide, flipping when it would leave the screen. Escape or a click
+  outside closes it. Its content is text and inline elements only.
+- **`Intro`** (`intro.tsx`): a section's `SectionHeading` (h2, or h3 inside a hub
+  chapter), the note's icon beside it (`children` is the note), and an optional
+  `lead` line under it (`text-sm`, muted, `max-w-2xl`). No children, no icon.
+- **`FigureLine`** (`figure-line.tsx`): a page's or a chapter's one big number, what
+  it counts, and the note on how it was counted beside that unit. The figure's size
+  and face come from the caller.
+- **`LeadTitle`** (`lead-title.tsx`): the first title of a ranked list, large: its
+  16:9 still (the poster when there is none), its rank in the display face, its name,
+  the figure it is ranked by, and our AI one-liner when the title has one. The whole
+  card is one link and reads complete without the one-liner. `RankedTitles`
+  (`year-review/lens-parts.tsx`) is the lead card plus the poster grid of the rest,
+  numbered from 2.
+- **`Bar`** (`bar.tsx`): a 10px track and a fill that is a share of it (clamped to 0
+  to 1), growing in on scroll where supported. Decorative: the number it draws is
+  always printed beside it.
+- **Two kit tokens**, set by the page on its wrapper (`.page` in
+  `year.module.css`): `--kit-accent`, the lead card's rank numeral (the year review
+  sets `var(--yr-bulb)`; white without it, since it sits on the still), and
+  `--kit-display`, the face of that numeral (`--font-year-display`; the inherited
+  face without it). The bar fill is `--viz-1`, not a kit token.
 
 ### Cards and the home section (`/spotlight` and home)
 

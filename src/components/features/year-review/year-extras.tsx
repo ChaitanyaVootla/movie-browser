@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { Bar } from "@/components/features/spotlight/bar";
+import { Intro, type HeadingLevel } from "@/components/features/spotlight/intro";
 import { SCOPE_COUNTS } from "@/lib/features/scope-counts.generated";
 import { scopePath, scopesWithPage } from "@/lib/features/scopes";
 import { tmdbImage } from "@/lib/universes/format";
@@ -16,7 +18,7 @@ import type {
   WeekdayData,
 } from "@/server/services/year-metrics";
 import { FEATURE_MINUTES } from "./definitions";
-import { Intro, Thumb, type HeadingLevel } from "./lens-parts";
+import { Thumb } from "./lens-parts";
 import extra from "./year-extras.module.css";
 import {
   compactMoney,
@@ -259,12 +261,7 @@ export function LanguageMix({
             ) : (
               <span className="truncate text-sm font-medium">{row.name}</span>
             )}
-            <div className={styles.barTrack}>
-              <span
-                className={styles.barFill}
-                style={{ "--share": row.count / max } as CSSProperties}
-              />
-            </div>
+            <Bar share={row.count / max} />
             <span className="text-right text-sm font-semibold tabular-nums">{row.count}</span>
           </li>
         ))}

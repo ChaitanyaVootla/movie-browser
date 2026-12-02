@@ -24,6 +24,17 @@ export function formatDay(date: string | null): string | null {
   return shortDate.format(new Date(`${date}T00:00:00Z`));
 }
 
+/** "Mar 14, TMDB 7.9": a series' premiere and its score, whichever TMDB has. */
+export function premiereCaption(title: {
+  date: string | null;
+  score: number | null;
+}): string | null {
+  const day = formatDay(title.date);
+  const score = title.score !== null ? `TMDB ${title.score.toFixed(1)}` : null;
+  if (day && score) return `${day}, ${score}`;
+  return day ?? score;
+}
+
 export function formatRuntime(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;

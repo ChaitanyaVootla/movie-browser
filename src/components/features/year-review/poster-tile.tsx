@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import NextLink from "next/link";
-import type { CSSProperties } from "react";
+import { Bar } from "@/components/features/spotlight/bar";
 import { tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import { focusRing, textLink } from "./year-format";
@@ -91,17 +91,21 @@ export interface PosterItem extends PosterTileTitle {
 export function PosterList({
   items,
   ranked = false,
+  start = 1,
   headCount,
   className,
 }: {
   items: PosterItem[];
   ranked?: boolean;
+  /** Rank of the first tile: 2 when the list's first title is a lead card above it. */
+  start?: number;
   headCount?: number;
   className?: string;
 }) {
   const List = ranked ? "ol" : "ul";
   return (
     <List
+      start={ranked && start !== 1 ? start : undefined}
       className={cn(
         "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
         className
@@ -113,7 +117,11 @@ export function PosterList({
           className="min-w-0"
           data-rest={headCount !== undefined && index >= headCount ? "" : undefined}
         >
-          <PosterTile title={item} caption={item.caption} rank={ranked ? index + 1 : undefined} />
+          <PosterTile
+            title={item}
+            caption={item.caption}
+            rank={ranked ? index + start : undefined}
+          />
         </li>
       ))}
     </List>
@@ -131,6 +139,8 @@ export interface GrossRowData {
   gross: string;
   /** Gross as a share of the biggest film's, 0 to 1: the bar. */
   share: number;
+  /** Our one-liner for the film, on the rows that show one (the first few). */
+  hook?: string | null;
 }
 
 /** The ranked box office list: rank, poster, title, budget line, gross and a bar. */
@@ -174,9 +184,15 @@ export function GrossList({ rows, headCount }: { rows: GrossRowData[]; headCount
             <span className={cn(styles.total, "text-2xl tabular-nums md:text-3xl")}>
               {row.gross}
             </span>
-            <div className={cn(styles.barTrack, "col-span-2 col-start-3")}>
-              <span className={styles.barFill} style={{ "--share": row.share } as CSSProperties} />
-            </div>
+            <Bar share={row.share} className="col-span-2 col-start-3" />
+            {row.hook && (
+              <span
+                className="col-span-2 col-start-3 block max-w-prose text-sm leading-snug text-foreground/80 line-clamp-2"
+                data-hook=""
+              >
+                {row.hook}
+              </span>
+            )}
           </li>
         );
       })}

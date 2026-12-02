@@ -1,6 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
+import { Bar } from "@/components/features/spotlight/bar";
+import { FigureLine } from "@/components/features/spotlight/figure-line";
+import { Intro } from "@/components/features/spotlight/intro";
 import {
   COUNTRY_FILM_SENTENCE,
   COUNTRY_LIMIT_SENTENCE,
@@ -9,7 +12,8 @@ import {
   SERIES_SENTENCE,
 } from "@/components/features/year-review/definitions";
 import { CalendarStrip } from "@/components/features/year-review/lens-calendar";
-import { Intro, JsonLd, PosterGrid } from "@/components/features/year-review/lens-parts";
+import { GROSS_HOOK_ROWS } from "@/components/features/year-review/lens-hooks";
+import { JsonLd, RankedTitles } from "@/components/features/year-review/lens-parts";
 import { hubPath, isYearOver, yearSpan } from "@/components/features/year-review/lenses";
 import { GrossList } from "@/components/features/year-review/poster-tile";
 import {
@@ -18,8 +22,10 @@ import {
   formatDay,
   number,
   percent,
+  premiereCaption,
   textLink,
 } from "@/components/features/year-review/year-format";
+import { YearNumerals } from "@/components/features/year-review/year-numerals";
 import { yearDisplay } from "@/components/features/year-review/year-shell";
 import styles from "@/components/features/year-review/year.module.css";
 import { SITE_URL } from "@/lib/constants";
@@ -33,9 +39,9 @@ import {
   scopePath,
   type Scope,
 } from "@/lib/features/scopes";
+import { hookFor, type TitleHooks } from "@/lib/features/title-hooks";
 import { flagUrl } from "@/lib/flags";
 import { breadcrumbList } from "@/lib/seo/jsonld";
-import { tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import type { ScopeCrossRow, ScopeYearData } from "@/server/services/scope-year";
 import { SCOPE_SCORE_FLOOR_MIN } from "@/server/services/scope-year";
@@ -75,13 +81,6 @@ export interface ScopeJump {
 function scoreCaption(title: YearTitle): string | null {
   const votes = `${number.format(title.votes)} ${title.votes === 1 ? "vote" : "votes"}`;
   return title.score !== null ? `${title.score.toFixed(1)} from ${votes}` : votes;
-}
-
-function premiereCaption(title: YearTitle): string | null {
-  const day = formatDay(title.date);
-  const score = title.score !== null ? `TMDB ${title.score.toFixed(1)}` : null;
-  if (day && score) return `${day}, ${score}`;
-  return day ?? score;
 }
 
 function Flag({ scope }: { scope: Scope }) {
@@ -243,12 +242,7 @@ function CrossRow({
           </span>
         </span>
       </p>
-      <span className={cn(styles.barTrack, "block")}>
-        <span
-          className={styles.barFill}
-          style={{ "--share": row.filmCount / max } as CSSProperties}
-        />
-      </span>
+      <Bar share={row.filmCount / max} />
       {row.top && (
         <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
           <span className="flex-none">Most voted:</span>
@@ -279,12 +273,7 @@ function Genres({ data }: { data: ScopeYearData }) {
             className="grid grid-cols-[7.5rem_minmax(0,1fr)_5rem] items-center gap-3"
           >
             <span className="truncate text-sm font-semibold md:text-base">{genre.name}</span>
-            <span className={cn(styles.barTrack, "block")}>
-              <span
-                className={styles.barFill}
-                style={{ "--share": genre.count / max } as CSSProperties}
-              />
-            </span>
+            <Bar share={genre.count / max} />
             <span className="text-right text-sm tabular-nums">
               <span className="font-semibold">{genre.count}</span>{" "}
               <span className="text-muted-foreground">({percent(genre.count, sample.size)}%)</span>
@@ -341,7 +330,16 @@ function Section({ children }: { children: ReactNode }) {
   );
 }
 
-export function ScopeYearPage({ data, jump }: { data: ScopeYearData; jump: ScopeJump }) {
+export function ScopeYearPage({
+  data,
+  jump,
+  hooks,
+}: {
+  data: ScopeYearData;
+  jump: ScopeJump;
+  /** AI one-liners for the lead cards, top grosses and months (`scopeHookTitles`). */
+  hooks: TitleHooks;
+}) {
   const { scope, year, filmCount, mostVoted, best, gross, series, neighbours } = data;
   const country = scope.type === "country";
   const phrase = scopeFilmsPhrase(scope);
@@ -402,26 +400,7 @@ export function ScopeYearPage({ data, jump }: { data: ScopeYearData; jump: Scope
 
         <h1>
           {/* The numerals are cut out of stills from the scope's most voted films. */}
-          <span className={styles.marquee}>
-            <span className={styles.wall} aria-hidden="true">
-              {data.stills.map((path) => (
-                <span key={path} className={styles.wallPoster}>
-                  <Image
-                    src={`${tmdbImage(path, "w780")}`}
-                    alt=""
-                    fill
-                    priority
-                    sizes="24vw"
-                    unoptimized
-                    className="object-cover"
-                  />
-                </span>
-              ))}
-            </span>
-            <span className={styles.numerals}>{year}</span>
-            {/* Outline twin, drawn from an attribute so the h1 text is not doubled. */}
-            <span className={styles.numeralsEdge} aria-hidden="true" data-text={year} />
-          </span>
+          <YearNumerals year={year} stills={data.stills} />
           <span className="mt-5 flex items-center gap-3 md:gap-4">
             <Flag scope={scope} />
             <span
@@ -435,21 +414,22 @@ export function ScopeYearPage({ data, jump }: { data: ScopeYearData; jump: Scope
           </span>
         </h1>
 
-        <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className={styles.lensFigure}>{number.format(filmCount)}</span>
-          <span className="text-base font-medium text-muted-foreground md:text-lg">
-            feature films{over ? "" : " so far"}
-          </span>
-        </p>
+        <FigureLine
+          className="mt-6"
+          figure={number.format(filmCount)}
+          unit={`feature films${over ? "" : " so far"}`}
+          figureClassName={styles.lensFigure}
+          noteId="scope-figure"
+          note={
+            country
+              ? `${COUNTRY_FILM_SENTENCE} ${COUNTRY_LIMIT_SENTENCE}`
+              : `${FILM_SENTENCE} A film's language is the one original language TMDB lists for it, so a film dubbed into ${scope.name} is not counted.`
+          }
+        />
         <p className="mt-3 max-w-2xl text-base leading-snug text-foreground/90 md:text-lg">
           {country
             ? `TMDB lists that many new feature films from ${scope.name} with a cinema release there ${yearSpan(year)}.`
             : `TMDB lists that many feature films in ${scope.name} released ${yearSpan(year)}, from every country.`}
-        </p>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          {country
-            ? `${COUNTRY_FILM_SENTENCE} ${COUNTRY_LIMIT_SENTENCE}`
-            : `${FILM_SENTENCE} A film's language is the one original language TMDB lists for it, so a film dubbed into ${scope.name} is not counted.`}
         </p>
       </header>
 
@@ -462,7 +442,7 @@ export function ScopeYearPage({ data, jump }: { data: ScopeYearData; jump: Scope
             their TMDB user score where at least {SCOPE_SCORE_FLOOR_MIN} people have voted. Votes
             are TMDB users rating a film, not an audience figure.
           </Intro>
-          <PosterGrid titles={mostVoted} caption={scoreCaption} ranked />
+          <RankedTitles titles={mostVoted} caption={scoreCaption} hooks={hooks} />
         </section>
 
         <section aria-labelledby="best-heading" className="space-y-6">
@@ -472,7 +452,7 @@ export function ScopeYearPage({ data, jump }: { data: ScopeYearData; jump: Scope
             {SCOPE_SCORE_FLOOR_MIN}, so a handful of early votes cannot put a film on top.
           </Intro>
           {best.films.length > 0 ? (
-            <PosterGrid titles={best.films} caption={scoreCaption} ranked />
+            <RankedTitles titles={best.films} caption={scoreCaption} hooks={hooks} />
           ) : (
             <p className="text-sm text-muted-foreground">
               No film here has {number.format(best.floor)} votes on TMDB{over ? "." : " yet."}
@@ -489,7 +469,7 @@ export function ScopeYearPage({ data, jump }: { data: ScopeYearData; jump: Scope
               {over ? "." : ", and films still in cinemas will climb."}
             </Intro>
             <GrossList
-              rows={gross.map((row) => ({
+              rows={gross.map((row, index) => ({
                 id: row.id,
                 title: row.title,
                 href: row.href,
@@ -497,6 +477,7 @@ export function ScopeYearPage({ data, jump }: { data: ScopeYearData; jump: Scope
                 note: formatDay(row.date) ?? "Date not listed",
                 gross: compactMoney.format(row.revenue),
                 share: row.revenue / maxGross,
+                hook: index < GROSS_HOOK_ROWS ? hookFor(hooks, row) : null,
               }))}
             />
           </section>
@@ -507,6 +488,7 @@ export function ScopeYearPage({ data, jump }: { data: ScopeYearData; jump: Scope
         months={data.months}
         yearOver={over}
         className=""
+        hooks={hooks}
         unit={country ? "cinema releases" : "feature films"}
         caption={`For each month of ${year}, how many of the films counted above were first released in it, the one of them with the most TMDB votes, and the most voted series that premiered. A film is placed by its primary release date on TMDB, its first opening anywhere, so each film is in one month.${over ? "" : country ? " A month that has not begun shows nothing." : " A month that has not begun shows nothing, and the newest months will rise as films gather their first votes."}`}
       />
@@ -516,25 +498,32 @@ export function ScopeYearPage({ data, jump }: { data: ScopeYearData; jump: Scope
 
         {series.titles.length > 0 && (
           <section aria-labelledby="series-heading" className="space-y-6">
-            <Intro id="series-heading" heading={seriesHeading}>
-              {`TMDB lists ${number.format(series.count)} ${SERIES_PHRASE} ${country ? `from ${scope.name}` : `in ${scope.name}`} that first aired ${yearSpan(year)}. These are the ${series.titles.length} with the most votes on TMDB, with the premiere date. ${SERIES_SENTENCE}`}
+            <Intro
+              id="series-heading"
+              heading={seriesHeading}
+              lead={`TMDB lists ${number.format(series.count)} ${SERIES_PHRASE} ${country ? `from ${scope.name}` : `in ${scope.name}`} that first aired ${yearSpan(year)}.`}
+            >
+              {`These are the ${series.titles.length} with the most votes on TMDB, with the premiere date. ${SERIES_SENTENCE}`}
             </Intro>
-            <PosterGrid
+            <RankedTitles
               titles={series.titles}
               caption={premiereCaption}
-              ranked
+              hooks={hooks}
               className="sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8 xl:grid-cols-8"
             />
           </section>
         )}
 
         <section aria-labelledby="more-heading" className="space-y-4">
-          <Intro id="more-heading" heading={`More of ${year}, and other years`}>
-            The same page for another year, another country or another language.
-            {jump.complete
-              ? " The lists hold every country and language with a page this year."
-              : " For this year the lists hold the larger film industries and languages only."}
-          </Intro>
+          <Intro
+            id="more-heading"
+            heading={`More of ${year}, and other years`}
+            lead={`The same page for another year, another country or another language.${
+              jump.complete
+                ? " The lists hold every country and language with a page this year."
+                : " For this year the lists hold the larger film industries and languages only."
+            }`}
+          />
           <YearSwitcher
             scope={scope}
             year={year}

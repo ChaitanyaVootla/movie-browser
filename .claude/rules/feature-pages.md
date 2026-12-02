@@ -11,10 +11,12 @@ paths:
   - "src/components/features/universe/**"
   - "src/components/features/year-review/**"
   - "src/components/features/scope-year/**"
+  - "src/components/features/spotlight/**"
   - "src/server/services/universes/**"
   - "src/server/services/year-review.ts"
   - "src/server/services/year-metrics.ts"
   - "src/server/services/scope-year.ts"
+  - "src/server/services/title-hooks.ts"
   - "src/components/features/movie/hero-carousel.tsx"
   - "scripts/snapshot-feature-links.ts"
   - "scripts/lib/feature-routes.json"
@@ -501,6 +503,47 @@ every scope for unchecked years behind `rel="nofollow"`):
 (`core.autocrlf=true`) and `.prettierrc` writes LF, so `prettier --write` on a
 folder rewrites every file in it and `git status` lists them all as modified.
 Run prettier on the files you edited, with `--end-of-line auto`.
+
+## The shared kit (`components/features/spotlight/`) and the AI one-liners
+
+The year review, its lens pages and the country and language pages share one kit
+(recipes in `DESIGN.md` -> Feature pages -> Shared pieces): `InfoNote`, `Intro`
+(heading + optional one-line `lead` + the note as `children`), `FigureLine`,
+`LeadTitle`, `Bar`, styled by `kit.module.css`. Built on top of it in
+`year-review/`: `RankedTitles` (lead card + grid numbered from 2, `lens-parts.tsx`)
+and `YearNumerals` (the knockout year, used by the hub and the scope pages). The
+owner's rule: an explanation of how something is counted goes in the note, never as
+a paragraph between lists (3 Dec 2026).
+
+Gotchas, each found the hard way:
+
+- **Never set `display` on a `[popover]` class.** The browser hides a closed popover
+  with `display: none` from its own stylesheet; any author `display` beats it and
+  shows every note on the page at once. Animate with `overlay`/`display`
+  `allow-discrete` transitions instead (`.note` does).
+- **A CSS-module class is unlayered and beats Tailwind utilities on the same
+  element.** Tailwind v4 puts utilities in `@layer utilities`, and unlayered rules
+  win regardless of specificity. A `className="hidden"` next to a module class that
+  sets `display` does nothing. Put the variation in the module, or on a wrapper.
+- **Note content must be phrasing content.** The button and the note are `span`s so
+  a note can sit inside a `<p>` (the hub's totals sentence, a `FigureLine`). A `div`
+  or `p` inside it is re-parented by the HTML parser and breaks hydration. Pass text,
+  `strong`, `a`, `span`.
+- React writes the button's attribute as `popoverTarget`; the HTML parser lowercases
+  it. Grep served HTML case-insensitively (`kit.test.tsx` does).
+- **AI one-liners are read-only.** `getTitleHooks` (`src/server/services/title-hooks.ts`)
+  reads `ai_data.hook` for at most `MAX_HOOK_TITLES` (60) titles in at most two
+  queries (one per media type), selecting the id and the hook alone. It never
+  generates anything: a title without a hook gets one the usual way, when someone
+  opens its detail page. It fails open to `NO_HOOKS` (logged), so the pages render
+  with the database down. ONE call per page render, after the empty-data guards:
+  `app/year/[year]/page.tsx`, `lens-page.tsx` (best, box office, calendar only) and
+  `scope-route.tsx`. Which titles a view asks about is pure and tested
+  (`year-review/lens-hooks.ts`: each list's lead, the first `GROSS_HOOK_ROWS` (3) box
+  office rows, each month's top film). It adds no TMDB call: the loaders are
+  request-cached and the selectors read the same data the page renders.
+- A hook longer than `HOOK_MAX_CHARS` (220) or empty is dropped (`cleanHook`), and the
+  lead card is laid out to read complete without one.
 
 ## Dev-only switch: `DEV_DISABLE_SCRAPER_SHED`
 

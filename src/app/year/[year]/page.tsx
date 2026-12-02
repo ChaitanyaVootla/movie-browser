@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FILM_PHRASE, SERIES_PHRASE } from "@/components/features/year-review/definitions";
 import { hubViews } from "@/components/features/year-review/lens-data";
+import { hubHookTitles } from "@/components/features/year-review/lens-hooks";
 import { hubPath, parseYear, yearSpan } from "@/components/features/year-review/lenses";
 import { YearHub } from "@/components/features/year-review/year-hub";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
+import { getTitleHooks } from "@/server/services/title-hooks";
 import { getYearHub } from "@/server/services/year-review";
 
 /**
@@ -64,5 +66,7 @@ export default async function YearReviewPage({ params }: { params: Promise<{ yea
   if (hub.totals.movies === 0) {
     throw new Error(`Year review ${year}: no TMDB data, refusing to render an empty page`);
   }
-  return <YearHub hub={hub} views={hubViews(hub)} />;
+  // The AI one-liners: one read-only database read, none on failure.
+  const hooks = await getTitleHooks(hubHookTitles(hub));
+  return <YearHub hub={hub} views={hubViews(hub)} hooks={hooks} />;
 }

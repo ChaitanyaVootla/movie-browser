@@ -1,13 +1,16 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
 import { SectionHeading } from "@/components/features/layout/section-heading";
+import { FigureLine } from "@/components/features/spotlight/figure-line";
+import { LeadTitle } from "@/components/features/spotlight/lead-title";
 import { SITE_URL } from "@/lib/constants";
 import { PAGE_PADDING_X } from "@/lib/design";
+import { hookFor, type TitleHooks } from "@/lib/features/title-hooks";
 import { breadcrumbList } from "@/lib/seo/jsonld";
 import { tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import { Link as MorphLink } from "@/lib/view-transitions";
 import type { YearTitle } from "@/server/services/year-review";
+import { Expandable } from "./expandable";
 import type { LensView } from "./lens-data";
 import { LENSES, hubPath, lensPath, lensTransitionName, type LensSlug } from "./lenses";
 import { PosterList } from "./poster-tile";
@@ -21,8 +24,9 @@ import styles from "./year.module.css";
  * (`MorphLink`), which wraps the navigation in `document.startViewTransition`;
  * links to titles and people are plain `next/link` with `prefetch={false}`.
  *
- * Lens bodies render on their own page (sub-headings are h2) and, cut down, in
- * a hub section under that lens's h2 (sub-headings are h3): hence `level`.
+ * The section heading with its info note (`Intro`), the bar, the figure line
+ * and the lead card are shared with the country and language pages and live in
+ * components/features/spotlight.
  */
 
 /* ───────────── JSON-LD ───────────── */
@@ -90,29 +94,6 @@ export function HubJsonLd({ year, views }: { year: number; views: LensView[] }) 
 
 /* ───────────── Small pieces ───────────── */
 
-export type HeadingLevel = "h2" | "h3";
-
-export function Intro({
-  id,
-  heading,
-  level = "h2",
-  children,
-}: {
-  id: string;
-  heading: string;
-  level?: HeadingLevel;
-  children: ReactNode;
-}) {
-  return (
-    <div className="space-y-1">
-      <SectionHeading as={level}>
-        <span id={id}>{heading}</span>
-      </SectionHeading>
-      <p className="max-w-2xl text-sm text-muted-foreground">{children}</p>
-    </div>
-  );
-}
-
 export function Thumb({ path, size = "w154" }: { path: string | null; size?: string }) {
   const src = tmdbImage(path, size);
   return (
@@ -132,12 +113,15 @@ export function PosterGrid({
   titles,
   caption,
   ranked = false,
+  start,
   headCount,
   className,
 }: {
   titles: YearTitle[];
   caption: (title: YearTitle) => string | null;
   ranked?: boolean;
+  /** Rank of the first tile, when a lead card above the grid took rank 1. */
+  start?: number;
   /** Tiles from this index on are hidden until an Expandable around the grid opens. */
   headCount?: number;
   className?: string;
@@ -151,9 +135,62 @@ export function PosterGrid({
         caption: caption(title),
       }))}
       ranked={ranked}
+      start={start}
       headCount={headCount}
       className={className}
     />
+  );
+}
+
+/**
+ * A ranked list of titles: the first one large, with our one-liner when it has
+ * one (`LeadTitle`), then the rest as a poster grid numbered from 2.
+ *
+ * `expand` puts the grid past `headCount` tiles behind a "Show all" button
+ * (the hub's medium cut); the lead is never behind it.
+ */
+export function RankedTitles({
+  titles,
+  caption,
+  hooks,
+  headCount,
+  expand,
+  className,
+}: {
+  titles: YearTitle[];
+  caption: (title: YearTitle) => string | null;
+  hooks: TitleHooks;
+  /** Grid tiles shown before `expand`'s button. */
+  headCount?: number;
+  expand?: { id: string; more: string; less: string };
+  /** Grid columns, when not the default poster grid. */
+  className?: string;
+}) {
+  const [lead, ...rest] = titles;
+  if (!lead) return null;
+  const cut = expand !== undefined && headCount !== undefined && rest.length > headCount;
+  const grid = (
+    <PosterGrid
+      titles={rest}
+      caption={caption}
+      ranked
+      start={2}
+      headCount={cut ? headCount : undefined}
+      className={className}
+    />
+  );
+  return (
+    <div className="space-y-8">
+      <LeadTitle title={lead} caption={caption(lead)} hook={hookFor(hooks, lead)} />
+      {rest.length > 0 &&
+        (cut ? (
+          <Expandable id={expand.id} more={expand.more} less={expand.less}>
+            {grid}
+          </Expandable>
+        ) : (
+          grid
+        ))}
+    </div>
   );
 }
 
@@ -211,23 +248,17 @@ export function LensHeader({ view }: { view: LensView }) {
         >
           {view.heading}
         </h1>
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span
-            className={styles.lensFigure}
-            style={{ viewTransitionName: lensTransitionName(view.slug, "figure") }}
-          >
-            {view.figure}
-          </span>
-          {view.unit && (
-            <span className="text-base font-medium text-muted-foreground md:text-lg">
-              {view.unit}
-            </span>
-          )}
-        </p>
+        <FigureLine
+          figure={view.figure}
+          unit={view.unit}
+          figureClassName={styles.lensFigure}
+          figureStyle={{ viewTransitionName: lensTransitionName(view.slug, "figure") }}
+          noteId={`${view.slug}-figure`}
+          note={view.note}
+        />
         <p className="max-w-2xl text-base leading-snug text-foreground/90 md:text-lg">
           {view.context}
         </p>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{view.note}</p>
       </div>
       <ArtStrip paths={view.art} priority />
     </header>

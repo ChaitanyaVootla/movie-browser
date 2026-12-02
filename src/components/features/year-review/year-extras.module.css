@@ -9,7 +9,7 @@
   display: flex;
   gap: 2px;
   height: 1.25rem;
-  /* clip, not hidden: see the note on .barTrack in year.module.css */
+  /* clip, not hidden: see the note on .barTrack in spotlight/kit.module.css */
   overflow: clip;
   border-radius: 9999px;
 }
