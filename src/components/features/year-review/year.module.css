@@ -1,0 +1,607 @@
+/*
+ * SPIKE: year in review. Cinema-front vernacular: marquee numerals and a strip
+ * of film, one frame per month. Always night (wrapper carries `dark`).
+ */
+.page {
+  --yr-bulb: #ffcf4a;
+  --yr-paper: #f3ecdf;
+  --yr-celluloid: #1b1510;
+  /* The floating pill dock: 40px pills, 3px of padding and a 1px border all round. */
+  --yr-dock-h: 3rem;
+  /*
+   * Where the dock floats, from the top of the viewport. It is also the space
+   * above the dock in the flow, so it rests where it will float (no jump).
+   * Phones have no top navbar: the dock sits right under the status bar.
+   */
+  --yr-dock-top: calc(env(safe-area-inset-top, 0px) + 0.375rem);
+  /* Room kept free on each side of the dock. On a phone, a gutter. */
+  --yr-dock-left: 1rem;
+  --yr-dock-right: 1rem;
+  /* Anything that must stay clear of the dock starts this far down. */
+  --yr-dock-clear: calc(var(--yr-dock-top) + var(--yr-dock-h) + 0.75rem);
+  background: #000;
+}
+
+@media (min-width: 768px) {
+  /*
+   * Desktop: the dock sits IN the condensed navbar's row (nav-bar.tsx,
+   * `isImmersive`: 56px tall, a logo cluster on the left, search and account on
+   * the right, nothing between them), centred in its height. The navbar slides
+   * away when the reader scrolls down; the dock is not part of it and stays.
+   *
+   * The two side lengths are the room the navbar clusters take, measured from
+   * each edge of the page, plus a gap: the dock is centred in what is left and
+   * capped at its width. These are estimates for the first paint (the signed-out
+   * right cluster, the wider one); lens-dock.tsx then measures the real
+   * clusters and overrides both on the dock itself.
+   */
+  .page {
+    --yr-navbar-row: 3.5rem;
+    --yr-dock-top: calc(
+      env(safe-area-inset-top, 0px) + (var(--yr-navbar-row) - var(--yr-dock-h)) / 2
+    );
+    --yr-dock-left: 15.75rem;
+    --yr-dock-right: 11rem;
+  }
+}
+
+.display {
+  font-family: var(--font-year-display), "Arial Narrow", sans-serif;
+}
+
+/* ───────────── Hero: the year, cut out of its own posters ───────────── */
+
+.hero {
+  position: relative;
+  overflow: clip;
+}
+
+/*
+ * Knockout text: a wall of real <img> posters sits behind a black plate that
+ * carries the year in white, and the plate multiplies onto the wall. White
+ * shows the posters, black stays black. Real images (not CSS backgrounds) so
+ * the site's blocked-TMDB fallback applies; if they all fail, the bulb-yellow
+ * plate behind shows through and the numerals are still there.
+ */
+.marquee {
+  /*
+   * The plate (.numerals) and its outline twin (.numeralsEdge) read their size
+   * and leading from here, so the two can never drift apart.
+   *
+   * Leading: Big Shoulders has ascent 0.9855em, descent 0.2145em and a cap
+   * height of 0.8em (digits are cap height, round ones overshoot a little). A
+   * line box of height L reaches 0.3855em + L/2 above the baseline. At the old
+   * 0.82 that was 0.7955em, below the top of the digits, and since the plate is
+   * exactly one line box tall and the marquee clips, the tops of the numerals
+   * were shaved off. 0.92 reaches 0.8455em above and 0.0745em below.
+   */
+  --yr-num-size: clamp(9.5rem, 37vw, 30rem);
+  --yr-num-leading: 0.92;
+  position: relative;
+  display: block;
+  isolation: isolate;
+  overflow: clip;
+  background: var(--yr-bulb);
+}
+
+.wall {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  width: 128%;
+}
+
+.wallPoster {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.numerals {
+  position: relative;
+  display: block;
+  font-family: var(--font-year-display), "Arial Narrow", sans-serif;
+  font-weight: 900;
+  font-size: var(--yr-num-size);
+  line-height: var(--yr-num-leading);
+  letter-spacing: -0.02em;
+  color: #fff;
+  background: #000;
+  mix-blend-mode: multiply;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The one load moment: the year rises like a title card. */
+  .marquee {
+    animation: rise 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes rise {
+    from {
+      clip-path: inset(100% 0 0 0);
+      transform: translateY(8%);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+      transform: none;
+    }
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* The wall runs behind the digits as the page scrolls, like film through a gate. */
+    .wall {
+      animation: reel linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 900px;
+    }
+
+    @keyframes reel {
+      to {
+        transform: translateX(-21.8%);
+      }
+    }
+  }
+}
+
+/* ───────────── The strip: twelve frames ───────────── */
+
+.stripSection {
+  position: relative;
+}
+
+.stripViewport {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.stripViewport::-webkit-scrollbar {
+  display: none;
+}
+
+.strip {
+  display: flex;
+  width: max-content;
+  background: var(--yr-celluloid);
+  /* sprocket holes along both edges */
+  background-image:
+    repeating-linear-gradient(90deg, #000 0 14px, transparent 14px 34px),
+    repeating-linear-gradient(90deg, #000 0 14px, transparent 14px 34px);
+  background-size:
+    100% 10px,
+    100% 10px;
+  background-position:
+    0 9px,
+    0 calc(100% - 9px);
+  background-repeat: no-repeat;
+  padding-block: 28px;
+}
+
+.frame {
+  position: relative;
+  flex: none;
+  width: min(78vw, 19rem);
+  margin-inline: 6px;
+  scroll-snap-align: center;
+  background: #000;
+}
+
+.frameArt {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: #0d0a07;
+}
+
+.frameShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0.72) 0%,
+    rgb(0 0 0 / 0) 34%,
+    rgb(0 0 0 / 0) 58%,
+    #000 100%
+  );
+}
+
+.frameMonth {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.75rem;
+  font-family: var(--font-year-display), "Arial Narrow", sans-serif;
+  font-weight: 900;
+  font-size: 4.25rem;
+  line-height: 0.9;
+  text-transform: uppercase;
+  color: var(--yr-paper);
+}
+
+.frameCount {
+  position: absolute;
+  top: 0.875rem;
+  right: 0.75rem;
+  text-align: right;
+}
+
+/* Releases that month, as a level on the frame's right edge. */
+.frameLevel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+  height: calc(var(--level) * 100%);
+  background: var(--yr-bulb);
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+    /* Desktop: vertical scroll pulls the strip through the gate. */
+    .stripSection {
+      height: 320svh;
+      view-timeline-name: --strip;
+      view-timeline-axis: block;
+    }
+
+    .stripSticky {
+      position: sticky;
+      /* under the dock, which floats in the navbar's row */
+      top: var(--yr-dock-clear);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      height: calc(100svh - var(--yr-dock-clear));
+      overflow: clip;
+    }
+
+    .stripViewport {
+      overflow: visible;
+      scroll-snap-type: none;
+    }
+
+    .strip {
+      animation: pull linear both;
+      animation-timeline: --strip;
+      animation-range: contain 0% contain 100%;
+    }
+
+    @keyframes pull {
+      to {
+        transform: translateX(calc(-100% + 100vw));
+      }
+    }
+  }
+}
+
+/* ───────────── Bars ───────────── */
+
+.barTrack {
+  position: relative;
+  height: 0.625rem;
+  /* clip, not hidden: `hidden` makes this a scroll container, and view() on the
+     fill would then track this 10px box instead of the page */
+  overflow: clip;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.barFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--share) * 100%);
+  border-radius: 9999px;
+  background: var(--viz-1);
+  transform-origin: left;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .barFill {
+      animation: grow linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 28%;
+    }
+
+    @keyframes grow {
+      from {
+        transform: scaleX(0);
+      }
+    }
+  }
+}
+
+/*
+ * Display-face numbers set inline. Leading is pinned at 1 here rather than left
+ * to a `leading-none` at each call site: at 1 the line box reaches 0.8855em
+ * above the baseline, clear of the 0.8em digits, and a caller that forgets the
+ * utility can no longer inherit something tighter. (Unlayered module CSS wins
+ * over Tailwind's layered utilities, so this is the value that applies.)
+ */
+.rank {
+  font-family: var(--font-year-display), "Arial Narrow", sans-serif;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--yr-bulb);
+}
+
+.total {
+  font-family: var(--font-year-display), "Arial Narrow", sans-serif;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--yr-paper);
+}
+
+/* A hairline round every digit: where a dark poster meets the black plate the
+   letter edge would otherwise vanish. Same metrics as .numerals, drawn on top. */
+.numeralsEdge {
+  position: absolute;
+  inset: 0;
+  display: block;
+  font-family: var(--font-year-display), "Arial Narrow", sans-serif;
+  font-weight: 900;
+  font-size: var(--yr-num-size);
+  line-height: var(--yr-num-leading);
+  letter-spacing: -0.02em;
+  color: transparent;
+  -webkit-text-stroke: 2px rgb(255 255 255 / 0.92);
+  pointer-events: none;
+}
+
+/* Lift the wall so no poster is close to black inside the digits. */
+.wallPoster {
+  filter: brightness(1.28) contrast(0.92) saturate(1.1);
+}
+
+/* One still per digit. The plate hugs the numerals, the wall is exactly as wide
+   as they are, and it is cut into four equal slices, so each film's subject sits
+   in the middle of one digit instead of being sliced wherever a seam falls. */
+.marquee {
+  display: table;
+}
+
+.wall {
+  width: 100%;
+  animation: none;
+}
+
+.wallPoster:nth-child(n + 5) {
+  display: none;
+}
+
+/* Two stills per digit: a 4 x 2 contact sheet, filled column by column so each
+   digit holds two films, one above the other. */
+.wall {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+}
+
+.wallPoster:nth-child(n + 5) {
+  display: block;
+}
+
+.wallPoster:nth-child(n + 9) {
+  display: none;
+}
+
+/* ───────────── Small pills (the calendar's "jump to a month") ───────────── */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.82);
+  transition:
+    border-color 150ms,
+    color 150ms;
+}
+
+@media (hover: hover) {
+  .pill:hover {
+    border-color: rgb(255 255 255 / 0.4);
+    color: #fff;
+  }
+}
+
+/* ───────────── The big figure: hub chapter and lens page header ───────────── */
+
+/*
+ * The figure hugs its text and never wraps, in the hub chapter and on the lens
+ * page, so the two boxes share one aspect ratio and the view transition between
+ * them is a clean scale.
+ *
+ * Leading is 1, not the 0.85 it used to be. With this face (ascent 0.9855em,
+ * descent 0.2145em, cap height 0.8em) a 0.85 line box stops 0.8105em above the
+ * baseline, level with the top of the digits, so their round tops and the bar
+ * of a "$" rose out of the box into the title above. At 1 the box reaches
+ * 0.8855em above and 0.1145em below, which also holds a comma and a "$".
+ */
+.lensFigure,
+.chapterFigure {
+  display: inline-block;
+  font-family: var(--font-year-display), "Arial Narrow", sans-serif;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: var(--yr-bulb);
+}
+
+.lensFigure {
+  font-size: clamp(4.75rem, 21vw, 11rem);
+}
+
+.chapterFigure {
+  font-size: clamp(4.5rem, 19vw, 10rem);
+}
+
+/* ───────────── "More of the year" cards (lens pages) ───────────── */
+
+.moreCard {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 1rem;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.035);
+  transition: border-color 150ms;
+}
+
+/* The title's link covers the whole card. */
+.lensCardLink {
+  outline: none;
+}
+
+.lensCardLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0.75rem;
+}
+
+.moreCard:has(.lensCardLink:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .moreCard:hover {
+    border-color: rgb(255 255 255 / 0.32);
+  }
+}
+
+/* Four posters beside the lens page header. The gap is a share of the width,
+   so the strip keeps one aspect ratio at any size. */
+.artStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2.5%;
+  min-width: 0;
+}
+
+.artFrame {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.rankBadge {
+  position: absolute;
+  top: -0.75rem;
+  left: 0.5rem;
+  z-index: 1;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.85);
+  pointer-events: none;
+}
+
+/* ───────────── In-page anchors ───────────── */
+
+/* A target must land below the floating dock. */
+.anchor {
+  scroll-margin-top: var(--yr-dock-clear);
+}
+
+/* ───────────── Country blocks: closed on a phone, open on desktop ───────────── */
+
+.countryBlock {
+  min-width: 0;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.03);
+}
+
+.countryBlock:target {
+  border-color: var(--yr-bulb);
+}
+
+.countrySummary {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.875rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.countrySummary::-webkit-details-marker {
+  display: none;
+}
+
+.countryChevron {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid rgb(255 255 255 / 0.6);
+  border-bottom: 2px solid rgb(255 255 255 / 0.6);
+  transform: rotate(45deg);
+  transition: transform 150ms;
+}
+
+.countryBlock[open] .countryChevron {
+  transform: rotate(-135deg);
+}
+
+/* Browsers that can style the hidden slot: a targeted block (#in) opens by
+   itself, and from tablet width up every block is simply open. Older browsers
+   keep a working disclosure at every width. */
+@supports selector(::details-content) {
+  .countryBlock:target::details-content {
+    content-visibility: visible;
+  }
+
+  @media (min-width: 768px) {
+    .countryBlock::details-content {
+      content-visibility: visible;
+    }
+
+    .countrySummary {
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .countryChevron {
+      display: none;
+    }
+  }
+}
+
+/* ───────────── Box office table ───────────── */
+
+.grossRow {
+  display: grid;
+  grid-template-columns: 2rem 2.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.375rem;
+}
+
+@media (min-width: 768px) {
+  .grossRow {
+    grid-template-columns: 2.75rem 3rem minmax(0, 1fr) auto;
+    column-gap: 1rem;
+  }
+}
+
+/* The outline twin takes its text from an attribute, so the heading's text is not doubled. */
+.numeralsEdge::after {
+  content: attr(data-text);
+}

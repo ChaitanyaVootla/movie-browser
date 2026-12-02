@@ -1,0 +1,498 @@
+import Image from "next/image";
+import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
+import { InlinePendingSpinner } from "@/components/features/layout/nav-pending";
+import { DuneSky } from "@/components/features/universe/guide/dune-sky";
+import { TMDB_IMAGE_BASE } from "@/lib/constants";
+import { FEATURE_PREVIEWS, type FeaturePreviewData } from "@/lib/features/links.generated";
+import { SPOTLIGHT_PATH } from "@/lib/features/paths";
+import type { FeaturePage } from "@/lib/features/registry";
+import {
+  getUniverse,
+  type GuideUniverse,
+  type LoreUniverse,
+  type PrepUniverse,
+} from "@/lib/universes";
+import { cn } from "@/lib/utils";
+import { InlineCountdown } from "./spotlight-countdown";
+import { SpotlightItems, spotlightTheme } from "./spotlight-items";
+import styles from "./spotlight-preview.module.css";
+import {
+  CINZEL_500,
+  CONDENSED_900,
+  GRUPPO_400,
+  UNITS_PER_EM,
+  layoutWord,
+  textWidthEm,
+  type WordLayout,
+} from "./spotlight-type";
+
+/**
+ * Home Spotlight section: at most two panels, each a miniature of a feature
+ * page's own hero in that page's visual language, with what is actually on the
+ * page (DESIGN.md → Feature pages → Home Spotlight section).
+ *
+ * A panel is two blocks. The ART is a word cut out of a wall of images (or the
+ * page's drawn hero), left-aligned, at ONE height shared by every panel and
+ * capped, so a four-digit year and an eight-letter wordmark look like a pair. It
+ * is as wide as its own shape makes it, and only scales down when it would be
+ * wider than the panel. The BODY follows it: the headline with the action beside
+ * it, one line of the page's figures, and a row of the page's top films, series
+ * and people that fills the panel's width at every size (spotlight-items.tsx).
+ *
+ * Server components with NO data fetching. Every image path and figure comes
+ * from the generated snapshot (`FEATURE_PREVIEWS`, written by
+ * scripts/snapshot-feature-links.ts); the rest is curated text. The only client
+ * piece is the shared Countdown, which fills in the day count after hydration.
+ * No canvas, no WebGL, no scroll effects.
+ */
+
+const EMPTY_PREVIEW: FeaturePreviewData = { images: [], figures: [], items: [] };
+
+function longDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${iso}T00:00:00Z`));
+}
+
+function tmdb(path: string, size: "w185" | "w300"): string {
+  return `${TMDB_IMAGE_BASE}/${size}${path}`;
+}
+
+/* ───────────── Shared parts ───────────── */
+
+interface PanelShellProps {
+  feature: FeaturePage;
+  style?: CSSProperties;
+  children: ReactNode;
+}
+
+/** The panel is one link: everything inside it is the target. */
+function PanelShell({ feature, style, children }: PanelShellProps) {
+  return (
+    <Link
+      href={feature.href}
+      prefetch={false}
+      data-spotlight-panel={feature.id}
+      style={style}
+      className={cn(
+        styles.panel,
+        // Always dark, like the page it previews.
+        "dark group rounded-xl text-foreground",
+        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
+        // The page's palette and its display-font variable.
+        spotlightTheme(feature)
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * The panel's one real heading. The art says what the page is, so the words are
+ * for screen readers; the art inside is decorative.
+ */
+function PanelHeading({ feature, children }: { feature: FeaturePage; children: ReactNode }) {
+  return (
+    <h3>
+      <span className="sr-only">
+        {feature.kind}: {feature.title}
+      </span>
+      {children}
+    </h3>
+  );
+}
+
+/** The line of figures: the number in the page's display face, its label after it. */
+function Meta({
+  countdown,
+  figures,
+}: {
+  countdown?: { date: string; label: string };
+  figures: FeaturePreviewData["figures"];
+}) {
+  if (!countdown && figures.length === 0) return null;
+  return (
+    <p className={cn(styles.meta, "text-sm text-white/70")}>
+      {countdown && (
+        <InlineCountdown
+          date={countdown.date}
+          label={countdown.label}
+          fallback={`${countdown.label} opens ${longDate(countdown.date)}`}
+          valueClassName={styles.metaValue}
+        />
+      )}
+      {figures.map((figure) => (
+        <span key={figure.label} data-figure="">
+          <span className={cn(styles.metaValue, "tabular-nums")}>{figure.value}</span>{" "}
+          {figure.label}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** Looks like a button, is part of the panel's link. */
+function Action({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        styles.action,
+        "inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-white/15 px-4 text-sm font-medium whitespace-nowrap text-white backdrop-blur-sm transition-colors group-hover:bg-white/25 motion-reduce:transition-none"
+      )}
+    >
+      {children}
+      <InlinePendingSpinner />
+      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+    </span>
+  );
+}
+
+/**
+ * Everything under the art: the headline with the action beside it (under the
+ * tiles on a narrow panel), the line of figures, then the page's top items.
+ */
+function Body({
+  headline,
+  headlineClass,
+  countdown,
+  preview,
+  action,
+}: {
+  headline: string;
+  headlineClass?: string;
+  countdown?: { date: string; label: string };
+  preview: FeaturePreviewData;
+  action: string;
+}) {
+  return (
+    <div className={styles.body}>
+      <p
+        className={cn(
+          styles.headline,
+          "text-base font-semibold tracking-tight md:text-lg",
+          headlineClass
+        )}
+      >
+        {headline}
+      </p>
+      <Meta countdown={countdown} figures={preview.figures} />
+      <SpotlightItems items={preview.items} variant="panel" />
+      <Action>{action}</Action>
+    </div>
+  );
+}
+
+interface KnockoutProps {
+  word: WordLayout;
+  /** Plate height and baseline in user units (1000 per em): the page's own leading. */
+  height: number;
+  baseline: number;
+  /** Colour behind the wall, and the wall's own layout. */
+  marqueeClass: string;
+  wallClass: string;
+  edgeClass: string;
+  /** The images. */
+  children: ReactNode;
+}
+
+/** The art's own shape (width / height), for the shared art height in the CSS module. */
+function artShape(ratio: number): CSSProperties {
+  return { "--ratio": ratio.toFixed(4) } as CSSProperties;
+}
+
+/**
+ * A word cut out of a wall of images. Both SVGs share one viewBox (the word's
+ * own width) and one list of glyph positions, so the outline twin sits on the
+ * plate at every size. The box is the word's shape at the shared art height, so
+ * the wall behind it is exactly as large as the word.
+ */
+function Knockout({
+  word,
+  height,
+  baseline,
+  marqueeClass,
+  wallClass,
+  edgeClass,
+  children,
+}: KnockoutProps) {
+  const viewBox = `0 0 ${word.width} ${height}`;
+  const text = (
+    <text
+      x={word.xs.join(" ")}
+      y={baseline}
+      fontSize={UNITS_PER_EM}
+      className={styles.condensedWord}
+    >
+      {word.chars.join("")}
+    </text>
+  );
+  return (
+    <span
+      className={cn(styles.art, styles.marquee, marqueeClass)}
+      style={artShape(word.width / height)}
+      aria-hidden="true"
+    >
+      <span className={cn(styles.wall, wallClass)}>{children}</span>
+      {/* Black plate, white word, multiplied onto the wall: white shows the images. */}
+      <svg className={styles.plate} viewBox={viewBox} focusable="false">
+        <rect width={word.width} height={height} fill="#000" />
+        <g fill="#fff">{text}</g>
+      </svg>
+      <svg className={cn(styles.edge, edgeClass)} viewBox={viewBox} focusable="false">
+        {text}
+      </svg>
+    </span>
+  );
+}
+
+/* ───────────── Year in review ───────────── */
+
+function YearPanel({
+  feature,
+  year,
+  preview,
+}: {
+  feature: FeaturePage;
+  year: number;
+  preview: FeaturePreviewData;
+}) {
+  return (
+    <PanelShell feature={feature}>
+      <PanelHeading feature={feature}>
+        {/* The numerals, cut out of stills from the year's most popular films. Leading
+            0.92em with the baseline 0.8455em down, as on the page. */}
+        <Knockout
+          word={layoutWord(String(year), CONDENSED_900, -0.02)}
+          height={920}
+          baseline={845}
+          marqueeClass={styles.yearMarquee}
+          wallClass={styles.yearWall}
+          edgeClass={styles.yearEdge}
+        >
+          {preview.images.slice(0, 8).map((path) => (
+            <span key={path} className={styles.yearStill}>
+              <Image
+                src={tmdb(path, "w300")}
+                alt=""
+                fill
+                sizes="(min-width: 768px) 12vw, 24vw"
+                unoptimized
+                className="object-cover"
+              />
+            </span>
+          ))}
+        </Knockout>
+      </PanelHeading>
+      <Body
+        headline="The year in film and TV"
+        preview={preview}
+        action={`Open the ${year} review`}
+      />
+    </PanelShell>
+  );
+}
+
+/* ───────────── Prep page (Avengers: Doomsday) ───────────── */
+
+function PrepPanel({
+  feature,
+  universe,
+  preview,
+}: {
+  feature: FeaturePage;
+  universe: PrepUniverse;
+  preview: FeaturePreviewData;
+}) {
+  return (
+    <PanelShell feature={feature}>
+      <PanelHeading feature={feature}>
+        {/* The wordmark, cut out of the cast's faces under the page's green wash.
+            Leading 0.84em plus 0.05em under the baseline, as on the page. */}
+        <Knockout
+          word={layoutWord(universe.wordmark.toUpperCase(), CONDENSED_900, -0.01)}
+          height={890}
+          baseline={806}
+          marqueeClass={styles.prepMarquee}
+          wallClass={styles.prepWall}
+          edgeClass={styles.prepEdge}
+        >
+          {preview.images.slice(0, 12).map((path) => (
+            <span key={path} className={styles.prepFace}>
+              <Image
+                src={tmdb(path, "w185")}
+                alt=""
+                fill
+                sizes="(min-width: 768px) 4vw, 8vw"
+                unoptimized
+                className="object-cover"
+              />
+            </span>
+          ))}
+        </Knockout>
+      </PanelHeading>
+      <Body
+        headline={universe.headline}
+        countdown={universe.target}
+        preview={preview}
+        action="Build your catch-up list"
+      />
+    </PanelShell>
+  );
+}
+
+/* ───────────── Guide page (Dune) ───────────── */
+
+function GuidePanel({
+  feature,
+  universe,
+  preview,
+}: {
+  feature: FeaturePage;
+  universe: GuideUniverse;
+  preview: FeaturePreviewData;
+}) {
+  const upcoming = universe.upcoming;
+  // Wide-set capitals, as on the page (letter-spacing 0.2em).
+  const word = layoutWord(universe.name.toUpperCase(), GRUPPO_400, 0.2);
+  const capHeight = Math.round(GRUPPO_400.capHeight * UNITS_PER_EM);
+  return (
+    <PanelShell feature={feature}>
+      <PanelHeading feature={feature}>
+        {/* The page's night sky in two layers, with the title buried between them:
+            a 2.3:1 strip, the widest that still shows both moons. */}
+        <span className={cn(styles.art, styles.duneScene)} style={artShape(2.3)} aria-hidden="true">
+          <DuneSky layer="back" />
+          <svg
+            className={styles.duneWord}
+            viewBox={`0 0 ${word.width} ${capHeight}`}
+            focusable="false"
+          >
+            <text x={word.xs.join(" ")} y={capHeight} fontSize={UNITS_PER_EM}>
+              {word.chars.join("")}
+            </text>
+          </svg>
+          <DuneSky layer="front" />
+        </span>
+      </PanelHeading>
+      <Body
+        headline={universe.headline}
+        countdown={upcoming}
+        preview={preview}
+        action="See the watch order"
+      />
+    </PanelShell>
+  );
+}
+
+/* ───────────── Lore page (Middle-earth) ───────────── */
+
+function LorePanel({
+  feature,
+  universe,
+  preview,
+}: {
+  feature: FeaturePage;
+  universe: LoreUniverse;
+  preview: FeaturePreviewData;
+}) {
+  // "THE ONE RING" on one line, with a ring standing in for the first O.
+  const subject = universe.subject.toUpperCase();
+  const ringAt = subject.indexOf("O");
+  const before = ringAt >= 0 ? subject.slice(0, ringAt) : subject;
+  const after = ringAt >= 0 ? subject.slice(ringAt + 1) : "";
+  // The line's width in em: its letters at 0.04em spacing, plus the ring (0.76em + 0.05em).
+  const lockupEm =
+    textWidthEm(before + after, CINZEL_500, 0.04) + (ringAt >= 0 ? 0.76 + 0.05 + 0.04 : 0);
+  return (
+    <PanelShell feature={feature}>
+      <PanelHeading feature={feature}>
+        {/* The lockup on the page's glow: a box of the shared art height, as wide as
+            the line (set at 0.6 of that height) plus a margin. */}
+        <span
+          className={cn(styles.art, styles.loreArt)}
+          style={
+            {
+              ...artShape(lockupEm * 0.6 + 0.5),
+              "--lockup-em": lockupEm.toFixed(3),
+            } as CSSProperties
+          }
+          aria-hidden="true"
+        >
+          <span className={styles.loreLockup}>
+            {before}
+            {ringAt >= 0 && (
+              <span className={styles.loreO}>
+                {/* The flat CSS band. The WebGL ring stays on the page itself. */}
+                <span className={styles.loreBand} />
+              </span>
+            )}
+            {after}
+          </span>
+        </span>
+      </PanelHeading>
+      <Body
+        headline={universe.tagline}
+        headlineClass={styles.loreTagline}
+        preview={preview}
+        action="Follow the Ring"
+      />
+    </PanelShell>
+  );
+}
+
+/* ───────────── The section ───────────── */
+
+/** The right miniature for a registry entry, or nothing if it has no preview. */
+export function SpotlightPanel({ feature }: { feature: FeaturePage }) {
+  const preview = FEATURE_PREVIEWS[feature.id] ?? EMPTY_PREVIEW;
+  if (feature.source.type === "year") {
+    return <YearPanel feature={feature} year={feature.source.year} preview={preview} />;
+  }
+  const universe = getUniverse(feature.source.slug);
+  if (!universe) return null;
+  if (universe.template === "prep") {
+    return <PrepPanel feature={feature} universe={universe} preview={preview} />;
+  }
+  if (universe.template === "guide") {
+    return <GuidePanel feature={feature} universe={universe} preview={preview} />;
+  }
+  return <LorePanel feature={feature} universe={universe} preview={preview} />;
+}
+
+/**
+ * One full-width section under the home hero. Two panels side by side from `md`
+ * (equal heights: the grid stretches them), stacked on phones, and one quiet
+ * link to the index. Never more than two.
+ */
+export function SpotlightSection({ features }: { features: FeaturePage[] }) {
+  const shown = features.slice(0, 2);
+  if (shown.length === 0) return null;
+  return (
+    <section aria-labelledby="home-spotlight-heading" data-testid="home-spotlight">
+      <h2 id="home-spotlight-heading" className="sr-only">
+        Spotlight
+      </h2>
+      <div className={cn("grid gap-4", shown.length > 1 && "md:grid-cols-2")}>
+        {shown.map((feature) => (
+          <SpotlightPanel key={feature.id} feature={feature} />
+        ))}
+      </div>
+      <p className="mt-3">
+        <Link
+          href={SPOTLIGHT_PATH}
+          prefetch={false}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          More in Spotlight
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      </p>
+    </section>
+  );
+}

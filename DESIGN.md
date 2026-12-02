@@ -633,6 +633,241 @@ rows → Taste twins. Rhythm is the home `space-y-10`.
   up to two 28×42 shared-love poster thumbs (`rounded-md`) when the DTO carries them.
 - Copy is numbers and titles only — never a sentence about the person (Fable rule).
 
+## Feature pages
+
+Feature pages are the long, designed pages about one universe or one year:
+`/universe/{slug}` (Dune, Middle-earth, Avengers: Doomsday) and `/year/{year}`
+(2026, 2025, 2024; each with seven lens pages and a year switcher in the dock). On
+the site the section is called **Spotlight**: that is the word in the navbar, the
+index URL (`/spotlight`) and every label a visitor reads. "Feature page" is the
+internal name for one of these pages (`src/lib/features`), never shown, because on
+a product site "Features" reads as product features.
+
+They are listed in ONE registry, `src/lib/features/registry.ts`; the `/spotlight`
+index, the home Spotlight section, the hero slide, the Spotlight banner on title and
+person pages and the
+sitemap all read it. `/spotlight` itself is a normal site page, not an immersive one.
+
+### Immersive pages (`/universe/*`, `/year/*`)
+
+These routes are the one place the site's quiet system steps back and a page gets its
+own art direction. What they MAY do, and nothing else may:
+
+- **Always dark.** The page wrapper carries the `dark` class and a black base in every
+  theme, like a hero base. Light mode does not apply inside the wrapper.
+- **Scoped per-page tokens.** A page may define its own colours as custom properties
+  on its wrapper class, in its CSS module, with a page prefix. They are never global
+  and never used outside that page. Current groups:
+
+  | Page | Prefix | Tokens |
+  |------|--------|--------|
+  | Dune guide | `--u-` | `sand #e3c08d`, `spice #d98a1f`, `bone #f1e9da`, `umber #2a1a0e` |
+  | Middle-earth | `--me-` | `gold #c8a24a` (+ `-hi #f7e7a6`, `-lo #6f5216`), `vellum #ece3cc`, `ember #ff6a2b`, `river #2f5568` |
+  | Avengers: Doomsday | `--pd-` | `green #39b56a` (+ `-hi #a4f2c3`, `-lo #0d3b22`), `steel #c5ced1` |
+  | Year in review | `--yr-` | `bulb #ffcf4a`, `paper #f3ecdf`, `celluloid #1b1510`, plus the dock's layout offsets |
+
+  A new page adds a row here before it adds the tokens.
+- **A per-page display typeface**, loaded with `next/font` and exposed as a scoped CSS
+  variable (`--font-universe-display`, `--font-lore-display` / `--font-lore`,
+  `--font-year-display`). Display type only: body copy stays Montserrat unless the
+  page's concept needs a text face (Middle-earth uses EB Garamond). The Tengwar
+  inscription font is self-hosted in `public/fonts/alcarin-tengwar/` (OFL).
+- **The condensed navbar.** On desktop the navbar shrinks to two floating clusters
+  (logo left; search and account right) at `h-14` with no bar behind them. It slides
+  away while the reader scrolls down and returns on the way up. The nav links are
+  hidden there; one small "Spotlight" text link beside the logo is the way back to
+  the index. `nav-bar.tsx` decides this from the pathname (`isImmersive`). Mobile
+  keeps the bottom nav.
+- **Sizes and motion outside the site scale** (display numerals, pinned scroll scenes,
+  scroll-driven animation), inside the page only.
+
+What stays mandatory on an immersive page:
+
+- Semantic tokens for everything that is not one of the page's scoped tokens (text,
+  borders, cards, chips, focus rings). Hardcoded white/black only over imagery.
+- Touch targets ≥ 40px. `dvh`/`svh`, never `vh`. `env(safe-area-inset-*)` on anything
+  fixed or sticky, and clearance for the mobile bottom nav.
+- A `prefers-reduced-motion` fallback for every animation, and a static fallback
+  (`@supports`) for scroll-driven animation. The page must read correctly with all
+  motion off.
+- **Content in server HTML.** Every number, title and sentence is rendered on the
+  server. Canvas, WebGL and scroll effects decorate that content; they never carry it.
+- TMDB artwork as `<img>` / `next/image`, never a CSS `background-image` (the
+  blocked-TMDB fallback can only reroute an image element).
+- Links to titles and people use the site's own detail-page URLs.
+- ISR rules: no `auth()`, `headers()`, `cookies()` or `searchParams` in the tree.
+
+### Cards and the home section (`/spotlight` and home)
+
+Canonical implementation: `src/components/features/features/feature-card.tsx`.
+
+- **Feature art** — 16:9 (`aspect-video`) TMDB backdrop chosen by hand in the registry,
+  `object-cover`, `bg-muted` behind it, inner zoom on hover (`group-hover:scale-105`,
+  off with reduced motion). The kind ("Universe", "Year in review") is a chip over the
+  art, top-left: `rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white`
+  (over imagery). `CardPendingOverlay` and an inset focus ring sit inside the art.
+- **Feature card** (`/spotlight`) — `bg-card border rounded-xl overflow-hidden`; art on
+  top; then `p-4`: title (card title recipe, `text-lg font-semibold`) and a one-line
+  blurb (`text-sm text-muted-foreground line-clamp-2`). Deeper pages (the year's
+  lenses) are chips under the blurb, each its own link: `rounded-full bg-muted
+  text-muted-foreground text-xs font-medium px-3 min-h-10 md:min-h-8`. Grid: one column
+  on mobile, `md:grid-cols-2`, `gap-4 md:gap-6`.
+- **`/spotlight` page** — `PageMain`; h1 "Spotlight" in the page title recipe with one intro
+  sentence (`text-sm text-muted-foreground`, `max-w-2xl`); two `SectionHeading`
+  groups: "Right now" (pages tied to a release or a year that has not passed, soonest
+  first) and "Any time".
+- **Home Spotlight section** (`spotlight-preview.tsx` + `spotlight-preview.module.css`)
+  — ONE full-width section directly under the hero carousel, above everything else.
+  It replaces the old "Features" scroll row: the home page has enough scrollers, and
+  this section must not look like one.
+  - **At most two panels**: the two pages `selectSpotlight` picks (timely pages
+    first, one of each kind before a second of the same kind, ties broken by the
+    registry's `spotlightRank`, then `id`). Side by side from `md`
+    (`grid gap-4 md:grid-cols-2`), stacked on phones. No horizontal scrolling, no
+    arrows, no heading row. The h2 "Spotlight" is `sr-only`; one quiet text link
+    under the grid ("More in Spotlight", `text-sm text-muted-foreground`, 40px tall)
+    goes to `/spotlight`.
+  - **A panel previews the page itself.** It is a miniature of that page's own hero,
+    in that page's visual language, not a card about the page:
+
+    | Page | The miniature | Line of figures | Wide cards | Action |
+    |------|---------------|-----------------|------------|--------|
+    | Year in review | the year's numerals as knockout text over a 4 x 2 wall of stills, with the hairline outline twin | feature films, series, countries | top gross, best film, best series, busiest actor, a director, taking turns | "Open the {year} review" |
+    | Prep (Avengers: Doomsday) | the wordmark as knockout text over the cast's faces under the green wash | days until the release, characters, played by more than one actor | two heroes (character, then the actor), then the title with the most heroes in it | "Build your catch-up list" |
+    | Guide (Dune) | the two-layer night sky (`DuneSky`) as a 2.3:1 strip, with the wordmark buried between the layers | days until the next release, runtime of the films to watch first, films and series | the films to watch first, then the rest in story order, with the people in several of them | "See the watch order" |
+    | Lore (Middle-earth) | "THE ONE RING" on one line with the flat CSS gold band for the O (never the WebGL ring), on the page's glow; the page's tagline is the headline | years, years on the riverbed, years in the films | the bearers in order (bearer, then the actor), with the films between them | "Follow the Ring" |
+
+  - **One art height for every panel, capped.** The art block (the word and its
+    image wall, or the drawn scene) is `clamp(6rem, 8cqw + 2.75rem, 9rem)` tall:
+    6rem on a phone, about 6rem for two panels side by side on a 1450px
+    desktop, never over 9rem. The art is as wide as its own shape makes it at that
+    height and is left-aligned with the text under it; it does NOT stretch to the
+    panel's right edge (a four-digit year at full width was about 300px tall and
+    swallowed the panel, beside a wordmark a third of that). Height first, width
+    second: only when the art would be wider than the panel (a long wordmark on a
+    phone) is it scaled down to the panel's width. Two different words therefore
+    read as a pair. The image wall is the word's own box: never wider or taller.
+    How: the word is SVG text in a viewBox exactly as wide as the word, with one x
+    position per glyph from measured advance widths (`spotlight-type.ts`), so its
+    shape is known; the box is `width: min(100%, art height x shape)` with the
+    shape as its `aspect-ratio`. The plate and its outline twin share the viewBox
+    and the positions, so they cannot drift.
+  - **No kind label.** The art says what the page is. "Year in review" / "Universe"
+    stays in the panel's h3 as `sr-only` text.
+  - **Shell**: `rounded-xl`, `border` at white 10%, black base, always dark (the
+    panel carries `dark`, like the page). Padding `1.25rem`, `1.5rem` from `md`. No
+    fixed height: it comes from the content, about 22rem on a 1450px desktop and
+    about 24rem on a phone, and the grid stretches the two panels to the same
+    height. Sizes come from the panel's width (`container-type: inline-size`),
+    never from the viewport.
+  - **Two blocks**: the art (holding the panel's one real heading, h3), then the
+    body `1rem` under it. The body takes the panel's spare height and the cards
+    sit on its floor, so two panels side by side end on the same line.
+  - **Body**: headline (`text-base md:text-lg font-semibold tracking-tight`) with
+    the action on its right; under them the line of figures; under that the wide
+    cards. The action sits beside the headline when the PANEL is at least `36rem`
+    wide (a container query, so it holds for a single full-width panel on a tablet
+    too); on a narrower panel it goes last, under the cards.
+  - **Line of figures**: ONE line of `text-sm` on `text-white/70` that wraps. Each
+    figure is its number in the page's display face (`font-extrabold tabular-nums`,
+    white) followed by its label. Where the page counts down to a release, "N days
+    until {title}" comes first (the server renders the date sentence, the number
+    arrives after hydration). The large stacked figures are gone: the cards carry
+    the big numbers now, and stacked figures cost the panel a third of its height.
+  - **Wide cards** (`SpotlightItems variant="panel"`, `spotlight-items.tsx`): the
+    page's top films, series and people, up to twelve from the snapshot, as ONE row
+    of 16:9 cards that always fills the panel's width. `grid-template-columns:
+    repeat(auto-fit, minmax(clamp(8.75rem, 28cqw, 13rem), 1fr))`, one `auto` row,
+    `grid-auto-rows: 0` and `overflow: hidden`: as many cards as fit, stretched to
+    the edge, and the rest wrap into rows of zero height. Two on a phone, three in
+    each of two panels on a desktop, up to six in a single wide panel. No
+    breakpoints, no script, never half a card. Do not go back to a row of many small
+    posters: at this size they read as a scroller, which this section must not be.
+    - A film or series: its backdrop (`w300`, the poster if TMDB has none) edge to
+      edge, a bottom scrim, the figure in the page's display face (`text-lg`,
+      800) with its unit beside it in `text-xs`, and the title's name under it
+      (`text-xs font-medium`, one line).
+    - A person: their portrait at its own 2:3 on the left, full height, and two
+      lines beside it on a tint of the page's accent (`color-mix` at 20% to 6% on
+      black): the strong line (`text-base`, two lines at most), then the quiet one.
+    - `rounded-lg`, a white 12% hairline, `0.625rem` between cards. Cards are not
+      links: the panel is the one link.
+  - **Action**: the hero-slide pill (`h-10 px-4 rounded-md bg-white/15 text-white
+    text-sm font-medium`, `group-hover:bg-white/25`). It is a `span`: the WHOLE panel
+    is one `<a>` (`prefetch={false}`), with a `ring-2 ring-ring ring-offset-2` focus
+    ring on the panel.
+  - **No live data.** Every image path and figure comes from the generated snapshot
+    (`FEATURE_PREVIEWS` in `src/lib/features/links.generated.ts`). The home page makes
+    no call for this section.
+  - **Images**: `next/image`, `unoptimized`, lazy (nothing here is the LCP), TMDB
+    `w300` stills and backdrops and `w185` faces. If TMDB is blocked and the
+    fallback also fails, the knockout shows the page's flat colour (bulb yellow,
+    Doom green) instead.
+  - **Fonts**: the page's display face, declared with `preload: false`
+    (`spotlight-fonts.ts`) so only the faces of the rendered panels are fetched.
+  - **Motion**: none. No canvas, no WebGL, no scroll effects, no entrance animation
+    (the section is below the fold); the only client code is the countdown.
+  - The art rules are copies of the pages' hero rules, re-drawn to fit a panel (see
+    the header of the CSS module). When a page's hero changes, change its panel.
+- **Hero slide** (`feature-hero-slide.tsx`) — a feature page as a slide in the home
+  hero carousel, for registry entries with `hero: true` while they are timely.
+  **No page has one today.** The 2026 review had a slide until 2 Dec 2026; it was
+  turned off (`hero: false`) because the Spotlight section shows the same page as a
+  panel directly under the hero, and the two said the same thing twice. Rule: never
+  give a slide to a page that is one of the two Spotlight panels. The carousel still
+  supports feature slides for a page that is not. When one is on: it is
+  never slide 0 (that stays a title: the LCP image). Backdrop: the registry's exact
+  TMDB path with the same placement and gradients as a title slide. Content, in the
+  hero content column: kind as an overline (`text-xs font-semibold uppercase
+  tracking-wider text-white/70`), title in the display recipe (`text-3xl sm:text-4xl
+  lg:text-5xl font-bold tracking-tight text-white line-clamp-2`), blurb (`text-sm
+  text-white/90 line-clamp-2 max-w-xl`), and one link: `h-10 px-4 rounded-md
+  bg-white/15 hover:bg-white/25 text-white text-sm font-medium backdrop-blur-sm`.
+- **Spotlight banner** (`feature-links.tsx`, movie / series / person pages) — the
+  way back from a title or person to the Spotlight pages that refer to it. It
+  renders only when one does. It replaced a small "Featured in" chip strip that sat
+  about 1,900px down the page, under the cast and the collection, where nobody saw
+  it. A backlink has to be seen, so it is a banner and it sits high.
+  - **Where**: movie and series, directly above the Overview card (after the action
+    bar and the community row, before Top Cast). Person: directly under the hero.
+  - **Banner**: one link (`prefetch={false}`), a strip of the Spotlight page
+    itself: always dark (it carries `dark`), `rounded-xl`, white 10% border, black
+    base, in the page's own palette and display face (`spotlightTheme`), with a
+    `ring-2 ring-ring ring-offset-2` focus ring. The registry's backdrop (a lazy
+    `<img>`, `w780`, 55% opacity) sits behind the copy and fades into the black.
+    - **Copy**: the eyebrow "In the spotlight" (`text-xs font-medium`, in the
+      page's accent), the page's title set like its wordmark (the display face,
+      capitals, `text-2xl`; `text-3xl` for Dune's hairline face), its one-line blurb
+      (`text-sm text-white/75 line-clamp-2`), then the action.
+    - **Poster tiles** (`SpotlightItems variant="banner"`): the same top items as
+      the home panel, as small 3:4 tiles (posters and faces) with one line under
+      each. The tile for the page you are on has a 2px ring in the page's accent
+      and says "This film" or "This show" (a person keeps their line), so the
+      banner shows where this title sits on the page it opens. It is moved to the
+      front only when it would be past the fourth tile.
+    - **Layout** answers to the banner's own width (container queries). Under
+      `40rem`: copy, then a row of tiles that fills the width (five on a phone),
+      with the backdrop fading downwards. From `40rem`: copy on the left (`16rem`,
+      `20rem` from `56rem`) and fixed-size tiles (`3.5rem` to `4.25rem` wide)
+      filling everything to its right, as many as fit, against the right edge, with
+      the backdrop fading to the right. Same one-row grid as the panel's cards.
+  - **Action**: the panel's pill (`h-10 px-4 rounded-md bg-white/15 text-white
+    text-sm font-medium`, `group-hover:bg-white/25`) with an arrow. A `span`: the
+    banner is the target. Its label comes from the page's kind and template, never
+    per title: "Open the {year} review", "Open the {name} guide", "Build your
+    {wordmark} catch-up list".
+  - **One or two**: one banner is full width, about `9.75rem` tall on desktop and
+    `17.5rem` on a phone. Two (a title in two pages) sit side by side from `md`
+    (`grid gap-3 md:grid-cols-2`). Never more than two: a timely page first, then a
+    universe before a year in review.
+  - **Heading**: none on screen (the eyebrow says it); an `sr-only` h2 "In the
+    spotlight" keeps the page outline. Sentence case, never a tracked-caps label.
+- **Navigation** — "Spotlight" (the `Spotlight` icon) is a desktop navbar item, lit
+  on `/spotlight`, `/universe/*` and `/year/*`. The mobile bottom bar has no free
+  slot, so it is the first row of the mobile menu sheet, for signed-in and signed-out
+  visitors.
+- Copy: plain sentence case. No em dashes and no middle-dot separators.
+
 ## Components
 
 - **Buttons** — shadcn `Button` only. Primary actions use the default (inverted
@@ -707,6 +942,9 @@ class strings**:
 | Title action row (watched / watchlist / rate / log) | `TitleActions` — `@/components/features/media/title-actions/title-actions` |
 | Title preview content (hover preview + quick-info drawer) | `PreviewBody` — `@/components/features/hover-card/preview-body` (lazy: `lazy-preview-body`) |
 | Card core (personal state, overlays, inset focus ring) | `useCardPersonalState`, `CardArtOverlays` — `@/components/features/movie/card-core` |
+| Feature art, feature card (`/spotlight`) | `FeatureArt`, `FeatureCard` — `@/components/features/features/feature-card` |
+| Home Spotlight section and its panels | `SpotlightSection`, `SpotlightPanel` — `@/components/features/features/spotlight-preview` |
+| Spotlight banner (title and person pages) | `FeatureLinks` — `@/components/features/features/feature-links` |
 
 When a recipe changes here, change its canonical implementation in the same commit
 (and vice versa). `.claude/rules/design-system.md` is the enforcement rule.

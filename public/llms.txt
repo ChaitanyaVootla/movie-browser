@@ -24,3 +24,25 @@ fetch and free of page chrome.
 - [Thriller movies](https://themoviebrowser.com/topics/genre-thriller-movie.md)
 - [Drama series](https://themoviebrowser.com/topics/genre-drama-tv.md)
 - [Comedy series](https://themoviebrowser.com/topics/genre-comedy-tv.md)
+
+## Spotlight
+
+Longer pages about one universe or one year. These are HTML pages only: they
+have no `.md` twin, so fetch the URL as written.
+
+- [Spotlight](https://themoviebrowser.com/spotlight): the index of these pages
+- [Dune](https://themoviebrowser.com/universe/dune): every Dune film and series in release order and story order, and what to watch before Dune: Part Three
+- [Middle-earth](https://themoviebrowser.com/universe/middle-earth): the One Ring's journey, who held it and for how long, and the film or series that shows each part
+- [Avengers: Doomsday](https://themoviebrowser.com/universe/avengers-doomsday): the cast and characters, who else has played each one, and the films and series that lead to it
+- [2026 in film and TV](https://themoviebrowser.com/year/2026): the year in review, still in progress
+- [2025 in film and TV](https://themoviebrowser.com/year/2025): the year in review
+- [2024 in film and TV](https://themoviebrowser.com/year/2024): the year in review
+- [Highest-grossing films of 2026](https://themoviebrowser.com/year/2026/box-office)
+- [Best films and series of 2026](https://themoviebrowser.com/year/2026/best)
+- [Films of 2026 by country](https://themoviebrowser.com/year/2026/countries)
+- [Busiest actors and directors of 2026](https://themoviebrowser.com/year/2026/people)
+- [New series of 2026 by streaming service](https://themoviebrowser.com/year/2026/streaming)
+- [2026 film release calendar](https://themoviebrowser.com/year/2026/calendar)
+- [Most popular film genres of 2026](https://themoviebrowser.com/year/2026/genres)
+
+Each year has the same seven pages: replace 2026 in the URLs above with 2025 or 2024.

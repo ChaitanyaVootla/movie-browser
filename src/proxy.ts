@@ -419,6 +419,12 @@ function isBlockedDatacenterIP(req: NextRequest): boolean {
  * `forcedBotType`).
  */
 function scraperShedReason(req: NextRequest): string | null {
+  // LOCAL DEV ONLY (double-gated, same shape as ENABLE_DEV_LAMBDA): the Claude
+  // desktop browser pane sends `Claude/x.y` in its UA and is shed as a bot, so
+  // pages cannot be previewed in it. Inert in production whatever the env says.
+  if (process.env.NODE_ENV !== "production" && process.env.DEV_DISABLE_SCRAPER_SHED === "true") {
+    return null;
+  }
   try {
     const { botType } = detectBotFromRequest(
       req.headers.get("user-agent") || "",
@@ -553,6 +559,8 @@ export const config = {
      * - public folder files (images, etc.)
      */
     // 666170ce… = IndexNow key file; its verifier must never hit the scraper 429
+    // `data/` and `fonts/` = Spotlight page assets in public/ (the globe's world map,
+    // the Tengwar face): static files, nothing to resolve, track or shed.
     //
     // `llms.txt` is intentionally NOT excluded (it used to be, alongside
     // robots.txt): the proxy is the only place that sees every request, so
@@ -560,6 +568,6 @@ export const config = {
     // access lines and CloudFront logging is unconfigured. It now runs through
     // the shed-exempt branch at the top of the handler, which tracks it and
     // passes through to the static file.
-    "/((?!_next/static|_next/image|favicon.ico|images|popcorn|manifest.json|robots.txt|sitemap|serwist|tmdb-img|yt-img|g-avatar|api|666170ce7734064c2d3dbe589dc9cdfb.txt).*)",
+    "/((?!_next/static|_next/image|favicon.ico|images|data/|fonts/|popcorn|manifest.json|robots.txt|sitemap|serwist|tmdb-img|yt-img|g-avatar|api|666170ce7734064c2d3dbe589dc9cdfb.txt).*)",
   ],
 };

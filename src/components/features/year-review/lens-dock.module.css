@@ -1,0 +1,198 @@
+/*
+ * SPIKE: year in review, the floating pill dock. `--yr-bulb` and the
+ * `--yr-dock-*` lengths are inherited from the page wrapper (year.module.css).
+ */
+
+/*
+ * A rounded bar as wide as its pills, floating at the very top of the viewport.
+ * On a phone it is centred and capped at the screen width. On desktop it shares
+ * the condensed navbar's row: centred in the room between the navbar's two
+ * clusters and capped at that room, so it can never reach either of them. When
+ * the pills do not fit, they scroll sideways inside it. Never at the bottom:
+ * that edge belongs to the assistant.
+ *
+ * Sticky, in the page's own flow, not a child of the navbar: the navbar slides
+ * away on scroll and this must not. z-index 40 is above the page and one step
+ * under the navbar (50), whose row is transparent and click-through between its
+ * clusters. If the two ever did meet, the logo and the account button win.
+ */
+.dock {
+  position: sticky;
+  top: var(--yr-dock-top);
+  z-index: 40;
+  width: fit-content;
+  /* 100% is the page's width: unlike 100vw it leaves out a classic scrollbar. */
+  max-width: calc(100% - var(--yr-dock-left) - var(--yr-dock-right));
+  margin: var(--yr-dock-top) auto 0;
+  /* Auto margins centre it on the page; this moves it to the centre of the free room. */
+  translate: calc((var(--yr-dock-left) - var(--yr-dock-right)) / 2) 0;
+  padding: 0.1875rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 9999px;
+  background: rgb(14 14 16 / 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.5),
+    0 12px 32px -12px rgb(0 0 0 / 0.9);
+}
+
+.dockTrack {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 9999px;
+  scrollbar-width: none;
+}
+
+.dockTrack::-webkit-scrollbar {
+  display: none;
+}
+
+/* The pills and the highlight share this box, so the highlight scrolls with them. */
+.dockRail {
+  position: relative;
+  width: max-content;
+}
+
+.dockList {
+  position: relative;
+  display: flex;
+  gap: 0.125rem;
+}
+
+.dockPill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding-inline: 0.875rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.76);
+  transition: color 200ms;
+}
+
+.dockPill[aria-current] {
+  color: #000;
+}
+
+/* Before the script has measured anything (and with no script at all), the
+   active pill paints its own background. */
+.dock:not([data-ready="true"]) .dockPill[aria-current] {
+  background: var(--yr-bulb);
+}
+
+@media (hover: hover) {
+  .dockPill:not([aria-current]):hover {
+    color: #fff;
+  }
+}
+
+/* The year pill sits between the two year steps: tighter, so the three read as one control. */
+.dockYear {
+  padding-inline: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A chevron to the year before or after. A full 40px square to hit; the mark itself is small. */
+.dockStep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  color: rgb(255 255 255 / 0.6);
+  transition:
+    color 200ms,
+    background-color 200ms;
+}
+
+@media (hover: hover) {
+  .dockStep:hover {
+    color: #fff;
+    background: rgb(255 255 255 / 0.1);
+  }
+}
+
+/* The one highlight. lens-dock.tsx sets its width and translateX from the
+   active pill's box; this only says how it gets there. */
+.dockHighlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--yr-bulb);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dock[data-ready="true"] .dockHighlight {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dock[data-ready="true"] .dockHighlight {
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* How far down the page the reader is, along the dock's bottom edge. Scroll
+   driven, so it costs no script; without support there is simply no line. */
+.dockProgress {
+  display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .dockProgress {
+    position: absolute;
+    /* inside the round ends, where the bottom edge is straight */
+    right: 1.625rem;
+    bottom: -1px;
+    left: 1.625rem;
+    display: block;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--yr-bulb);
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
+    animation: dock-progress linear both;
+    animation-timeline: scroll(root block);
+  }
+
+  @keyframes dock-progress {
+    to {
+      transform: scaleX(1);
+    }
+  }
+}
+
+/*
+ * A document that loads on a hash (`/year/2026#people`): the server rendered
+ * "2026" as the active pill because it cannot see the hash. Until the script
+ * takes over (`data-ready`), mark the pill of the section the browser has
+ * scrolled to instead, so the first paint is already right.
+ */
+:root:has(:is(#box-office, #best, #countries, #people, #streaming, #calendar, #genres):target)
+  .dock:not([data-ready="true"])
+  .dockPill[aria-current] {
+  background: none;
+  color: rgb(255 255 255 / 0.76);
+}
+
+:root:has(#box-office:target) .dock:not([data-ready="true"]) .dockPill[href$="#box-office"],
+:root:has(#best:target) .dock:not([data-ready="true"]) .dockPill[href$="#best"],
+:root:has(#countries:target) .dock:not([data-ready="true"]) .dockPill[href$="#countries"],
+:root:has(#people:target) .dock:not([data-ready="true"]) .dockPill[href$="#people"],
+:root:has(#streaming:target) .dock:not([data-ready="true"]) .dockPill[href$="#streaming"],
+:root:has(#calendar:target) .dock:not([data-ready="true"]) .dockPill[href$="#calendar"],
+:root:has(#genres:target) .dock:not([data-ready="true"]) .dockPill[href$="#genres"] {
+  background: var(--yr-bulb);
+  color: #000;
+}

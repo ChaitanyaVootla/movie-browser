@@ -4,19 +4,30 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Search, Sparkles, Compass, Shield, Library, User } from "lucide-react";
+import { Search, Sparkles, Compass, Shield, Library, User, Spotlight, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CountrySelector } from "./country-selector";
 import { UserMenu, LoginDialog, useLoginDialog, SettingsMenu } from "@/components/features/auth";
 import { NotificationBell } from "@/components/features/notifications/notification-bell";
 import { useSearch } from "@/components/features/search/search-context";
 import { useUsername } from "@/hooks/use-username";
+import { SPOTLIGHT_PATH, isSpotlightPath } from "@/lib/features/paths";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 
-const navItems = [
+interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Overrides the default "pathname starts with href" check. */
+  isActive?: (pathname: string | null) => boolean;
+}
+
+const navItems: NavItem[] = [
   { href: "/browse", label: "Browse", icon: Compass },
   { href: "/topics", label: "Topics", icon: Sparkles },
+  // Lit on the index and on every page it lists (/universe/*, /year/*).
+  { href: SPOTLIGHT_PATH, label: "Spotlight", icon: Spotlight, isActive: isSpotlightPath },
 ];
 
 const authNavItems = [{ href: "/library", label: "Library", icon: Library }];
@@ -49,7 +60,16 @@ export function NavBar() {
   // scrolled bg-background/95 state) text must follow the theme.
   const isHeroRoute =
     pathname === "/" || pathname?.startsWith("/movie/") || pathname?.startsWith("/series/");
-  const overHero = !isScrolled && Boolean(isHeroRoute);
+  // Feature pages (universe guides, year in review) own the whole screen: there
+  // the navbar shrinks to two small floating clusters with no bar behind them,
+  // slides away while the reader scrolls down and comes back on the way up.
+  // Those pages are always dark, so the over-imagery (white) treatment applies.
+  const isImmersive = Boolean(pathname?.startsWith("/universe/") || pathname?.startsWith("/year/"));
+  const [navHidden, setNavHidden] = useState(false);
+  const overHero = (!isScrolled && Boolean(isHeroRoute)) || isImmersive;
+  const floatingCluster = isImmersive
+    ? "pointer-events-auto rounded-full border border-white/10 bg-black/45 px-2.5 py-1 backdrop-blur-md"
+    : "";
 
   const navLinkClass = (active: boolean) =>
     cn(
@@ -77,9 +97,17 @@ export function NavBar() {
   // Reset scroll state on navigation, then track scroll position
   useEffect(() => {
     setIsScrolled(window.scrollY > 20);
+    setNavHidden(false);
 
+    let lastY = window.scrollY;
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      const y = window.scrollY;
+      setIsScrolled(y > 20);
+      // Hide on the way down (past the first screenful of intent), show on the way up.
+      if (Math.abs(y - lastY) > 6) {
+        setNavHidden(y > 160 && y > lastY);
+        lastY = y;
+      }
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -94,14 +122,21 @@ export function NavBar() {
           "fixed top-0 left-0 right-0 z-50 w-full transition-all duration-300",
           "pt-[env(safe-area-inset-top,0px)]",
           "hidden md:block", // Hide on mobile - using MobileBottomNav instead
-          isScrolled
-            ? "bg-background/95 backdrop-blur-xl border-b border-border/40 shadow-sm"
-            : "bg-transparent"
+          isImmersive
+            ? cn("pointer-events-none bg-transparent", navHidden && "-translate-y-full")
+            : isScrolled
+              ? "bg-background/95 backdrop-blur-xl border-b border-border/40 shadow-sm"
+              : "bg-transparent"
         )}
       >
-        <div className="flex h-16 items-center justify-between px-3 md:px-4 lg:px-6">
+        <div
+          className={cn(
+            "flex items-center justify-between px-3 md:px-4 lg:px-6",
+            isImmersive ? "h-14" : "h-16"
+          )}
+        >
           {/* Left side: Logo + Navigation */}
-          <div className="flex items-center gap-2 md:gap-4">
+          <div className={cn("flex items-center gap-2 md:gap-4", floatingCluster)}>
             {/* Logo */}
             <Link
               href="/"
@@ -128,9 +163,23 @@ export function NavBar() {
               </span>
             </Link>
 
+            {/* On feature pages the links are hidden, so keep one way back to the index. */}
+            {isImmersive && (
+              <Link
+                href={SPOTLIGHT_PATH}
+                prefetch={false}
+                className="hidden rounded-full px-2 py-1 text-xs font-semibold text-white/75 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:inline-flex"
+              >
+                Spotlight
+              </Link>
+            )}
+
             {/* Desktop Navigation */}
-            <nav data-testid="nav-desktop" className="hidden md:flex items-center gap-0.5">
-              {navItems.map(({ href, label, icon: Icon }) => (
+            <nav
+              data-testid="nav-desktop"
+              className={cn("hidden items-center gap-0.5", isImmersive ? "md:hidden" : "md:flex")}
+            >
+              {navItems.map(({ href, label, icon: Icon, isActive }) => (
                 <Link
                   key={href}
                   href={href}
@@ -139,7 +188,9 @@ export function NavBar() {
                 >
                   <Button
                     variant="ghost"
-                    className={navLinkClass(Boolean(pathname?.startsWith(href)))}
+                    className={navLinkClass(
+                      isActive ? isActive(pathname) : Boolean(pathname?.startsWith(href))
+                    )}
                   >
                     <Icon className="h-4 w-4" />
                     {label}
@@ -199,7 +250,7 @@ export function NavBar() {
           </div>
 
           {/* Right side: Search & Actions */}
-          <div className="flex items-center gap-3">
+          <div className={cn("flex items-center", isImmersive ? "gap-1.5" : "gap-3", floatingCluster)}>
             {/* Desktop Search Trigger - Compact */}
             <button
               data-testid="nav-search"
@@ -214,7 +265,8 @@ export function NavBar() {
               <Search className="h-3.5 w-3.5" />
               <kbd
                 className={cn(
-                  "inline-flex h-5 items-center gap-0.5 rounded border px-1.5 font-mono text-[10px]",
+                  "h-5 items-center gap-0.5 rounded border px-1.5 font-mono text-[10px]",
+                  isImmersive ? "hidden" : "inline-flex",
                   overHero
                     ? "border-white/20 bg-white/10 text-white/60"
                     : "border-border bg-background text-muted-foreground"
@@ -225,18 +277,18 @@ export function NavBar() {
             </button>
 
             {/* Country Selector */}
-            <CountrySelector compact className="hidden sm:flex" />
+            {!isImmersive && <CountrySelector compact className="hidden sm:flex" />}
 
             {/* Auth: User Menu with theme toggle, or Settings + Sign In for non-auth */}
             {isAuthenticated ? (
               <>
-                <NotificationBell />
+                {!isImmersive && <NotificationBell />}
                 <UserMenu />
               </>
             ) : (
               <>
                 {/* Settings dropdown for non-authenticated users */}
-                <SettingsMenu />
+                {!isImmersive && <SettingsMenu />}
                 <Button
                   variant="default"
                   size="sm"

@@ -1,0 +1,347 @@
+/*
+ * SPIKE: the character timeline (prep-lanes.tsx). Colours come from the custom
+ * properties that prep.module.css sets on the page (--pd-green and friends); --c is
+ * a continuity colour set inline.
+ */
+
+/* ───────────── The lanes: characters, versions, universes ───────────── */
+
+.lanes {
+  display: block;
+  width: 100%;
+  min-width: 56rem;
+  height: auto;
+}
+
+/* Axis: year ticks, and the names of the most shared titles. */
+.yearLine {
+  stroke: rgb(255 255 255 / 0.07);
+  stroke-width: 1;
+}
+
+.yearText {
+  fill: rgb(197 206 209 / 0.7);
+  font-size: 17px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  /* a black edge, so a leader passing behind a year does not strike it through */
+  paint-order: stroke;
+  stroke: #000;
+  stroke-width: 8px;
+  stroke-linejoin: round;
+}
+
+.nameLeader {
+  stroke: rgb(197 206 209 / 0.3);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.nameText {
+  fill: var(--pd-steel);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* Team-ups: one faint link per title that two or more arriving lanes share. */
+.teamUps {
+  pointer-events: none;
+}
+
+.teamUp {
+  stroke: rgb(57 181 106 / 0.2);
+  stroke-width: 1;
+  stroke-linecap: round;
+  transition:
+    stroke 200ms ease-out,
+    opacity 200ms ease-out;
+}
+
+.teamUp[data-on="true"] {
+  stroke: rgb(57 181 106 / 0.6);
+  stroke-width: 1.5;
+}
+
+/* A group: one character. The toggle is the band, the names and the lane lines. */
+.groupToggle {
+  cursor: pointer;
+  outline: none;
+}
+
+.groupHit {
+  fill: rgb(255 255 255 / 0.025);
+  stroke: transparent;
+  stroke-width: 1.5;
+  transition: fill 160ms ease-out;
+}
+
+.roleLabel {
+  fill: rgb(238 243 239 / 0.72);
+  font-size: 19px;
+  font-weight: 700;
+  transition: fill 200ms ease-out;
+}
+
+.actorLabel {
+  fill: rgb(197 206 209 / 0.6);
+  font-size: 15px;
+  font-weight: 500;
+  transition: fill 200ms ease-out;
+}
+
+.lane[data-arrives="true"] .actorLabel {
+  fill: rgb(238 243 239 / 0.82);
+}
+
+.lane,
+.stop {
+  transition: opacity 200ms ease-out;
+}
+
+/* Outside the chosen continuity. */
+.lane[data-dim="true"],
+.stop[data-dim="true"],
+.teamUp[data-dim="true"] {
+  opacity: 0.14;
+}
+
+.laneGuide {
+  stroke: rgb(255 255 255 / 0.08);
+  stroke-width: 1;
+  stroke-dasharray: 1 6;
+  pointer-events: none;
+}
+
+.laneLine {
+  fill: none;
+  stroke: rgb(197 206 209 / 0.3);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  pointer-events: none;
+  transition:
+    stroke 200ms ease-out,
+    stroke-width 200ms ease-out;
+}
+
+.lane[data-arrives="true"] .laneLine {
+  stroke: #1f5c3a;
+}
+
+/* Where an earlier actor's lane stops. */
+.laneEnd {
+  stroke: rgb(197 206 209 / 0.55);
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+  transition: stroke 200ms ease-out;
+}
+
+.stop {
+  cursor: pointer;
+  outline: none;
+}
+
+.stopHit {
+  fill: transparent;
+}
+
+/* --c is the continuity's colour, set inline on the stop. */
+.stopDot {
+  fill: var(--c);
+  stroke: var(--c);
+  stroke-width: 1.5;
+  transition: stroke 200ms ease-out;
+}
+
+.stopDot[data-kind="series"] {
+  fill: #000;
+  stroke-width: 2;
+}
+
+@media (hover: hover) {
+  .group:hover .groupHit {
+    fill: rgb(255 255 255 / 0.07);
+  }
+
+  .group:hover .roleLabel,
+  .group:hover .actorLabel {
+    fill: #fff;
+  }
+
+  .group:hover .laneLine {
+    stroke: rgb(238 243 239 / 0.6);
+    stroke-width: 2.5;
+  }
+
+  .group:hover .lane[data-arrives="true"] .laneLine {
+    stroke: var(--pd-green);
+  }
+
+  .group:hover .laneGuide {
+    stroke: rgb(255 255 255 / 0.22);
+  }
+
+  .stop:hover .stopDot {
+    stroke: #fff;
+    stroke-width: 2.5;
+  }
+}
+
+.groupToggle:focus-visible .groupHit {
+  fill: rgb(255 255 255 / 0.07);
+  stroke: #fff;
+}
+
+.groupToggle:focus-visible .roleLabel,
+.groupToggle:focus-visible .actorLabel {
+  fill: #fff;
+}
+
+.group[data-on="true"] .groupHit {
+  fill: rgb(57 181 106 / 0.1);
+}
+
+.group[data-on="true"] .roleLabel {
+  fill: var(--pd-green-hi);
+}
+
+.group[data-on="true"] .actorLabel {
+  fill: rgb(238 243 239 / 0.9);
+}
+
+.group[data-on="true"] .laneGuide {
+  stroke: rgb(164 242 195 / 0.3);
+}
+
+.group[data-on="true"] .laneLine {
+  stroke: rgb(238 243 239 / 0.75);
+  stroke-width: 2.5;
+}
+
+.group[data-on="true"] .laneEnd {
+  stroke: #fff;
+}
+
+.group[data-on="true"] .lane[data-arrives="true"] .laneLine {
+  stroke: var(--pd-green-hi);
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px rgb(57 181 106 / 0.9));
+}
+
+/* One actor under more than one character: a dashed tie and the same mark on each lane. */
+.actorTie {
+  stroke: rgb(238 243 239 / 0.7);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+
+.actorGlyph {
+  fill: var(--u-bone);
+  stroke: #000;
+  stroke-width: 1.5;
+  paint-order: stroke;
+}
+
+/* Chosen lanes again, on top of the bundle of bends at the right edge. */
+.lanesOverlay {
+  pointer-events: none;
+}
+
+.laneCurve {
+  fill: none;
+  stroke: var(--pd-green-hi);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* A pulse runs along every chosen arriving lane into the node. */
+.laneFlow {
+  display: none;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 0.04 0.96;
+}
+
+/* Where the arriving lanes end. */
+.rootRing {
+  fill: #000;
+  stroke: var(--pd-green);
+  stroke-width: 2;
+}
+
+.rootNode {
+  fill: var(--pd-green-hi);
+  filter: drop-shadow(0 0 8px rgb(57 181 106 / 0.95));
+}
+
+.rootLeader {
+  stroke: rgb(57 181 106 / 0.5);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.rootText {
+  fill: var(--pd-green-hi);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* On load each lane draws from its first title, row by row. */
+  .laneLine {
+    stroke-dasharray: 1;
+    animation: laneDraw 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--row, 0) * 14ms);
+  }
+
+  @keyframes laneDraw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  /* Stops and end marks appear once their lane has passed them; links and the overlay after that. */
+  .stop,
+  .laneEnd {
+    animation: laneFade 500ms ease-out both;
+    animation-delay: calc(650ms + var(--row, 0) * 14ms);
+  }
+
+  .teamUps,
+  .actorLinks,
+  .lanesOverlay {
+    animation: laneFade 600ms ease-out 1500ms both;
+  }
+
+  @keyframes laneFade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .laneFlow {
+    display: block;
+    animation: lanePulse 2800ms linear infinite;
+  }
+
+  @keyframes lanePulse {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lane,
+  .stop {
+    transition: none;
+  }
+}

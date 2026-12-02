@@ -6,6 +6,11 @@ import { m } from "framer-motion";
 import { cn, getMediaHref } from "@/lib/utils";
 import { MediaBackdrop } from "@/components/features/media/media-backdrop";
 import { HeroContent, heroContainerVariants } from "@/components/features/media/hero-content";
+import {
+  FeatureHeroBackdrop,
+  FeatureHeroContent,
+} from "@/components/features/features/feature-hero-slide";
+import type { FeatureCardData } from "@/lib/features/registry";
 import type { MediaItem, ExternalRating, ProcessedWatchOptions } from "@/types";
 import type { WatchOptionsItem } from "@/types/client-props";
 
@@ -23,6 +28,11 @@ interface HeroCarouselProps {
   items: MediaItem[];
   /** Enhanced data for hero items, keyed by "{mediaType}:{id}" e.g. "movie:123" or "tv:456" */
   heroEnhancedData?: Record<string, HeroItemEnhancedData>;
+  /**
+   * Feature pages to show as slides (src/lib/features/registry.ts, `hero`).
+   * They go in after the first title, so slide 0 (the LCP image) never changes.
+   */
+  featureSlides?: FeatureCardData[];
   className?: string;
   /** Duration for each slide in ms */
   slideDuration?: number;
@@ -34,9 +44,36 @@ const SWIPE_THRESHOLD = 50; // Minimum distance for swipe
 // re-stamped home LCP at 8.3s in prod. Subsequent cycles use slideDuration.
 const FIRST_ADVANCE_MS = 10000;
 
+/** A slide is a TMDB title or a feature page. A feature is never dressed up as a title. */
+type HeroSlide =
+  | { kind: "title"; key: string; item: MediaItem }
+  | { kind: "feature"; key: string; feature: FeatureCardData };
+
+function titleOf(item: MediaItem): string {
+  return item.media_type === "movie"
+    ? (item as unknown as { title: string }).title
+    : (item as unknown as { name: string }).name;
+}
+
+function buildSlides(items: MediaItem[], features: FeatureCardData[]): HeroSlide[] {
+  const titles: HeroSlide[] = items.map((item) => ({
+    kind: "title",
+    key: `${item.media_type}:${item.id}`,
+    item,
+  }));
+  if (titles.length === 0 || features.length === 0) return titles;
+  const extra: HeroSlide[] = features.map((feature) => ({
+    kind: "feature",
+    key: `feature:${feature.id}`,
+    feature,
+  }));
+  return [titles[0], ...extra, ...titles.slice(1)];
+}
+
 export function HeroCarousel({
   items,
   heroEnhancedData,
+  featureSlides,
   className,
   slideDuration = 8000,
 }: HeroCarouselProps) {
@@ -50,13 +87,20 @@ export function HeroCarousel({
   // Touch handling for swipe
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
-  const currentItem = items[currentIndex];
-  const isMovie = currentItem?.media_type === "movie";
-  const title = isMovie
-    ? (currentItem as unknown as { title: string }).title
-    : (currentItem as unknown as { name: string }).name;
-
-  const href = getMediaHref(currentItem?.id ?? 0, isMovie, title);
+  const slides = buildSlides(items, featureSlides ?? []);
+  const slideCount = slides.length;
+  const current = slides[currentIndex];
+  // What the hero surface itself links to: the current title or feature page.
+  const title =
+    current?.kind === "feature"
+      ? current.feature.title
+      : current
+        ? titleOf(current.item)
+        : "";
+  const href =
+    current?.kind === "feature"
+      ? current.feature.href
+      : getMediaHref(current?.item.id ?? 0, current?.item.media_type === "movie", title);
 
   // Slides stay mounted in a window around the current index (±1, wrapping, plus
   // slide 0) so the next backdrop is fetched and paintable BEFORE the swap —
@@ -64,7 +108,7 @@ export function HeroCarousel({
   // and slide 0 (the LCP element) is never unmounted.
   const isInWindow = useCallback(
     (index: number) => {
-      const len = items.length;
+      const len = slideCount;
       if (len <= 4) return true;
       const dist = Math.min(
         (index - currentIndex + len) % len,
@@ -72,7 +116,7 @@ export function HeroCarousel({
       );
       return dist <= 1 || index === 0;
     },
-    [items.length, currentIndex]
+    [slideCount, currentIndex]
   );
 
   const goToSlide = useCallback((index: number) => {
@@ -83,15 +127,15 @@ export function HeroCarousel({
 
   const goToPrevious = useCallback(() => {
     setHasCycled(true);
-    setCurrentIndex((prev) => (prev === 0 ? items.length - 1 : prev - 1));
+    setCurrentIndex((prev) => (prev === 0 ? slideCount - 1 : prev - 1));
     setAnimationKey((k) => k + 1);
-  }, [items.length]);
+  }, [slideCount]);
 
   const goToNext = useCallback(() => {
     setHasCycled(true);
-    setCurrentIndex((prev) => (prev + 1) % items.length);
+    setCurrentIndex((prev) => (prev + 1) % slideCount);
     setAnimationKey((k) => k + 1);
-  }, [items.length]);
+  }, [slideCount]);
 
   // Touch swipe handlers
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
@@ -105,7 +149,7 @@ export function HeroCarousel({
 
   const handleTouchEnd = useCallback(
     (e: React.TouchEvent) => {
-      if (!touchStartRef.current || items.length <= 1) {
+      if (!touchStartRef.current || slideCount <= 1) {
         setIsAutoPlaying(true);
         setAnimationKey((k) => k + 1);
         return;
@@ -134,21 +178,21 @@ export function HeroCarousel({
       setIsAutoPlaying(true);
       setAnimationKey((k) => k + 1);
     },
-    [items.length, goToPrevious, goToNext]
+    [slideCount, goToPrevious, goToNext]
   );
 
   // Auto-advance; the animationKey dep re-arms the timeout after each cycle
   const cycleMs = hasCycled ? slideDuration : Math.max(slideDuration, FIRST_ADVANCE_MS);
   useEffect(() => {
-    if (!isAutoPlaying || items.length <= 1) return;
+    if (!isAutoPlaying || slideCount <= 1) return;
 
     const timeout = setTimeout(() => {
       setHasCycled(true);
-      setCurrentIndex((prev) => (prev + 1) % items.length);
+      setCurrentIndex((prev) => (prev + 1) % slideCount);
       setAnimationKey((k) => k + 1);
     }, cycleMs);
     return () => clearTimeout(timeout);
-  }, [isAutoPlaying, items.length, cycleMs, animationKey]);
+  }, [isAutoPlaying, slideCount, cycleMs, animationKey]);
 
   // Pause on hover
   const handleMouseEnter = () => setIsAutoPlaying(false);
@@ -157,7 +201,7 @@ export function HeroCarousel({
     setAnimationKey((k) => k + 1); // Reset animation on resume
   };
 
-  if (items.length === 0) {
+  if (slideCount === 0) {
     return null;
   }
 
@@ -218,20 +262,25 @@ export function HeroCarousel({
             larger than the previous one, so the swap cannot re-stamp LCP, and the
             layout box never changes (no CLS). */}
         <div className="relative w-full aspect-video md:absolute md:inset-0 md:aspect-auto flex-shrink-0">
-          {items.map((item, index) => {
+          {slides.map((slide, index) => {
+            const layerClass = cn(
+              "absolute inset-0 transition-opacity duration-700 ease-out",
+              index === currentIndex ? "opacity-100" : "opacity-0 pointer-events-none"
+            );
+            if (slide.kind === "feature") {
+              return (
+                <div key={slide.key} className={layerClass} aria-hidden={index !== currentIndex}>
+                  {isInWindow(index) && (
+                    <FeatureHeroBackdrop feature={slide.feature} className="absolute inset-0" />
+                  )}
+                </div>
+              );
+            }
+            const { item } = slide;
             const slideIsMovie = item.media_type === "movie";
-            const slideTitle = slideIsMovie
-              ? (item as unknown as { title: string }).title
-              : (item as unknown as { name: string }).name;
+            const slideTitle = titleOf(item);
             return (
-              <div
-                key={`${item.media_type}:${item.id}`}
-                className={cn(
-                  "absolute inset-0 transition-opacity duration-700 ease-out",
-                  index === currentIndex ? "opacity-100" : "opacity-0 pointer-events-none"
-                )}
-                aria-hidden={index !== currentIndex}
-              >
+              <div key={slide.key} className={layerClass} aria-hidden={index !== currentIndex}>
                 {isInWindow(index) && (
                   <MediaBackdrop
                     item={{
@@ -259,18 +308,35 @@ export function HeroCarousel({
             empty space under the hero (DESIGN.md: hero content bottom-anchored). */}
         <div className="relative z-10 bg-black px-4 -mt-8 pb-1 min-h-[160px] md:min-h-0 md:absolute md:inset-0 md:mt-0 md:pb-0 md:bg-transparent flex flex-col justify-end md:px-8 lg:px-12">
           <div className="grid">
-            {items.map((item, index) => {
+            {slides.map((slide, index) => {
               if (!isInWindow(index)) return null;
+              const isCurrent = index === currentIndex;
+              if (slide.kind === "feature") {
+                return (
+                  <m.div
+                    key={slide.key}
+                    variants={heroContainerVariants}
+                    initial="hidden"
+                    animate={isCurrent ? "visible" : "hidden"}
+                    className={cn(
+                      // Same cell recipe as the title slides below.
+                      "[grid-area:1/1] flex flex-col justify-end md:pb-6 lg:pb-8",
+                      !isCurrent && "pointer-events-none"
+                    )}
+                    aria-hidden={!isCurrent}
+                  >
+                    <FeatureHeroContent feature={slide.feature} active={isCurrent} />
+                  </m.div>
+                );
+              }
+              const { item } = slide;
               const slideIsMovie = item.media_type === "movie";
-              const slideTitle = slideIsMovie
-                ? (item as unknown as { title: string }).title
-                : (item as unknown as { name: string }).name;
+              const slideTitle = titleOf(item);
               const enhanced =
                 heroEnhancedData?.[`${slideIsMovie ? "movie" : "tv"}:${item.id}`];
-              const isCurrent = index === currentIndex;
               return (
                 <m.div
-                  key={`${item.media_type}:${item.id}`}
+                  key={slide.key}
                   variants={heroContainerVariants}
                   initial="hidden"
                   animate={isCurrent ? "visible" : "hidden"}
@@ -314,9 +380,9 @@ export function HeroCarousel({
         {/* Progress dots - centered below content on mobile, right-aligned on desktop */}
         <div className="relative z-20 flex justify-center pb-1 bg-black md:bg-transparent md:absolute md:bottom-6 md:pb-0 md:right-8 lg:right-12">
           <div className="flex gap-0 items-center">
-            {items.map((_, index) => (
+            {slides.map((slide, index) => (
               <button
-                key={index}
+                key={slide.key}
                 onClick={(e) => {
                   e.stopPropagation();
                   goToSlide(index);

@@ -1,0 +1,125 @@
+{
+  "generatedOn": "2026-12-02",
+  "routes": [
+    {
+      "url": "/spotlight",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2026",
+      "lastmod": "2026-12-01",
+      "dailyUntil": "2027-01-31"
+    },
+    {
+      "url": "/year/2026/box-office",
+      "lastmod": "2026-12-01",
+      "dailyUntil": "2027-01-31"
+    },
+    {
+      "url": "/year/2026/best",
+      "lastmod": "2026-12-01",
+      "dailyUntil": "2027-01-31"
+    },
+    {
+      "url": "/year/2026/countries",
+      "lastmod": "2026-12-01",
+      "dailyUntil": "2027-01-31"
+    },
+    {
+      "url": "/year/2026/people",
+      "lastmod": "2026-12-01",
+      "dailyUntil": "2027-01-31"
+    },
+    {
+      "url": "/year/2026/streaming",
+      "lastmod": "2026-12-01",
+      "dailyUntil": "2027-01-31"
+    },
+    {
+      "url": "/year/2026/calendar",
+      "lastmod": "2026-12-01",
+      "dailyUntil": "2027-01-31"
+    },
+    {
+      "url": "/year/2026/genres",
+      "lastmod": "2026-12-01",
+      "dailyUntil": "2027-01-31"
+    },
+    {
+      "url": "/year/2025",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2025/box-office",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2025/best",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2025/countries",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2025/people",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2025/streaming",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2025/calendar",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2025/genres",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2024",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2024/box-office",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2024/best",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2024/countries",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2024/people",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2024/streaming",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2024/calendar",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/year/2024/genres",
+      "lastmod": "2026-12-02"
+    },
+    {
+      "url": "/universe/dune",
+      "lastmod": "2026-12-01"
+    },
+    {
+      "url": "/universe/middle-earth",
+      "lastmod": "2026-12-01"
+    },
+    {
+      "url": "/universe/avengers-doomsday",
+      "lastmod": "2026-12-01"
+    }
+  ]
+}

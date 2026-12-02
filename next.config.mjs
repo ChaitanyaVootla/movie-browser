@@ -269,6 +269,19 @@ const nextConfig = {
           },
         ],
       },
+      // Spotlight page assets: the world map behind the year in review globe
+      // (public/data/world-ind.json, ~hundreds of KB) and the self-hosted Tengwar
+      // face for the Ring's inscription. Same public-dir default problem as the
+      // images above, and equally unversioned.
+      {
+        source: "/(data|fonts)/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, s-maxage=604800",
+          },
+        ],
+      },
       {
         source: "/(popcorn.png|popcorn-lite.png|apple-touch-icon.png|backdrop.webp)",
         headers: [

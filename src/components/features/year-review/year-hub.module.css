@@ -1,0 +1,288 @@
+/*
+ * SPIKE: year in review, the hub's chapters (one section per lens) and the
+ * "Show all" expanders inside them. `--yr-bulb` and the `--yr-dock-*` lengths
+ * are inherited from the page wrapper (year.module.css); the big figure in a
+ * chapter header is `.chapterFigure` there, beside the lens page's own.
+ */
+
+/*
+ * Chapters sit back to back (padding, no margins), so the dock's scroll spy
+ * always has exactly one under its reading line.
+ */
+.chapter {
+  --yr-chapter-pad: 3.5rem;
+  padding-block: var(--yr-chapter-pad);
+  /* A pill lands the chapter's number a little below the dock, not under it. */
+  scroll-margin-top: calc(var(--yr-dock-clear) - var(--yr-chapter-pad) + 0.5rem);
+}
+
+@media (min-width: 768px) {
+  .chapter {
+    --yr-chapter-pad: 5.5rem;
+  }
+}
+
+/*
+ * Every chapter after the first: skipped by layout and paint until it nears
+ * the viewport. Its content stays in the HTML (crawlers and anchors still
+ * reach it). The intrinsic size is what the scrollbar uses for a chapter that
+ * has not been laid out yet; `auto` swaps in the real height once it has. The
+ * estimates below are for the collapsed chapter, worked out from the markup at
+ * each breakpoint, not measured: keep them roughly honest when a body changes.
+ */
+.chapterDeferred {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--yr-est, 1600px);
+}
+
+/*
+ * Landing on a chapter (`/year/2026#people`) must be exact the first time, and
+ * an estimate above the target would put the reader in the wrong place and
+ * then correct. So every chapter above the target, and the target, is laid out
+ * for real: `:target` covers a document load, `data-eager` (set by
+ * lens-dock.tsx before paint) covers a client-side navigation, where the
+ * browser does not update `:target`.
+ */
+.chapterDeferred:target,
+.chapterDeferred:has(~ .chapter:target),
+.chapterDeferred[data-eager="true"] {
+  content-visibility: visible;
+}
+
+.chapter[data-lens="best"] {
+  --yr-est: 3610px;
+}
+
+.chapter[data-lens="countries"] {
+  --yr-est: 2560px;
+}
+
+.chapter[data-lens="people"] {
+  --yr-est: 1770px;
+}
+
+.chapter[data-lens="streaming"] {
+  --yr-est: 2720px;
+}
+
+.chapter[data-lens="calendar"] {
+  --yr-est: 1270px;
+}
+
+.chapter[data-lens="genres"] {
+  --yr-est: 1890px;
+}
+
+@media (min-width: 640px) {
+  .chapter[data-lens="best"] {
+    --yr-est: 1990px;
+  }
+
+  .chapter[data-lens="countries"] {
+    --yr-est: 2140px;
+  }
+
+  .chapter[data-lens="people"] {
+    --yr-est: 1090px;
+  }
+
+  .chapter[data-lens="streaming"] {
+    --yr-est: 3080px;
+  }
+}
+
+@media (min-width: 768px) {
+  .chapter[data-lens="best"] {
+    --yr-est: 2400px;
+  }
+
+  .chapter[data-lens="people"] {
+    --yr-est: 1210px;
+  }
+
+  .chapter[data-lens="streaming"] {
+    --yr-est: 1650px;
+  }
+
+  .chapter[data-lens="calendar"] {
+    --yr-est: 1320px;
+  }
+
+  .chapter[data-lens="genres"] {
+    --yr-est: 2040px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .chapter[data-lens="best"] {
+    --yr-est: 1400px;
+  }
+
+  .chapter[data-lens="countries"] {
+    --yr-est: 1970px;
+  }
+
+  .chapter[data-lens="people"] {
+    --yr-est: 1440px;
+  }
+
+  .chapter[data-lens="streaming"] {
+    --yr-est: 1760px;
+  }
+
+  .chapter[data-lens="genres"] {
+    --yr-est: 1680px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .chapter[data-lens="best"] {
+    --yr-est: 1550px;
+  }
+
+  .chapter[data-lens="countries"] {
+    --yr-est: 1430px;
+  }
+
+  .chapter[data-lens="streaming"] {
+    --yr-est: 1360px;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+    /* The pinned strip (.stripSection) is 320svh tall here. */
+    .chapter[data-lens="calendar"] {
+      --yr-est: calc(320svh + 620px);
+    }
+  }
+}
+
+/* The chapter's number, a rule running out to the right, then the permalink. */
+.chapterMark {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.chapterNumber {
+  font-family: var(--font-year-display), "Arial Narrow", sans-serif;
+  font-weight: 900;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--yr-bulb);
+}
+
+.chapterCount {
+  font-family: var(--font-year-display), "Arial Narrow", sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: rgb(255 255 255 / 0.5);
+}
+
+.chapterRule {
+  flex: 1 1 auto;
+  min-width: 1rem;
+  height: 1px;
+  background: linear-gradient(to right, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0));
+}
+
+/* Quiet on purpose: it is there for crawlers and for sharing, not as the way on. */
+.permalink {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 2.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.45);
+  text-underline-offset: 0.25rem;
+  transition: color 150ms;
+}
+
+.permalink:hover,
+.permalink:focus-visible {
+  color: rgb(255 255 255 / 0.9);
+  text-decoration: underline;
+}
+
+/* ───────────── "Show all": expanding a list in place ───────────── */
+
+/* expandable.tsx. The button sits under the box it opens. */
+.expandable {
+  display: grid;
+  justify-items: start;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.expandBox {
+  width: 100%;
+  min-width: 0;
+}
+
+/*
+ * The items past the medium cut. Closed, they are not rendered at all, so
+ * their lazy images are never requested. (`display` here beats any Tailwind
+ * display utility on the item: unlayered CSS wins over layered utilities.)
+ */
+.expandBox[data-open="false"] [data-rest] {
+  display: none;
+}
+
+/* The pill-shaped control: a "Show all" button, or the one link that leaves the hub. */
+.pillAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  /* half the minimum height: a pill on one line, a rounded box on two */
+  border-radius: 1.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  color: #fff;
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    color 150ms;
+}
+
+@media (hover: hover) {
+  .pillAction:hover {
+    border-color: var(--yr-bulb);
+    color: var(--yr-bulb);
+  }
+}
+
+/* Points down while there is more to show, up while there is something to fold away. */
+.pillChevron {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: -0.25rem;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  transform: rotate(45deg);
+}
+
+.pillChevron[data-open="true"] {
+  margin-top: 0.25rem;
+  transform: rotate(-135deg);
+}
+
+/* On a link that leaves the hub, the same mark points to the right. */
+.pillArrow {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-top: 2px solid currentcolor;
+  border-right: 2px solid currentcolor;
+  transform: rotate(45deg);
+}

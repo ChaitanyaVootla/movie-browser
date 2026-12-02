@@ -67,6 +67,13 @@ dump
 dump.tar.gz
 data
 ./public/data
+# The `data` rule above also hides public/data. One file there ships with the
+# app: the world map behind the year in review globe (see
+# src/components/features/year-review/world-map.ts). Re-include the folder,
+# re-ignore its contents, then allow that one file.
+!/public/data/
+/public/data/*
+!/public/data/world-ind.json
 
 # PostgreSQL data (but keep config)
 postgres_data/

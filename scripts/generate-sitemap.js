@@ -202,6 +202,38 @@ function todayISO() {
   return new Date().toISOString().split("T")[0]; // YYYY-MM-DD
 }
 
+/**
+ * Spotlight: the /spotlight index, each /universe/{slug}, each /year/{year} and its
+ * lens pages. They go in sitemap_static.xml (an existing file name: a NEW
+ * sitemap file would 404 until Next restarts, see reloadNextForNewFiles).
+ *
+ * The list is scripts/lib/feature-routes.json, written from the registry
+ * (src/lib/features/registry.ts) by `npx tsx scripts/snapshot-feature-links.ts`.
+ * This script is plain JS and cannot import the registry itself.
+ *
+ * lastmod is honest: the date the page's curated content last changed, except
+ * a year in review that is still moving (`dailyUntil` not passed), whose
+ * rankings are recomputed from TMDB every day. A missing or unreadable file
+ * adds no routes; it never fails the run.
+ */
+function featureRoutes(today) {
+  const file = path.resolve(__dirname, "lib/feature-routes.json");
+  try {
+    const { routes } = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!Array.isArray(routes)) return [];
+    return routes
+      .filter((route) => typeof route?.url === "string" && route.url.startsWith("/"))
+      .map((route) => {
+        const daily = typeof route.dailyUntil === "string" && today <= route.dailyUntil;
+        const lastmod = daily ? today : route.lastmod;
+        return typeof lastmod === "string" ? { url: route.url, lastmod } : { url: route.url };
+      });
+  } catch (error) {
+    console.warn(`⚠️ Feature routes not added (${error.message})`);
+    return [];
+  }
+}
+
 // Static routes. Only /, /browse and /topics genuinely change daily
 // (trending rotation) — they get an honest lastmod of today. Topic pages and
 // the rest omit lastmod rather than fake one.
@@ -214,6 +246,8 @@ function staticRoutes() {
     { url: "/topics/all" },
     // Cross-catalog discussions hub — Hot/New genuinely churn daily
     { url: "/discussions", lastmod: today },
+    // Spotlight (the index, universe guides, year in review)
+    ...featureRoutes(today),
     // NOTE: /movie and /series listing pages do NOT exist in the Next.js app
     // (they 404) — do not add them back here unless the routes are built.
     ...generateAllTopicRoutes(),

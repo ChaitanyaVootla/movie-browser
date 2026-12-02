@@ -1,0 +1,683 @@
+/*
+ * Home Spotlight panels: each one is a miniature of a feature page's own hero
+ * (DESIGN.md → Feature pages → Home Spotlight section).
+ *
+ * Every panel is two blocks: the ART, then the BODY (headline with the action
+ * beside it, one line of figures, and a row of the page's top films, series and
+ * people that fills the width). The Spotlight banner on title and person pages
+ * reuses the palettes and the tile row; its rules are at the end of this file.
+ *
+ * ONE ART HEIGHT for every panel (`--art-h` on `.art`), capped. The art is as
+ * tall as that and as wide as its own shape makes it; it does not have to reach
+ * the panel's right edge. Only when it would be wider than the panel is it
+ * scaled down to fit the width instead (height first, width second). That keeps
+ * a four-digit year and an eight-letter wordmark the same height, side by side.
+ *
+ * The art rules are COPIES of the pages' hero rules, not imports:
+ *   year      year-review/year.module.css        .marquee .wall .wallPoster .numerals .numeralsEdge
+ *   prep      universe/prep/prep.module.css      .marquee .wall .wallFace .title .titleEdge
+ *   guide     universe/guide/guide.module.css    .wordmark (the sky itself is the DuneSky component)
+ *   lore      universe/lore/lore.module.css      .lockup .letterO .band
+ * The originals size everything from the viewport (`vw`, `svh`) and carry load and
+ * scroll-driven animations. Here a word is SVG text in a viewBox exactly as wide
+ * as the word (see spotlight-type.ts), so its box has a known shape and can be
+ * sized by height. Importing the four page modules would also put about 59 KB of
+ * page CSS on the home page. If a page's hero changes, change its panel here too.
+ * Palette values repeat the pages' scoped tokens.
+ *
+ * No animation in this file on purpose: nothing here is above the fold.
+ */
+
+.panel {
+  --pad: 1.25rem;
+  position: relative;
+  isolation: isolate;
+  /* Content stacks from the top. In a two-up row the grid stretches the shorter
+     panel, and the spare room falls under its last row, not inside it. */
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  /* The art and the info row respond to the PANEL's width, not the viewport's. */
+  container-type: inline-size;
+  width: 100%;
+  padding: var(--pad);
+  overflow: clip;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: #000;
+}
+
+@media (min-width: 768px) {
+  .panel {
+    --pad: 1.5rem;
+  }
+}
+
+/*
+ * The shared art height: 6rem on a phone, about 6rem for two panels side by
+ * side on a 1450px desktop, never over 9rem. `--ratio` (width / height of the
+ * art's own shape) is set inline per panel. Declared here, on a child of the
+ * panel, because `cqw` on the panel itself would measure the panel's parent.
+ */
+.art {
+  --art-h: clamp(6rem, 8cqw + 2.75rem, 9rem);
+  display: block;
+  /* Height first (the shape's width at --art-h), width second (never past the panel). */
+  width: min(100%, calc(var(--art-h) * var(--ratio, 2)));
+  aspect-ratio: var(--ratio, 2);
+}
+
+/* ───────────── Knockout word (year numerals, prep wordmark) ───────────── */
+
+/*
+ * A wall of real <img> elements, a black plate that carries the word in white and
+ * multiplies onto the wall (white shows the images, black stays black), and an
+ * outline twin on top. The plate and the twin are SVGs with the same viewBox and
+ * the same glyph positions, so they cannot drift apart. The wall is the marquee's
+ * own box: exactly behind the word, never wider or taller.
+ */
+.marquee {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+
+.wall {
+  position: absolute;
+  inset: 0;
+}
+
+.plate {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: multiply;
+}
+
+.edge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* A hairline round every glyph, for where a dark image meets the black plate. */
+.edge text {
+  fill: none;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.condensedWord {
+  font-family: var(--font-spot-condensed), "Arial Narrow", sans-serif;
+  font-weight: 900;
+}
+
+/* ───────────── Year in review ───────────── */
+
+.year {
+  --yr-bulb: #ffcf4a;
+  --figure-font: var(--font-spot-condensed), "Arial Narrow";
+}
+
+/* Shows through the digits if every still fails to load. */
+.yearMarquee {
+  background: var(--yr-bulb);
+}
+
+/* Two stills per digit: a 4 x 2 contact sheet, filled column by column. */
+.yearWall {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+}
+
+.yearStill {
+  position: relative;
+  min-width: 0;
+  filter: brightness(1.28) contrast(0.92) saturate(1.1);
+}
+
+.yearEdge text {
+  stroke: rgb(255 255 255 / 0.92);
+}
+
+/* ───────────── Prep page ───────────── */
+
+.prep {
+  --pd-green: #39b56a;
+  --pd-green-hi: #a4f2c3;
+  /* The names the shared Countdown reads. */
+  --u-sand: var(--pd-green-hi);
+  --u-bone: #eef3ef;
+  --font-universe-display: var(--font-spot-condensed), "Arial Narrow";
+  --figure-font: var(--font-spot-condensed), "Arial Narrow";
+}
+
+.prepMarquee {
+  background: var(--pd-green);
+}
+
+.prepWall {
+  display: flex;
+}
+
+.prepFace {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  filter: grayscale(1) contrast(1.02) brightness(1.6);
+}
+
+/* Green wash over the faces. */
+.prepWall::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--pd-green-hi) 0%, var(--pd-green) 45%, #14613a 100%);
+  mix-blend-mode: multiply;
+  content: "";
+}
+
+.prepEdge text {
+  stroke: var(--pd-green-hi);
+}
+
+/* ───────────── Dune guide: the buried wordmark under two moons ───────────── */
+
+.dune {
+  --u-sand: #e3c08d;
+  --u-bone: #f1e9da;
+  --font-universe-display: var(--font-spot-dune);
+  --figure-font: var(--font-spot-dune);
+}
+
+/*
+ * The page's sky as a 2.3:1 strip at the shared art height (--ratio is set
+ * inline). The drawing is 1440 x 720 and scales to cover, anchored to the
+ * bottom, so this shape keeps both moons and all three ridges in view.
+ */
+.duneScene {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: #000;
+}
+
+/* On its own page the sky moves with the page scroll. Here it holds still. */
+.duneScene svg,
+.duneScene svg * {
+  animation: none;
+}
+
+/*
+ * Behind the near dunes, in front of the sky (the two DuneSky layers). Same
+ * proportions as on the page: the word is 62% of the drawing's width, centred,
+ * with its feet in the ridge 191 of the drawing's 1440 units up (30.5% of this
+ * strip's height).
+ */
+.duneWord {
+  position: absolute;
+  bottom: 30.5%;
+  left: 19%;
+  z-index: -2;
+  width: 62%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-spot-dune), sans-serif;
+  font-weight: 400;
+  fill: var(--u-bone);
+  filter: drop-shadow(0 0 0.5rem rgb(227 192 141 / 0.35));
+}
+
+/* ───────────── Middle-earth: the ring is the O ───────────── */
+
+.lore {
+  --me-gold: #c8a24a;
+  --me-gold-hi: #f7e7a6;
+  --me-gold-lo: #6f5216;
+  --me-vellum: #ece3cc;
+  --figure-font: var(--font-spot-lore), "Times New Roman";
+}
+
+/* The lockup on the page's glow, in a box of the shared art height. */
+.loreArt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: clip;
+  background: radial-gradient(ellipse 75% 85% at 50% 50%, #1c1204 0%, #000 78%);
+}
+
+/*
+ * One line. --lockup-em is the line's measured width in em: the type is sized
+ * from the art height, and from the panel's width when the line would not fit.
+ */
+.loreLockup {
+  display: block;
+  font-family: var(--font-spot-lore), "Times New Roman", serif;
+  font-weight: 500;
+  font-size: min(
+    calc(var(--art-h) * 0.6),
+    calc((100cqw - 2 * var(--pad)) * 0.94 / var(--lockup-em, 8))
+  );
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--me-vellum);
+}
+
+.loreO {
+  position: relative;
+  display: inline-block;
+  width: 0.76em;
+  height: 0.76em;
+  margin-right: 0.05em;
+  vertical-align: -0.03em;
+}
+
+/* The flat gold band the page shows when WebGL is off. No WebGL here, ever. */
+.loreBand {
+  --band: 0.115em;
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 20deg,
+    var(--me-gold-lo),
+    var(--me-gold-hi) 12%,
+    var(--me-gold) 24%,
+    #4f390c 40%,
+    #e9cf7e 55%,
+    #a37f2c 68%,
+    #fff3c4 80%,
+    var(--me-gold-lo)
+  );
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--band)),
+    #000 calc(100% - var(--band) + 1px)
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--band)),
+    #000 calc(100% - var(--band) + 1px)
+  );
+  filter: drop-shadow(0 0 0.14em rgb(255 122 40 / 0.5));
+}
+
+.loreTagline {
+  color: var(--me-gold-hi);
+}
+
+/* ───────────── Accent per page (tiles, banner eyebrow, "this one" ring) ───────────── */
+
+.year {
+  --spot-accent: var(--yr-bulb);
+}
+
+.prep {
+  --spot-accent: var(--pd-green-hi);
+}
+
+.dune {
+  --spot-accent: var(--u-sand);
+  /* Gruppo is a hairline face: fine for a wordmark, too thin for 14px captions. */
+  --item-font: inherit;
+}
+
+.lore {
+  --spot-accent: var(--me-gold-hi);
+  --item-font: inherit;
+}
+
+/* ───────────── Panel body: headline, action, figures, tiles ───────────── */
+
+/*
+ * Narrow panel (a phone): headline, the line of figures, the tiles, then the
+ * action. From 36rem the action moves up beside the headline. The body takes the
+ * panel's spare height and the tiles sit on its floor, so two panels side by
+ * side end on the same line whatever their copy does.
+ */
+.body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas:
+    "headline"
+    "meta"
+    "items"
+    "action";
+  gap: 0.5rem 1rem;
+}
+
+.headline {
+  grid-area: headline;
+  align-self: center;
+}
+
+.meta {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1rem;
+}
+
+.metaValue {
+  font-family: var(--figure-font), sans-serif;
+  font-weight: 800;
+  color: #fff;
+}
+
+.action {
+  grid-area: action;
+  justify-self: start;
+  margin-top: 0.375rem;
+}
+
+@container (min-width: 36rem) {
+  .body {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "headline action"
+      "meta meta"
+      "items items";
+  }
+
+  .action {
+    margin-top: 0;
+  }
+}
+
+/* ───────────── The row of a page's top films, series and people ───────────── */
+
+/*
+ * ONE row that always fills the width. The grid fits as many columns as there is
+ * room for (never narrower than --tile-min) and stretches them to the edge, so a
+ * wider panel shows more and every width in between shows them a little larger.
+ * Items that do not fit wrap into rows of zero height and are clipped: no
+ * breakpoints, no script, no half item. The home panels fill it with wide cards
+ * (`.cards`), the banner with small poster tiles (`.bannerItems`).
+ */
+.items {
+  grid-area: items;
+  align-self: end;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--tile-min), 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  gap: 0 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+/* ───────────── Wide cards (home panels) ───────────── */
+
+/* Two across on a phone, three in each of two panels on a desktop, up to six. */
+.cards {
+  --tile-min: clamp(8.75rem, 28cqw, 13rem);
+  gap: 0 0.625rem;
+}
+
+/*
+ * A film or series: its backdrop edge to edge, its figure and its name on a
+ * scrim at the foot. A person: their portrait at its own 2:3 on the left, the
+ * words beside it on the page's tint. Both are the same 16:9 box.
+ */
+.card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  overflow: clip;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.07);
+}
+
+/* A hairline, so a dark still has an edge on the black panel. */
+.card::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+}
+
+.cardArt {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+/* The scrim the words sit on. */
+.cardArt::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 30%, rgb(0 0 0 / 0.55) 62%, rgb(0 0 0 / 0.9) 100%);
+  content: "";
+}
+
+.cardText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: 0.5rem 0.625rem;
+}
+
+.cardLead {
+  font-family: var(--item-font, var(--figure-font)), sans-serif;
+  font-weight: 800;
+  line-height: 1.05;
+  color: #fff;
+}
+
+.cardNote {
+  font-family: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.75);
+}
+
+.cardName {
+  line-height: 1.2;
+  color: rgb(255 255 255 / 0.88);
+}
+
+.cardPerson {
+  background: rgb(255 255 255 / 0.07);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--spot-accent, #fff) 20%, #000) 0%,
+    color-mix(in srgb, var(--spot-accent, #fff) 6%, #000) 100%
+  );
+}
+
+.cardFace {
+  position: relative;
+  flex: none;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+}
+
+.cardPerson .cardText {
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.cardPerson .cardLead {
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+/* ───────────── Poster tiles (banner) ───────────── */
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.itemArt {
+  position: relative;
+  display: block;
+  /* A little shorter than a poster's 2:3, so the row costs the banner less height.
+     The crop comes off the bottom: faces and poster art sit in the upper part. */
+  aspect-ratio: 3 / 4;
+  overflow: clip;
+  border-radius: 0.375rem;
+  background: rgb(255 255 255 / 0.07);
+}
+
+.itemArt img {
+  object-position: center 22%;
+}
+
+/* A hairline, so a dark poster still has an edge on the black banner. */
+.itemArt::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: inherit;
+  content: "";
+}
+
+.itemLead {
+  font-family: var(--item-font, var(--figure-font)), sans-serif;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fff;
+}
+
+/* The tile for the page the reader is on (banner only). */
+.itemCurrent .itemArt::after {
+  border: 2px solid var(--spot-accent);
+}
+
+.itemCurrent .itemLead {
+  color: var(--spot-accent);
+}
+
+/* ───────────── Spotlight banner (title and person pages) ───────────── */
+
+/*
+ * The same page, one line tall: its backdrop behind the copy, fading into the
+ * black the tiles sit on. Narrow: the copy, a row of tiles that fills the width,
+ * the action. From 40rem: copy on the left, tiles filling everything to its right.
+ */
+.banner {
+  --pad: 1rem;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  height: 100%;
+  container-type: inline-size;
+  overflow: clip;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: #000;
+}
+
+.bannerArt {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.bannerArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+}
+
+.bannerArt::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.3) 0%, rgb(0 0 0 / 0.82) 45%, #000 70%);
+  content: "";
+}
+
+.bannerBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+  padding: var(--pad);
+}
+
+.bannerEyebrow {
+  color: var(--spot-accent);
+}
+
+/* The page's own display face, set like its wordmark. */
+.bannerTitle {
+  font-family: var(--figure-font), sans-serif;
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.dune .bannerTitle {
+  /* A hairline face needs the next size up to weigh the same. */
+  font-size: 1.875rem;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  color: var(--u-bone);
+}
+
+.lore .bannerTitle {
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--me-vellum);
+}
+
+.bannerItems {
+  /* Five across on a phone. */
+  --tile-min: 3.25rem;
+  /* The banner's grid has no named areas. */
+  grid-area: auto;
+  margin: 0;
+}
+
+@container (min-width: 40rem) {
+  .banner {
+    --pad: 1.25rem;
+  }
+
+  .bannerArt {
+    right: auto;
+    width: min(72%, 44rem);
+  }
+
+  .bannerArt::after {
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.5) 0%, rgb(0 0 0 / 0.72) 50%, #000 100%);
+  }
+
+  .bannerBody {
+    grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+    align-items: end;
+    column-gap: 1.5rem;
+  }
+
+  /* Fixed-size tiles, as many as fit, lined up against the right edge. */
+  .bannerItems {
+    grid-template-columns: repeat(auto-fill, minmax(3.5rem, 4.25rem));
+    justify-content: end;
+  }
+}
+
+@container (min-width: 56rem) {
+  .bannerBody {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+  }
+}

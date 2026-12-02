@@ -31,6 +31,7 @@ import {
   UpcomingLatestSection,
 } from "@/components/features/person";
 import { MediaContextUpdater } from "@/components/features/media";
+import { FeatureLinks } from "@/components/features/features/feature-links";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SITE_NAME, SITE_URL, TMDB_IMAGE_BASE } from "@/lib/constants";
 import {
@@ -332,6 +333,9 @@ async function PersonContentAsync({ id }: { id: number }) {
       <article className="pb-12">
         {/* Hero section with profile image, bio, and external links */}
         <PersonHero person={heroProps} />
+
+        {/* Spotlight pages that refer to this person: a static lookup, nothing when none */}
+        <FeatureLinks type="person" id={person.id} />
 
         {/* Upcoming & Latest - recent and upcoming projects */}
         {(upcomingLatestCredits.cast.length > 0 || upcomingLatestCredits.crew.length > 0) && (

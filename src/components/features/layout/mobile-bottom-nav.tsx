@@ -19,6 +19,7 @@ import {
   NotebookPen,
   BarChart3,
   Bell,
+  Spotlight,
 } from "lucide-react";
 import { useState, useCallback } from "react";
 import { signOut } from "next-auth/react";
@@ -38,6 +39,7 @@ import { useHistoryDismiss } from "@/hooks/use-history-dismiss";
 import { useMounted } from "@/hooks/use-mounted";
 import { useInstallPrompt } from "@/hooks/use-install-prompt";
 import { useUsername } from "@/hooks/use-username";
+import { SPOTLIGHT_PATH, isSpotlightPath } from "@/lib/features/paths";
 
 // =============================================================================
 // Types
@@ -66,6 +68,8 @@ function MobileUserSheet({ open, onOpenChange }: MobileUserSheetProps) {
   const mounted = useMounted();
   const { canPrompt, isInstalled, promptInstall } = useInstallPrompt();
   const { username } = useUsername();
+  const pathname = usePathname();
+  const onSpotlightPage = isSpotlightPath(pathname);
   const viewerAvatarUrl = useUserStore(selectViewerAvatarUrl);
   const viewerAvatarCrop = useUserStore(selectViewerAvatarCrop);
   const viewerAccent = useUserStore(selectViewerAccent);
@@ -136,6 +140,26 @@ function MobileUserSheet({ open, onOpenChange }: MobileUserSheetProps) {
         </div>
 
         <nav className="flex flex-col py-2">
+          {/* Spotlight (universe guides, year in review). The bottom bar has no
+              free slot (Home, Browse, Search, Library, You), so the site-wide
+              destination lives here, for signed-in and signed-out visitors
+              alike. Brand-tinted on /spotlight, /universe/* and /year/*. */}
+          <Link
+            href={SPOTLIGHT_PATH}
+            prefetch={false}
+            onClick={() => onOpenChange(false)}
+            aria-current={onSpotlightPage ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-4 px-6 py-3.5",
+              "hover:bg-muted/50 active:bg-muted transition-colors",
+              onSpotlightPage ? "text-brand" : "text-foreground/90"
+            )}
+          >
+            <Spotlight className={cn("h-5 w-5", onSpotlightPage ? "text-brand" : "text-muted-foreground")} />
+            <span className="flex-1 font-medium">Spotlight</span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
+          </Link>
+
           {/* Auth-only menu items */}
           {isAuthenticated &&
             menuItems.map(({ href, label, icon: Icon }) => (

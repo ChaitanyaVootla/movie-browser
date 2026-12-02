@@ -37,6 +37,8 @@ import {
   GettingStartedStrip,
 } from "@/components/features/home";
 import { ForYouSection } from "@/components/features/home/for-you-section";
+import { SpotlightSection } from "@/components/features/features/spotlight-preview";
+import { listHeroFeatures, listSpotlight, toFeatureCard } from "@/lib/features/registry";
 import { buildBrowseUrl } from "@/lib/discover";
 import { getPopularTopics, getTopicByKey } from "@/lib/topics";
 
@@ -137,6 +139,13 @@ export default async function HomePage() {
   // Get all popular topics for pills
   const popularTopics = getPopularTopics();
 
+  // Spotlight (universe guides, year in review): static registry data and the
+  // generated snapshot, no fetch. Which two pages are previewed and whether the
+  // hero carries a slide depend on the date, which this ISR page re-reads every
+  // 4 hours.
+  const spotlightFeatures = listSpotlight();
+  const heroFeatureSlides = listHeroFeatures().map(toFeatureCard);
+
   const websiteJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
@@ -166,6 +175,7 @@ export default async function HomePage() {
         <HeroCarousel
           items={trending.allItems}
           heroEnhancedData={trending.heroEnhancedData}
+          featureSlides={heroFeatureSlides}
           className="mb-6"
         />
       )}
@@ -178,6 +188,10 @@ export default async function HomePage() {
 
       {/* Content Sections */}
       <div className="px-4 md:px-8 lg:px-12 pb-16 space-y-10">
+        {/* Spotlight: one full-width section, two panels at most, each a miniature
+            of a feature page's own hero. Not another scroller. */}
+        <SpotlightSection features={spotlightFeatures} />
+
         {/* First-time signed-in users (no library yet) get a guided next step */}
         <GettingStartedStrip />
 

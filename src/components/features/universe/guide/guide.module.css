@@ -1,0 +1,698 @@
+/*
+ * SPIKE: Dune guide. A universe page is always night, like a hero base, so the
+ * wrapper also carries the `dark` class and re-scopes the theme tokens.
+ * The scoped --u-* tokens are this universe's own colours; a shipped version
+ * moves them into DESIGN.md as a "feature page" token group first.
+ */
+.page {
+  --u-sand: #e3c08d;
+  --u-spice: #d98a1f;
+  --u-bone: #f1e9da;
+  --u-umber: #2a1a0e;
+  background: #000;
+}
+
+/* ───────────── Hero: two moons over the dunes ───────────── */
+
+.hero {
+  /* --s is how many pixels one unit of the 1440x720 sky drawing takes on screen
+     (the drawing scales to cover, anchored to the bottom), so HTML can be placed
+     against features of the drawing. */
+  --hero-h: clamp(34rem, 100svh, 56rem);
+  --s: max(calc(100vw / 1440), calc(var(--hero-h) / 720));
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  height: var(--hero-h);
+  overflow: clip;
+  background: #000;
+  text-align: center;
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.skyBack {
+  z-index: -3;
+}
+
+.skyFront {
+  z-index: -1;
+}
+
+.heroCopy {
+  width: 100%;
+  padding-bottom: clamp(1.5rem, 5svh, 3.5rem);
+}
+
+/* The title stands behind the near dunes and in front of the sky: its feet are
+   buried about a third of the way up, where the middle ridge crosses it. */
+.wordmark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(222 * var(--s) - 0.16em);
+  z-index: -2;
+  display: block;
+  padding-left: 0.2em;
+  font-family: var(--font-universe-display), sans-serif;
+  font-size: min(calc(250 * var(--s)), 23vw);
+  line-height: 0.72;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--u-bone);
+  text-shadow: 0 0 0.35em rgb(227 192 141 / 0.35);
+}
+
+.answer a {
+  color: var(--u-sand);
+  text-decoration: underline;
+  text-decoration-color: rgb(227 192 141 / 0.45);
+  text-underline-offset: 4px;
+}
+
+.answer a:hover {
+  text-decoration-color: var(--u-sand);
+}
+
+.countdown {
+  border: 1px solid rgb(227 192 141 / 0.35);
+  color: var(--u-sand);
+  background: rgb(0 0 0 / 0.45);
+}
+
+.countdownNumber {
+  font-family: var(--font-universe-display), sans-serif;
+  color: var(--u-bone);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The one load moment: the title settles, the way the film's own title card does. */
+  .wordmark {
+    animation: settle 1400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes settle {
+    from {
+      letter-spacing: 0.5em;
+      padding-left: 0.5em;
+      opacity: 0;
+      translate: 0 0.4em;
+    }
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .moonBig,
+    .moonSmall,
+    .stars,
+    .ridgeFar,
+    .ridgeMid {
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 760px;
+    }
+
+    /* The title sinks behind the dune it rose from. */
+    .wordmark {
+      animation:
+        settle 1400ms cubic-bezier(0.16, 1, 0.3, 1) both,
+        sink linear both;
+      animation-timeline: auto, scroll(root block);
+      animation-range: normal, 0px 620px;
+    }
+
+    @keyframes sink {
+      to {
+        transform: translateY(0.62em);
+      }
+    }
+
+    /* Scrolling is time passing: the moons set and the far dunes fall away. */
+    .moonBig {
+      animation-name: moonBigSet;
+    }
+    .moonSmall {
+      animation-name: moonSmallSet;
+    }
+    .stars {
+      animation-name: starsDrift;
+    }
+    .ridgeFar {
+      animation-name: ridgeFarDrift;
+    }
+    .ridgeMid {
+      animation-name: ridgeMidDrift;
+    }
+
+    @keyframes moonBigSet {
+      to {
+        transform: translate(-50px, 190px);
+      }
+    }
+    @keyframes moonSmallSet {
+      to {
+        transform: translate(-90px, 300px);
+      }
+    }
+    @keyframes starsDrift {
+      to {
+        transform: translateY(70px);
+        opacity: 0.35;
+      }
+    }
+    @keyframes ridgeFarDrift {
+      to {
+        transform: translateY(46px);
+      }
+    }
+    @keyframes ridgeMidDrift {
+      to {
+        transform: translateY(22px);
+      }
+    }
+  }
+}
+
+/* ───────────── Watch order ───────────── */
+
+.orderList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.orderRow {
+  display: grid;
+  grid-template-columns: 2.25rem 3.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  padding-block: 0.875rem;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.orderRow:last-child {
+  border-bottom: 1px solid rgb(255 255 255 / 0.1);
+}
+
+@media (min-width: 768px) {
+  .orderRow {
+    grid-template-columns: 3.5rem 4.5rem minmax(0, 1fr) auto;
+    gap: 1.25rem;
+    align-items: center;
+    padding-block: 1rem;
+  }
+}
+
+.orderIndex {
+  font-family: var(--font-universe-display), sans-serif;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--u-sand);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 768px) {
+  .orderIndex {
+    font-size: 2.5rem;
+  }
+}
+
+.poster {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: var(--u-umber);
+}
+
+.essential {
+  color: var(--u-sand);
+  background: rgb(217 138 31 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(217 138 31 / 0.45);
+}
+
+/* ───────────── Score arc ───────────── */
+
+.arc {
+  position: relative;
+  height: 11rem;
+  margin-top: 1.5rem;
+}
+
+.arcGrid {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px dashed rgb(255 255 255 / 0.12);
+}
+
+.arcLine {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.arcColumns {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.arcColumn {
+  position: relative;
+}
+
+.arcDot {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--y) * 100%);
+  width: 0.75rem;
+  height: 0.75rem;
+  translate: -50% 50%;
+  border-radius: 9999px;
+  background: var(--viz-1);
+  box-shadow: 0 0 0 3px #000;
+}
+
+.arcValue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--y) * 100% + 0.75rem);
+  translate: -50% 0;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .arcLine {
+      animation: arcReveal linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 45%;
+    }
+
+    @keyframes arcReveal {
+      from {
+        clip-path: inset(-10% 100% -10% 0);
+      }
+      to {
+        clip-path: inset(-10% 0 -10% 0);
+      }
+    }
+  }
+}
+
+/* ───────────── Marathon ───────────── */
+
+.marathonTotal {
+  font-family: var(--font-universe-display), sans-serif;
+  color: var(--u-bone);
+}
+
+.schedule {
+  display: flex;
+  gap: 2px;
+  height: 3rem;
+  overflow: hidden;
+}
+
+.scheduleBlock {
+  min-width: 0;
+  background: rgb(227 192 141 / 0.22);
+  transition: flex-grow 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.scheduleBlock:nth-child(even) {
+  background: rgb(227 192 141 / 0.38);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scheduleBlock {
+    transition: none;
+  }
+}
+
+/* ───────────── FAQ ───────────── */
+
+.faq summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faqMark {
+  transition: rotate 200ms ease-out;
+}
+
+.faq[open] .faqMark {
+  rotate: 45deg;
+}
+
+/* ───────────── Section titles ───────────── */
+
+.sectionTitle {
+  font-family: var(--font-universe-display), sans-serif;
+  font-size: clamp(1.75rem, 4.4vw, 2.75rem);
+  line-height: 1.1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--u-bone);
+}
+
+/* ───────────── Sand stage: three stops, one cloud of sand ───────────── */
+
+/*
+ * Base / fallback: the stops are three ordinary sections, one after another.
+ * That is what a reader gets with reduced motion, without a 2D canvas, and
+ * before the script runs. `sand-stage.tsx` sets data-stage="on" on the section
+ * once its canvas is drawing; only then is the stage pinned and the stops laid
+ * over each other, with data-active marking the one on show.
+ *
+ * Unlike the hero, nothing here uses animation-timeline: the grains are
+ * simulated frame by frame, so the component reads the scroll position in its
+ * own frame loop and the CSS only cross-fades the stops.
+ */
+.stage {
+  position: relative;
+}
+
+.stageCanvas {
+  display: none;
+  /* read by the canvas code so the numeral is drawn in the page's display face */
+  font-family: var(--font-universe-display), sans-serif;
+}
+
+.stageShape {
+  display: none;
+}
+
+/* Same gutters as PAGE_PADDING_X. */
+.stop {
+  padding: 3rem 1rem;
+}
+
+.stopBody {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 34rem;
+}
+
+.stopLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  color: var(--u-sand);
+}
+
+@media (min-width: 768px) {
+  .stop {
+    padding: 4rem 2rem;
+  }
+
+  .stopBody {
+    gap: 1rem;
+  }
+
+  .stopLabel {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stop {
+    padding-inline: 3rem;
+  }
+}
+
+.stage[data-stage="on"] {
+  /* 150svh of scroll per stop, plus the one screen the stage itself fills */
+  height: calc(100svh + var(--stops) * 150svh);
+}
+
+.stage[data-stage="on"] .stagePin {
+  position: sticky;
+  top: 0;
+  display: grid;
+  /* phone: the shape gets whatever the tallest stop leaves above it */
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100svh;
+  overflow: clip;
+  /* clear the status bar, and the bottom nav (h-14 plus the safe area) */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.stage[data-stage="on"] .stageCanvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Never painted: the canvas code measures it to know where the shape goes. */
+.stage[data-stage="on"] .stageShape {
+  display: block;
+  grid-area: 1 / 1;
+  min-height: 0;
+  margin: 0.75rem 1rem 0.25rem;
+}
+
+.stage[data-stage="on"] .stop {
+  /* positioned, so it paints over the canvas */
+  position: relative;
+  grid-area: 2 / 1;
+  align-self: end;
+  padding-block: 0.5rem 0.75rem;
+  /* hidden, not just transparent: links in a stop that is not on show cannot be clicked */
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 0.75rem;
+  transition:
+    opacity 280ms ease-out,
+    translate 280ms ease-out,
+    visibility 0s linear 280ms;
+}
+
+.stage[data-stage="on"] .stop[data-active="true"] {
+  visibility: visible;
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 0s;
+}
+
+@media (min-width: 768px) {
+  .stage[data-stage="on"] .stagePin {
+    grid-template-columns: 55fr 45fr;
+    grid-template-rows: minmax(0, 1fr);
+    /* clear the fixed 64px navbar; no bottom nav at this width */
+    padding: 4rem 0 0;
+  }
+
+  .stage[data-stage="on"] .stageShape {
+    margin: 1.5rem 0 1.5rem 2rem;
+  }
+
+  .stage[data-stage="on"] .stop {
+    grid-area: 1 / 2;
+    align-self: center;
+    padding-block: 0;
+    padding-left: 1.5rem;
+  }
+}
+
+/* ───────────── Pill link ───────────── */
+
+.roadLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.25rem 1.125rem;
+  border: 1px solid rgb(227 192 141 / 0.5);
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.55);
+  color: var(--u-bone);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition:
+    border-color 160ms ease-out,
+    background-color 160ms ease-out;
+}
+
+.roadLink:hover {
+  border-color: var(--u-sand);
+  background: rgb(227 192 141 / 0.16);
+}
+
+/* ───────────── Payoff ───────────── */
+
+.payoffFigure {
+  font-family: var(--font-universe-display), sans-serif;
+  font-size: clamp(5rem, 24vw, 16rem);
+  line-height: 0.9;
+  color: var(--u-bone);
+}
+
+.shareButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1.5rem;
+  border-radius: 9999px;
+  background: var(--u-sand);
+  color: #1a0f05;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 160ms ease-out;
+}
+
+.shareButton:hover {
+  background: var(--u-bone);
+}
+
+/* ───────────── One role, three faces ───────────── */
+
+.faceRow {
+  border-top: 1px solid rgb(227 192 141 / 0.2);
+  padding-top: 1rem;
+}
+
+.faceName {
+  margin-bottom: 0.75rem;
+  font-family: var(--font-universe-display), sans-serif;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--u-sand);
+}
+
+.facePortrait {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 0.625rem;
+  background: var(--u-umber);
+  /* one grade across forty years of headshots */
+  filter: sepia(0.35) saturate(0.8) contrast(1.05);
+  transition: filter 240ms ease-out;
+}
+
+a:hover > .facePortrait {
+  filter: none;
+}
+
+.faceEmpty {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgb(227 192 141 / 0.2);
+  filter: none;
+}
+
+/* ───────────── Meters ───────────── */
+
+.meter {
+  position: relative;
+  height: 0.75rem;
+  /* clip, not hidden: `hidden` would make this the scroll container view() tracks */
+  overflow: clip;
+  background: rgb(227 192 141 / 0.12);
+}
+
+.meterFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--share) * 100%);
+  background: var(--u-sand);
+  transform-origin: left;
+}
+
+.meterMuted {
+  background: rgb(227 192 141 / 0.4);
+}
+
+.meterValue {
+  font-family: var(--font-universe-display), sans-serif;
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  line-height: 1;
+  color: var(--u-bone);
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .meterFill {
+      animation: meterGrow linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 30%;
+    }
+
+    @keyframes meterGrow {
+      from {
+        transform: scaleX(0);
+      }
+    }
+  }
+}
+
+/* ───────────── Books ───────────── */
+
+.books {
+  display: grid;
+  gap: 0;
+  max-width: 56rem;
+}
+
+.book {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  padding-block: 1rem;
+  border-top: 1px solid rgb(227 192 141 / 0.2);
+}
+
+.book[data-filmed="false"] {
+  opacity: 0.6;
+}
+
+.bookIndex {
+  font-family: var(--font-universe-display), sans-serif;
+  font-size: 2.25rem;
+  line-height: 1;
+  color: var(--u-sand);
+}
+
+/* ───────────── Sand title (canvas) ───────────── */
+
+.sand {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  /* read by the canvas code so it draws with the page's display face */
+  font-family: var(--font-universe-display), sans-serif;
+}
+
+/* Once the canvas has taken over, the HTML title stays for readers and crawlers
+   but is not painted. */
+.wordmark[data-sand="on"] {
+  visibility: hidden;
+}

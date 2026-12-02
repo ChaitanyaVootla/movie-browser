@@ -78,6 +78,7 @@ import {
   generateMovieDiscussionsMetadata,
   MovieDiscussionsView,
 } from "./discussions-page";
+import { FeatureLinks } from "@/components/features/features/feature-links";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SITE_NAME, SITE_URL, TMDB_IMAGE_BASE, CDN_IMAGE_BASE } from "@/lib/constants";
 import type { Collection, Movie } from "@/types";
@@ -482,6 +483,9 @@ async function MovieContentAsync({ movieId }: { movieId: number }) {
           <ReviewsRatingsEntry mediaType="movie" tmdbId={movie.id} href="#reviews" />
         </Suspense>
       </div>
+
+      {/* Spotlight pages that refer to this film: a static lookup, nothing when none */}
+      <FeatureLinks type="movie" id={movie.id} className="mt-4 md:mt-5" />
 
       {/* Overview, cast, and details - using light props to reduce RSC payload by ~80% */}
       <MediaOverview

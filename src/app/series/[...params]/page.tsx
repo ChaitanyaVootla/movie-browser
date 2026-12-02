@@ -73,6 +73,7 @@ import NextLink from "next/link";
 // "use client" component a barrel re-exports becomes a client reference of this
 // route, so the barrels shipped unused editors/dialogs to every detail page.
 import { ReviewsSection } from "@/components/features/reviews/reviews-section";
+import { FeatureLinks } from "@/components/features/features/feature-links";
 import { ReviewsRatingsEntry } from "@/components/features/reviews/reviews-ratings-entry";
 import { DiscussionSection } from "@/components/features/discussion/discussion-section";
 import { DiscussionEntryStrip } from "@/components/features/discussion/discussion-entry-strip";
@@ -536,6 +537,9 @@ async function SeriesContentAsync({ seriesId }: { seriesId: number }) {
         seriesName={series.name}
         className="mt-6 md:mt-8"
       />
+
+      {/* Spotlight pages that refer to this series: a static lookup, nothing when none */}
+      <FeatureLinks type="series" id={series.id} className="mt-4 md:mt-5" />
 
       {/* Overview, cast, and details - using light props to reduce RSC payload by ~80% */}
       <MediaOverview
