@@ -193,8 +193,7 @@ interface KnockoutProps {
   /** Plate height and baseline in user units (1000 per em): the page's own leading. */
   height: number;
   baseline: number;
-  /** Colour behind the wall, and the wall's own layout. */
-  marqueeClass: string;
+  /** The wall's own layout and the colour behind its images. */
   wallClass: string;
   edgeClass: string;
   /** The images. */
@@ -216,7 +215,6 @@ function Knockout({
   word,
   height,
   baseline,
-  marqueeClass,
   wallClass,
   edgeClass,
   children,
@@ -234,17 +232,28 @@ function Knockout({
   );
   return (
     <span
-      className={cn(styles.art, styles.marquee, marqueeClass)}
+      className={cn(styles.art, styles.marquee)}
       style={artShape(word.width / height)}
       aria-hidden="true"
     >
       <span className={cn(styles.wall, wallClass)}>{children}</span>
-      {/* Black plate, white word, multiplied onto the wall: white shows the images. */}
-      <svg className={styles.plate} viewBox={viewBox} focusable="false">
+      {/* Black plate, white word, multiplied onto the wall: white shows the images.
+          Stretched to the box (no letterboxing), so the plate reaches every edge. */}
+      <svg
+        className={styles.plate}
+        viewBox={viewBox}
+        preserveAspectRatio="none"
+        focusable="false"
+      >
         <rect width={word.width} height={height} fill="#000" />
         <g fill="#fff">{text}</g>
       </svg>
-      <svg className={cn(styles.edge, edgeClass)} viewBox={viewBox} focusable="false">
+      <svg
+        className={cn(styles.edge, edgeClass)}
+        viewBox={viewBox}
+        preserveAspectRatio="none"
+        focusable="false"
+      >
         {text}
       </svg>
     </span>
@@ -271,7 +280,6 @@ function YearPanel({
           word={layoutWord(String(year), CONDENSED_900, -0.02)}
           height={920}
           baseline={845}
-          marqueeClass={styles.yearMarquee}
           wallClass={styles.yearWall}
           edgeClass={styles.yearEdge}
         >
@@ -318,7 +326,6 @@ function PrepPanel({
           word={layoutWord(universe.wordmark.toUpperCase(), CONDENSED_900, -0.01)}
           height={890}
           baseline={806}
-          marqueeClass={styles.prepMarquee}
           wallClass={styles.prepWall}
           edgeClass={styles.prepEdge}
         >

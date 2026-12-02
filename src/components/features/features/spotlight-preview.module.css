@@ -81,9 +81,15 @@
   overflow: clip;
 }
 
+/*
+ * 1px short of the plate on every side. The art box is a fraction of a pixel
+ * wide, so its edges are anti-aliased; a wall that ran to the same edge showed
+ * through the half-covered pixels as a thin line beside the last glyph. The
+ * fallback colour sits on the wall for the same reason.
+ */
 .wall {
   position: absolute;
-  inset: 0;
+  inset: 1px;
 }
 
 .plate {
@@ -122,7 +128,7 @@
 }
 
 /* Shows through the digits if every still fails to load. */
-.yearMarquee {
+.yearWall {
   background: var(--yr-bulb);
 }
 
@@ -156,12 +162,9 @@
   --figure-font: var(--font-spot-condensed), "Arial Narrow";
 }
 
-.prepMarquee {
-  background: var(--pd-green);
-}
-
 .prepWall {
   display: flex;
+  background: var(--pd-green);
 }
 
 .prepFace {

@@ -388,6 +388,24 @@
   display: none;
 }
 
+/*
+ * The plate must cover MORE than what it hides. The marquee hugs the numerals,
+ * so its width and height are fractions of a pixel and its right and bottom
+ * edges are anti-aliased. With the stills and the bulb colour running to that
+ * same edge, the half-covered column of pixels let a thin line of the stills
+ * through beside the last digit. The wall now stops 1px short of the plate on
+ * every side and carries the fallback colour itself.
+ */
+.marquee {
+  background: none;
+}
+
+.wall {
+  inset: 1px;
+  width: auto;
+  background: var(--yr-bulb);
+}
+
 /* ───────────── Small pills (the calendar's "jump to a month") ───────────── */
 
 .pill {
