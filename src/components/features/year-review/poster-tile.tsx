@@ -143,10 +143,22 @@ export interface GrossRowData {
   hook?: string | null;
 }
 
-/** The ranked box office list: rank, poster, title, budget line, gross and a bar. */
-export function GrossList({ rows, headCount }: { rows: GrossRowData[]; headCount?: number }) {
+/**
+ * The ranked box office list: rank, poster, title, budget line, gross and a bar.
+ * `start` is the rank of the first row: 2 when the #1 film is a lead card above
+ * the list. The bars stay a share of #1 (the caller works out `share`).
+ */
+export function GrossList({
+  rows,
+  start = 1,
+  headCount,
+}: {
+  rows: GrossRowData[];
+  start?: number;
+  headCount?: number;
+}) {
   return (
-    <ol className="max-w-4xl space-y-4">
+    <ol start={start !== 1 ? start : undefined} className="max-w-4xl space-y-4">
       {rows.map((row, index) => {
         const poster = tmdbImage(row.posterPath, "w154");
         return (
@@ -159,7 +171,7 @@ export function GrossList({ rows, headCount }: { rows: GrossRowData[]; headCount
               className={cn(styles.rank, "text-3xl tabular-nums md:text-4xl")}
               aria-hidden="true"
             >
-              {index + 1}
+              {index + start}
             </span>
             <span className="relative block aspect-[2/3] overflow-hidden rounded-md bg-muted">
               {poster && (

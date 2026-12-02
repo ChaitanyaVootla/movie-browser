@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Intro } from "@/components/features/spotlight/intro";
+import { LeadTitle } from "@/components/features/spotlight/lead-title";
 import { hookFor, type TitleHooks } from "@/lib/features/title-hooks";
 import { cn } from "@/lib/utils";
 import type { BoxOfficeData, BoxOfficeRow } from "@/server/services/year-metrics";
@@ -14,16 +15,25 @@ import styles from "./year.module.css";
 
 /*
  * SPIKE: /year/[year]/box-office. The top 25 by reported gross, then what they
- * add up to. On the hub (`depth="hub"`) it is the ranked list alone: the top 10
- * shown, the rest in the same list behind "Show all" (expandable.tsx).
+ * add up to. The #1 film is a lead card (`LeadTitle`, with our one-liner) and
+ * the bar list starts at 2. On the hub (`depth="hub"`) it is the lead and the
+ * ranked list alone: 10 list rows shown, the rest behind "Show all"
+ * (expandable.tsx).
  */
 
-/** Rows shown in the hub section before "Show all". */
-const HUB_ROWS = 10;
+/** List rows (after the lead card) shown in the hub section before "Show all". */
+export const HUB_ROWS = 10;
 
 function budgetLine(row: BoxOfficeRow): string {
   if (row.budget === null || row.multiple === null) return "Budget not reported";
   return `${compactMoney.format(row.budget)} budget, ${formatMultiple(row.multiple)} return`;
+}
+
+/** The lead card's caption: "$2.5B worldwide gross, $200M budget, 3.1x return". */
+function leadCaption(row: BoxOfficeRow): string {
+  const gross = `${compactMoney.format(row.revenue)} worldwide gross`;
+  if (row.budget === null || row.multiple === null) return `${gross}, budget not reported`;
+  return `${gross}, ${budgetLine(row)}`;
 }
 
 export function BoxOfficeLens({
@@ -41,7 +51,8 @@ export function BoxOfficeLens({
   const hub = depth === "hub";
   const over = isYearOver(year);
   const { rows } = data;
-  if (rows.length === 0) {
+  const [lead, ...rest] = rows;
+  if (!lead) {
     return (
       <p className="text-sm text-muted-foreground">
         {over
@@ -55,7 +66,7 @@ export function BoxOfficeLens({
 
   const list = (
     <GrossList
-      rows={rows.map((row, index) => ({
+      rows={rest.map((row, index) => ({
         id: row.id,
         title: row.title,
         href: row.href,
@@ -63,8 +74,10 @@ export function BoxOfficeLens({
         note: budgetLine(row),
         gross: compactMoney.format(row.revenue),
         share: row.revenue / max,
-        hook: index < GROSS_HOOK_ROWS ? hookFor(hooks, row) : null,
+        // Rank index + 2: the lead is rank 1 and takes the first hook.
+        hook: index + 1 < GROSS_HOOK_ROWS ? hookFor(hooks, row) : null,
       }))}
+      start={2}
       // On the hub, rows past the cut wait behind "Show all".
       headCount={hub ? HUB_ROWS : undefined}
     />
@@ -91,13 +104,17 @@ export function BoxOfficeLens({
           {data.excluded > 0 &&
             ` ${data.excluded === 1 ? "One record is" : `${data.excluded} records are`} left out, because Box Office Mojo reports a gross ten times smaller or larger than TMDB does.`}
         </Intro>
-        {hub && rows.length > HUB_ROWS ? (
-          <Expandable id="gross-list" more={`Show all ${rows.length} films`} less="Show fewer">
-            {list}
-          </Expandable>
-        ) : (
-          list
-        )}
+        <div className="space-y-8">
+          <LeadTitle title={lead} caption={leadCaption(lead)} hook={hookFor(hooks, lead)} />
+          {rest.length > 0 &&
+            (hub && rest.length > HUB_ROWS ? (
+              <Expandable id="gross-list" more={`Show all ${rows.length} films`} less="Show fewer">
+                {list}
+              </Expandable>
+            ) : (
+              list
+            ))}
+        </div>
       </section>
 
       {!hub && <BoxOfficeShare data={data} />}

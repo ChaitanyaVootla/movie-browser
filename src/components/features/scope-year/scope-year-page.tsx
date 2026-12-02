@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Bar } from "@/components/features/spotlight/bar";
 import { FigureLine } from "@/components/features/spotlight/figure-line";
 import { Intro } from "@/components/features/spotlight/intro";
+import { LeadTitle } from "@/components/features/spotlight/lead-title";
 import {
   COUNTRY_FILM_SENTENCE,
   COUNTRY_LIMIT_SENTENCE,
@@ -346,6 +347,7 @@ export function ScopeYearPage({
   const heading = scopeHeading(scope, year);
   const over = isYearOver(year);
   const maxGross = Math.max(1, ...gross.map((row) => row.revenue));
+  const [grossLead, ...grossRest] = gross;
   const seriesHeading = country
     ? `Series from ${scope.name} that premiered in ${year}`
     : `${scope.name}-language series that premiered in ${year}`;
@@ -468,18 +470,37 @@ export function ScopeYearPage({
               is not a full chart
               {over ? "." : ", and films still in cinemas will climb."}
             </Intro>
-            <GrossList
-              rows={gross.map((row, index) => ({
-                id: row.id,
-                title: row.title,
-                href: row.href,
-                posterPath: row.posterPath,
-                note: formatDay(row.date) ?? "Date not listed",
-                gross: compactMoney.format(row.revenue),
-                share: row.revenue / maxGross,
-                hook: index < GROSS_HOOK_ROWS ? hookFor(hooks, row) : null,
-              }))}
-            />
+            {/* The #1 film is a lead card with our one-liner; the bars start at 2. */}
+            <div className="space-y-8">
+              {grossLead && (
+                <LeadTitle
+                  title={grossLead}
+                  caption={[
+                    `${compactMoney.format(grossLead.revenue)} worldwide gross`,
+                    formatDay(grossLead.date),
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                  hook={hookFor(hooks, grossLead)}
+                />
+              )}
+              {grossRest.length > 0 && (
+                <GrossList
+                  rows={grossRest.map((row, index) => ({
+                    id: row.id,
+                    title: row.title,
+                    href: row.href,
+                    posterPath: row.posterPath,
+                    note: formatDay(row.date) ?? "Date not listed",
+                    gross: compactMoney.format(row.revenue),
+                    share: row.revenue / maxGross,
+                    // Rank index + 2: the lead is rank 1 and takes the first hook.
+                    hook: index + 1 < GROSS_HOOK_ROWS ? hookFor(hooks, row) : null,
+                  }))}
+                  start={2}
+                />
+              )}
+            </div>
           </section>
         )}
       </Section>

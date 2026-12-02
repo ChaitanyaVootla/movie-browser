@@ -1,19 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FeatureCard } from "@/components/features/features/feature-card";
+import { SpotlightPanel } from "@/components/features/features/spotlight-preview";
 import { PageMain } from "@/components/features/layout/page-main";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { SPOTLIGHT_PATH } from "@/lib/features/paths";
 import { SCOPE_COUNTS } from "@/lib/features/scope-counts.generated";
 import { SCOPE_SITEMAP_YEARS, scopePath, scopesWithPage, type Scope } from "@/lib/features/scopes";
-import { groupFeatures, toFeatureCard, type FeaturePage } from "@/lib/features/registry";
+import { groupFeatures, type FeaturePage } from "@/lib/features/registry";
 import { breadcrumbList } from "@/lib/seo/jsonld";
+import { cn } from "@/lib/utils";
 
 /**
- * Index of the feature pages (universe guides, year in review).
- * Static: it reads the registry and nothing else (no TMDB, no database, no
- * viewer). Revalidated daily only because the order depends on the date.
+ * Index of the feature pages (universe guides, year in review), each shown as
+ * the same rich panel as on the home page (spotlight-preview.tsx).
+ * Static: it reads the registry and the generated snapshot and nothing else (no
+ * TMDB, no database, no viewer). Revalidated daily only because the order
+ * depends on the date.
  */
 export const revalidate = 86400;
 
@@ -41,15 +44,46 @@ export const metadata: Metadata = {
   },
 };
 
-function FeatureGrid({ features }: { features: FeaturePage[] }) {
+/** Lens chips under a year panel: each its own link (the panel is one link already). */
+function LensChips({ feature }: { feature: FeaturePage }) {
+  if (feature.subpages.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label={`${feature.title}: more pages`}>
+      {feature.subpages.map((subpage) => (
+        <li key={subpage.href}>
+          <Link
+            href={subpage.href}
+            prefetch={false}
+            data-lens-chip=""
+            className="inline-flex min-h-10 items-center rounded-full bg-muted px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-8"
+          >
+            {subpage.title}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * One column on phones, two from `md`. With an odd count the last panel spans
+ * both columns (a full-width panel simply shows more cards).
+ */
+function PanelGrid({ features }: { features: FeaturePage[] }) {
+  const odd = features.length % 2 === 1;
   return (
     <div className="grid gap-4 md:grid-cols-2 md:gap-6">
-      {features.map((feature) => (
-        <FeatureCard
+      {features.map((feature, index) => (
+        <div
           key={feature.id}
-          feature={toFeatureCard(feature)}
-          subpages={feature.subpages.map(({ href, title }) => ({ href, title }))}
-        />
+          className={cn(
+            "flex flex-col gap-2",
+            odd && index === features.length - 1 && "md:col-span-2"
+          )}
+        >
+          <SpotlightPanel feature={feature} className="flex-1" />
+          <LensChips feature={feature} />
+        </div>
       ))}
     </div>
   );
@@ -139,13 +173,13 @@ export default function SpotlightPage() {
         {timely.length > 0 && (
           <section className="space-y-4">
             <SectionHeading>Right now</SectionHeading>
-            <FeatureGrid features={timely} />
+            <PanelGrid features={timely} />
           </section>
         )}
         {evergreen.length > 0 && (
           <section className="space-y-4">
             <SectionHeading>Any time</SectionHeading>
-            <FeatureGrid features={evergreen} />
+            <PanelGrid features={evergreen} />
           </section>
         )}
         {DIRECTORY_YEAR !== undefined && (

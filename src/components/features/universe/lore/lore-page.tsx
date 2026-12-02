@@ -4,10 +4,13 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { SITE_URL } from "@/lib/constants";
 import { PAGE_PADDING_X } from "@/lib/design";
+import { hookFor } from "@/lib/features/title-hooks";
+import { loreHookTitles } from "@/lib/features/universe-hooks";
 import { breadcrumbList } from "@/lib/seo/jsonld";
 import { UNIVERSES, type LoreUniverse } from "@/lib/universes";
 import { formatRuntime, tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
+import { getTitleHooks } from "@/server/services/title-hooks";
 import { hydrateEntries, hydratePeople, resolveStills } from "@/server/services/universes/hydrate";
 import { ShareButton } from "../share-button";
 import styles from "./lore.module.css";
@@ -56,7 +59,7 @@ function yearCounterCss(yearsPerScene: number[]): string {
 
 export async function LorePage({ universe }: { universe: LoreUniverse }) {
   const entries = await hydrateEntries(universe);
-  const [people, stills] = await Promise.all([
+  const [people, stills, hooks] = await Promise.all([
     hydratePeople([
       ...universe.recasts.flatMap((role) => role.actors),
       ...Object.values(universe.details ?? {}).flatMap((detail) => detail.playedBy),
@@ -65,6 +68,8 @@ export async function LorePage({ universe }: { universe: LoreUniverse }) {
       entries,
       universe.journey.map((scene) => scene.still)
     ),
+    // AI one-liners for the story-order poster grid: read-only, fails open.
+    getTitleHooks(loreHookTitles(entries)),
   ]);
   const byKey = new Map(entries.map((entry) => [entry.key, entry]));
   const inStoryOrder = [...entries].sort((a, b) => a.storyOrder - b.storyOrder);
@@ -358,9 +363,8 @@ export async function LorePage({ universe }: { universe: LoreUniverse }) {
           </ol>
 
           <p className="max-w-2xl text-xs leading-relaxed text-white/60">
-            Tolkien dates the forging of the Ring and its finding in the river only as
-            approximate, so the three long spans are good to within a few years. The short ones
-            are exact.
+            Tolkien dates the forging of the Ring and its finding in the river only as approximate,
+            so the three long spans are good to within a few years. The short ones are exact.
           </p>
 
           <div className="flex flex-wrap items-center gap-4">
@@ -383,6 +387,7 @@ export async function LorePage({ universe }: { universe: LoreUniverse }) {
           <ol className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
             {inStoryOrder.map((entry) => {
               const poster = tmdbImage(entry.posterPath, "w342");
+              const hook = hookFor(hooks, { id: entry.tmdbId, mediaType: entry.mediaType });
               return (
                 <li key={entry.key}>
                   <Link
@@ -412,6 +417,15 @@ export async function LorePage({ universe }: { universe: LoreUniverse }) {
                       {entry.seasons !== null &&
                         `, ${entry.seasons} ${entry.seasons === 1 ? "season" : "seasons"}`}
                     </span>
+                    {hook && (
+                      // No `block` here: it would cancel line-clamp's display.
+                      <span
+                        className="text-sm leading-snug text-muted-foreground line-clamp-3"
+                        data-hook=""
+                      >
+                        {hook}
+                      </span>
+                    )}
                   </Link>
                 </li>
               );

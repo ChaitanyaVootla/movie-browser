@@ -67,12 +67,14 @@ function tmdb(path: string, size: "w185" | "w300"): string {
 
 interface PanelShellProps {
   feature: FeaturePage;
+  /** Extra classes for the link, from the page that places the panel (e.g. `flex-1`). */
+  className?: string;
   style?: CSSProperties;
   children: ReactNode;
 }
 
 /** The panel is one link: everything inside it is the target. */
-function PanelShell({ feature, style, children }: PanelShellProps) {
+function PanelShell({ feature, className, style, children }: PanelShellProps) {
   return (
     <Link
       href={feature.href}
@@ -85,7 +87,8 @@ function PanelShell({ feature, style, children }: PanelShellProps) {
         "dark group rounded-xl text-foreground",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
         // The page's palette and its display-font variable.
-        spotlightTheme(feature)
+        spotlightTheme(feature),
+        className
       )}
     >
       {children}
@@ -211,14 +214,7 @@ function artShape(ratio: number): CSSProperties {
  * plate at every size. The box is the word's shape at the shared art height, so
  * the wall behind it is exactly as large as the word.
  */
-function Knockout({
-  word,
-  height,
-  baseline,
-  wallClass,
-  edgeClass,
-  children,
-}: KnockoutProps) {
+function Knockout({ word, height, baseline, wallClass, edgeClass, children }: KnockoutProps) {
   const viewBox = `0 0 ${word.width} ${height}`;
   const text = (
     <text
@@ -239,12 +235,7 @@ function Knockout({
       <span className={cn(styles.wall, wallClass)}>{children}</span>
       {/* Black plate, white word, multiplied onto the wall: white shows the images.
           Stretched to the box (no letterboxing), so the plate reaches every edge. */}
-      <svg
-        className={styles.plate}
-        viewBox={viewBox}
-        preserveAspectRatio="none"
-        focusable="false"
-      >
+      <svg className={styles.plate} viewBox={viewBox} preserveAspectRatio="none" focusable="false">
         <rect width={word.width} height={height} fill="#000" />
         <g fill="#fff">{text}</g>
       </svg>
@@ -266,13 +257,15 @@ function YearPanel({
   feature,
   year,
   preview,
+  className,
 }: {
   feature: FeaturePage;
+  className?: string;
   year: number;
   preview: FeaturePreviewData;
 }) {
   return (
-    <PanelShell feature={feature}>
+    <PanelShell feature={feature} className={className}>
       <PanelHeading feature={feature}>
         {/* The numerals, cut out of stills from the year's most popular films. Leading
             0.92em with the baseline 0.8455em down, as on the page. */}
@@ -312,13 +305,15 @@ function PrepPanel({
   feature,
   universe,
   preview,
+  className,
 }: {
   feature: FeaturePage;
+  className?: string;
   universe: PrepUniverse;
   preview: FeaturePreviewData;
 }) {
   return (
-    <PanelShell feature={feature}>
+    <PanelShell feature={feature} className={className}>
       <PanelHeading feature={feature}>
         {/* The wordmark, cut out of the cast's faces under the page's green wash.
             Leading 0.84em plus 0.05em under the baseline, as on the page. */}
@@ -359,8 +354,10 @@ function GuidePanel({
   feature,
   universe,
   preview,
+  className,
 }: {
   feature: FeaturePage;
+  className?: string;
   universe: GuideUniverse;
   preview: FeaturePreviewData;
 }) {
@@ -369,7 +366,7 @@ function GuidePanel({
   const word = layoutWord(universe.name.toUpperCase(), GRUPPO_400, 0.2);
   const capHeight = Math.round(GRUPPO_400.capHeight * UNITS_PER_EM);
   return (
-    <PanelShell feature={feature}>
+    <PanelShell feature={feature} className={className}>
       <PanelHeading feature={feature}>
         {/* The page's night sky in two layers, with the title buried between them:
             a 2.3:1 strip, the widest that still shows both moons. */}
@@ -403,8 +400,10 @@ function LorePanel({
   feature,
   universe,
   preview,
+  className,
 }: {
   feature: FeaturePage;
+  className?: string;
   universe: LoreUniverse;
   preview: FeaturePreviewData;
 }) {
@@ -417,7 +416,7 @@ function LorePanel({
   const lockupEm =
     textWidthEm(before + after, CINZEL_500, 0.04) + (ringAt >= 0 ? 0.76 + 0.05 + 0.04 : 0);
   return (
-    <PanelShell feature={feature}>
+    <PanelShell feature={feature} className={className}>
       <PanelHeading feature={feature}>
         {/* The lockup on the page's glow: a box of the shared art height, as wide as
             the line (set at 0.6 of that height) plus a margin. */}
@@ -456,20 +455,40 @@ function LorePanel({
 /* ───────────── The section ───────────── */
 
 /** The right miniature for a registry entry, or nothing if it has no preview. */
-export function SpotlightPanel({ feature }: { feature: FeaturePage }) {
+export function SpotlightPanel({
+  feature,
+  className,
+}: {
+  feature: FeaturePage;
+  /** Extra classes for the panel's link (the /spotlight grid passes `flex-1`). */
+  className?: string;
+}) {
   const preview = FEATURE_PREVIEWS[feature.id] ?? EMPTY_PREVIEW;
   if (feature.source.type === "year") {
-    return <YearPanel feature={feature} year={feature.source.year} preview={preview} />;
+    return (
+      <YearPanel
+        feature={feature}
+        year={feature.source.year}
+        preview={preview}
+        className={className}
+      />
+    );
   }
   const universe = getUniverse(feature.source.slug);
   if (!universe) return null;
   if (universe.template === "prep") {
-    return <PrepPanel feature={feature} universe={universe} preview={preview} />;
+    return (
+      <PrepPanel feature={feature} universe={universe} preview={preview} className={className} />
+    );
   }
   if (universe.template === "guide") {
-    return <GuidePanel feature={feature} universe={universe} preview={preview} />;
+    return (
+      <GuidePanel feature={feature} universe={universe} preview={preview} className={className} />
+    );
   }
-  return <LorePanel feature={feature} universe={universe} preview={preview} />;
+  return (
+    <LorePanel feature={feature} universe={universe} preview={preview} className={className} />
+  );
 }
 
 /**

@@ -741,7 +741,17 @@ one kit. Use it; do not copy its markup into a page.
   the figure it is ranked by, and our AI one-liner when the title has one. The whole
   card is one link and reads complete without the one-liner. `RankedTitles`
   (`year-review/lens-parts.tsx`) is the lead card plus the poster grid of the rest,
-  numbered from 2.
+  numbered from 2. The box office (year lens, hub chapter, country / language page)
+  opens the same way: the #1 film as a `LeadTitle` captioned with its worldwide
+  gross and its budget and return (its release date on a scope page), then
+  `GrossList` from rank 2 (`start={2}`, `<ol start="2">`), each bar still a share of
+  the #1 film's gross. Ranks 2 and 3 keep their one-liner line under the bar.
+- **Where AI one-liners appear**: only on the large title cards of the pages
+  themselves (lead cards, the first box office rows, the calendar frames, the lore
+  page's story-order poster grid, where it is a `text-sm leading-snug
+  text-muted-foreground line-clamp-3` line under the year), and never where a
+  hand-written sentence is already on the card. Never on the home or `/spotlight`
+  panels or the Spotlight banner.
 - **`Bar`** (`bar.tsx`): a 10px track and a fill that is a share of it (clamped to 0
   to 1), growing in on scroll where supported. Decorative: the number it draws is
   always printed beside it.
@@ -753,23 +763,21 @@ one kit. Use it; do not copy its markup into a page.
 
 ### Cards and the home section (`/spotlight` and home)
 
-Canonical implementation: `src/components/features/features/feature-card.tsx`.
+Canonical implementation: `src/components/features/features/spotlight-preview.tsx`
+(panels) and `src/app/spotlight/page.tsx` (the index).
 
-- **Feature art** — 16:9 (`aspect-video`) TMDB backdrop chosen by hand in the registry,
-  `object-cover`, `bg-muted` behind it, inner zoom on hover (`group-hover:scale-105`,
-  off with reduced motion). The kind ("Universe", "Year in review") is a chip over the
-  art, top-left: `rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white`
-  (over imagery). `CardPendingOverlay` and an inset focus ring sit inside the art.
-- **Feature card** (`/spotlight`) — `bg-card border rounded-xl overflow-hidden`; art on
-  top; then `p-4`: title (card title recipe, `text-lg font-semibold`) and a one-line
-  blurb (`text-sm text-muted-foreground line-clamp-2`). Deeper pages (the year's
-  lenses) are chips under the blurb, each its own link: `rounded-full bg-muted
-  text-muted-foreground text-xs font-medium px-3 min-h-10 md:min-h-8`. Grid: one column
-  on mobile, `md:grid-cols-2`, `gap-4 md:gap-6`.
-- **`/spotlight` page** — `PageMain`; h1 "Spotlight" in the page title recipe with one intro
+- **`/spotlight` page**: `PageMain`; h1 "Spotlight" in the page title recipe with one intro
   sentence (`text-sm text-muted-foreground`, `max-w-2xl`); two `SectionHeading`
   groups: "Right now" (pages tied to a release or a year that has not passed, soonest
-  first) and "Any time".
+  first) and "Any time". Every page is the same rich panel as on the home page (the
+  recipe below), never a plain card. Grid: one column on mobile, `md:grid-cols-2`,
+  `gap-4 md:gap-6`; when a group has an odd number of panels the last one spans both
+  columns from `md` (a full-width panel shows more cards). A year page's lenses are
+  chips UNDER its panel (the panel is one link, so they cannot go inside), in a
+  `flex flex-col gap-2` wrapper where the panel takes the spare height: each chip its
+  own link (`prefetch={false}`), `rounded-full bg-muted text-muted-foreground text-xs
+  font-medium px-3 min-h-10 md:min-h-8`. Universe panels have no chips. Then the two
+  directories (by country, by language).
 - **Home Spotlight section** (`spotlight-preview.tsx` + `spotlight-preview.module.css`)
   — ONE full-width section directly under the hero carousel, above everything else.
   It replaces the old "Features" scroll row: the home page has enough scrollers, and
@@ -851,8 +859,9 @@ Canonical implementation: `src/components/features/features/feature-card.tsx`.
     is one `<a>` (`prefetch={false}`), with a `ring-2 ring-ring ring-offset-2` focus
     ring on the panel.
   - **No live data.** Every image path and figure comes from the generated snapshot
-    (`FEATURE_PREVIEWS` in `src/lib/features/links.generated.ts`). The home page makes
-    no call for this section.
+    (`FEATURE_PREVIEWS` in `src/lib/features/links.generated.ts`). The page makes
+    no call for this section, and the panels carry no AI one-liner (those belong on
+    the pages' own large title cards).
   - **Images**: `next/image`, `unoptimized`, lazy (nothing here is the LCP), TMDB
     `w300` stills and backdrops and `w185` faces. If TMDB is blocked and the
     fallback also fails, the knockout shows the page's flat colour (bulb yellow,
@@ -996,8 +1005,7 @@ class strings**:
 | Title action row (watched / watchlist / rate / log) | `TitleActions` — `@/components/features/media/title-actions/title-actions` |
 | Title preview content (hover preview + quick-info drawer) | `PreviewBody` — `@/components/features/hover-card/preview-body` (lazy: `lazy-preview-body`) |
 | Card core (personal state, overlays, inset focus ring) | `useCardPersonalState`, `CardArtOverlays` — `@/components/features/movie/card-core` |
-| Feature art, feature card (`/spotlight`) | `FeatureArt`, `FeatureCard` — `@/components/features/features/feature-card` |
-| Home Spotlight section and its panels | `SpotlightSection`, `SpotlightPanel` — `@/components/features/features/spotlight-preview` |
+| Home Spotlight section and its panels (also every page on `/spotlight`) | `SpotlightSection`, `SpotlightPanel` — `@/components/features/features/spotlight-preview` |
 | Spotlight banner (title and person pages) | `FeatureLinks` — `@/components/features/features/feature-links` |
 
 When a recipe changes here, change its canonical implementation in the same commit

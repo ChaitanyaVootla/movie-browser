@@ -53,7 +53,7 @@ Everything else reads it:
 
 | Surface | File |
 |---------|------|
-| `/spotlight` index (static, no TMDB) | `src/app/spotlight/page.tsx` |
+| `/spotlight` index (static: registry and snapshot only, no TMDB, no database): every page as a home-style panel (`SpotlightPanel`), lens chips under each year panel, the two scope directories | `src/app/spotlight/page.tsx` |
 | Home Spotlight section (two preview panels) | `src/app/page.tsx` → `features/spotlight-preview.tsx` (`listSpotlight`, `FEATURE_PREVIEWS`) |
 | Home hero slide (none today, see below) | `src/app/page.tsx` → `movie/hero-carousel.tsx` (`featureSlides`, `listHeroFeatures`) |
 | Spotlight banner on movie / series / person pages (the backlink): above the Overview card on titles, under the hero on people | `features/feature-links.tsx` → `src/lib/features/links.ts` (`getBacklinksFor`, `featureActionLabel`) |
@@ -155,6 +155,18 @@ that the home page gets no more scrollers.
 - **No live data, no awaits.** The home page is ISR and already makes its own TMDB
   and database calls; this section adds none. Images and figures come from
   `FEATURE_PREVIEWS`. Do not call a universe or year service from a panel.
+- **No AI one-liners in the panels, on `/spotlight` or in the banner** (the owner,
+  3 Dec 2026: one-liners belong "in the actual pages only", on their large title
+  cards). A day of captions under the panels' wide cards was built and reverted.
+- **`/spotlight` uses the same panels** (since 3 Dec 2026; it had plain
+  `FeatureCard`s, now deleted, and the owner asked why the index was not using the
+  rich containers). Groups "Right now" and "Any time" from `groupFeatures()`, one
+  column on phones, two from `md`, and with an odd count the last panel spans both
+  columns (a full-width panel shows more cards). The panel is one `<a>`, so a year
+  page's lens links cannot go inside it: they are chips in a wrapper under the
+  panel (`data-lens-chip`). The page is synchronous and reads the registry and the
+  snapshot only, so its build-time prerender is already complete
+  (`src/app/spotlight/page.test.tsx` renders it with nothing but the fonts mocked).
 - **A new universe template needs a panel.** `SpotlightPanel` dispatches on the
   template and its last branch is typed as the lore page, so a fourth template is
   a type error there until it gets its own panel.
@@ -537,11 +549,26 @@ Gotchas, each found the hard way:
   generates anything: a title without a hook gets one the usual way, when someone
   opens its detail page. It fails open to `NO_HOOKS` (logged), so the pages render
   with the database down. ONE call per page render, after the empty-data guards:
-  `app/year/[year]/page.tsx`, `lens-page.tsx` (best, box office, calendar only) and
-  `scope-route.tsx`. Which titles a view asks about is pure and tested
+  `app/year/[year]/page.tsx`, `lens-page.tsx` (best, box office, calendar only),
+  `scope-route.tsx` and the lore universe page (`lore-page.tsx`, in its
+  `Promise.all`). Which titles a view asks about is pure and tested
   (`year-review/lens-hooks.ts`: each list's lead, the first `GROSS_HOOK_ROWS` (3) box
-  office rows, each month's top film). It adds no TMDB call: the loaders are
-  request-cached and the selectors read the same data the page renders.
+  office rows, each month's top film; `src/lib/features/universe-hooks.ts`: the lore
+  grid, at most 20). It adds no TMDB call: the loaders are request-cached and the
+  selectors read the same data the page renders.
+- **Where one-liners go: large title cards on the actual pages, and only where no
+  hand-written sentence is already shown** (owner, 3 Dec 2026). Today: `LeadTitle`
+  at the top of every ranked list (best, most voted, and since 3 Dec the box office:
+  the #1 grossing film is a lead card captioned "$2.5B worldwide gross, $200M budget,
+  3.1× return", or gross and date on a country / language page, and `GrossList`
+  then starts at rank 2 via `start`, its bars still a share of #1; the hub's
+  `HUB_ROWS` cut counts list rows after the lead), box office ranks 2 and 3, the
+  calendar's month frames, and the Middle-earth "On screen, in story order" poster
+  grid. Left alone on purpose: the Dune watch order (every row shows its curated
+  `note`), the Doomsday page (its title cards are 48px rows in the builder; the
+  large tiles are people), and the lore journey scenes (people and curated copy).
+  Never in the home or `/spotlight` panels or the banner. A client component gets
+  the hook as a plain string prop on its item, never the whole map.
 - A hook longer than `HOOK_MAX_CHARS` (220) or empty is dropped (`cleanHook`), and the
   lead card is laid out to read complete without one.
 
