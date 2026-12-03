@@ -2,30 +2,34 @@
  * DeepDiveSection - trivia, insights and behind-the-scenes facts.
  *
  * DESIGN.md -> Title, person and search pages -> Insight lists. A plain
- * `SectionHeading` and the facts as a quiet editorial list: each fact one
- * sentence in body type at a reading measure (tracks of 22 to 38rem, as many
- * as fit), separated by hairlines. The first fact leads, one step larger. The
- * kind of fact ("Trivia", "Behind the scenes") is a muted word at the start of
- * the sentence, never a badge. Spoiler facts stay gated exactly as before.
+ * `SectionHeading` (with "Show N more" on its right) over ONE card holding the
+ * facts. Each fact is led by its kind as a small muted icon + word ("Trivia"),
+ * then the sentence in body type. The facts wrap in balanced columns sized to
+ * how many there are (`viewportColumns`): two read as a compact strip, eight
+ * as a grid, and a short last row grows to fill it. Spoiler facts stay gated
+ * exactly as before.
  *
- * It used to be a framed panel with a gradient icon tile, a subline restating
- * the heading, and nested boxes each with a coloured icon tile (cyan, amber,
- * rose, violet) and an uppercase label: the tells of generated UI.
+ * Neither extreme: not a framed panel with a gradient icon tile, a subline
+ * restating the heading and nested boxes each with a coloured icon tile (cyan,
+ * amber, rose, violet) and an uppercase label; not a bare text list without
+ * icons that ran in narrow tracks across an otherwise empty band.
  */
 
 "use client";
 
 import { useState, useEffect, startTransition } from "react";
+import { Clapperboard, Eye, EyeOff, Globe, Lightbulb, ScanSearch, type LucideIcon } from "lucide-react";
 import { useUserStore } from "@/stores/user";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { cn } from "@/lib/utils";
+import { INSIGHT_ITEM, INSIGHT_LIST, viewportColumns } from "./insight-columns";
 
-/** The kind of fact, in sentence case (the AI subcategory). */
-const KIND_LABELS: Record<string, string> = {
-  trivia: "Trivia",
-  insight: "Insight",
-  memorable: "Memorable",
-  cultural: "Culture",
+/** The kind of fact, in sentence case (the AI subcategory), and its icon. */
+const KINDS: Record<string, { label: string; icon: LucideIcon }> = {
+  trivia: { label: "Trivia", icon: Lightbulb },
+  insight: { label: "Insight", icon: ScanSearch },
+  memorable: { label: "Memorable", icon: Clapperboard },
+  cultural: { label: "Culture", icon: Globe },
 };
 
 /** How much a gated fact gives away, in words (no hue: spoilers are not a danger state). */
@@ -74,7 +78,7 @@ interface DeepDiveSectionProps {
   mediaId?: number;
 }
 
-/** The kind as a muted word, then the sentence (or the reveal control). */
+/** The kind as a small icon + word, then the sentence (or the reveal control). */
 function FactItem({
   item,
   autoReveal = false,
@@ -82,35 +86,34 @@ function FactItem({
 }: {
   item: DeepDiveItem;
   autoReveal?: boolean;
+  /** The only fact shown: one step larger, so a lone line does not sit in an empty card. */
   lead?: boolean;
 }) {
   const [revealed, setRevealed] = useState(autoReveal);
-  const kind = KIND_LABELS[item.subcategory] ?? item.subcategory;
+  const kind = KINDS[item.subcategory];
+  const KindIcon = kind?.icon ?? Lightbulb;
   const level = normalizeSpoilerLevel(item.spoilerLevel);
   const spoiler = SPOILER_LABELS[level];
   const gated = level !== "none" && !revealed;
 
   return (
-    <li
-      className={cn(
-        "border-t border-border py-3 leading-relaxed",
-        lead ? "text-base md:text-lg text-foreground" : "text-sm 2xl:text-base text-foreground/85"
-      )}
-    >
-      <span className="font-medium text-muted-foreground">
-        {kind}
-        {spoiler && `, ${spoiler}`}.
-      </span>{" "}
+    <li className={INSIGHT_ITEM}>
+      <p className="flex flex-wrap items-center gap-x-1.5 text-xs font-medium text-muted-foreground">
+        <KindIcon aria-hidden className="size-3.5 shrink-0" />
+        <span>{kind?.label ?? item.subcategory}</span>
+        {spoiler && <span>· {spoiler}</span>}
+      </p>
       {gated ? (
         <button
           type="button"
           onClick={() => setRevealed(true)}
-          className="-my-2 inline-flex min-h-10 items-center text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground md:min-h-0"
+          className="mt-1 inline-flex min-h-10 items-center gap-1.5 text-sm text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground md:min-h-8"
         >
+          <Eye aria-hidden className="size-4" />
           Reveal
         </button>
       ) : (
-        <>
+        <p className={cn("mt-1 leading-relaxed text-foreground/90", lead ? "text-base md:text-lg" : "text-sm")}>
           {item.text}
           {level !== "none" && (
             <>
@@ -118,13 +121,14 @@ function FactItem({
               <button
                 type="button"
                 onClick={() => setRevealed(false)}
-                className="text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground"
+                className="inline-flex items-center gap-1 align-baseline text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground"
               >
+                <EyeOff aria-hidden className="size-3 self-center" />
                 Hide
               </button>
             </>
           )}
-        </>
+        </p>
       )}
     </li>
   );
@@ -159,9 +163,9 @@ export function DeepDiveSection({
   const hiddenSpoilers = isExpanded ? 0 : spoilerItems.length;
 
   return (
-    <section className={cn("px-4 md:px-8 lg:px-12 space-y-3", className)}>
+    <section className={cn("px-4 md:px-8 lg:px-12 space-y-4", className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <SectionHeading>Deep dive</SectionHeading>
+        <SectionHeading icon={<Lightbulb className="h-5 w-5 text-brand" aria-hidden />}>Deep dive</SectionHeading>
         {hasMoreItems && (
           <button
             type="button"
@@ -177,21 +181,25 @@ export function DeepDiveSection({
       </div>
 
       {displayItems.length > 0 ? (
-        // Tracks of 22 to 38rem (about 60 to 75 characters a line), as many as
-        // fit: one on a phone, two or three on a desktop, four at 2560px.
-        <ul className="grid gap-x-12 sm:grid-cols-[repeat(auto-fill,minmax(min(22rem,100%),38rem))]">
-          {displayItems.map((item, index) => (
-            <FactItem
-              key={`${item.subcategory}-${index}`}
-              item={item}
-              autoReveal={isWatched}
-              lead={index === 0 && normalizeSpoilerLevel(item.spoilerLevel) === "none"}
-            />
-          ))}
-        </ul>
+        // One card; the facts in balanced columns: 1 on a phone, then at most
+        // 2 / 3 / 4 / 5 (md / lg / 2xl / 2240px), spread so rows hold about
+        // the same number. A short last row grows to fill the card.
+        <div data-deep-dive-card className="rounded-xl border border-border bg-card/60 p-4 md:p-6">
+          <ul className={cn(INSIGHT_LIST, viewportColumns(displayItems.length))}>
+            {displayItems.map((item, index) => (
+              <FactItem
+                key={`${item.subcategory}-${index}`}
+                item={item}
+                autoReveal={isWatched}
+                lead={displayItems.length === 1}
+              />
+            ))}
+          </ul>
+        </div>
       ) : (
         // Every fact is a spoiler: say so in one line instead of an empty block.
-        <p className="text-sm text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+          <EyeOff aria-hidden className="size-4 shrink-0" />
           {spoilerItems.length} {spoilerItems.length === 1 ? "fact gives" : "facts give"} away the
           story.{" "}
           <button

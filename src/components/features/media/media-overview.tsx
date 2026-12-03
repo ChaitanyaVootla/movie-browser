@@ -1,9 +1,10 @@
 "use client";
 
-import { Users } from "lucide-react";
+import { Activity, Banknote, CalendarDays, Clock, Coins, Info, Layers, ListVideo, Users } from "lucide-react";
 import { cn, getMediaPath } from "@/lib/utils";
 import { SectionHeading } from "@/components/features/layout/section-heading";
-import { FactRow, MoodRows, SeriesStatusText } from "./overview-facts";
+import { FactCell, MoodCells, SeriesStatusText } from "./overview-facts";
+import { overviewLayout } from "./overview-layout";
 import type {
   MovieOverviewProps,
   SeriesOverviewProps,
@@ -170,172 +171,202 @@ export function MediaOverview({
 
   const highlights = aiInsights?.spoilerFree?.highlights ?? [];
   const hasStandout = highlights.length > 0;
-  const hasNotes = !!(aiInsights?.spoilerFree?.bestFor?.length || aiInsights?.spoilerFree?.headsUp?.length);
+  const hasWatchNotes = !!(aiInsights?.spoilerFree?.bestFor?.length || aiInsights?.spoilerFree?.headsUp?.length);
+  const hasVibe = !!aiSummary?.mood;
   const studios = item.production_companies;
   const networks = !isMovie(item) ? item.networks : undefined;
+  const orgs = [...(networks ?? []).slice(0, 2), ...(studios ?? []).slice(0, 2)];
+  const layout = overviewLayout({ hasStandout, hasNotes: hasVibe || hasWatchNotes });
+  const dateValue = isMovie(item) ? item.release_date : item.first_air_date;
 
   return (
     <div className={cn("py-4 md:py-5 space-y-8 md:space-y-10", className)}>
-      {/* Overview, unboxed (DESIGN.md -> Title, person and search pages ->
-          Overview). Typography and spacing carry it: what it is (a reading
-          measure), what stands out, and the facts column on the right. Below
-          lg it is one column; from lg the facts sit beside the text; from 2xl
-          the standout list takes the middle so a wide screen has no blank band.
-          It was a bordered card holding nested tinted boxes, icon tiles and
-          uppercase labels. */}
-      <section className="px-4 md:px-8 lg:px-12 grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,68ch)_minmax(0,1fr)_22rem]">
-        {/* What it is */}
-        <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
-          <SectionHeading>Overview</SectionHeading>
-          {item.genres && item.genres.length > 0 && (
-            <GenreList genres={item.genres} mediaType={mediaType} size="sm" maxVisible={5} />
-          )}
-          {item.overview && (
-            <p className="max-w-[72ch] text-sm md:text-base leading-relaxed text-foreground/90">
-              {item.overview}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <CountryLanguageBadges
-              originCountry={item.origin_country}
-              originalLanguage={item.original_language}
-              mediaType={mediaType}
-              size="xs"
-            />
-            <ContentWarningLink imdbId={imdbId} size="xs" />
-          </div>
-          {/* Keywords (TMDB) — fewer on mobile to cut vertical scroll. */}
-          {keywords && keywords.length > 0 && (
-            <KeywordsList keywords={keywords} mediaType={mediaType} maxVisible={isMobileView ? 5 : 10} />
-          )}
-        </div>
-
-        {/* What stands out + who it is for */}
-        {hasStandout && (
-          <div className="min-w-0 lg:col-start-1 lg:row-start-2 2xl:col-start-2 2xl:row-start-1 2xl:pt-12">
-            <StandoutAspects highlights={highlights} maxItems={4} />
-          </div>
-        )}
-
-        {/* The facts: a hairline on the left from lg, no box */}
-        <aside className="min-w-0 space-y-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-border lg:pl-8 2xl:col-start-3 2xl:row-span-1">
-          {isMovie(item) && director && (
-            <Link href={getMediaPath("person", director.id, director.name)} className="group flex items-center gap-3">
-              <span className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border">
-                {director.profile_path ? (
-                  <Image
-                    src={`https://image.tmdb.org/t/p/w45${director.profile_path}`}
-                    alt=""
-                    fill
-                    className="object-cover"
-                    unoptimized
-                  />
-                ) : (
-                  <span className="flex h-full w-full items-center justify-center text-xs font-medium text-muted-foreground">
-                    {director.name.charAt(0)}
-                  </span>
-                )}
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm text-muted-foreground">Director</span>
-                <span className="block truncate text-sm font-semibold transition-colors group-hover:text-brand">
-                  {director.name}
-                </span>
-              </span>
-            </Link>
-          )}
-          {!isMovie(item) && creators && creators.length > 0 && (
-            <div className="flex items-center gap-3">
-              <div className="flex -space-x-2">
-                {creators.slice(0, 2).map((c) => (
-                  <Link
-                    key={c.id}
-                    href={getMediaPath("person", c.id, c.name)}
-                    className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-muted ring-2 ring-background"
-                  >
-                    {c.profile_path ? (
-                      <Image src={`https://image.tmdb.org/t/p/w45${c.profile_path}`} alt={c.name} fill className="object-cover" unoptimized />
-                    ) : (
-                      <span className="flex h-full w-full items-center justify-center text-xs font-medium text-muted-foreground">
-                        {c.name.charAt(0)}
-                      </span>
-                    )}
-                  </Link>
-                ))}
+      {/* Overview: ONE card, no box inside it (DESIGN.md -> Title, person and
+          search pages -> Overview). What it is, what stands out, and the facts
+          as icon-led cells; `overviewLayout` places the parts so the columns
+          end near the same height at every width. Not the old card of nested
+          tinted boxes and uppercase labels, and not the bare version that
+          followed it (no icons, a narrow facts column under a blank band). */}
+      <section aria-labelledby={`overview-${item.id}`} className="px-4 md:px-8 lg:px-12 space-y-4">
+        <SectionHeading icon={<Info className="h-5 w-5 text-brand" aria-hidden />}>
+          <span id={`overview-${item.id}`}>Overview</span>
+        </SectionHeading>
+        <div className={layout.card}>
+          <div className={layout.main}>
+            {/* What it is */}
+            <div className={layout.text}>
+              {item.genres && item.genres.length > 0 && (
+                <GenreList genres={item.genres} mediaType={mediaType} size="sm" maxVisible={5} />
+              )}
+              {item.overview && (
+                <p className={cn(layout.measure, "text-sm md:text-base leading-relaxed text-foreground/90")}>
+                  {item.overview}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <CountryLanguageBadges
+                  originCountry={item.origin_country}
+                  originalLanguage={item.original_language}
+                  mediaType={mediaType}
+                  size="xs"
+                />
+                <ContentWarningLink imdbId={imdbId} size="xs" />
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm text-muted-foreground">{creators.length > 1 ? "Creators" : "Creator"}</p>
-                <p className="truncate text-sm font-semibold">{creators.map((c) => c.name).join(", ")}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Two columns on a phone (half the height), one beside the text from lg */}
-          <dl className="grid grid-cols-2 gap-x-6 lg:grid-cols-1">
-            {isMovie(item) && item.release_date && release.dateLabel && (
-              <FactRow label={release.dateLabel} value={formatDate(item.release_date)} />
-            )}
-            {!isMovie(item) && item.first_air_date && release.dateLabel && (
-              <FactRow label={release.dateLabel} value={formatDate(item.first_air_date)} />
-            )}
-            {isMovie(item) && item.runtime ? <FactRow label="Runtime" value={formatRuntime(item.runtime)} /> : null}
-            {!isMovie(item) && item.status && (
-              <FactRow
-                label="Status"
-                value={
-                  <SeriesStatusText
-                    status={item.status}
-                    inProduction={item.in_production}
-                    nextAirDate={item.next_air_date}
-                    today={today}
-                  />
-                }
-              />
-            )}
-            {isMovie(item) && item.status && <FactRow label="Status" value={item.status} />}
-            {!isMovie(item) && item.number_of_seasons ? (
-              <FactRow label="Seasons" value={item.number_of_seasons} />
-            ) : null}
-            {!isMovie(item) && item.number_of_episodes ? (
-              <FactRow label="Episodes" value={item.number_of_episodes} />
-            ) : null}
-            {isMovie(item) && item.budget ? <FactRow label="Budget" value={formatCurrency(item.budget)} /> : null}
-            {isMovie(item) && item.revenue ? <FactRow label="Revenue" value={formatCurrency(item.revenue)} /> : null}
-          </dl>
-
-          {/* AI mood: four plain rows, not tinted tiles */}
-          {aiSummary?.mood && <MoodRows mood={aiSummary.mood} />}
-
-          {/* Who it is for, and what to know first: two plain lines */}
-          {hasNotes && (
-            <WatchNotes bestFor={aiInsights?.spoilerFree?.bestFor} headsUp={aiInsights?.spoilerFree?.headsUp} />
-          )}
-
-          {/* Networks (series) and studios: their logos, one quiet row */}
-          {((networks && networks.length > 0) || (studios && studios.length > 0)) && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              {[...(networks ?? []).slice(0, 2), ...(studios ?? []).slice(0, 2)].map((org) =>
-                org.logo_path ? (
-                  <Image
-                    key={`${org.id}-${org.name}`}
-                    src={`https://image.tmdb.org/t/p/w300${org.logo_path}`}
-                    alt={org.name}
-                    title={org.name}
-                    width={80}
-                    height={32}
-                    className="h-4 object-contain opacity-70 brightness-0 dark:invert"
-                    style={{ width: "auto" }}
-                    unoptimized
-                  />
-                ) : (
-                  <span key={`${org.id}-${org.name}`} className="text-xs font-medium text-muted-foreground">
-                    {org.name}
-                  </span>
-                )
+              {/* Keywords (TMDB) — fewer on mobile to cut vertical scroll. */}
+              {keywords && keywords.length > 0 && (
+                <KeywordsList keywords={keywords} mediaType={mediaType} maxVisible={isMobileView ? 5 : 10} />
               )}
             </div>
-          )}
-        </aside>
+
+            {/* What stands out */}
+            {hasStandout && (
+              <div className={layout.standout}>
+                <StandoutAspects highlights={highlights} maxItems={4} />
+              </div>
+            )}
+          </div>
+
+          {/* The facts, then the vibe and who it is for, then the logos */}
+          <div className={layout.side}>
+            <div className={layout.facts}>
+              {isMovie(item) && director && (
+                <Link href={getMediaPath("person", director.id, director.name)} className="group flex items-center gap-3">
+                  <span className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border">
+                    {director.profile_path ? (
+                      <Image
+                        src={`https://image.tmdb.org/t/p/w45${director.profile_path}`}
+                        alt=""
+                        fill
+                        className="object-cover"
+                        unoptimized
+                      />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center text-xs font-medium text-muted-foreground">
+                        {director.name.charAt(0)}
+                      </span>
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-medium text-muted-foreground">Director</span>
+                    <span className="block truncate text-sm font-semibold transition-colors group-hover:text-brand">
+                      {director.name}
+                    </span>
+                  </span>
+                </Link>
+              )}
+              {!isMovie(item) && creators && creators.length > 0 && (
+                <div className="flex items-center gap-3">
+                  <div className="flex -space-x-2">
+                    {creators.slice(0, 2).map((c) => (
+                      <Link
+                        key={c.id}
+                        href={getMediaPath("person", c.id, c.name)}
+                        className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-muted ring-2 ring-card"
+                      >
+                        {c.profile_path ? (
+                          <Image src={`https://image.tmdb.org/t/p/w45${c.profile_path}`} alt={c.name} fill className="object-cover" unoptimized />
+                        ) : (
+                          <span className="flex h-full w-full items-center justify-center text-xs font-medium text-muted-foreground">
+                            {c.name.charAt(0)}
+                          </span>
+                        )}
+                      </Link>
+                    ))}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-muted-foreground">{creators.length > 1 ? "Creators" : "Creator"}</p>
+                    <p className="truncate text-sm font-semibold">{creators.map((c) => c.name).join(", ")}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Icon-led cells, as many 8.5rem+ columns as fit; with few facts in a
+                  wide column the cells share the width instead of leaving a gap */}
+              <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-6 gap-y-4">
+                {dateValue && release.dateLabel && (
+                  <FactCell icon={CalendarDays} label={release.dateLabel}>
+                    {formatDate(dateValue)}
+                  </FactCell>
+                )}
+                {isMovie(item) && item.runtime ? (
+                  <FactCell icon={Clock} label="Runtime">
+                    {formatRuntime(item.runtime)}
+                  </FactCell>
+                ) : null}
+                {!isMovie(item) && item.status && (
+                  <FactCell icon={Activity} label="Status">
+                    <SeriesStatusText
+                      status={item.status}
+                      inProduction={item.in_production}
+                      nextAirDate={item.next_air_date}
+                      today={today}
+                    />
+                  </FactCell>
+                )}
+                {isMovie(item) && item.status && (
+                  <FactCell icon={Activity} label="Status">
+                    {item.status}
+                  </FactCell>
+                )}
+                {!isMovie(item) && item.number_of_seasons ? (
+                  <FactCell icon={Layers} label="Seasons">
+                    {item.number_of_seasons}
+                  </FactCell>
+                ) : null}
+                {!isMovie(item) && item.number_of_episodes ? (
+                  <FactCell icon={ListVideo} label="Episodes">
+                    {item.number_of_episodes}
+                  </FactCell>
+                ) : null}
+                {isMovie(item) && item.budget ? (
+                  <FactCell icon={Banknote} label="Budget">
+                    {formatCurrency(item.budget)}
+                  </FactCell>
+                ) : null}
+                {isMovie(item) && item.revenue ? (
+                  <FactCell icon={Coins} label="Revenue">
+                    {formatCurrency(item.revenue)}
+                  </FactCell>
+                ) : null}
+              </dl>
+            </div>
+
+            {/* The AI mood, then who it is for and what to know first */}
+            {(hasVibe || hasWatchNotes) && (
+              <div className={layout.notes}>
+                {aiSummary?.mood && <MoodCells mood={aiSummary.mood} />}
+                {hasWatchNotes && (
+                  <WatchNotes bestFor={aiInsights?.spoilerFree?.bestFor} headsUp={aiInsights?.spoilerFree?.headsUp} />
+                )}
+              </div>
+            )}
+
+            {/* Networks (series) and studios: their logos, one quiet row */}
+            {orgs.length > 0 && (
+              <div className={cn(layout.logos, "flex flex-wrap items-center gap-x-4 gap-y-2")}>
+                {orgs.map((org) =>
+                  org.logo_path ? (
+                    <Image
+                      key={`${org.id}-${org.name}`}
+                      src={`https://image.tmdb.org/t/p/w300${org.logo_path}`}
+                      alt={org.name}
+                      title={org.name}
+                      width={80}
+                      height={32}
+                      className="h-4 object-contain opacity-70 brightness-0 dark:invert"
+                      style={{ width: "auto" }}
+                      unoptimized
+                    />
+                  ) : (
+                    <span key={`${org.id}-${org.name}`} className="text-xs font-medium text-muted-foreground">
+                      {org.name}
+                    </span>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       </section>
 
       {/* Admin-only tools - subtle footer (only renders for admins) */}

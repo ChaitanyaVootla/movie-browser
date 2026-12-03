@@ -1,19 +1,21 @@
 /**
  * AI Insight Sections
  *
- * WatchNotes - "Best for" and "Heads up" as two plain label / value lines
- * (DESIGN.md -> Title, person and search pages -> Insight lists). The labels
- * are muted words, the values comma-separated in the foreground; each value's
- * sentence is a tooltip and screen-reader text, so it stays in the HTML.
+ * WatchNotes - "Best for" and "Heads up" as two fact cells (DESIGN.md -> Title,
+ * person and search pages -> Overview): a muted icon and the label, then the
+ * values comma-separated in the foreground; each value's sentence is a tooltip
+ * and screen-reader text, so it stays in the HTML. Side by side when the column
+ * is 32rem or wider, stacked below.
  *
  * It used to be a bordered box with an icon before every value and "Heads up"
  * in amber: the site is monochrome with one brand accent, and amber is not a
- * warning colour here (DESIGN.md -> Colors).
+ * warning colour here (DESIGN.md -> Colors). The heads-up icon is muted too.
  */
 
-import type { ReactNode } from "react";
+import { ThumbsUp, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { FactCell } from "./overview-facts";
 
 // =============================================================================
 // SHARED TYPES
@@ -89,33 +91,26 @@ function NoteValues({ items, labels }: { items: InsightItem[]; labels: Record<st
   );
 }
 
-function NoteLine({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border py-3 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-foreground">{children}</dd>
-    </div>
-  );
-}
-
 export function WatchNotes({ bestFor, headsUp, className }: WatchNotesProps) {
   const hasBestFor = !!bestFor && bestFor.length > 0;
   const hasHeadsUp = !!headsUp && headsUp.length > 0;
   if (!hasBestFor && !hasHeadsUp) return null;
 
   return (
-    <dl className={cn(className)}>
-      {hasBestFor && (
-        <NoteLine label="Best for">
-          <NoteValues items={bestFor} labels={BEST_FOR_LABELS} />
-        </NoteLine>
-      )}
-      {hasHeadsUp && (
-        <NoteLine label="Heads up">
-          <NoteValues items={headsUp} labels={HEADS_UP_LABELS} />
-        </NoteLine>
-      )}
-    </dl>
+    <div className={cn("@container", className)}>
+      <dl className="grid gap-x-6 gap-y-4 @lg:grid-cols-2">
+        {hasBestFor && (
+          <FactCell icon={ThumbsUp} label="Best for" wrap>
+            <NoteValues items={bestFor} labels={BEST_FOR_LABELS} />
+          </FactCell>
+        )}
+        {hasHeadsUp && (
+          <FactCell icon={TriangleAlert} label="Heads up" wrap>
+            <NoteValues items={headsUp} labels={HEADS_UP_LABELS} />
+          </FactCell>
+        )}
+      </dl>
+    </div>
   );
 }
 

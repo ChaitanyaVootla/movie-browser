@@ -1066,7 +1066,8 @@ data in `src/server/services/home-rows.ts`, the viewer's own rows in
   (the `pad` prop); the personal islands sit in one padded group.
 - **One band a page** (`HomeBand`, `bg-surface border-y`): the trailers.
 - **Height.** A section is about 380 to 440px tall on desktop with its heading
-  (the trailer stage is the one exception, capped at 800×450). It must fit a
+  (the trailer theater is the one exception: stage 1120×630 at most, the section
+  about 680px). It must fit a
   900px screen comfortably.
 - **Text.** No subline under a section heading (For you keeps its "Built from N
   titles" line, a taste-profile rule). At most one line under a card title. A
@@ -1168,7 +1169,14 @@ with "Rent or buy", or the release wording from `getReleaseInfo` ("Coming Dec 16
 ### Trailers (owned by the trailers work; edit there)
 
 <!-- Trailers subsection: maintained by the trailers agent. -->
-A stage (`aspect-video`), the chosen film (logo, the one-liner in `CARD_ONE_LINER`, ratings, meta, where it plays, cast, the action row pinned to the stage's foot) and a **queue** of every trailer, the chosen one included. Phones and tablets: stage, then the queue as a strip of cards (160/192px thumbnails, title, one line), then the details. From 1024px: stage (640px at most) beside the details, the queue under both as a strip of rows (128×72 thumbnail, title on two lines, one line). From 1600px: stage 800×450, details, and the queue as a boxed "up next" column (`bg-card border rounded-xl`, 340px, 440px from 1800px) exactly the stage's height, scrolling inside; the section is about 495px with its heading. Queue rows: the second line is the trailer type and the release wording (`useReleaseInfo`, else the year); the chosen row is `bg-muted`, its thumbnail dimmed under a play (or speaker) disc, and its line says "Now showing" / "Now playing" / "Playing with sound". **Selection is click, tap or keyboard only; hover never changes what plays** (it brightens the row and shows the play disc). A switch lands: the new still cross-fades over the old (300ms), the details fade up (200ms), the chosen item slides fully into its strip, and on phones the stage scrolls into view if it is partly off screen; none of it for reduced motion. With sound on, choosing another trailer plays it with sound (a playlist); "Close the player" is the way back to previews. One YouTube player at a time, muted, started after an 800ms dwell and only while the stage is on screen; revealed 2.8s after it loads so YouTube's own controls are gone; none for reduced motion. Nothing advances on its own
+**The theater** (`TheaterLayout` + `theater-classes.ts` in `components/features/media/theater/`, shared with the title page's Videos so the two cannot drift): a stage (`aspect-video`), a caption about what is on it, and a **queue** of every trailer, the chosen one included. Nothing sits beside the stage but the queue, so there is no empty band at any width (owner, 3 Dec 2026: the old 800px stage + narrow details + pinned column left 700 to 900px of nothing at 2560).
+- **Phones and tablets**: stage, then the queue as a strip of cards (160/192px thumbnails, title, one line), then the caption.
+- **1024 to 1279px**: the stage (1120px at most, the rest of the row after a queue of 20rem or more) with the caption under it; beside both the queue as a boxed "up next" panel (`bg-card border rounded-xl`) exactly the stage column's height, scrolling inside. About 640px with the heading at 1024.
+- **From 1280px**: the caption lies over the stage's lower left (`max-w-[40rem]`) on a bottom scrim (`from-black/90 via-black/55`, white text, the over-imagery exception), cinema style, and the panel is exactly the stage's height. Stage 857×482 at 1280, 1017×572 at 1440 (section about 620px), 1120×630 from about 1600px (section 674 to 680px).
+- **The panel's shape follows its width** (a size container, `@container/queue`): narrower than 39rem it lists rows (128×72 thumbnail, 160×90 from 24rem, title on two lines, one line); from 39rem a grid of cards (thumbnail over the two lines, 18 to 30rem wide). The column count is the one whose rows reach the panel's foot (`queueGridColumns`, measured after mount; CSS `auto-fill` until then): ten trailers at 2560 = four columns, seven videos = three, so a short list does not leave a hole under the cards. 1920: two columns.
+- **The caption** (home): logo, the one-liner (`CARD_ONE_LINER`, taking `CARD_ONE_LINER_ON_IMAGE`'s white over the stage), ratings, meta, where it plays, cast (tablets to 1279px; over the stage from 1536px), the action row. "Play with sound" sits on the stage: bottom left on its own scrim below 1280px, bottom right level with the action row above it. With sound on, the caption leaves the stage (the player's controls need the frame) and stays under it on smaller screens. Each part renders ONCE; the caption moves by grid placement, never by a CSS-hidden twin (the action row is stateful). Only the stateless `Availability` and `CastLine` have an on-image twin.
+
+Queue rows: the second line is the trailer type and the release wording (`useReleaseInfo`, else the year); the chosen row is `bg-muted`, its thumbnail dimmed under a play (or speaker) disc, and its line says "Now showing" / "Now playing" / "Playing with sound". **Selection is click, tap or keyboard only; hover never changes what plays** (it brightens the row and shows the play disc). A switch lands: the new still cross-fades over the old (300ms), the details fade up (200ms), the chosen item slides fully into its strip, and on phones the stage scrolls into view if it is partly off screen; none of it for reduced motion. With sound on, choosing another trailer plays it with sound (a playlist); "Close the player" is the way back to previews. One YouTube player at a time, muted, started after an 800ms dwell and only while the stage is on screen; revealed 2.8s after it loads so YouTube's own controls are gone; none for reduced motion. Nothing advances on its own
 
 ## Title, person and search pages
 
@@ -1186,13 +1194,29 @@ curiosities, after what people think); Similar; Discussion. Deep dive and Ask
 Cue used to sit right under the overview, between what the title is and who is
 in it.
 
-**No generated-looking chrome** (owner, 3 Dec 2026). On these pages there are no
-tinted icon tiles (a coloured rounded square behind a glyph), no boxes nested in
-boxes, no uppercase tracked labels over sentences, no sublines that restate a
-heading, no colour per category (purple, teal, amber...), no glowing outlines.
-Typography and spacing carry a text section: a plain `SectionHeading`, hairlines
-(`border-t border-border`) or whitespace between items, one colour. A real
-image (a portrait, a logo, a still) is fine; an icon dressed as a tile is not.
+**No generated-looking chrome, and no bare text either** (owner, 3 Dec 2026,
+twice). The first version of these sections was rejected as "AI slop"; the
+stripped version that replaced it ("no icons nothing") went too far and wasted
+the space. The rules for the middle ground:
+
+- **No** tinted icon tiles or discs (a coloured shape behind a glyph), no
+  gradients, no colour per category (purple, teal, amber...), no uppercase
+  tracked labels over sentences, no sublines that restate a heading, no glowing
+  outlines.
+- **Containers: one level.** A single card (`rounded-xl border border-border
+  bg-card/60 p-4 md:p-6`, the entry row's surface) may group a section's body
+  (the Overview, Deep dive); never a box inside it. The `SectionHeading` sits
+  above the card, like every other section.
+- **Icons: yes, as labels.** Monochrome lucide glyphs in the label's own colour
+  (`text-muted-foreground`), never on a tile, never coloured per kind. Two sizes
+  only: `size-3.5` beside a `text-xs` label (a fact cell, a Deep dive kind),
+  `size-4` leading a `text-sm` item or label (a Standout aspect, "Ask Cue", the
+  Reveal button). The brand accent may mark at most one thing in a section.
+- **Fill the width.** No blank band wider than about 150px and no tall empty
+  area under a short column at 390, 1440, 1920 or 2560px; columns are balanced
+  to the content, not fixed tracks that leave the rest empty.
+
+A real image (a portrait, a logo, a still) is always fine.
 
 - **Entry row** under the action bar: the Discussion and Reviews strips, and on a
   series a third strip for the next episode (from its air day) or one aired in
@@ -1201,47 +1225,83 @@ image (a portrait, a logo, a still) is fine; an icon dressed as a tile is not.
   border bg-card/60 px-4 py-3`): a 64×36 still or a plain muted glyph (never a
   tinted disc), the strong line, one quiet line. Columns follow the strips that
   render (`md:grid-flow-col md:auto-cols-fr`).
-- **Overview** (`media-overview.tsx`, unboxed): `SectionHeading` "Overview",
-  genres, the overview at a reading measure (`max-w-[72ch]`, `text-sm
-  md:text-base leading-relaxed`), country and content warning, keywords. Then
-  "Standout aspects" and the facts column. Below `lg` one column; from `lg` the
-  facts sit right (`20rem`, `22rem` from `xl`) behind a `border-l` hairline; from
-  `2xl` three columns: the text (`68ch`), the standout list, the facts. The facts
-  (`overview-facts.tsx`): director or creators with their portraits, then
-  label/value rows (`FactRow`: muted label, foreground value, hairline between;
-  two columns on a phone), the mood as four such rows under a plain "Vibe"
-  (`MoodRows`; the explanation is a tooltip and `sr-only` text), "Best for" and
-  "Heads up" as two such lines (`WatchNotes`), network and studio logos. A
-  series status is words ("Airing", "Returning", "Ended"), with a `bg-success`
-  dot only while an episode is still to come.
-- **Insight lists** (Standout aspects, Deep dive): each item one sentence in body
-  type, led by its kind in a different weight or tone ("**Score.** Zimmer's
-  organ..." / "Trivia. Kip Thorne's..."), never a badge, hairlines between.
-  Standout aspects: two columns from `sm`, under a small `text-sm font-semibold`
-  heading. **Deep dive** (`deep-dive-section.tsx`): `SectionHeading` "Deep dive"
-  with "Show N more, M with spoilers" as a quiet text button on its right; the
-  facts in tracks of 22 to 38rem (`repeat(auto-fill, minmax(min(22rem,100%),
-  38rem))`: about 60 to 75 characters a line, as many as fit, so two facts make
-  a compact strip, not a panel); the first spoiler-free fact leads one step
-  larger (`text-base md:text-lg`, foreground). A spoiler fact shows its kind and
-  "minor spoiler" / "major spoiler" in words with a "Reveal" text button; no
-  colour. When every fact is a spoiler, one line says so with "Show them".
-- **Ask Cue** (`ai-questions-section.tsx`): one unframed row, a muted `text-sm`
-  label "Ask Cue" (the h2, with "about {title}" for screen readers), then the
-  questions as the standard chips (`rounded-full bg-muted text-muted-foreground
-  text-xs font-medium px-3 min-h-10 md:min-h-8`): one line scrolling to the
-  screen edge on phones, wrapping from `md`. Clicking opens the assistant with
-  the question (unchanged).
+- **Overview** (`media-overview.tsx`): `SectionHeading` "Overview" over ONE
+  card. Five parts, always in this source order (what a crawler and a screen
+  reader get): the text (genres, the overview `text-sm md:text-base
+  leading-relaxed`, country and content warning, keywords), Standout aspects,
+  the facts (director or creators with portraits, then the fact cells), the
+  vibe with Best for / Heads up, the network and studio logos. Placement only
+  changes by width (`overview-layout.ts`):
+
+  ```
+  390     text / standout / facts / vibe+notes / logos      (one column)
+  md      text / standout / [facts | vibe+notes] / logos
+  lg-xl   [text, standout | facts, vibe+notes, logos]       (side 24rem)
+  2xl+    [text 60ch | standout over vibe+notes | facts over logos 24rem]
+          (68ch text from 2240px; the column wrappers become display:contents
+          and the middle and right columns split three rows 1+2 / 2+1, so no
+          row is shared by two parts of different height)
+  no AI   [text up to 100ch | facts]: 24 / 28 / 32rem side, the rest of the
+          row from 2240px
+  ```
+
+  The text keeps `max-w-[72ch]` (`100ch` when there are no AI notes, so it is
+  about as short as the facts beside it). **Fact cell** (`FactCell`,
+  `overview-facts.tsx`, inside a `<dl>`): a `size-3.5` muted icon and the label
+  (`text-xs font-medium text-muted-foreground`), the value under it (`text-sm
+  font-medium`, truncated unless it is a list). Facts sit in `repeat(auto-fit,
+  minmax(8.5rem,1fr))`, so few facts in a wide column share the width. Icons:
+  date `CalendarDays`, runtime `Clock`, status `Activity`, seasons `Layers`,
+  episodes `ListVideo`, budget `Banknote`, revenue `Coins`. **Vibe** (`MoodCells`):
+  a plain `text-sm font-semibold` "Vibe", then four fact cells (pace `Gauge`,
+  intensity `Flame`, tone `Contrast`, feel `HeartPulse`), four across from a
+  24rem column (`@container`), 2x2 below; the explanation is a tooltip and
+  `sr-only` text. **Best for / Heads up** (`WatchNotes`): two fact cells
+  (`ThumbsUp`, `TriangleAlert`, both muted: amber is not a warning colour here),
+  side by side from a 32rem column; each value's sentence is a tooltip and
+  `sr-only`. A series status is words ("Airing", "Returning", "Ended"), with a
+  `bg-success` dot only while an episode is still to come; no pill, no pulse.
+  Studio and network logos stay `brightness-0 dark:invert`.
+- **Insight lists** (Standout aspects, Deep dive) wrap as balanced flex rows
+  (`insight-columns.ts`): each item is one column wide (`--cols`), the column
+  count is chosen from the number of items so rows come out even (4 in a 3-wide
+  space are 2 + 2), and a short last row grows to fill. **Standout aspects**: a
+  small `text-sm font-semibold` heading; each item a `size-4` muted craft icon
+  (score `Music`, acting `Drama`, direction `Clapperboard`...), then "**Score.**"
+  in the foreground and the sentence muted; up to 2 / 3 / 4 columns from a 32 /
+  56 / 72rem column (`@container`). **Deep dive** (`deep-dive-section.tsx`):
+  `SectionHeading` "Deep dive" with "Show N more, M with spoilers" as a quiet
+  text button on its right, then ONE card of facts; each fact led by its kind as
+  a `size-3.5` icon + word (Trivia `Lightbulb`, Insight `ScanSearch`, Memorable
+  `Clapperboard`, Culture `Globe`) on a `text-xs` muted line, the sentence under
+  it (`text-sm`). At most 2 / 3 / 4 / 5 columns from md / lg / 2xl / 2240px, so
+  2 facts are a compact strip and 8 a 4 x 2 grid; a lone fact (collapsed, one
+  spoiler-free) is one step larger (`text-base md:text-lg`). A spoiler fact says "· minor
+  spoiler" / "· major spoiler" in words after its kind, and a "Reveal" text
+  button (`Eye`) stands in for the sentence until clicked ("Hide", `EyeOff`,
+  after); no colour. When every fact is a spoiler, one line says so with "Show
+  them".
+- **Ask Cue** (`ai-questions-section.tsx`): right under Deep dive (the two are
+  the page's curiosities), one unframed row: a muted `text-sm` label "Ask Cue"
+  led by the assistant's `MessageCircle` glyph (the h2, with "about {title}" for
+  screen readers), then the questions as the standard chips (`rounded-full
+  bg-muted text-muted-foreground text-xs font-medium px-3 min-h-10 md:min-h-8`):
+  one line scrolling to the screen edge on phones, wrapping from `md`. Clicking
+  opens the assistant with the question (unchanged).
 - **Episode row**: cards 240/280px, 320px from 1800px (the still is `w400`).
-- **Videos** (`VideoGallery`): `SectionHeading` "Videos" with the YouTube mark,
-  type chips on the right (`h-10 md:h-8`). Phones: the stage, then a strip of
-  160px tiles. From `md`: the stage (55% / 60% from `lg`, **800×450 at most**)
-  and beside it the queue, a grid of tiles (`auto-fill, minmax(12rem, 1fr)`)
-  exactly the stage column's height, scrolling inside. A tile: 16:9 thumbnail,
-  the title on two lines, one line ("Now showing" on the chosen one, else the
-  view count). The chosen tile keeps a brand ring, a dimmed thumbnail and the
-  play disc; hover only brightens. The stage still is `maxresdefault` with
-  `hqdefault` as the fallback. YouTube comments open on request.
+- **Videos** (`VideoGallery`): the home page's trailer theater (`TheaterLayout`,
+  DESIGN.md → Home page → Trailers: same widths, same queue shapes, same column
+  fit), padded with `PAGE_PADDING_X`. `SectionHeading` "Videos" with the YouTube
+  mark, type chips on the right (`h-10 md:h-8`). The stage is a click-to-play
+  still (`maxresdefault`, `hqdefault` as the fallback), 1120×630 at most. The
+  caption is the chosen video's: its name, then type · channel · age, views,
+  likes and dislikes, and "Comments from YouTube" (from `md`; the comments open
+  under the theater, on request). Phones: stage, caption, then the strip;
+  1024 to 1279px under the stage; over its lower left from 1280px, gone while
+  the video plays. A queue entry: 16:9 thumbnail (`hqdefault`, cropped to 16:9)
+  with the type and duration, the title on two lines, one line ("Now showing" /
+  "Now playing" on the chosen one, else the view count). The chosen entry is
+  `bg-muted` with its thumbnail dimmed under the play disc; hover only brightens.
 - **Similar / Recommended / More like this** are our recommendation: titles rated
   below 5.5 by 20 or more voters are left out for everyone (`SIMILAR_FLOOR`,
   `@/lib/picks/quality`), and after the store hydrates, what the viewer watched
