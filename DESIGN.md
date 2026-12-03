@@ -1197,7 +1197,7 @@ in it.
 **No generated-looking chrome, and no bare text either** (owner, 3 Dec 2026,
 twice). The first version of these sections was rejected as "AI slop"; the
 stripped version that replaced it ("no icons nothing") went too far and wasted
-the space. The rules for the middle ground:
+the space. The rules for the middle ground, which apply to Deep dive, Ask Cue and the entry row. **The Overview is the exception**: the owner had it put back to its earlier design (below).
 
 - **No** tinted icon tiles or discs (a coloured shape behind a glyph), no
   gradients, no colour per category (purple, teal, amber...), no uppercase
@@ -1225,52 +1225,27 @@ A real image (a portrait, a logo, a still) is always fine.
   border bg-card/60 px-4 py-3`): a 64×36 still or a plain muted glyph (never a
   tinted disc), the strong line, one quiet line. Columns follow the strips that
   render (`md:grid-flow-col md:auto-cols-fr`).
-- **Overview** (`media-overview.tsx`): `SectionHeading` "Overview" over ONE
-  card. Five parts, always in this source order (what a crawler and a screen
-  reader get): the text (genres, the overview `text-sm md:text-base
-  leading-relaxed`, country and content warning, keywords), Standout aspects,
-  the facts (director or creators with portraits, then the fact cells), the
-  vibe with Best for / Heads up, the network and studio logos. Placement only
-  changes by width (`overview-layout.ts`):
-
-  ```
-  390     text / standout / facts / vibe+notes / logos      (one column)
-  md      text / standout / [facts | vibe+notes] / logos
-  lg-xl   [text, standout | facts, vibe+notes, logos]       (side 24rem)
-  2xl+    [text 60ch | standout over vibe+notes | facts over logos 24rem]
-          (68ch text from 2240px; the column wrappers become display:contents
-          and the middle and right columns split three rows 1+2 / 2+1, so no
-          row is shared by two parts of different height)
-  no AI   [text up to 100ch | facts]: 24 / 28 / 32rem side, the rest of the
-          row from 2240px
-  ```
-
-  The text keeps `max-w-[72ch]` (`100ch` when there are no AI notes, so it is
-  about as short as the facts beside it). **Fact cell** (`FactCell`,
-  `overview-facts.tsx`, inside a `<dl>`): a `size-3.5` muted icon and the label
-  (`text-xs font-medium text-muted-foreground`), the value under it (`text-sm
-  font-medium`, truncated unless it is a list). Facts sit in `repeat(auto-fit,
-  minmax(8.5rem,1fr))`, so few facts in a wide column share the width. Icons:
-  date `CalendarDays`, runtime `Clock`, status `Activity`, seasons `Layers`,
-  episodes `ListVideo`, budget `Banknote`, revenue `Coins`. **Vibe** (`MoodCells`):
-  a plain `text-sm font-semibold` "Vibe", then four fact cells (pace `Gauge`,
-  intensity `Flame`, tone `Contrast`, feel `HeartPulse`), four across from a
-  24rem column (`@container`), 2x2 below; the explanation is a tooltip and
-  `sr-only` text. **Best for / Heads up** (`WatchNotes`): two fact cells
-  (`ThumbsUp`, `TriangleAlert`, both muted: amber is not a warning colour here),
-  side by side from a 32rem column; each value's sentence is a tooltip and
-  `sr-only`. A series status is words ("Airing", "Returning", "Ended"), with a
-  `bg-success` dot only while an episode is still to come; no pill, no pulse.
-  Studio and network logos stay `brightness-0 dark:invert`.
-- **Insight lists** (Standout aspects, Deep dive) wrap as balanced flex rows
+- **Overview** (`media-overview.tsx`, with `standout-aspects.tsx` and
+  `insight-sections.tsx`): the design from before the 3 Dec polish, restored at
+  the owner's request the same day after two redesigns ("take overview back to
+  the old one"). One card: on the left an `OVERLINE` "Overview", genres, the
+  overview text, country and content warning, keywords, then "Standout aspects"
+  as tiles (two across, a tinted craft icon, the aspect and its sentence) and a
+  Best for / Heads up strip; on the right a column with the director or creators
+  (portrait), Released / Runtime / Status rows, the Vibe as four tinted mood
+  tiles (2 x 2), budget and revenue, and the studio logos. Keep this look; do not
+  apply the middle-ground rules above to it without the owner asking. Two
+  correctness rules still hold inside it: the date label and the release state
+  come from `getReleaseInfo` with `useToday(ssrDay)` ("Releases" on an
+  unreleased film, "Premieres" on a series), dates format through
+  `formatShortDate` (never `new Date(day).toLocaleDateString()`), and the series
+  "Airing" check compares calendar days with `isAfterToday`, never the clock in
+  render.
+- **Deep dive** (`deep-dive-section.tsx`): Deep dive items wrap as balanced flex rows
   (`insight-columns.ts`): each item is one column wide (`--cols`), the column
   count is chosen from the number of items so rows come out even (4 in a 3-wide
-  space are 2 + 2), and a short last row grows to fill. **Standout aspects**: a
-  small `text-sm font-semibold` heading; each item a `size-4` muted craft icon
-  (score `Music`, acting `Drama`, direction `Clapperboard`...), then "**Score.**"
-  in the foreground and the sentence muted; up to 2 / 3 / 4 columns from a 32 /
-  56 / 72rem column (`@container`). **Deep dive** (`deep-dive-section.tsx`):
-  `SectionHeading` "Deep dive" with "Show N more, M with spoilers" as a quiet
+  space are 2 + 2), and a short last row grows to fill.
+  `SectionHeading` "Deep dive" (brand `Lightbulb` icon, like the other section headings) with "Show N more, M with spoilers" as a quiet
   text button on its right, then ONE card of facts; each fact led by its kind as
   a `size-3.5` icon + word (Trivia `Lightbulb`, Insight `ScanSearch`, Memorable
   `Clapperboard`, Culture `Globe`) on a `text-xs` muted line, the sentence under

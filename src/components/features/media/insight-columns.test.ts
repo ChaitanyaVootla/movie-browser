@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { balancedColumns, containerColumns, viewportColumns } from "./insight-columns";
-import { overviewLayout } from "./overview-layout";
 
 describe("balancedColumns", () => {
   it("never uses more columns than items or than fit", () => {
@@ -32,25 +31,3 @@ describe("column classes", () => {
   });
 });
 
-describe("overviewLayout", () => {
-  it("is two columns when there are no AI notes", () => {
-    const l = overviewLayout({ hasStandout: false, hasNotes: false });
-    expect(l.card).not.toContain("2xl:grid-cols-[minmax(0,60ch)");
-    expect(l.main).not.toContain("contents");
-    expect(l.measure).toBe("max-w-[100ch]");
-  });
-
-  it("puts the notes under the standout list in the middle column from 2xl", () => {
-    const l = overviewLayout({ hasStandout: true, hasNotes: true });
-    expect(l.main).toContain("2xl:contents");
-    expect(l.side).toContain("2xl:contents");
-    expect(l.standout).toContain("2xl:col-start-2 2xl:row-start-1");
-    expect(l.notes).toContain("2xl:col-start-2 2xl:row-start-2");
-    expect(l.facts).toContain("2xl:col-start-3");
-  });
-
-  it("lets a lone middle part fill its column", () => {
-    expect(overviewLayout({ hasStandout: true, hasNotes: false }).standout).toContain("2xl:row-span-3");
-    expect(overviewLayout({ hasStandout: false, hasNotes: true }).notes).toContain("2xl:row-span-3");
-  });
-});
