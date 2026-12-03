@@ -438,7 +438,12 @@ export async function getHomeRowsData(): Promise<HomeRowsData> {
   const detail = detailLoader();
   for (const t of [...trendingMovieBases, ...streamableBases, ...theaterBases.slice(0, 1)]) void detail(t.id);
 
-  const trailerRows = await trailerRowsP;
+  // Two TMDB entries can list the same YouTube trailer (a duplicate title, or a
+  // shared teaser): show each video once. It also keys the queue (Dec 3 2026: a
+  // duplicate key on the home page).
+  const trailerRows = (await trailerRowsP).filter(
+    (t, i, all) => all.findIndex((o) => o.youtubeKey === t.youtubeKey) === i
+  );
   const knownMovies = new Map(rows(movies).map((r) => [r.id, toBase(r, "movie")]));
   const trailerBases = trailerRows.map(
     (t): Base =>

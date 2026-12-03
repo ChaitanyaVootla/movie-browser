@@ -152,17 +152,32 @@ describe("VideoGallery — single responsive layout", () => {
     isMobileMock.mockReturnValue(mobile);
     await renderGallery();
     for (const key of ["abc123", "def456"]) {
-      expect(document.querySelectorAll(`img[src*="img.youtube.com/vi/${key}/mqdefault.jpg"]`)).toHaveLength(1);
+      expect(document.querySelectorAll(`img[src*="img.youtube.com/vi/${key}/hqdefault.jpg"]`)).toHaveLength(1);
     }
     expect(screen.getAllByRole("button", { name: "Play Official Trailer" })).toHaveLength(1);
     expect(document.querySelectorAll('[data-testid="video-thumbnails"]')).toHaveLength(1);
+  });
+
+  it("is laid out by the shared theater (the home page's Trailers use the same one)", async () => {
+    const { THEATER_QUEUE_LIST } = await import("./theater/theater-classes");
+    await renderGallery();
+    expect(document.querySelectorAll("[data-theater-stage]")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-theater-caption]")).toHaveLength(1);
+    expect(document.querySelector('[data-testid="video-thumbnails"]')?.getAttribute("class")).toBe(
+      THEATER_QUEUE_LIST
+    );
+    // Playing hides the caption only where it lies over the stage (from 1280px).
+    const caption = () => document.querySelector("[data-theater-caption]")?.getAttribute("class") ?? "";
+    expect(caption()).not.toMatch(/(^|\s)xl:hidden(\s|$)/);
+    pressPlay();
+    expect(caption()).toMatch(/(^|\s)xl:hidden(\s|$)/);
   });
 
   it("server-renders one thumbnail list", async () => {
     const { VideoGallery } = await import("./video-gallery");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const html = renderToString(<VideoGallery videos={VIDEOS as any} />);
-    expect(html.match(/img\.youtube\.com\/vi\/def456\/mqdefault\.jpg/g)).toHaveLength(1);
+    expect(html.match(/img\.youtube\.com\/vi\/def456\/hqdefault\.jpg/g)).toHaveLength(1);
   });
 });
 
@@ -175,7 +190,7 @@ function loadImage(img: HTMLImageElement, naturalWidth: number) {
 }
 
 const thumb = (key: string) =>
-  document.querySelector<HTMLImageElement>(`img[src*="img.youtube.com/vi/${key}/mqdefault.jpg"]`);
+  document.querySelector<HTMLImageElement>(`img[src*="img.youtube.com/vi/${key}/hqdefault.jpg"]`);
 
 /**
  * A deleted/private YouTube video's thumbnail is a 120×90 grey placeholder

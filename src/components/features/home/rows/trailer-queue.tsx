@@ -10,15 +10,27 @@ import { ViewerMarks } from "@/components/features/media/viewer-marks";
 import { TitleImage } from "./cards";
 import { isNewTrailer, queueMoveForKey, trailerLabel, type QueueMove } from "./trailer-state";
 import { useToday } from "@/hooks/use-today";
+import {
+  THEATER_QUEUE_ACTIVE,
+  THEATER_QUEUE_CONTROL,
+  THEATER_QUEUE_IDLE,
+  THEATER_QUEUE_ITEM,
+  THEATER_QUEUE_LINE,
+  THEATER_QUEUE_LIST,
+  THEATER_QUEUE_TEXT,
+  THEATER_QUEUE_THUMB,
+  THEATER_QUEUE_TITLE,
+} from "@/components/features/media/theater/theater-classes";
 
 /** What the stage is doing, for the selected item's "now playing" line. */
 export type StageStatus = "still" | "preview" | "sound";
 
 /**
  * The trailers to choose from (DESIGN.md -> Home page -> Trailers). One list in
- * the DOM at every width, its shape switched by CSS: cards in a horizontal strip
- * on phones and tablets, rows (thumbnail and two lines) in a strip from 1024px,
- * and a vertical "up next" column from 1600px.
+ * the DOM at every width, its shape switched by CSS (the shared theater shapes,
+ * `media/theater/theater-classes.ts`): cards in a horizontal strip on phones and
+ * tablets; from 1024px the "up next" panel beside the stage, rows while it is
+ * narrower than 39rem and a grid of cards from there.
  *
  * A listbox with a roving tab stop: arrow keys / Home / End move focus, Enter or
  * Space (the button's own click) selects. Hover only brightens: it never selects.
@@ -81,13 +93,7 @@ export function TrailerQueue({
       role="listbox"
       aria-label="Trailers"
       onKeyDown={onKeyDown}
-      className={cn(
-        // Strip: the items' own padding is pulled back so the thumbnails line up with the stage.
-        "-mx-2 flex snap-x snap-mandatory scroll-px-2 gap-1 overflow-x-auto px-0 py-0.5 scrollbar-hide",
-        // Column: fills the row's height (the stage's), scrolls inside.
-        "min-[100rem]:absolute min-[100rem]:inset-0 min-[100rem]:mx-0 min-[100rem]:snap-y min-[100rem]:snap-proximity min-[100rem]:p-1.5 min-[100rem]:scroll-py-1.5",
-        "min-[100rem]:flex-col min-[100rem]:overflow-y-auto min-[100rem]:overflow-x-hidden"
-      )}
+      className={THEATER_QUEUE_LIST}
     >
       {trailers.map((t, i) => (
         <QueueItem
@@ -158,7 +164,7 @@ function QueueItem({
   const NowIcon = status === "sound" ? Volume2 : Play;
 
   return (
-    <li role="presentation" className="relative w-44 flex-shrink-0 snap-start md:w-52 lg:w-72 min-[100rem]:w-full">
+    <li role="presentation" className={THEATER_QUEUE_ITEM}>
       <button
         type="button"
         role="option"
@@ -166,20 +172,15 @@ function QueueItem({
         tabIndex={tabbable ? 0 : -1}
         onClick={onSelect}
         onFocus={onFocus}
-        className={cn(
-          "group flex w-full flex-col gap-2 rounded-lg p-2 text-left outline-none",
-          "lg:flex-row lg:items-center lg:gap-3",
-          "transition-[background-color,transform] duration-150 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
-          "focus-visible:ring-2 focus-visible:ring-ring",
-          active ? "bg-muted" : "hover:bg-muted/60"
-        )}
+        className={cn(THEATER_QUEUE_CONTROL, active ? THEATER_QUEUE_ACTIVE : THEATER_QUEUE_IDLE)}
       >
-        <span className="relative block aspect-video w-full flex-shrink-0 overflow-hidden rounded-md bg-muted lg:w-32 min-[100rem]:w-36">
+        <span className={THEATER_QUEUE_THUMB}>
           <TitleImage
             item={t}
             kind="backdrop"
             sources={[
-              ...(t.backdropPath ? [tmdbImg(t.backdropPath, "w300")] : []),
+              // w780: a card in the wide queue grid is about 320px wide.
+              ...(t.backdropPath ? [tmdbImg(t.backdropPath, "w780")] : []),
               `https://i.ytimg.com/vi/${t.youtubeKey}/mqdefault.jpg`,
             ]}
             className={cn(
@@ -202,21 +203,16 @@ function QueueItem({
           </span>
         </span>
 
-        <span className="block min-w-0 flex-1 px-0.5 lg:px-0">
+        <span className={THEATER_QUEUE_TEXT}>
           <span
             className={cn(
-              "line-clamp-1 text-sm font-medium leading-snug lg:line-clamp-2",
+              THEATER_QUEUE_TITLE,
               active ? "text-foreground" : "text-foreground/80 group-hover:text-foreground"
             )}
           >
             {t.title}
           </span>
-          <span
-            className={cn(
-              "mt-1 flex min-w-0 items-center gap-1 text-xs font-medium",
-              active ? "text-foreground" : "text-muted-foreground"
-            )}
-          >
+          <span className={cn(THEATER_QUEUE_LINE, active ? "text-foreground" : "text-muted-foreground")}>
             {active ? (
               <>
                 <NowIcon className={cn("h-3 w-3 flex-shrink-0", NowIcon === Play && "fill-current")} aria-hidden />

@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Volume2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/features/layout/section-heading";
+import { TheaterLayout } from "@/components/features/media/theater/theater-layout";
+import { THEATER_CAPTION_COPY } from "@/components/features/media/theater/theater-classes";
 import { CARD_ONE_LINER } from "@/lib/design";
 import { cn } from "@/lib/utils";
 import { BLANK_IMG, useArtDeferred } from "@/hooks/use-after-page-load";
@@ -31,19 +33,16 @@ function stillSrc(t: HomeTrailer): string {
 }
 
 /**
- * Trailers as a small theater (DESIGN.md -> Home page -> Trailers): a stage that
- * plays the chosen trailer, the chosen film's details beside it, and the other
- * trailers as a queue. Exactly one YouTube player exists at any time, and none
+ * Trailers as a small theater (DESIGN.md -> Home page -> Trailers), on the
+ * shared `TheaterLayout` (the title page's Videos use the same one): a stage
+ * that plays the chosen trailer, the chosen film's details (under the stage on
+ * narrower screens, over its lower left from 1280px) and every trailer as a
+ * queue beside it. Exactly one YouTube player exists at any time, and none
  * until the stage is on screen.
  *
  * Selection is by click, tap or keyboard only (`trailer-state.ts`); hover never
  * changes what plays. A switch lands visibly: the new still cross-fades in over
  * the old one, the details fade up, and the chosen queue item says "Now playing".
- *
- * Layout: phones and tablets stack stage, queue strip, details. From 1024px the
- * stage (640px at most) sits beside the details and the queue runs under both as
- * a strip of rows. From 1600px the stage reaches 800×450 and the queue becomes an
- * "up next" column on the right, exactly the stage's height.
  */
 export function TrailerTheater({
   trailers,
@@ -127,140 +126,134 @@ export function TrailerTheater({
       ? "preview"
       : "still";
 
-  return (
-    <section className={cn("space-y-4", pad)}>
-      <SectionHeading>Trailers</SectionHeading>
+  const stage = (
+    <>
+      {leaving && (
+        <img
+          loading="lazy"
+          decoding="async"
+          src={leaving}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+      <img
+        key={current.youtubeKey}
+        loading="lazy"
+        decoding="async"
+        // Held until the page has loaded on the home page (DeferArtUntilLoad).
+        src={stageDeferred ? BLANK_IMG : stillSrc(current)}
+        alt=""
+        onAnimationEnd={() => setLeaving(null)}
+        className={cn("absolute inset-0 h-full w-full object-cover", switched && SWITCH_STILL)}
+      />
+      {/* The chosen film's state on the still; hidden while the player has sound. */}
+      <ViewerMarks id={current.id} mediaType="movie" mark={sound ? "none" : "chip"} dim={false} />
+      {sound ? (
+        <YoutubePreview key={`${current.youtubeKey}-sound`} videoKey={current.youtubeKey} sound />
+      ) : (
+        showPreview && (
+          <YoutubePreview key={current.youtubeKey} videoKey={current.youtubeKey} onShown={onPreviewShown} />
+        )
+      )}
 
-      <div
-        className={cn(
-          "grid grid-cols-[minmax(0,1fr)] gap-4 [grid-template-areas:'stage'_'queue'_'details']",
-          "lg:grid-cols-[minmax(0,640px)_minmax(320px,1fr)] lg:gap-x-8 lg:gap-y-4 lg:[grid-template-areas:'stage_details'_'queue_queue']",
-          "min-[100rem]:grid-cols-[minmax(0,800px)_minmax(320px,1fr)_340px] min-[100rem]:[grid-template-areas:'stage_details_queue']",
-          "min-[112.5rem]:grid-cols-[minmax(0,800px)_minmax(320px,1fr)_440px]"
-        )}
-      >
-        <div
-          ref={stageRef}
-          className="relative aspect-video scroll-mb-20 scroll-mt-4 self-start overflow-hidden rounded-xl bg-muted [grid-area:stage] md:scroll-mb-4 md:scroll-mt-20"
+      {/* Says what a switch changed, for screen readers (only after one). */}
+      <p className="sr-only" aria-live="polite">
+        {switched ? `${current.title}, ${current.trailerType || "trailer"}` : ""}
+      </p>
+
+      {sound ? (
+        <Button
+          variant="secondary"
+          size="icon"
+          className="absolute right-3 top-3 z-40 size-10 rounded-full"
+          onClick={() => setSound(false)}
+          aria-label="Close the player"
         >
-          {/* The chosen film's state on the still; hidden while the player has sound. */}
-          {leaving && (
-            <img
-              loading="lazy"
-              decoding="async"
-              src={leaving}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          )}
-          <img
-            key={current.youtubeKey}
-            loading="lazy"
-            decoding="async"
-            // Held until the page has loaded on the home page (DeferArtUntilLoad).
-            src={stageDeferred ? BLANK_IMG : stillSrc(current)}
-            alt=""
-            onAnimationEnd={() => setLeaving(null)}
-            className={cn("absolute inset-0 h-full w-full object-cover", switched && SWITCH_STILL)}
-          />
-          <ViewerMarks
-            id={current.id}
-            mediaType="movie"
-            mark={sound ? "none" : "chip"}
-            dim={false}
-          />
-          {sound ? (
-            <YoutubePreview
-              key={`${current.youtubeKey}-sound`}
-              videoKey={current.youtubeKey}
-              sound
-            />
-          ) : (
-            showPreview && (
-              <YoutubePreview
-                key={current.youtubeKey}
-                videoKey={current.youtubeKey}
-                onShown={onPreviewShown}
-              />
-            )
-          )}
-
-          {/* Says what a switch changed, for screen readers (only after one). */}
-          <p className="sr-only" aria-live="polite">
-            {switched ? `${current.title}, ${current.trailerType || "trailer"}` : ""}
-          </p>
-
-          {sound ? (
-            <Button
-              variant="secondary"
-              size="icon"
-              className="absolute right-3 top-3 z-30 size-10 rounded-full"
-              onClick={() => setSound(false)}
-              aria-label="Close the player"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          ) : (
-            <div className="absolute inset-x-0 bottom-0 z-30 flex items-end bg-gradient-to-t from-black/80 to-transparent p-4 pt-16 md:p-5 md:pt-20">
-              <Button className="h-10" onClick={() => setSound(true)}>
-                <Volume2 className="h-4 w-4" />
-                Play with sound
-              </Button>
-            </div>
-          )}
+          <X className="h-4 w-4" />
+        </Button>
+      ) : (
+        // Bottom left on its own scrim under 1280px; from 1280px bottom right,
+        // on the caption's scrim and level with the action row.
+        <div className="absolute inset-x-0 bottom-0 z-40 flex items-end bg-gradient-to-t from-black/80 to-transparent p-4 pt-16 md:p-5 md:pt-20 xl:left-auto xl:bg-none xl:px-6 xl:pt-0">
+          <Button className="h-10" onClick={() => setSound(true)}>
+            <Volume2 className="h-4 w-4" />
+            Play with sound
+          </Button>
         </div>
+      )}
+    </>
+  );
 
-        {/* The chosen film. Re-keyed on a switch so it fades up with the new title. */}
-        <div
-          key={current.youtubeKey}
-          className={cn(
-            "flex min-w-0 flex-col gap-3 [grid-area:details] lg:self-stretch",
-            switched && SWITCH_DETAILS
-          )}
+  // The chosen film. Theme colours under the stage; white over it (`xl:`).
+  const caption = (
+    <div className={THEATER_CAPTION_COPY}>
+      <h3>
+        <Link
+          href={current.href}
+          prefetch={false}
+          className="pointer-events-auto inline-block transition-opacity hover:opacity-80"
         >
-          <h3>
-            <Link
-              href={current.href}
-              prefetch={false}
-              className="inline-block transition-opacity hover:opacity-80"
-            >
-              <TitleLogo
-                title={current.title}
-                logoPath={current.logoPath}
-                size="w500"
-                className="max-h-16 max-w-[min(100%,22rem)] md:max-h-20"
-                textClassName="line-clamp-2 text-2xl font-bold tracking-tight text-foreground md:text-3xl"
-              />
-            </Link>
-          </h3>
-          {current.oneLiner && <p className={cn(CARD_ONE_LINER, "max-w-xl")}>{current.oneLiner}</p>}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Ratings item={current} />
-            <p className="text-xs font-medium text-muted-foreground">{metaLine(current)}</p>
-            <Availability item={current} ssrDay={ssrDay} />
-          </div>
-          <div className="max-md:hidden">
-            <CastLine item={current} />
-          </div>
-          {/* Pinned to the bottom beside the stage, so it lines up with the stage's foot. */}
-          <Actions item={current} className="lg:mt-auto" />
-        </div>
-
-        {/* The trailers to choose from. */}
-        {/* From 1600px a boxed "up next" panel the stage's height, like a playlist beside a player. */}
-        <div className="relative min-w-0 [grid-area:queue] min-[100rem]:overflow-hidden min-[100rem]:rounded-xl min-[100rem]:border min-[100rem]:bg-card">
-          <TrailerQueue
-            trailers={trailers}
-            selected={state.selected}
-            focused={state.focused}
-            status={status}
-            ssrDay={ssrDay}
-            onSelect={select}
-            onFocusIndex={(i) => dispatch({ type: "focus", index: i })}
-            onMove={(to) => dispatch({ type: "move", to })}
+          <TitleLogo
+            title={current.title}
+            logoPath={current.logoPath}
+            size="w500"
+            className="max-h-16 max-w-[min(100%,22rem)] md:max-h-20"
+            textClassName="line-clamp-2 text-2xl font-bold tracking-tight text-foreground md:text-3xl xl:text-white"
           />
-        </div>
+        </Link>
+      </h3>
+      {current.oneLiner && (
+        // The one-liner recipe; over the stage it takes CARD_ONE_LINER_ON_IMAGE's white.
+        <p className={cn(CARD_ONE_LINER, "max-w-xl xl:text-white/75")}>{current.oneLiner}</p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Ratings item={current} />
+        <p className="text-xs font-medium text-muted-foreground xl:text-white/70">{metaLine(current)}</p>
+        {/* Stateless, so one per surface: theme colours under the stage, white over it. */}
+        <span className="xl:hidden">
+          <Availability item={current} ssrDay={ssrDay} />
+        </span>
+        <span className="max-xl:hidden">
+          <Availability item={current} ssrDay={ssrDay} onImage />
+        </span>
       </div>
-    </section>
+      {/* Cast: under the stage on tablets and 1024 to 1279px; over it once the stage is 1120 wide. */}
+      <div className="max-md:hidden xl:hidden">
+        <CastLine item={current} />
+      </div>
+      <div className="hidden 2xl:block">
+        <CastLine item={current} onImage />
+      </div>
+      <Actions item={current} />
+    </div>
+  );
+
+  return (
+    <TheaterLayout
+      className={pad}
+      heading={<SectionHeading>Trailers</SectionHeading>}
+      stage={stage}
+      stageRef={stageRef}
+      caption={caption}
+      captionKey={current.youtubeKey}
+      captionClassName={cn(switched && SWITCH_DETAILS)}
+      // With sound the player's own controls need the whole frame.
+      hideOverlayCaption={sound}
+      phoneOrder="queue-first"
+      queueCount={trailers.length}
+      queue={
+        <TrailerQueue
+          trailers={trailers}
+          selected={state.selected}
+          focused={state.focused}
+          status={status}
+          ssrDay={ssrDay}
+          onSelect={select}
+          onFocusIndex={(i) => dispatch({ type: "focus", index: i })}
+          onMove={(to) => dispatch({ type: "move", to })}
+        />
+      }
+    />
   );
 }

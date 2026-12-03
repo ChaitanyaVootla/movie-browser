@@ -192,11 +192,53 @@ the screen, so "lazy" did not keep the section art out of the first load.
   breakpoint), so a `min-[1600px]:grid-cols-…` silently lost to `lg:grid-cols-…`
   at every width. Write wide breakpoints in rem (`min-[100rem]`, `min-[112.5rem]`)
   next to `lg:` classes for the same property.
-- The "up next" column is `absolute inset-0` inside its grid cell so the stage, not
-  the list, sets the row height.
-- Measured (dev, 3 Dec 2026): section with heading 494px at 2000 (stage 800×450,
-  queue 440×450), 512 at 1440 (stage 640×360), 468 at 1024 (stage 561×316),
-  919 at 768 and 681 at 390 (stacked: stage, strip, details).
+- The "up next" panel's list is `absolute inset-0` inside its grid cell so the
+  stage, not the list, sets the row height.
+
+### The theater layout, shared with the title page's Videos (Dec 3 2026, second pass)
+
+Owner feedback at 2000 to 2560px: an 800px stage, a ~350px details column, then
+700 to 900px of nothing, then the queue pinned right; the title page's video
+stage sat hard left with the same emptiness. Rebuilt as ONE layout for both:
+`components/features/media/theater/` (`TheaterLayout`, `theater-classes.ts`,
+`theater-columns.ts`), used by `TrailerTheater` and `VideoGallery`.
+- **Nothing beside the stage but the queue.** Stage `minmax(0,1120px)`, queue
+  `minmax(20rem,1fr)`, so the queue absorbs every extra pixel. From 1280px the
+  caption lies over the stage's lower left on a scrim (`xl:[grid-area:stage]
+  xl:self-end`, a second item in the stage's grid area); 1024 to 1279px it sits
+  under the stage and the panel spans both rows. One caption element at every
+  width, moved by grid placement: the action row inside it is stateful.
+- **Rejected:** details as a band under the stage at every width (at 2560 the
+  section went past 720px, or the stage shrank to ~960 and the queue grid became
+  wider than the stage); a three-column stage | details | grid (the details
+  column is text, so it re-creates the band the owner complained about);
+  centring the composition (still two 400px+ bands).
+- **The panel is a size container** (`@container/queue`). Its shapes are
+  `lg:@min-[39rem]/queue:` stacked variants (rows below 39rem, cards above);
+  checked in the browser that they win over the plain `lg:` ones. Below 1024px
+  the same container exists but every wide class is `lg:`-gated, so a 704px
+  tablet strip does not turn into a grid.
+- **`auto-fill` fills the width, not the height.** Seven videos in a 1305×630
+  panel made 4 columns × 2 rows and a two-card hole. `queueGridColumns` (pure,
+  tested) picks the most columns whose rows reach the panel's foot, cards 18 to
+  30rem; `TheaterLayout` measures the panel with a ResizeObserver after mount
+  and sets `--theater-cols`, read by `grid-cols-[var(--theater-cols,repeat(auto-fill,…))]`.
+  So the server HTML and the first client render agree.
+- **Colours across the move:** our own text uses theme colours plus `xl:text-white…`.
+  Components that take an `onImage` prop (`Availability`, `CastLine`) render
+  twice, one hidden per breakpoint: they are stateless, and a `display:none`
+  lazy `<img>` is never fetched. `VideoStats` is not used any more (its theme
+  colours cannot switch at a breakpoint); the caption prints the same facts.
+- **Thumbnails are sized for the wide cards**: TMDB `w780` (home), YouTube
+  `hqdefault` (title pages; its 4:3 letterbox bars are cropped by `object-cover`).
+  `mqdefault` is 320px, under a 428px card.
+- Measured (dev, 3 Dec 2026), section with heading / stage / panel:
+  home 674 / 1120×630 / 1305 wide, 4 columns at 2560; 674 / 1120×630 / 665, 2
+  columns at 1920; 598 / 985×554 / rows (320px panel) at 1440; 644 / 601×338 + caption under / rows at 1024; 637 stacked at
+  390. Interstellar (19 videos): 678 at 2560 (4 columns) and 1920 (2); 620 at
+  1440. Game of Thrones (7): 3 columns at 2560, 2 at 1920, 602 at 1440, 466 at
+  1024. Widest horizontal gap inside the section at every width: the 24px
+  between stage and panel (the 48px page padding aside).
 
 ## Layout traps found building this
 

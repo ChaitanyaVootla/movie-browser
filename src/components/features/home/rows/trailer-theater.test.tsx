@@ -11,6 +11,7 @@ vi.mock("@/components/features/media/title-actions/title-actions", () => ({
 }));
 
 import { TrailerTheater } from "./trailer-theater";
+import { THEATER_QUEUE_LIST } from "@/components/features/media/theater/theater-classes";
 import type { HomeTrailer } from "./types";
 
 function trailer(id: number, title: string): HomeTrailer {
@@ -135,6 +136,25 @@ describe("TrailerTheater selection", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /close the player/i }));
     expect(container.querySelectorAll("iframe")).toHaveLength(0);
+  });
+
+  it("is laid out by the shared theater (the title page's Videos use the same one)", () => {
+    const { container } = renderTheater();
+    expect(container.querySelectorAll("[data-theater-stage]")).toHaveLength(1);
+    const caption = container.querySelectorAll("[data-theater-caption]");
+    expect(caption).toHaveLength(1);
+    expect(caption[0].querySelector("h3")?.textContent).toContain("First Film");
+    expect(screen.getByRole("listbox").getAttribute("class")).toBe(THEATER_QUEUE_LIST);
+    // The stateful action row and the play button exist once (moved by CSS, never duplicated).
+    expect(screen.getAllByRole("button", { name: /play with sound/i })).toHaveLength(1);
+  });
+
+  it("with sound, the caption leaves the stage (xl) but stays under it on smaller screens", () => {
+    const { container } = renderTheater();
+    const cls = () => container.querySelector("[data-theater-caption]")?.getAttribute("class") ?? "";
+    expect(cls()).not.toMatch(/(^|\s)xl:hidden(\s|$)/);
+    fireEvent.click(screen.getByRole("button", { name: /play with sound/i }));
+    expect(cls()).toMatch(/(^|\s)xl:hidden(\s|$)/);
   });
 
   it("no player is mounted while the stage is off screen", () => {

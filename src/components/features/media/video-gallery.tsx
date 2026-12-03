@@ -2,17 +2,30 @@
 
 import { useState, useMemo, useEffect, useCallback } from "react";
 import Image from "next/image";
-import { Play, Eye, MessageCircle } from "lucide-react";
+import { Play, Eye, MessageCircle, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { PAGE_PADDING_X } from "@/lib/design";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useWakeLock } from "@/hooks/use-wake-lock";
-import { formatViewCount, formatDuration } from "@/lib/youtube-utils";
-import { VideoStats, VideoStatsSkeleton } from "./video-stats";
+import { formatViewCount, formatDuration, formatRelativeTime } from "@/lib/youtube-utils";
 import { VideoComments } from "./video-comments";
+import { TheaterLayout } from "./theater/theater-layout";
+import {
+  THEATER_CAPTION_COPY,
+  THEATER_QUEUE_ACTIVE,
+  THEATER_QUEUE_CONTROL,
+  THEATER_QUEUE_IDLE,
+  THEATER_QUEUE_ITEM,
+  THEATER_QUEUE_LINE,
+  THEATER_QUEUE_LIST,
+  THEATER_QUEUE_TEXT,
+  THEATER_QUEUE_THUMB,
+  THEATER_QUEUE_TITLE,
+} from "./theater/theater-classes";
 import type { Video, YouTubeVideoStats, YouTubeComment } from "@/types";
 
 interface VideoGalleryProps {
@@ -68,6 +81,7 @@ export function isYouTubePlaceholderThumb(img: HTMLImageElement): boolean {
 interface VideoThumbnailProps {
   video: Video;
   isActive: boolean;
+  isPlaying: boolean;
   onClick: () => void;
   /** The video is gone on YouTube (placeholder or failed thumbnail): drop its tile. */
   onUnavailable: (key: string) => void;
@@ -75,99 +89,114 @@ interface VideoThumbnailProps {
 }
 
 /**
- * One tile, ONE markup for both breakpoints: a 16:9 thumbnail with the title
- * (two lines) and one meta line under it. A 160px card in the mobile strip, a
- * cell of the queue grid beside the stage from `md`. (It used to be rendered
- * twice, in `hidden md:flex` + `md:hidden` blocks — see the pwa-mobile rule on
- * duplicating elements across CSS-hidden layouts.)
+ * One queue entry, in the shared theater shapes (`theater/theater-classes.ts`,
+ * the same as the home page's trailer queue): a card in the phone strip, a row
+ * in the narrow "up next" column, a card in the wide one. ONE markup for every
+ * width (it used to be rendered twice, in `hidden md:flex` + `md:hidden` blocks:
+ * see the pwa-mobile rule on duplicating elements across CSS-hidden layouts).
  *
- * Hover only signals "clickable" (play disc, brighter art); selection is a
- * click / tap / Enter, and the chosen tile keeps a brand ring.
+ * Hover only brightens; selection is a click / tap / Enter. The chosen entry is
+ * `bg-muted`, its thumbnail dimmed under the play disc, its line "Now showing".
  */
-function VideoThumbnail({ video, isActive, onClick, onUnavailable, metadata }: VideoThumbnailProps) {
+function VideoThumbnail({ video, isActive, isPlaying, onClick, onUnavailable, metadata }: VideoThumbnailProps) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={isActive}
-      className="group flex-shrink-0 w-[160px] md:w-auto flex flex-col gap-1.5 rounded-lg text-left"
-    >
-      {/* Thumbnail */}
-      <div
-        className={cn(
-          "relative w-full flex-shrink-0 aspect-video rounded-lg overflow-hidden bg-muted transition-shadow duration-200",
-          isActive && "ring-2 ring-brand"
-        )}
+    <li className={THEATER_QUEUE_ITEM}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={isActive}
+        className={cn(THEATER_QUEUE_CONTROL, isActive ? THEATER_QUEUE_ACTIVE : THEATER_QUEUE_IDLE)}
       >
-        <Image
-          src={`https://img.youtube.com/vi/${video.key}/mqdefault.jpg`}
-          onLoad={(e) => {
-            if (isYouTubePlaceholderThumb(e.currentTarget)) onUnavailable(video.key);
-          }}
-          onError={() => onUnavailable(video.key)}
-          alt={video.name}
-          fill
-          className={cn(
-            "object-cover transition-[filter] duration-200",
-            isActive ? "brightness-75" : "group-hover:brightness-110"
+        <span className={THEATER_QUEUE_THUMB}>
+          {/* hqdefault (480×360 with letterbox bars, cropped away by object-cover):
+              a card in the wide grid is up to 480px, past mqdefault's 320. */}
+          <Image
+            src={`https://img.youtube.com/vi/${video.key}/hqdefault.jpg`}
+            onLoad={(e) => {
+              if (isYouTubePlaceholderThumb(e.currentTarget)) onUnavailable(video.key);
+            }}
+            onError={() => onUnavailable(video.key)}
+            alt={video.name}
+            fill
+            className={cn(
+              "object-cover transition-[opacity,transform] duration-200 motion-reduce:transition-none",
+              isActive ? "opacity-100" : "opacity-75 group-hover:scale-[1.03] group-hover:opacity-100"
+            )}
+            sizes="(max-width: 1023px) 208px, 320px"
+            loading="lazy"
+            unoptimized
+          />
+          {/* Over imagery: white on a dark disc (the over-imagery exception). */}
+          <span
+            aria-hidden
+            className={cn(
+              "absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-150",
+              isActive ? "bg-black/45 opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+            )}
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white">
+              <Play className="ml-px h-4 w-4 fill-current" />
+            </span>
+          </span>
+          {metadata?.duration && (
+            <Badge
+              variant="secondary"
+              className="absolute bottom-1 right-1 z-20 border-0 bg-black/80 px-1 py-0 font-mono text-[9px] text-white"
+            >
+              {formatDuration(metadata.duration)}
+            </Badge>
           )}
-          sizes="(max-width: 767px) 160px, 240px"
-          loading="lazy"
-          unoptimized
-        />
-        {/* Play disc: the chosen tile always, the others on hover (pointer devices) */}
-        <div
-          className={cn(
-            "absolute inset-0 flex items-center justify-center transition-opacity duration-200",
-            isActive ? "opacity-100" : "hidden md:flex opacity-0 group-hover:opacity-100"
-          )}
-        >
-          <div className="rounded-full bg-white/90 p-1.5">
-            <Play className="h-3 w-3 text-black fill-black" />
-          </div>
-        </div>
-        {/* Duration badge - bottom right */}
-        {metadata?.duration && (
           <Badge
             variant="secondary"
-            className="absolute bottom-1 right-1 text-[9px] px-1 py-0 bg-black/80 text-white border-0 font-mono"
+            className="absolute bottom-1 left-1 z-20 border-0 bg-black/70 px-1 py-0 text-[9px] text-white"
           >
-            {formatDuration(metadata.duration)}
+            {video.type}
           </Badge>
-        )}
-        {/* Type badge - bottom left */}
-        <Badge
-          variant="secondary"
-          className="absolute bottom-1 left-1 text-[9px] px-1 py-0 bg-black/70 text-white border-0"
-        >
-          {video.type}
-        </Badge>
-      </div>
+        </span>
 
-      {/* Info: the title (two lines) and one meta line */}
-      <div className="min-w-0 px-0.5">
-        <p
-          className={cn(
-            "text-sm font-medium leading-5 line-clamp-2 transition-colors",
-            isActive ? "text-brand" : "text-foreground group-hover:text-brand"
-          )}
-        >
-          {metadata?.title || video.name}
-        </p>
-        <p className="mt-0.5 min-h-4 truncate text-xs text-muted-foreground">
-          {isActive ? (
-            "Now showing"
-          ) : metadata?.viewCount ? (
-            <>
-              <Eye className="mr-1 inline h-3 w-3 align-[-2px]" />
-              {formatViewCount(metadata.viewCount)} views
-            </>
-          ) : null}
-        </p>
-      </div>
-    </button>
+        <span className={THEATER_QUEUE_TEXT}>
+          <span
+            className={cn(
+              THEATER_QUEUE_TITLE,
+              isActive ? "text-foreground" : "text-foreground/80 group-hover:text-foreground"
+            )}
+          >
+            {metadata?.title || video.name}
+          </span>
+          <span
+            className={cn(
+              THEATER_QUEUE_LINE,
+              "min-h-4",
+              isActive ? "text-foreground" : "text-muted-foreground"
+            )}
+          >
+            {isActive ? (
+              <>
+                <Play className="h-3 w-3 flex-shrink-0 fill-current" aria-hidden />
+                <span className="truncate">{isPlaying ? "Now playing" : "Now showing"}</span>
+              </>
+            ) : metadata?.viewCount ? (
+              <>
+                <Eye className="h-3 w-3 flex-shrink-0" aria-hidden />
+                <span className="truncate">{formatViewCount(metadata.viewCount)} views</span>
+              </>
+            ) : null}
+          </span>
+        </span>
+      </button>
+    </li>
   );
 }
+
+/**
+ * The stage still: `maxresdefault` (1280×720) first, because the stage is up
+ * to 1120px wide and `hqdefault` is 480×360 (a 4:3 frame with letterbox bars,
+ * i.e. 480×270 of picture: shown 2.3× its size). Not every video has a maxres
+ * still; YouTube answers a missing one with its 120×90 placeholder (or an
+ * error), and then we drop to `hqdefault`. Only a placeholder at that level
+ * means the video itself is gone.
+ */
+export const STAGE_STILLS = ["maxresdefault", "hqdefault"] as const;
 
 /**
  * Click-to-play facade for the main player. The YouTube embed (player_embed
@@ -177,16 +206,6 @@ function VideoThumbnail({ video, isActive, onClick, onUnavailable, metadata }: V
  * 2026: every detail view eagerly loaded the player, TWICE on mobile, back
  * when the desktop and mobile layouts each had their own player slot).
  */
-/**
- * The stage still: `maxresdefault` (1280×720) first, because the stage is up
- * to 800px wide and `hqdefault` is 480×360 (a 4:3 frame with letterbox bars,
- * i.e. 480×270 of picture: shown 1.7× its size). Not every video has a maxres
- * still; YouTube answers a missing one with its 120×90 placeholder (or an
- * error), and then we drop to `hqdefault`. Only a placeholder at that level
- * means the video itself is gone.
- */
-export const STAGE_STILLS = ["maxresdefault", "hqdefault"] as const;
-
 function PlayerFacade({
   video,
   onPlay,
@@ -227,7 +246,7 @@ function PlayerFacade({
         alt=""
         fill
         className="object-cover animate-in fade-in duration-300 motion-reduce:animate-none"
-        sizes="(max-width: 768px) 100vw, 800px"
+        sizes="(max-width: 1023px) 100vw, 1120px"
         loading="lazy"
         unoptimized
       />
@@ -240,16 +259,22 @@ function PlayerFacade({
   );
 }
 
+/**
+ * The title page's Videos (DESIGN.md -> Title, person and search pages ->
+ * Videos), on the shared `TheaterLayout` (the home page's Trailers use the same
+ * one): a stage, the chosen video's caption (its name, then type, channel, age,
+ * views and likes), and every video as a queue beside the stage.
+ */
 export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGalleryProps) {
   const { trackTrailerPlay } = useAnalytics();
   const wakeLock = useWakeLock();
   const [currentVideo, setCurrentVideo] = useState<Video | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  // ONE layout for both breakpoints (responsive classes, no `hidden md:flex` +
-  // `md:hidden` twins), so there is exactly one player slot and one thumbnail
-  // list. Tailwind `hidden` is `display:none`, which does NOT unload an iframe
-  // or stop its audio: the old twin layouts once played two YouTube players at
-  // once (double audio, Aug 2026). See .claude/rules/pwa-mobile.md.
+  // ONE layout for every width (the shared theater: responsive classes, no
+  // `hidden md:flex` + `md:hidden` twins), so there is exactly one player slot
+  // and one thumbnail list. Tailwind `hidden` is `display:none`, which does NOT
+  // unload an iframe or stop its audio: the old twin layouts once played two
+  // YouTube players at once (double audio, Aug 2026). See .claude/rules/pwa-mobile.md.
   const [filter, setFilter] = useState("All");
   const [showComments, setShowComments] = useState(false);
   // Keys of videos YouTube no longer serves (deleted/private): their tiles are dropped.
@@ -380,139 +405,145 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
   // Facade click: play the video already shown in the main slot.
   const handlePlayActive = () => handleVideoSelect(activeVideo);
 
-  // Get stats for active video
+  // Stats for the active video (fetched after mount, so never in the server HTML).
   const activeStats = activeVideoData?.stats;
   const activeComments = activeVideoData?.comments?.comments || [];
+  const facts = [
+    activeVideo.type,
+    activeStats?.channelTitle,
+    activeStats?.publishedAt ? formatRelativeTime(activeStats.publishedAt) : null,
+  ].filter(Boolean);
 
-  return (
-    <section className={cn("space-y-4", className)}>
-      {/* Heading (with the YouTube mark) and the type filter */}
-      <div className="flex items-center justify-between gap-4 px-4 md:px-8 lg:px-12">
-        <div className="flex shrink-0 items-center gap-3">
-          <SectionHeading>Videos</SectionHeading>
-          <Image
-            src="/images/youtube.svg"
-            alt="From YouTube"
-            width={72}
-            height={16}
-            className="h-4 opacity-80"
-            style={{ width: "auto" }}
-          />
-        </div>
-        {videoTypes.length > 2 && (
-          <ScrollArea className="min-w-0 max-w-[60%]">
-            <div className="flex gap-2">
-              {videoTypes.map((type) => (
-                <Button
-                  key={type}
-                  variant={activeFilter === type ? "secondary" : "ghost"}
-                  size="sm"
-                  aria-pressed={activeFilter === type}
-                  className="h-10 md:h-8 px-3 text-xs shrink-0"
-                  onClick={() => setFilter(type)}
-                >
-                  {type}
-                </Button>
-              ))}
-            </div>
-            <ScrollBar orientation="horizontal" className="invisible" />
-          </ScrollArea>
-        )}
+  const heading = (
+    <div className="flex items-center justify-between gap-4">
+      <div className="flex shrink-0 items-center gap-3">
+        <SectionHeading>Videos</SectionHeading>
+        <Image
+          src="/images/youtube.svg"
+          alt="From YouTube"
+          width={72}
+          height={16}
+          className="h-4 opacity-80"
+          style={{ width: "auto" }}
+        />
       </div>
-
-      {/* Phones: the stage, then a horizontal strip of tiles.
-          From md: the stage (800×450 at most, the home trailer stage's cap) and
-          beside it the queue, a grid of tiles exactly the stage column's height
-          (absolute inside its flex cell, so the stage sets the row height) that
-          scrolls inside, so wide screens show more trailers, not a bigger one. */}
-      <div className="flex flex-col gap-4 md:flex-row md:gap-6 md:px-8 lg:px-12">
-        {/* Stage */}
-        <div className="min-w-0 px-4 md:px-0 md:w-[55%] lg:w-[60%] md:max-w-[800px] md:shrink-0">
-          <div className="relative aspect-video rounded-lg md:rounded-xl overflow-hidden bg-black">
-            {/* The iframe mounts only once the viewer presses play (facade
-                until then), in the gallery's single player slot. */}
-            {isPlaying ? (
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${activeVideo.key}?rel=0&autoplay=1`}
-                loading="lazy"
-                title={activeVideo.name}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="absolute inset-0 w-full h-full"
-              />
-            ) : (
-              <PlayerFacade
-                video={activeVideo}
-                onPlay={handlePlayActive}
-                onUnavailable={markUnavailable}
-              />
-            )}
-          </div>
-
-          {/* Video info with stats */}
-          <div className="mt-2 space-y-2 md:space-y-1.5">
-            <h3 className="font-medium line-clamp-1 text-sm md:text-base">{activeVideo.name}</h3>
-
-            {isLoadingActive ? (
-              <VideoStatsSkeleton />
-            ) : activeStats ? (
-              <VideoStats
-                viewCount={activeStats.viewCount}
-                likeCount={activeStats.likeCount}
-                dislikeCount={activeStats.dislikeCount}
-                commentCount={activeStats.commentCount}
-                publishedAt={activeStats.publishedAt}
-                channelTitle={activeStats.channelTitle}
-                channelThumbnail={activeStats.channelThumbnail}
-              />
-            ) : null}
-
-            {/* YouTube comments: desktop only, and only on request. Under the
-                stage they were a 165px box of text on every title page. */}
-            {activeComments.length > 0 && (
-              <div className="hidden md:block">
-                {showComments ? (
-                  <VideoComments comments={activeComments} isLoading={isLoadingActive} />
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="-ml-3 h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-                    onClick={() => setShowComments(true)}
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    Comments from YouTube
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Queue: horizontal strip on phones, a scrolling grid beside the stage from md */}
-        <div className="min-w-0 md:relative md:flex-1">
-          <div
-            data-testid="video-thumbnails"
-            className={cn(
-              "flex gap-3 overflow-x-auto scrollbar-thin touch-manipulation px-4 pb-4",
-              "md:absolute md:inset-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] md:content-start md:gap-x-3 md:gap-y-4",
-              "md:overflow-x-hidden md:overflow-y-auto md:px-0 md:pr-2 md:pb-0"
-            )}
-          >
-            {filteredVideos.map((video) => (
-              <VideoThumbnail
-                key={video.id ?? video.key}
-                video={video}
-                isActive={video.key === activeVideo.key}
-                onClick={() => handleVideoSelect(video)}
-                onUnavailable={markUnavailable}
-                metadata={videoMetadata.get(video.key)}
-              />
+      {videoTypes.length > 2 && (
+        <ScrollArea className="min-w-0 max-w-[60%]">
+          <div className="flex gap-2">
+            {videoTypes.map((type) => (
+              <Button
+                key={type}
+                variant={activeFilter === type ? "secondary" : "ghost"}
+                size="sm"
+                aria-pressed={activeFilter === type}
+                className="h-10 md:h-8 px-3 text-xs shrink-0"
+                onClick={() => setFilter(type)}
+              >
+                {type}
+              </Button>
             ))}
           </div>
+          <ScrollBar orientation="horizontal" className="invisible" />
+        </ScrollArea>
+      )}
+    </div>
+  );
+
+  // The iframe mounts only once the viewer presses play (facade until then),
+  // in the gallery's single player slot.
+  const stage = isPlaying ? (
+    <iframe
+      src={`https://www.youtube-nocookie.com/embed/${activeVideo.key}?rel=0&autoplay=1`}
+      loading="lazy"
+      title={activeVideo.name}
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowFullScreen
+      className="absolute inset-0 h-full w-full border-0"
+    />
+  ) : (
+    <PlayerFacade video={activeVideo} onPlay={handlePlayActive} onUnavailable={markUnavailable} />
+  );
+
+  // Under the stage on narrower screens, over its lower left from 1280px
+  // (theme colours under it, white over it).
+  const caption = (
+    <div className={cn(THEATER_CAPTION_COPY, "gap-1.5")}>
+      <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground md:text-base xl:text-lg xl:text-white">
+        {activeVideo.name}
+      </h3>
+      <p className="flex min-h-4 flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground xl:text-white/70">
+        <span>{facts.join(" · ")}</span>
+        {activeStats && activeStats.viewCount > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <Eye className="h-3.5 w-3.5" aria-hidden />
+            {formatViewCount(activeStats.viewCount)} views
+          </span>
+        )}
+        {activeStats && activeStats.likeCount > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <ThumbsUp className="h-3.5 w-3.5" aria-hidden />
+            {formatViewCount(activeStats.likeCount)}
+          </span>
+        )}
+        {activeStats && activeStats.dislikeCount > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <ThumbsDown className="h-3.5 w-3.5" aria-hidden />
+            {formatViewCount(activeStats.dislikeCount)}
+          </span>
+        )}
+      </p>
+      {/* YouTube comments: desktop only, and only on request (they open under the theater). */}
+      {activeComments.length > 0 && (
+        <div className="hidden md:block">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={showComments}
+            className="pointer-events-auto -ml-3 h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground xl:text-white/80 xl:hover:bg-white/10 xl:hover:text-white"
+            onClick={() => setShowComments((v) => !v)}
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            {showComments ? "Hide comments" : "Comments from YouTube"}
+          </Button>
         </div>
-      </div>
-    </section>
+      )}
+    </div>
+  );
+
+  return (
+    <TheaterLayout
+      className={cn(PAGE_PADDING_X, className)}
+      heading={heading}
+      stage={stage}
+      stageClassName="bg-black"
+      caption={caption}
+      // A playing video's own controls need the whole frame.
+      hideOverlayCaption={isPlaying}
+      phoneOrder="caption-first"
+      queueCount={filteredVideos.length}
+      queue={
+        <ul data-testid="video-thumbnails" aria-label="Videos" className={THEATER_QUEUE_LIST}>
+          {filteredVideos.map((video) => (
+            <VideoThumbnail
+              key={video.id ?? video.key}
+              video={video}
+              isActive={video.key === activeVideo.key}
+              isPlaying={isPlaying}
+              onClick={() => handleVideoSelect(video)}
+              onUnavailable={markUnavailable}
+              metadata={videoMetadata.get(video.key)}
+            />
+          ))}
+        </ul>
+      }
+      footer={
+        showComments && activeComments.length > 0 ? (
+          <div className="hidden max-w-3xl md:block">
+            <VideoComments comments={activeComments} isLoading={isLoadingActive} />
+          </div>
+        ) : null
+      }
+    />
   );
 }
 
