@@ -30,10 +30,7 @@ function PersonList({
 }) {
   return (
     <ol
-      className={cn(
-        "grid grid-cols-2 gap-x-4 gap-y-8",
-        compact ? "max-w-5xl sm:grid-cols-4" : "sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-      )}
+      className={cn("grid gap-x-4 gap-y-8", compact ? styles.peopleRow : styles.peopleGrid)}
     >
       {people.map((person, index) => {
         const portrait = tmdbImage(person.profilePath, "h632");
@@ -54,7 +51,7 @@ function PersonList({
                     src={portrait}
                     alt=""
                     fill
-                    sizes="(min-width: 1280px) 18vw, (min-width: 640px) 30vw, 45vw"
+                    sizes="(min-width: 640px) 14rem, 45vw"
                     unoptimized
                     className="object-cover"
                   />

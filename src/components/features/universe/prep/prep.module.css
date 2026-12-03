@@ -108,6 +108,32 @@
 
 /* ───────────── Roster ───────────── */
 
+/* As many columns as fit: about 8.5rem a tile on a desktop (9 at 1440, 12 at
+   1920), three on a phone. More faces on a wide screen, never bigger ones. */
+.castGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(6.5rem, 9vw, 8.5rem), 1fr));
+  gap: 1.5rem 0.75rem;
+}
+
+/* "4 actors" on the portrait of a character more than one actor has played. */
+.tileFaces {
+  position: absolute;
+  left: 0.375rem;
+  bottom: 0.375rem;
+  padding: 0 0.375rem;
+  border-radius: 0.25rem;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+}
+
+.strandRow {
+  display: block;
+}
+
 .tile {
   position: relative;
   display: block;
@@ -131,8 +157,10 @@
   transition: filter 220ms ease-out;
 }
 
-.tile:hover .tileFace {
-  filter: grayscale(0.4) brightness(0.9);
+@media (hover: hover) {
+  .tile:hover .tileFace {
+    filter: grayscale(0.4) brightness(0.9);
+  }
 }
 
 .tile[aria-pressed="true"] .tileFace {
@@ -216,20 +244,91 @@
 
 /* ───────────── Summary + list ───────────── */
 
-/* The catch-up panel. On wide screens it follows the scroll beside the picker, is
-   never taller than the viewport, and scrolls its own list, so it cannot run over
-   anything below its grid. On narrow screens it is an ordinary block. */
-@media (min-width: 64rem) {
-  .panel {
-    position: sticky;
-    top: 5rem;
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100svh - 6rem);
+/* ───────────── The stage: timeline + catch-up, one screen from xl ─────────────
+   Under xl the chart comes first (scrolling sideways on phones, see
+   prep-lanes.module.css) and the catch-up panel follows it. From xl (80rem) the
+   two share exactly one screen under the 64px navbar: the chart's width is
+   derived from the height left for it and its shape (--ratio, set inline from
+   the layout), and the catch-up panel takes the rest of the width. A wide panel
+   lays its list out in two or three columns (container query). */
+
+.stage {
+  scroll-margin-top: 4rem;
+}
+
+.stageGrid {
+  display: grid;
+  gap: 3rem;
+}
+
+.chartCol {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.chartHead {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.stageTitle {
+  font-family: var(--font-universe-display), "Arial Narrow", sans-serif;
+  font-weight: 900;
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--u-bone);
+}
+
+.chartBox {
+  min-width: 0;
+}
+
+.panel {
+  container-type: inline-size;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.panel > * {
+  flex: none;
+}
+
+.panel > .shareButton {
+  align-self: flex-start;
+}
+
+/* Header (2.75rem), pills (2.5rem), key (1.25rem) and three 0.625rem gaps. */
+@media (min-width: 80rem) {
+  .stage {
+    --head: 8.4rem;
+    container-type: size;
+    height: calc(100svh - 4rem);
+    min-height: 40rem;
   }
 
-  .panel > * {
-    flex: none;
+  .stageGrid {
+    height: 100%;
+    padding-block: 0.75rem;
+    grid-template-columns:
+      clamp(36rem, calc((100cqh - var(--head) - 1.5rem) * var(--ratio)), calc(100cqw - 27rem))
+      minmax(0, 1fr);
+  }
+
+  .chartBox {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .panel {
+    min-height: 0;
   }
 
   .panel > .panelList {
@@ -240,9 +339,33 @@
     padding-right: 0.5rem;
     scrollbar-width: thin;
   }
+}
 
-  .panel > .shareButton {
-    align-self: flex-start;
+.switches {
+  display: grid;
+  gap: 0.25rem 1.5rem;
+}
+
+/* The list: one column, two in a panel from 34rem, three from 54rem. */
+.panelList {
+  display: grid;
+  column-gap: 1.5rem;
+  align-content: start;
+}
+
+@container (min-width: 34rem) {
+  .panelList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .switches {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 54rem) {
+  .panelList {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -484,6 +607,17 @@
   fill: var(--u-bone);
 }
 
+.keySeen {
+  fill: #5b6264;
+}
+
+.keyWatching {
+  fill: none;
+  stroke: var(--sig);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
 .switch {
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr);
@@ -601,12 +735,6 @@
   gap: 0.375rem;
   padding-top: 0.875rem;
   border-top: 1px solid rgb(255 255 255 / 0.1);
-}
-
-/* The timeline scrolls sideways on narrow screens. Its own styles: prep-lanes.module.css. */
-.lanesScroll {
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 @media (prefers-reduced-motion: reduce) {

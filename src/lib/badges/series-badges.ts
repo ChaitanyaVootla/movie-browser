@@ -61,7 +61,7 @@ export function getSeriesBadges(
 
   // ===== Unreleased series =====
   if (isUnreleased) {
-    badges.push(createBadge("coming-soon"));
+    if (options?.context !== "detail") badges.push(createBadge("coming-soon"));
 
     if (popularity >= BADGE_THRESHOLDS.HIGHLY_ANTICIPATED_POPULARITY) {
       badges.push(createBadge("highly-anticipated"));
@@ -75,8 +75,9 @@ export function getSeriesBadges(
     const nextEp = full.next_episode_to_air;
     const lastEp = full.last_episode_to_air;
 
-    // Returning soon - has next episode scheduled
-    if (nextEp?.air_date && isFutureDate(nextEp.air_date)) {
+    // Returning soon - has next episode scheduled. Not for a series that has
+    // never aired: its first episode is a premiere, not a return.
+    if (!isUnreleased && nextEp?.air_date && isFutureDate(nextEp.air_date)) {
       badges.push(createBadge("returning-soon"));
     }
 

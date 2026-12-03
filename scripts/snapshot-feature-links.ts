@@ -19,6 +19,11 @@
  *                                         them the year review's own). It decides
  *                                         which country and language pages go in the
  *                                         sitemap and which the directories link to.
+ *   public/images/spotlight/*.webp + src/lib/features/spotlight-art.generated.ts
+ *                                         each knockout panel's wall of stills or faces,
+ *                                         composed into one image at 1x and 2x (image
+ *                                         downloads only; scripts/lib/spotlight-art-compose.ts).
+ *                                         Alone: npx tsx scripts/compose-spotlight-art.ts
  *
  * Run from the repo root after adding or changing a feature page, and before a
  * deploy while a year in review is still moving:
@@ -655,6 +660,27 @@ async function main(): Promise<void> {
   ];
 
   const root = process.cwd();
+  // The knockout walls, composed into one image per panel from the images just
+  // snapshotted (image.tmdb.org only; see scripts/lib/spotlight-art-compose.ts).
+  // First, so a failed download stops the run before the snapshot is written.
+  const { knockoutFor } = await import("../src/components/features/features/spotlight-art");
+  const { composeSpotlightArt } = await import("./lib/spotlight-art-compose");
+  try {
+    const arts = await composeSpotlightArt(
+      root,
+      FEATURES.flatMap((feature) => {
+        const spec = knockoutFor(feature);
+        const images = previews.get(feature.id)?.images ?? [];
+        return spec && images.length > 0 ? [{ featureId: feature.id, spec, images }] : [];
+      }),
+      today
+    );
+    for (const art of arts) {
+      notes.push(`${art.featureId} wall: ${art.bytes1x} B @1x, ${art.bytes2x} B @2x (${art.key})`);
+    }
+  } catch (error: unknown) {
+    fail(`composing the panel walls: ${error instanceof Error ? error.message : String(error)}`);
+  }
   writeFileSync(join(root, "src/lib/features/links.generated.ts"), source);
   writeFileSync(join(root, "src/lib/features/scope-counts.generated.ts"), scopeSource);
   writeFileSync(

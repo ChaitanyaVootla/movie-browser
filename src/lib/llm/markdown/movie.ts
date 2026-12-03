@@ -1,5 +1,5 @@
 /**
- * Movie → markdown. Pure. Emits ONLY spoiler-free AI fields.
+ * Movie → markdown. Pure given `today`. Emits ONLY spoiler-free AI fields.
  *
  * Rich with navigable links so agents can traverse the catalog + act:
  * cast → person `.md`, ratings → external source URLs, watch → provider deep
@@ -18,6 +18,7 @@ import {
   oneLine,
   personLink,
   ratingsSection,
+  releaseDateLine,
   searchMarkdownUrl,
   titleWithYear,
   trailersSection,
@@ -25,12 +26,14 @@ import {
   yearFromDate,
 } from "./shared";
 import { aiInsightsSection, moodLine } from "./ai-insights";
+import { todayString } from "@/lib/release-state";
 
-function detailsSection(movie: Movie): string {
+function detailsSection(movie: Movie, today: string): string {
   const lines: string[] = [];
   if (movie.genres.length) lines.push(`- Genres: ${movie.genres.map((g) => g.name).join(", ")}`);
   if (movie.runtime && movie.runtime > 0) lines.push(`- Runtime: ${movie.runtime} min`);
-  if (movie.release_date) lines.push(`- Released: ${movie.release_date}`);
+  const released = releaseDateLine("movie", movie.release_date, movie.status, today);
+  if (released) lines.push(released);
   if (movie.status) lines.push(`- Status: ${movie.status}`);
   if (movie.original_language) lines.push(`- Original language: ${movie.original_language}`);
   if (movie.origin_country?.length) lines.push(`- Origin: ${movie.origin_country.join(", ")}`);
@@ -61,7 +64,12 @@ function detailsSection(movie: Movie): string {
   return `## Details\n${lines.join("\n")}`;
 }
 
-export function movieToMarkdown(movie: Movie, aiData: AIDataResponse | null): string {
+/** `today` ("YYYY-MM-DD") decides released vs still to come; tests pass it. */
+export function movieToMarkdown(
+  movie: Movie,
+  aiData: AIDataResponse | null,
+  today: string = todayString()
+): string {
   const year = yearFromDate(movie.release_date);
   const heading = `# ${titleWithYear(movie.title, year)}`;
 
@@ -72,7 +80,8 @@ export function movieToMarkdown(movie: Movie, aiData: AIDataResponse | null): st
   const overview = movie.overview ? `## Overview\n${oneLine(movie.overview)}` : null;
 
   const mood = moodLine(aiData);
-  const details = mood ? `${detailsSection(movie)}\n${mood}` : detailsSection(movie);
+  const detailLines = detailsSection(movie, today);
+  const details = mood ? `${detailLines}\n${mood}` : detailLines;
 
   const canonical = `[View on The Movie Browser](${canonicalUrl("movie", movie.id, movie.title)})`;
 

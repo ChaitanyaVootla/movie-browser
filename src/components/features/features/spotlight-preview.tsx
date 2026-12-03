@@ -1,11 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { InlinePendingSpinner } from "@/components/features/layout/nav-pending";
 import { DuneSky } from "@/components/features/universe/guide/dune-sky";
-import { TMDB_IMAGE_BASE } from "@/lib/constants";
 import { FEATURE_PREVIEWS, type FeaturePreviewData } from "@/lib/features/links.generated";
+import { SPOTLIGHT_ART } from "@/lib/features/spotlight-art.generated";
 import { SPOTLIGHT_PATH } from "@/lib/features/paths";
 import type { FeaturePage } from "@/lib/features/registry";
 import {
@@ -15,17 +14,16 @@ import {
   type PrepUniverse,
 } from "@/lib/universes";
 import { cn } from "@/lib/utils";
+import { artPath, prepKnockout, yearKnockout, type KnockoutSpec } from "./spotlight-art";
 import { InlineCountdown } from "./spotlight-countdown";
 import { SpotlightItems, spotlightTheme } from "./spotlight-items";
 import styles from "./spotlight-preview.module.css";
 import {
-  CINZEL_500,
-  CONDENSED_900,
+  CINZEL_DECORATIVE_400,
   GRUPPO_400,
   UNITS_PER_EM,
   layoutWord,
   textWidthEm,
-  type WordLayout,
 } from "./spotlight-type";
 
 /**
@@ -43,12 +41,23 @@ import {
  *
  * Server components with NO data fetching. Every image path and figure comes
  * from the generated snapshot (`FEATURE_PREVIEWS`, written by
- * scripts/snapshot-feature-links.ts); the rest is curated text. The only client
+ * scripts/snapshot-feature-links.ts); the rest is curated text. The wall behind a
+ * knockout word is ONE pre-composed same-origin image (`SPOTLIGHT_ART`, see
+ * spotlight-art.ts), not a wall of TMDB images. The only client
  * piece is the shared Countdown, which fills in the day count after hydration.
  * No canvas, no WebGL, no scroll effects.
  */
 
 const EMPTY_PREVIEW: FeaturePreviewData = { images: [], figures: [], items: [] };
+
+/**
+ * The most cards a panel can show: a full-width panel on /spotlight fits six
+ * (13rem cards), two panels side by side three each, a phone two. The row clips the
+ * rest, but a clipped `loading="lazy"` image still downloads (measured 3 Dec 2026:
+ * all 24 card images of the two home panels loaded, 18 of them hidden, 265 KB), so
+ * the panel does not render cards it can never show. The banner keeps all twelve.
+ */
+export const PANEL_MAX_CARDS = 6;
 
 function longDate(iso: string): string {
   return new Intl.DateTimeFormat("en-US", {
@@ -57,10 +66,6 @@ function longDate(iso: string): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${iso}T00:00:00Z`));
-}
-
-function tmdb(path: string, size: "w185" | "w300"): string {
-  return `${TMDB_IMAGE_BASE}/${size}${path}`;
 }
 
 /* ───────────── Shared parts ───────────── */
@@ -185,22 +190,19 @@ function Body({
         {headline}
       </p>
       <Meta countdown={countdown} figures={preview.figures} />
-      <SpotlightItems items={preview.items} variant="panel" />
+      <SpotlightItems items={preview.items.slice(0, PANEL_MAX_CARDS)} variant="panel" />
       <Action>{action}</Action>
     </div>
   );
 }
 
 interface KnockoutProps {
-  word: WordLayout;
-  /** Plate height and baseline in user units (1000 per em): the page's own leading. */
-  height: number;
-  baseline: number;
-  /** The wall's own layout and the colour behind its images. */
+  featureId: string;
+  /** The word, its plate height and baseline (spotlight-art.ts, shared with the composer). */
+  spec: KnockoutSpec;
+  /** The wall's colour, which shows until (and if never) the image loads. */
   wallClass: string;
   edgeClass: string;
-  /** The images. */
-  children: ReactNode;
 }
 
 /** The art's own shape (width / height), for the shared art height in the CSS module. */
@@ -213,8 +215,14 @@ function artShape(ratio: number): CSSProperties {
  * own width) and one list of glyph positions, so the outline twin sits on the
  * plate at every size. The box is the word's shape at the shared art height, so
  * the wall behind it is exactly as large as the word.
+ *
+ * The wall is ONE pre-composed image of that same shape (1x and 2x WebP under
+ * /images/spotlight/, written by the snapshot script). With no composed image
+ * the wall is its solid colour, which the plate still cuts the word out of.
  */
-function Knockout({ word, height, baseline, wallClass, edgeClass, children }: KnockoutProps) {
+function Knockout({ featureId, spec, wallClass, edgeClass }: KnockoutProps) {
+  const { word, height, baseline } = spec;
+  const art = SPOTLIGHT_ART[featureId];
   const viewBox = `0 0 ${word.width} ${height}`;
   const text = (
     <text
@@ -232,7 +240,22 @@ function Knockout({ word, height, baseline, wallClass, edgeClass, children }: Kn
       style={artShape(word.width / height)}
       aria-hidden="true"
     >
-      <span className={cn(styles.wall, wallClass)}>{children}</span>
+      <span className={cn(styles.wall, wallClass)}>
+        {art && (
+          // A same-origin static file at its final size: nothing for next/image to do.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={artPath(featureId, art.key, 1)}
+            srcSet={`${artPath(featureId, art.key, 1)} 1x, ${artPath(featureId, art.key, 2)} 2x`}
+            width={art.width}
+            height={art.height}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className={styles.wallImage}
+          />
+        )}
+      </span>
       {/* Black plate, white word, multiplied onto the wall: white shows the images.
           Stretched to the box (no letterboxing), so the plate reaches every edge. */}
       <svg className={styles.plate} viewBox={viewBox} preserveAspectRatio="none" focusable="false">
@@ -267,28 +290,13 @@ function YearPanel({
   return (
     <PanelShell feature={feature} className={className}>
       <PanelHeading feature={feature}>
-        {/* The numerals, cut out of stills from the year's most popular films. Leading
-            0.92em with the baseline 0.8455em down, as on the page. */}
+        {/* The numerals, cut out of stills from the year's most popular films. */}
         <Knockout
-          word={layoutWord(String(year), CONDENSED_900, -0.02)}
-          height={920}
-          baseline={845}
+          featureId={feature.id}
+          spec={yearKnockout(year)}
           wallClass={styles.yearWall}
           edgeClass={styles.yearEdge}
-        >
-          {preview.images.slice(0, 8).map((path) => (
-            <span key={path} className={styles.yearStill}>
-              <Image
-                src={tmdb(path, "w300")}
-                alt=""
-                fill
-                sizes="(min-width: 768px) 12vw, 24vw"
-                unoptimized
-                className="object-cover"
-              />
-            </span>
-          ))}
-        </Knockout>
+        />
       </PanelHeading>
       <Body
         headline="The year in film and TV"
@@ -315,28 +323,13 @@ function PrepPanel({
   return (
     <PanelShell feature={feature} className={className}>
       <PanelHeading feature={feature}>
-        {/* The wordmark, cut out of the cast's faces under the page's green wash.
-            Leading 0.84em plus 0.05em under the baseline, as on the page. */}
+        {/* The wordmark, cut out of the cast's faces under the page's green wash. */}
         <Knockout
-          word={layoutWord(universe.wordmark.toUpperCase(), CONDENSED_900, -0.01)}
-          height={890}
-          baseline={806}
+          featureId={feature.id}
+          spec={prepKnockout(universe.wordmark)}
           wallClass={styles.prepWall}
           edgeClass={styles.prepEdge}
-        >
-          {preview.images.slice(0, 12).map((path) => (
-            <span key={path} className={styles.prepFace}>
-              <Image
-                src={tmdb(path, "w185")}
-                alt=""
-                fill
-                sizes="(min-width: 768px) 4vw, 8vw"
-                unoptimized
-                className="object-cover"
-              />
-            </span>
-          ))}
-        </Knockout>
+        />
       </PanelHeading>
       <Body
         headline={universe.headline}
@@ -396,6 +389,9 @@ function GuidePanel({
 
 /* ───────────── Lore page (Middle-earth) ───────────── */
 
+/** The Middle-earth lockup's tracking, in em: the same as the page's title. */
+const LORE_TRACKING = 0.1;
+
 function LorePanel({
   feature,
   universe,
@@ -412,9 +408,11 @@ function LorePanel({
   const ringAt = subject.indexOf("O");
   const before = ringAt >= 0 ? subject.slice(0, ringAt) : subject;
   const after = ringAt >= 0 ? subject.slice(ringAt + 1) : "";
-  // The line's width in em: its letters at 0.04em spacing, plus the ring (0.76em + 0.05em).
+  // The line's width in em: its letters at the page's 0.1em tracking, plus the
+  // ring (0.76em + 0.05em, and its own tracking).
   const lockupEm =
-    textWidthEm(before + after, CINZEL_500, 0.04) + (ringAt >= 0 ? 0.76 + 0.05 + 0.04 : 0);
+    textWidthEm(before + after, CINZEL_DECORATIVE_400, LORE_TRACKING) +
+    (ringAt >= 0 ? 0.76 + 0.05 + LORE_TRACKING : 0);
   return (
     <PanelShell feature={feature} className={className}>
       <PanelHeading feature={feature}>

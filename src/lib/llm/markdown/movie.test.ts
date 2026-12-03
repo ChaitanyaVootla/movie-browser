@@ -5,6 +5,7 @@ import { describe, it, expect } from "vitest";
 import type { Movie } from "@/types";
 import type { AIDataResponse } from "@/server/services/ai-data-service";
 import { movieToMarkdown } from "./movie";
+import { releaseDateLine } from "./shared";
 
 const SPOILER_MARKER = "THE_BUTLER_DID_IT_SECRET";
 
@@ -179,5 +180,45 @@ describe("movieToMarkdown", () => {
   it("omits the Images section when the title has no artwork", () => {
     // Base fixture has null poster/backdrop paths.
     expect(md).not.toContain("## Images");
+  });
+
+  it("says Released only for a film that is out", () => {
+    expect(movieToMarkdown(movie, aiData, "2026-12-03")).toContain("- Released: 2010-07-16");
+  });
+
+  it("does not say Released about a date still to come, and stamps the day it was written", () => {
+    const upcoming = movieToMarkdown(
+      { ...movie, release_date: "2026-12-16", status: "Post Production" },
+      aiData,
+      "2026-12-03"
+    );
+    expect(upcoming).not.toContain("- Released:");
+    expect(upcoming).toContain(
+      "- Release date: 2026-12-16 (not released yet as of 2026-12-03)"
+    );
+  });
+});
+
+describe("releaseDateLine", () => {
+  const today = "2026-12-03";
+
+  it("words a series by whether it has aired", () => {
+    expect(releaseDateLine("series", "2008-01-20", "Ended", today)).toBe(
+      "- First aired: 2008-01-20"
+    );
+    expect(releaseDateLine("series", "2026-12-18", "In Production", today)).toBe(
+      "- Premiere date: 2026-12-18 (not aired yet as of 2026-12-03)"
+    );
+  });
+
+  it("covers the release day, a missing date and a canceled film", () => {
+    expect(releaseDateLine("movie", today, "Released", today)).toBe("- Released: 2026-12-03");
+    expect(releaseDateLine("movie", "", "Released", today)).toBeNull();
+    expect(releaseDateLine("movie", null, "In Production", today)).toBe(
+      "- Release date: not announced (not released yet as of 2026-12-03)"
+    );
+    expect(releaseDateLine("movie", "2027-03-01", "Canceled", today)).toBe(
+      "- Release date: 2027-03-01 (canceled)"
+    );
   });
 });

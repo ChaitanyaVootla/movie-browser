@@ -201,8 +201,14 @@ export function ImageGallery({
       >
         {visibleImages.map((image, index) => {
           const aspectRatio = image.aspect_ratio || 1.78;
-          const height = 160;
+          // Portraits (a person's photos) get a taller row: at 160px a 2:3
+          // photo is 107px wide, so twelve of them ended at ~1340px of a
+          // 2174px screen. Stills keep 160px (twelve already overflow).
+          const portrait = aspectRatio < 1;
+          const height = portrait ? 240 : 160;
           const width = Math.min(aspectRatio * height, 300);
+          // A size near the tile (2x for retina), not w780 for a 107px photo.
+          const size = portrait ? "h632" : "w780";
 
           return (
             <button
@@ -215,7 +221,7 @@ export function ImageGallery({
                 style={{ height: `${height}px`, width: `${width}px` }}
               >
                 <Image
-                  src={`${TMDB_IMAGE_BASE}/w780${image.file_path}`}
+                  src={`${TMDB_IMAGE_BASE}/${size}${image.file_path}`}
                   alt={`Gallery image ${index + 1}`}
                   fill
                   className="object-cover transition-transform duration-200 group-hover:scale-[1.02]"
@@ -230,7 +236,10 @@ export function ImageGallery({
           <button
             onClick={() => handleOpen(maxVisible)}
             className="flex-shrink-0 flex items-center justify-center rounded-lg bg-muted/50 hover:bg-muted transition-colors cursor-pointer"
-            style={{ height: "160px", width: "160px" }}
+            style={{
+              height: (visibleImages[0]?.aspect_ratio ?? 1.78) < 1 ? "240px" : "160px",
+              width: "160px",
+            }}
           >
             <div className="text-center">
               <span className="text-2xl font-bold text-muted-foreground">

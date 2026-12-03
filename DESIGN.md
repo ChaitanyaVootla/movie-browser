@@ -76,6 +76,12 @@ typography:
     fontSize: 0.875rem
     fontWeight: 500
     lineHeight: 1.625
+  numeral-rank:
+    fontFamily: Montserrat
+    fontSize: 8.5rem
+    fontWeight: 900
+    lineHeight: 0.74
+    letterSpacing: -0.06em
 rounded:
   none: 0px
   thumb-xs: 2px
@@ -219,6 +225,7 @@ because text competes with artwork.
 | Metadata/captions | {typography.body-sm} | `text-xs font-medium text-muted-foreground` |
 | Buttons/labels | {typography.label-md} | shadcn defaults (`text-sm font-medium`) |
 | Hero tagline (AI one-liner) | {typography.tagline} | `text-xs md:text-sm text-white/90 italic font-medium leading-relaxed line-clamp-2 max-w-xl border-l-2 border-brand/50 pl-3` |
+| Card one-liner (AI one-liner on a home page card) | {typography.tagline} | `CARD_ONE_LINER` / `CARD_ONE_LINER_ON_IMAGE` from `@/lib/design`: the hero tagline's brand rule and italics, dimmed (`text-muted-foreground`, or `text-white/75` over artwork), `text-xs md:text-sm`, `line-clamp-2`. One recipe on every card; the title or logo above it is always the stronger element |
 
 Rules:
 
@@ -354,6 +361,12 @@ never `--sig`. The two are visually distinct at a glance on the same surface.
 **footer line of social proof** on the image (`💬 discussing · 👥 friends`). There is
 no friends signal yet, and the discussion count renders below the card
 (`DiscussionCountBadge`).
+
+**Large art with its title on the image** (home page: wide series cards, lead
+cards, detail cards) — the bottom left belongs to the logo and copy, so the
+cluster's glyphs ride the neutral chip recipe at the **top left** instead
+(`PersonalChip` via `ViewerMarks mark="chip"`, `media/viewer-marks.tsx`); grayscale and the hairline are
+unchanged. See Home page.
 
 **Community data viz** — the rating-distribution **histogram bars use true `--brand`**
 (the full-saturation Scarlet), NOT the dulled `--sig`. Only the small personal glyphs
@@ -662,7 +675,7 @@ own art direction. What they MAY do, and nothing else may:
   | Page | Prefix | Tokens |
   |------|--------|--------|
   | Dune guide | `--u-` | `sand #e3c08d`, `spice #d98a1f`, `bone #f1e9da`, `umber #2a1a0e` |
-  | Middle-earth | `--me-` | `gold #c8a24a` (+ `-hi #f7e7a6`, `-lo #6f5216`), `vellum #ece3cc`, `ember #ff6a2b`, `river #2f5568` |
+  | Middle-earth | `--me-` | `gold #c8a24a` (+ `-hi #f7e7a6`, `-lo #6f5216`), `vellum #ece3cc`, `ember #ff6a2b`, `river #2f5568`, `burnish` (the lettering gradient `#fbecbc` → `#e7c573` → `#c99a43` → `#e9c97c` → `#b8873a`) |
   | Avengers: Doomsday | `--pd-` | `green #39b56a` (+ `-hi #a4f2c3`, `-lo #0d3b22`), `steel #c5ced1` |
   | Year in review | `--yr-` | `bulb #ffcf4a`, `paper #f3ecdf`, `celluloid #1b1510`, plus the dock's layout offsets |
 
@@ -683,9 +696,73 @@ own art direction. What they MAY do, and nothing else may:
   it does not invent one.
 - **A per-page display typeface**, loaded with `next/font` and exposed as a scoped CSS
   variable (`--font-universe-display`, `--font-lore-display` / `--font-lore`,
-  `--font-year-display`). Display type only: body copy stays Montserrat unless the
-  page's concept needs a text face (Middle-earth uses EB Garamond). The Tengwar
-  inscription font is self-hosted in `public/fonts/alcarin-tengwar/` (OFL).
+  `--font-lore-title`, `--font-year-display`). Display type only: body copy stays
+  Montserrat unless the page's concept needs a text face (Middle-earth uses EB
+  Garamond). The Tengwar inscription font is self-hosted in
+  `public/fonts/alcarin-tengwar/` (OFL). Every face must be openly licensed for
+  commercial web embedding (SIL OFL or similar, licence text checked); the
+  personal-use lookalikes of film lettering (Ringbearer, Aniron and the like) are
+  never used.
+- **Middle-earth: the title card and its light** (Dec 2026, the owner: "the ring is
+  too bright and the text not that legible; more of the LOTR vibe and lighting").
+  - ONE low, warm light source on the whole page: the hero is near-black with a
+    warm pool rising from below the lettering; each journey scene's still is graded
+    dark and warm (`brightness(0.5) contrast(1.06) saturate(0.62) sepia(0.42)`),
+    black from the top and the edges, deepest behind the copy, with a faint ember
+    glow at the foot.
+  - The hero lockup ("THE ONE RING") is Cinzel Decorative 400 (`--font-lore-title`,
+    SIL OFL 1.1, `preload: false`), tracked `0.1em`, in burnished gold
+    (`--me-burnish` clipped to the text, one sheen per line) with a soft warm glow
+    and a black edge as `filter: drop-shadow` (a `text-shadow` paints OVER a
+    background clipped to text). Section titles: Cinzel, tracked `0.1em`, pale gold
+    `#ead08c`. Body copy stays vellum EB Garamond.
+  - The ring (WebGL) is an object in that light, not a lamp: lit from low in
+    front, its rims catching the light, a faint fill from above so it still reads
+    as gold. The verse on it is always faintly alight and brighter where the light
+    falls; pointer or scroll heat brings it to full fire. It is set in Alcarin
+    Tengwar, shaped to the films' tall slanted hand (1.8 times as tall, leaned
+    hard, every stroke thinned by a hairline); nothing is traced from the films.
+    The flat CSS fallback band is dimmed to match.
+  - Legibility is measured, not judged: body text at least 4.5:1 and the big
+    figure (its darkest burnish stop) at least 3:1 against the brightest pixel of
+    the graded still behind each line. Measured 3 Dec 2026 at 1440x900 over all
+    eight scenes: body text 9.0:1 or better, figures 4.2:1 or better.
+  - A scene's copy starts below the year HUD (`padding-top: 8.5rem` from `md` in
+    the scroll-driven mode) and the figure is `min(25vw, 21svh, 17rem)`, so a tall
+    scene (two watch links, three facts) never runs into the HUD.
+- **Card scale on these pages** (Dec 2026, the owner: "some cards are too large,
+  like people images"). A grid of faces or posters shows MORE items on a wide
+  screen, never bigger ones, and no image is drawn wider than its TMDB source:
+  people grids `repeat(auto-fill, minmax(clamp(9.5rem, 11vw, 13rem), 1fr))` (8 at
+  1920; the hub's one row of eight uses `auto-fit` so the row is full); poster
+  grids up to 7 columns at `xl` and 8 from `2xl`; the Doomsday cast
+  `minmax(clamp(6.5rem, 9vw, 8.5rem), 1fr)` with one line (the actor) under the
+  name; the Dune "One role, three faces" as role cards (`minmax(19rem, 1fr)`,
+  three ~6rem faces each, the telling's year on each portrait's corner); the
+  Middle-earth story order as a 3 x 3 grid of poster-beside-words cards from
+  1024px; "One role, two faces" portraits at most 11rem. The "More to explore"
+  rows are three columns from `lg`, so three links never leave an empty slot.
+- **The Doomsday timeline fits one screen** (from `xl`). The section "Every road
+  leads here" and the catch-up panel share a stage exactly `100svh - 4rem` tall:
+  the chart column's width is derived from the height left for the chart and the
+  chart's own shape (`--ratio`, from the layout), and the catch-up takes the rest
+  of the width, laying its list out in two columns from a 34rem panel and three
+  from 54rem (container queries). The chart's header is one row (title, the "How
+  to read it" note, Everyone / Clear), then the universe pills, then the key; the
+  explanation paragraph lives in the note. The chart is short because its lanes
+  are packed (an earlier actor's run shares a row whenever the years and the
+  actor's name beside the run allow) and characters alternate on faint bands
+  instead of gaps. Under `xl` the chart scrolls sideways at no less than 58rem
+  wide, with the character names pinned on the left in a narrow column; the panel
+  follows it.
+  - A stop opens a card (poster, name and year, one line of facts with who plays
+    whom, the universe, "#N on your list" or "Not on your list", the viewer's own
+    state): on mouse hover and on keyboard focus it previews; a tap pins it, with
+    "Open the film" and a 40px close button; a second tap on the same stop opens
+    the title; a mouse click on a stop opens the title. Hover never selects. A
+    character is picked by clicking or tapping its name or lane, or Enter / Space
+    on it; from a character, Right arrow walks its stops left to right, Left goes
+    back, Up / Down move between characters, Escape closes a card.
 - **The condensed navbar.** On desktop the navbar shrinks to two floating clusters
   (logo left; search and account right) at `h-14` with no bar behind them. It slides
   away while the reader scrolls down and returns on the way up. The nav links are
@@ -760,6 +837,35 @@ one kit. Use it; do not copy its markup into a page.
   sets `var(--yr-bulb)`; white without it, since it sits on the still), and
   `--kit-display`, the face of that numeral (`--font-year-display`; the inherited
   face without it). The bar fill is `--viz-1`, not a kit token.
+- **The viewer's own state** (`viewer-state.tsx`, Dec 2026). The pages are cached
+  for everyone, so a signed-in viewer's watched, rated, loved, watchlisted and
+  in-progress titles appear only after the user store hydrates, never in the server
+  HTML, and in the Social signals vocabulary (`--sig`), not a page's own palette:
+  - `TitleArtMark` inside a title's art box (last child, the box is `relative
+    overflow-hidden`): a watched title goes greyscale and dims (lifted on hover,
+    like the cards), a started series gets the 3px progress hairline, and
+    `variant="card"` (the default, posters 2:3 at grid size) adds the bottom-left
+    `PersonalCornerCluster`. `variant="thumb"` leaves the cluster out: for posters
+    of 72px or less (the catch-up and watch-order rows, box office rows, calendar
+    frames) and for the `LeadTitle` still, whose bottom-left corner is the rank.
+  - `SeenTag` says it in words where the art is small or the corner taken: "Seen"
+    (eye), "Watching, 30%", "On your watchlist" (bookmark), your score as a
+    `%`-filled star and number, and the heart; `text-xs font-semibold` in `--sig`.
+  - `SeenCount` over a list that reads as a checklist: "You have seen 7 of 20."
+    (`text-sm font-medium`, `--sig`), shown only when the viewer has seen at least
+    one; nothing for signed-out viewers or none seen. Today: every `RankedTitles`,
+    the Dune watch order, the Middle-earth story-order grid.
+  - A planner counts what is LEFT: the Doomsday catch-up's big figure is the
+    runtime of the films not yet seen ("Done" when none are), with "You have seen
+    5 of 12." and a "Hide what I have seen" switch; the Dune marathon offers
+    Keep / Skip for the titles already seen. Neither puts personal state in the
+    share link.
+  - The Doomsday timeline: a seen title's stop loses its colour (`#5b6264`, the
+    stop version of the greyscale poster), a started series gets a `--sig` arc
+    round its stop as long as the share of episodes watched, and the key gains
+    "Seen" and "Watching" entries only once there is one of either. Each
+    character's label says "N titles, M seen" (screen readers, tooltip); the stop
+    card carries `SeenTag`.
 
 ### Cards and the home section (`/spotlight` and home)
 
@@ -862,10 +968,16 @@ Canonical implementation: `src/components/features/features/spotlight-preview.ts
     (`FEATURE_PREVIEWS` in `src/lib/features/links.generated.ts`). The page makes
     no call for this section, and the panels carry no AI one-liner (those belong on
     the pages' own large title cards).
-  - **Images**: `next/image`, `unoptimized`, lazy (nothing here is the LCP), TMDB
-    `w300` stills and backdrops and `w185` faces. If TMDB is blocked and the
-    fallback also fails, the knockout shows the page's flat colour (bulb yellow,
-    Doom green) instead.
+  - **Images**: the wall behind a knockout word is ONE pre-composed, same-origin
+    WebP (`/images/spotlight/<feature>.<key>@1x|2x.webp`, 144px and 288px tall,
+    about 10 to 15 KB at 1x and 30 to 45 KB at 2x), with the page's filters
+    (`brightness(1.28) contrast(0.92) saturate(1.1)` on the stills; grayscale,
+    `brightness(1.6)` and the green wash on the faces) baked in. It is a plain lazy
+    `<img>` with an `x` srcset, `object-fit: cover`, in the art's exact shape. Until
+    it loads, or if it never does, the knockout shows the page's flat colour (bulb
+    yellow, Doom green). The cards stay `next/image`, `unoptimized`, lazy, TMDB
+    `w300` backdrops and `w185` faces, and a panel renders at most six of them (the
+    most any panel width can show).
   - **Fonts**: the page's display face, declared with `preload: false`
     (`spotlight-fonts.ts`) so only the faces of the rendered panels are fetched.
   - **Motion**: none. No canvas, no WebGL, no scroll effects, no entrance animation
@@ -931,6 +1043,263 @@ Canonical implementation: `src/components/features/features/spotlight-preview.ts
   visitors.
 - Copy: plain sentence case. No em dashes and no middle-dot separators.
 
+## Home page
+
+Below the hero the home page is image-led, not a stack of poster scrollers.
+Rebuilt Dec 2026 (`src/app/page.tsx`, sections in `components/features/home/rows/`,
+data in `src/server/services/home-rows.ts`, the viewer's own rows in
+`components/features/home/`). The card rules below are meant to carry to every page.
+
+**Structure**
+
+- **Order.** Hero, Spotlight, then the viewer's own rows around tonight's pick
+  (Continue watching, Tonight's pick, For you, Watch again, Recently viewed),
+  topic pills, then four chapters: *This week* (Top 10, Trailers in the band,
+  Trending series), *Out now* (In theaters, Just added, Streaming now), *Coming up*
+  (Coming soon), *More to explore* (Trending films, moods, People, Anniversaries).
+  A guest sees Spotlight, the pick and the pills in the first group.
+- **Chapters.** A quiet label (`HomeChapter`: the overline recipe plus a hairline).
+  Chapters sit `space-y-16 md:space-y-20` apart; sections inside one `space-y-10
+  md:space-y-12`; the first group `space-y-10`.
+- **No two neighbouring sections share a card shape.**
+- **Rows run to the screen edge.** Each section pads itself with `PAGE_PADDING_X`
+  (the `pad` prop); the personal islands sit in one padded group.
+- **One band a page** (`HomeBand`, `bg-surface border-y`): the trailers.
+- **Height.** A section is about 380 to 440px tall on desktop with its heading
+  (the trailer stage is the one exception, capped at 800×450). It must fit a
+  900px screen comfortably.
+- **Text.** No subline under a section heading (For you keeps its "Built from N
+  titles" line, a taste-profile rule). At most one line under a card title. A
+  large card shows our AI one-liner (`CARD_ONE_LINER` / `CARD_ONE_LINER_ON_IMAGE`
+  from `@/lib/design`, two lines), never the overview; small cards show none.
+- **Nothing viewer-specific in the server HTML**, and nothing derived from
+  "today" computed in render (`ssrDay` + `useToday`, see server-components.md).
+- **Every image below the fold is `loading="lazy" decoding="async"`** (the hero is
+  the LCP).
+
+**Cards: the rules** (owner, 3 Dec 2026)
+
+- **A film is its picture.** No bordered boxes of text beside a small thumbnail.
+  If there is room, show more films or bigger pictures, not more words.
+- **Never print a title over artwork that already shows it.** A poster carries
+  its title: name it with the image's alt text (or a caption UNDER the art). A
+  backdrop does not: it gets the logo (the title as text when there is no logo or
+  the logo fails to load) over a bottom scrim, or a caption under the art.
+- **The viewer's marks sit in ONE place per card shape, never on text.** Posters:
+  the bottom-left scoop (the poster cards'). Backdrops: the chip at the top left
+  (glyphs on the neutral chip recipe, with a word where there is room). Badges
+  (the vote chip, "On Netflix") take the top right. Watched art goes grey
+  (hover lifts it); a series in progress gets the `--sig` hairline.
+- **One link per card**; anything else interactive (ratings, the action row, cast)
+  sits above it. Cards without their own action row open the hover preview /
+  quick-info drawer, like every `MediaCard` on the site.
+- **The same card looks the same everywhere it appears.**
+
+**Card primitives** (`components/features/home/rows/cards.tsx`; every section uses them)
+
+| Primitive | Shape | Used by |
+|---|---|---|
+| `PosterTile` | 2:3 poster, scoop bottom left, optional caption + one line under it, optional `above` slot (a date), hover preview | Top 10, Coming soon, Just added, Also tonight (from 1920px), Recently viewed |
+| `BackdropTile` | 16:9 backdrop, logo / title / kicker / one-liner over a bottom scrim **or** caption + one line under, chip top left, badge top right, optional `footer` under the art (ratings, actions), one stretched link | Trending series, In theaters tiles, Streaming now, Anniversaries, Also tonight (1400 to 1919px), Continue watching, Up Next, Watch again |
+| `TitleImage` | The art `<img>`: our CDN first, TMDB as the fallback (`rows/art.ts`), nothing (the box's `bg-muted`) when every source fails, including a failure before hydration | every tile, the pick, the theater lead, the expanding row |
+| `TitleLogo` | The logo, or the title as text when there is none or it fails | every backdrop that names its film |
+| `ServiceLogo` | A service logo, nothing when it fails | where-to-watch, Just added |
+
+Viewer state comes from ONE layer (`components/features/media/viewer-state.ts`,
+`useTitleViewerState` / `useViewerHistory`) and ONE set of marks
+(`media/viewer-marks.tsx`: `ViewerMarks`, `PersonalChip`), shared with the poster
+and wide cards (`movie/card-core.tsx`) and the Spotlight pages
+(`spotlight/viewer-state.tsx`). See Social signals.
+
+**Fact lists and our picks**
+
+- **Fact lists** report what is true and show everything, marking the viewer's
+  state in place: Top 10, Trending series, Trending films, Trailers, In theaters,
+  Coming soon, Anniversaries, People.
+- **Our picks** are choices we make, so they never show a poorly rated title to
+  anyone, nor a title the signed-in viewer has watched or disliked (thumb down, or
+  4/10 or lower): Tonight's pick, Also tonight, Streaming now, Just added. The
+  server applies the quality floor (`viewer-filter.ts`: TMDB 6.5 with 200 votes,
+  or 6.0 and well liked on IMDb / Rotten Tomatoes, and never plainly bad there;
+  Just added has its own lower floor). After the store hydrates, the section
+  decides ONCE what this viewer sees (`useViewerDecision`), unless the pointer or
+  focus is already inside it (then it stays as it is this visit).
+- **A pick the viewer has seen is never shown.** When the day's films leave the
+  pick card or Streaming now short, ONE POST (`getHomePickTopUp`) fetches more
+  from deeper in the same pool, shared by both sections (the first five for the
+  card, the rest for the row). While it is in flight the pick card is held
+  invisible in its own box (no jump) only when the day's pick itself is seen, and
+  the row keeps its default; it settles once. A top-up ANSWER with no unseen film
+  removes the card (Streaming now: under 4 removes the row). A top-up FAILURE
+  (two attempts, 10s each) never removes anything: the section keeps what it has
+  and the next visit retries. Guests and the server HTML always get the cached
+  default. `data-pick-state` on each section says which path ran.
+
+**Section recipes**
+
+| Section | Recipe |
+|---|---|
+| Continue watching (`ContinueWatchingSection`) | `BackdropTile`s 260/300/340/400px wide, caption + one line under: the next episode of every show being watched (Up Next: "S2E5 · Episode name · 3 left", resumes the series page there, the progress hairline), then the titles the viewer last opened a service for ("On Netflix", opens the service), never a title they have since finished (`continueItems`). No grey and no chip: everything in the row is actionable (the hairline still shows progress). With fewer than five cards they grow (up to 560px) to fill the row on wide screens. A skeleton of the same shape while loading. About 330px |
+| Tonight's pick (`DailyPick`) | Phone and tablet: backdrop on top (16:9), copy under it. From 1024px one row 380px tall: the backdrop (676×380 from 1280px) fading into `bg-card`, then the copy, whose rows have fixed heights (logo box, one-liner, ratings, meta + where it plays, cast, actions) so a swap moves nothing. "Also tonight": from 1400px two `BackdropTile`s stacked, from 1920px `PosterTile`s 212×318 (three, four from 2150px) with the copy column taking the rest |
+| For you, Because you loved, More like (`for-you/`) | `MediaCard` rows (see Recommendations (home)), posters 150/170/180px; skeletons fill the row. From 1800px the because and seed rows use the wide card (`MediaCard shape="wide"`, 340px), so a short row of eight fills the width instead of leaving the right third empty; the For-you row stays posters |
+| Watch again (`RewatchSection`) | `BackdropTile`s like Continue watching, caption + the one reason line, "On {service}" top right, no grey and no chip (every card is a watched film) |
+| Recently viewed (`RecentVisitsSection`) | `PosterTile`s 112/132px with a caption |
+| Top 10 (`TopTen`) | Rank numeral {typography.numeral-rank} (`text-[6.5rem] md:text-[8.5rem] font-black leading-[0.74]`, a foreground fade, `bg-clip-text`) tucked behind a 124/150px `PosterTile` with its caption |
+| Trending series (`Billboards`) | `BackdropTile size="lg"`, 480px at most: logo, one-liner (else year and genres), vote chip |
+| In theaters (`TheaterMarquee`) | The lead 640×360 from 1024px (logo, one-liner, ratings bar, runtime and genres) and beside it two rows of `BackdropTile`s (title over the scrim, vote chip) that fill the rest of the width with more films (`repeat(auto-fill,minmax(260px,1fr))`, extra rows clipped). Phones: the lead, then four tiles two by two |
+| Streaming now (`LandscapeDetails`) | `BackdropTile size="lg"` 300/400px with logo and one-liner over the scrim; under the art, not in a box: ratings with where it plays, then the action row and year/runtime. About 375px |
+| Just added (`JustAdded`) | The three services the render country uses most, in one scrolling row grouped by service (logo and name over a hairline spanning its posters, `gap-10 md:gap-14` between services), five 112/132px `PosterTile`s each, no captions (the posters carry the titles). From 2000px the three groups share the width and the posters grow (about 150px at 2560) so no band is left. Placed between In theaters and Streaming now (both backdrops), never next to Coming soon (also grouped posters). About 280 to 310px |
+| Coming soon (`ReleaseCalendar`) | Grouped by month (the month's name over a hairline spanning its cards); each `PosterTile` led by its date (`text-2xl font-bold` day, weekday beside it). Dates are printed, never counted from today |
+| Trending films (`ExpandingRow`) | Posters 200×300 that widen in place to a 534×300 backdrop card (logo, one-liner, meta, where it plays, ratings and actions); one is always open. Scoop when closed, chip when open |
+| Moods (`MoodCards`) | Six gradient cards: a scroller on phones and tablets, one row of six filling the width from 1024px (128px tall). About 170px |
+| People (`PeopleRow`) | Round portraits, name, one known-for title |
+| Anniversaries (`Anniversaries`) | `BackdropTile` 280/320px: the years (`text-3xl`) and the date as the kicker, the title under it |
+
+**Click model.** The whole card opens the title through one stretched link;
+ratings, cast and the action row sit above it. Nothing depends on hover.
+`ExpandingRow`: a 260ms dwell opens a card for a mouse; on touch the first tap
+opens the card and the second opens the title; keyboard focus opens it. The
+action row is the real `TitleActions` (compact), mounted only near the screen.
+
+**Where it plays** is one line (`Availability`): service logos, or store logos
+with "Rent or buy", or the release wording from `getReleaseInfo` ("Coming Dec 16",
+"In theaters"). Nothing when we do not know.
+
+### Trailers (owned by the trailers work; edit there)
+
+<!-- Trailers subsection: maintained by the trailers agent. -->
+A stage (`aspect-video`), the chosen film (logo, the one-liner in `CARD_ONE_LINER`, ratings, meta, where it plays, cast, the action row pinned to the stage's foot) and a **queue** of every trailer, the chosen one included. Phones and tablets: stage, then the queue as a strip of cards (160/192px thumbnails, title, one line), then the details. From 1024px: stage (640px at most) beside the details, the queue under both as a strip of rows (128×72 thumbnail, title on two lines, one line). From 1600px: stage 800×450, details, and the queue as a boxed "up next" column (`bg-card border rounded-xl`, 340px, 440px from 1800px) exactly the stage's height, scrolling inside; the section is about 495px with its heading. Queue rows: the second line is the trailer type and the release wording (`useReleaseInfo`, else the year); the chosen row is `bg-muted`, its thumbnail dimmed under a play (or speaker) disc, and its line says "Now showing" / "Now playing" / "Playing with sound". **Selection is click, tap or keyboard only; hover never changes what plays** (it brightens the row and shows the play disc). A switch lands: the new still cross-fades over the old (300ms), the details fade up (200ms), the chosen item slides fully into its strip, and on phones the stage scrolls into view if it is partly off screen; none of it for reduced motion. With sound on, choosing another trailer plays it with sound (a playlist); "Close the player" is the way back to previews. One YouTube player at a time, muted, started after an 800ms dwell and only while the stage is on screen; revealed 2.8s after it loads so YouTube's own controls are gone; none for reduced motion. Nothing advances on its own
+
+## Title, person and search pages
+
+<!-- Maintained by the pages-polish work (Dec 2026). Do not fold into Home page. -->
+
+The home page's rules carried to the rest of the site: image-led, no blank band
+wider than about 150px on a 2174 to 2560px screen, nothing shown larger than its
+source image, sections under about 440px with their heading on a desktop (a
+player or a hero excepted), no two neighbouring rows of the same card shape.
+
+**Page order (movie and series)**: hero; action bar; the entry row; (series) the
+season row; the Spotlight banner; Overview with its facts; Top cast; the
+collection; Videos; Gallery; Reviews; **Deep dive, then Ask Cue** (the
+curiosities, after what people think); Similar; Discussion. Deep dive and Ask
+Cue used to sit right under the overview, between what the title is and who is
+in it.
+
+**No generated-looking chrome** (owner, 3 Dec 2026). On these pages there are no
+tinted icon tiles (a coloured rounded square behind a glyph), no boxes nested in
+boxes, no uppercase tracked labels over sentences, no sublines that restate a
+heading, no colour per category (purple, teal, amber...), no glowing outlines.
+Typography and spacing carry a text section: a plain `SectionHeading`, hairlines
+(`border-t border-border`) or whitespace between items, one colour. A real
+image (a portrait, a logo, a still) is fine; an icon dressed as a tile is not.
+
+- **Entry row** under the action bar: the Discussion and Reviews strips, and on a
+  series a third strip for the next episode (from its air day) or one aired in
+  the last 14 days (`EpisodeInfoSection`; the rule is `pickEntryEpisode` in
+  `series/entry-episode.ts`). Same shape as its neighbours (`min-h-14 rounded-2xl
+  border bg-card/60 px-4 py-3`): a 64×36 still or a plain muted glyph (never a
+  tinted disc), the strong line, one quiet line. Columns follow the strips that
+  render (`md:grid-flow-col md:auto-cols-fr`).
+- **Overview** (`media-overview.tsx`, unboxed): `SectionHeading` "Overview",
+  genres, the overview at a reading measure (`max-w-[72ch]`, `text-sm
+  md:text-base leading-relaxed`), country and content warning, keywords. Then
+  "Standout aspects" and the facts column. Below `lg` one column; from `lg` the
+  facts sit right (`20rem`, `22rem` from `xl`) behind a `border-l` hairline; from
+  `2xl` three columns: the text (`68ch`), the standout list, the facts. The facts
+  (`overview-facts.tsx`): director or creators with their portraits, then
+  label/value rows (`FactRow`: muted label, foreground value, hairline between;
+  two columns on a phone), the mood as four such rows under a plain "Vibe"
+  (`MoodRows`; the explanation is a tooltip and `sr-only` text), "Best for" and
+  "Heads up" as two such lines (`WatchNotes`), network and studio logos. A
+  series status is words ("Airing", "Returning", "Ended"), with a `bg-success`
+  dot only while an episode is still to come.
+- **Insight lists** (Standout aspects, Deep dive): each item one sentence in body
+  type, led by its kind in a different weight or tone ("**Score.** Zimmer's
+  organ..." / "Trivia. Kip Thorne's..."), never a badge, hairlines between.
+  Standout aspects: two columns from `sm`, under a small `text-sm font-semibold`
+  heading. **Deep dive** (`deep-dive-section.tsx`): `SectionHeading` "Deep dive"
+  with "Show N more, M with spoilers" as a quiet text button on its right; the
+  facts in tracks of 22 to 38rem (`repeat(auto-fill, minmax(min(22rem,100%),
+  38rem))`: about 60 to 75 characters a line, as many as fit, so two facts make
+  a compact strip, not a panel); the first spoiler-free fact leads one step
+  larger (`text-base md:text-lg`, foreground). A spoiler fact shows its kind and
+  "minor spoiler" / "major spoiler" in words with a "Reveal" text button; no
+  colour. When every fact is a spoiler, one line says so with "Show them".
+- **Ask Cue** (`ai-questions-section.tsx`): one unframed row, a muted `text-sm`
+  label "Ask Cue" (the h2, with "about {title}" for screen readers), then the
+  questions as the standard chips (`rounded-full bg-muted text-muted-foreground
+  text-xs font-medium px-3 min-h-10 md:min-h-8`): one line scrolling to the
+  screen edge on phones, wrapping from `md`. Clicking opens the assistant with
+  the question (unchanged).
+- **Episode row**: cards 240/280px, 320px from 1800px (the still is `w400`).
+- **Videos** (`VideoGallery`): `SectionHeading` "Videos" with the YouTube mark,
+  type chips on the right (`h-10 md:h-8`). Phones: the stage, then a strip of
+  160px tiles. From `md`: the stage (55% / 60% from `lg`, **800×450 at most**)
+  and beside it the queue, a grid of tiles (`auto-fill, minmax(12rem, 1fr)`)
+  exactly the stage column's height, scrolling inside. A tile: 16:9 thumbnail,
+  the title on two lines, one line ("Now showing" on the chosen one, else the
+  view count). The chosen tile keeps a brand ring, a dimmed thumbnail and the
+  play disc; hover only brightens. The stage still is `maxresdefault` with
+  `hqdefault` as the fallback. YouTube comments open on request.
+- **Similar / Recommended / More like this** are our recommendation: titles rated
+  below 5.5 by 20 or more voters are left out for everyone (`SIMILAR_FLOOR`,
+  `@/lib/picks/quality`), and after the store hydrates, what the viewer watched
+  or disliked (`media/similar-filter.ts`, `useViewerHistory`). A plain heading.
+- **Photo rows** (`ImageGallery`): stills 160px tall, portraits 240px; thumbnails
+  load `w780` stills and `h632` portraits.
+
+**People** — ONE person card, `PersonTile` (`components/features/person/person-tile.tsx`):
+a round portrait (TMDB `w185`, lazy, framed `object-[50%_18%]`, initials on
+`bg-muted` when there is none or it fails), the name (two lines at most) and one
+quiet line; `PERSON_TILE_WIDTH` (`w-[104px] md:w-[128px]`) in a scroller, `w-full`
+in a grid; a link when there is an `href`. Used by the title-page cast, search,
+the stats people rows (and meant for the home "People in the news").
+
+**Person pages**:
+
+- **Hero**: portrait, then the text at a reading measure (`md:max-w-[72ch]`). The
+  FULL biography is always in the HTML; a long one (over 600 characters) is
+  clamped with `line-clamp-5` until "Read more". From 1800px the backdrop of the
+  best-known title fills the room on the right (an `<img>` 1280px at most, its
+  source width, fading left and down into the background); narrower screens do
+  not get it (the room would be a strip). The age comes from `useToday(ssrDay)`.
+- **Recent and upcoming**: always wide 16:9 cards (`MediaCard shape="wide"`,
+  240 to 360px, 420px from 1800px, 480px from 2240px; the CDN still is 500px);
+  credits without a backdrop are left out.
+- **Filmography**: one row per decade; neighbouring decades with fewer than six
+  credits share a row (`filmography-rows.ts`), "1980s and TBA", each group
+  starting with its label, later groups behind a `border-l`.
+
+**Grids** — the wrapping title grids are ONE pair of strings,
+`POSTER_GRID` / `WIDE_GRID` (`media/poster-grid.ts`): /browse and the topic
+pages, search, the library tabs. Posters step 3 to 8 columns, then 9 from 1800px
+and 10 from 2240px (rem breakpoints); wide cards up to 7.
+
+**Search** (`/search`): full width; the controls keep a `max-w-3xl` column.
+Titles are `MediaCard` posters in `POSTER_GRID`, the one line under each the year
+("Series, 2024" for a series). People are `PersonTile`s in a wrapping grid; they
+lead when the best match is a person. Headings only when both kinds show.
+
+**Signed-in pages**:
+
+- **Library, Watching**: ONE row, Continue watching (it already leads with every
+  show's next episode). A separate Up Next row above it repeated the same shows.
+- **Library, Watchlist (series)**: "Currently airing" is wide cards (the timely
+  row, and a different shape from the poster rows under it), 480px when it has
+  fewer than five; the status badges are neutral (a `bg-success` dot for
+  airing), no per-status hue, no pulsing.
+- **Diary**: from `lg` the summary (stat tiles, the heatmap, the filters) is a
+  sticky `20rem` column on the left and the months fill the rest. An entry is a
+  poster tile: the day on the vote-chip recipe at the top left of the art, the
+  entry menu at the top right on `bg-black/60`, the title under the art, one line
+  (episode, the viewing's stars, note / rewatch / private glyphs). Three per row
+  on a phone, then as many ~144px posters as fit. No viewer marks: every entry is
+  a viewing.
+- **Stats**: full width. The year's bars beside Streaks and Rewatch champions from
+  `lg`; the taste breakdown in three columns; actors and directors side by side
+  from `lg`, as `PersonTile`s with "N titles".
+
 ## Components
 
 - **Buttons** — shadcn `Button` only. Primary actions use the default (inverted
@@ -952,6 +1321,31 @@ Canonical implementation: `src/components/features/features/spotlight-preview.ts
   wire the hardware/gesture Back button to close (not navigate the page) via
   `useHistoryDismiss(open, onClose)` (`src/hooks/use-history-dismiss.ts`); see
   `.claude/rules/pwa-mobile.md` → "Mobile overlays".
+- **Release state** — a title that is not out says so where its rating would
+  be, so the slot is never just empty (it read as a broken layout on phones).
+  ONE source for the state and every word of it: `getReleaseInfo` in
+  `src/lib/release-state.ts`. Three pieces, all neutral (not being out is
+  information, never a warning, so no brand red and no status hue):
+  - *Hero pill* (home hero, detail hero): the ratings-bar shell, `inline-flex
+    h-8 items-center gap-1.5 rounded-full border border-white/10 bg-black/50
+    px-3 text-xs font-medium text-white/90 backdrop-blur-sm`, with a 14px
+    `CalendarDays` icon and "Coming Dec 16" / "Premieres Jan 9, 2027" / "Not
+    released yet" / "Not aired yet". It sits above the ratings bar; ratings that
+    do exist still render. The same shell with a `Ticket` icon and "In theaters"
+    sits where the watch options go (above them when there are any), for a film
+    only: JustWatch lists a cinema offer in the viewer's country, or the film is
+    at most 45 days old with no streaming, rental or purchase option. The whole
+    rule is in `release-state.ts`; a series never gets it.
+  - *Card chip* (poster and wide cards, the preview art): the vote-chip recipe
+    (`rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold text-white`)
+    in the vote chip's own slot, with a 12px `CalendarDays` icon and the date
+    alone ("Dec 16"); the full phrase is the tooltip and the screen-reader text.
+    It replaces the vote chip: a score for a title nobody has seen says nothing.
+  - *Text* (overview card, preview meta): the label follows the state,
+    "Releases" / "Released", "Premieres" / "First aired".
+  Everything here depends on today's date, and these pages are cached for
+  hours: client components read the day through `useToday(ssrDay)`, never
+  `new Date()` in render (`.claude/rules/server-components.md` → Dates).
 - **Scrollers** — horizontal media rows use `media-scroller` with `gap-4`,
   `scrollbar-hide`, edge-fade, and arrow buttons hidden on touch devices.
 - **Navigation pending** — card links in grids/carousels use `prefetch={false}`
@@ -1007,6 +1401,7 @@ class strings**:
 | Card core (personal state, overlays, inset focus ring) | `useCardPersonalState`, `CardArtOverlays` — `@/components/features/movie/card-core` |
 | Home Spotlight section and its panels (also every page on `/spotlight`) | `SpotlightSection`, `SpotlightPanel` — `@/components/features/features/spotlight-preview` |
 | Spotlight banner (title and person pages) | `FeatureLinks` — `@/components/features/features/feature-links` |
+| Release state (unreleased pill, "In theaters" pill, card date chip) | `UnreleasedPill`, `InTheatersPill`, `ReleasePill`, `ReleaseDateChip`, `useReleaseInfo` — `@/components/features/media/release-pills`; wording and rules in `@/lib/release-state` |
 
 When a recipe changes here, change its canonical implementation in the same commit
 (and vice versa). `.claude/rules/design-system.md` is the enforcement rule.

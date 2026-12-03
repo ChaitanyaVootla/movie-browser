@@ -19,6 +19,8 @@ paths:
   - "src/server/services/title-hooks.ts"
   - "src/components/features/movie/hero-carousel.tsx"
   - "scripts/snapshot-feature-links.ts"
+  - "scripts/compose-spotlight-art.ts"
+  - "scripts/lib/spotlight-art-compose.ts"
   - "scripts/lib/feature-routes.json"
 ---
 
@@ -176,6 +178,39 @@ that the home page gets no more scrollers.
   preload three display families. With it the browser fetches a font file only
   when text uses it. Today both panels use Big Shoulders: one extra font file
   (expected, not measured in a browser).
+- **The knockout walls are pre-composed images, not walls of TMDB `<img>`s**
+  (3 Dec 2026). Measured on the dev home page at 1440x900: the two walls were 20
+  lazy TMDB requests (8 `w300` stills, 126 KB; 12 `w185` faces, 138 KB), the
+  panels sit at y=564 so "lazy" deferred nothing on a desktop, and where
+  image.tmdb.org is blocked each tile failed once and retried through `/tmdb-img`
+  (40 requests, all origin-bound for the retries). Now each wall is ONE same-origin
+  WebP at 1x/2x: 26 KB for both panels at 1x, 74 KB at 2x, 2 requests, 8 fewer DOM
+  nodes per art. How:
+  - `features/spotlight-art.ts` is the one description of a wall (the knockout's
+    word and plate, `knockoutFor(feature)`, the tile layout, the CSS filter
+    functions written out exactly in 8-bit sRGB, the prep wash, the key and the
+    path). The panel, the composer and the tests all read it.
+  - `scripts/lib/spotlight-art-compose.ts` downloads larger sources (`w780` stills,
+    `h632` faces, so every tile is a downscale), composes with sharp (already in
+    node_modules as Next's optional dependency, 0.34.5; not in package.json), and
+    writes `public/images/spotlight/<slug>.<key>@{1,2}x.webp` plus
+    `src/lib/features/spotlight-art.generated.ts`. It deletes the files of older
+    keys. The snapshot script runs it before writing anything else; alone it is
+    `npx tsx scripts/compose-spotlight-art.ts` (image downloads only: no TMDB key,
+    no database, no app cache), for when only the composition changed.
+  - The key is a hash of the wall's images, word and `ART_VERSION`, so the file
+    name changes with the content (safe under the `/images/:path*` cache rule: a
+    day in the browser, a week at the edge). `spotlight-art.test.ts` fails when the
+    committed walls are not in step with `FEATURE_PREVIEWS` or a file is missing.
+    Bump `ART_VERSION` when the filters or the layout change.
+  - Commit the `.webp` files with the generated module: a file under `public/`
+    exists in production only after the deploy that ships it.
+  - Keep the plate and the outline as live SVG text over the image: baking the
+    word in too would blur it at non-integer scales and drop the outline twin.
+- **A panel renders at most six cards** (`PANEL_MAX_CARDS`). The row clips what
+  does not fit, but a clipped `loading="lazy"` image still downloads: all 24 card
+  images of the two home panels loaded, 18 of them hidden (265 KB). Six is the most
+  a full-width panel shows. The banner keeps all twelve tiles.
 - **The art CSS is copied, not imported.** The pages' hero rules size from the
   viewport (`vw`, `svh`) and carry load and scroll-driven animations; a panel must
   fit its own width and must not move with the home page's scroll. Importing the
@@ -571,6 +606,106 @@ Gotchas, each found the hard way:
   the hook as a plain string prop on its item, never the whole map.
 - A hook longer than `HOOK_MAX_CHARS` (220) or empty is dropped (`cleanHook`), and the
   lead card is laid out to read complete without one.
+
+## The viewer's own state (watched, rated, in progress)
+
+Added 3 Dec 2026 after the owner asked whether these pages know what the viewer
+has watched. Recipe in `DESIGN.md` → Feature pages → Shared pieces.
+
+- **Client-side only, after the store hydrates.** `useViewerLibrary()`
+  (`components/features/spotlight/viewer-state.tsx`) returns null until
+  `isHydrated`, so the ISR HTML and the first client render are the same
+  viewer-agnostic markup. Nothing on a render path reads the session; nothing new
+  is fetched (the store is hydrated by the app shell from `/api/user/library`).
+- **Matched by site path.** Every list already carries each title's `href`;
+  `mediaRefFromHref` (`src/lib/features/seen.ts`, pure, tested) reads
+  `/movie/{id}` and `/series/{id}` from it, so no list ships an extra id. A new
+  list only has to pass its hrefs.
+- **"Seen" is the cards' definition**: a film in `watchedMovies`; a series whose
+  progress reaches its episode count ("started" below that, or with an unknown
+  count). Diary `NOTE` rows never count (the library route already filters them).
+- What reads it: `PosterTile` and `LeadTitle` (so every ranked list, poster grid,
+  calendar list and scope page), `GrossList` rows, the calendar month frames,
+  `RankedTitles` (`SeenCount`), the Dune watch order (tags + count) and marathon
+  (Keep / Skip), the Middle-earth story-order grid, and the Doomsday builder
+  (what is left, hide-seen switch, "N seen" on each cast tile).
+- **The Doomsday builder has no checklist of its own.** It picks CHARACTERS, not
+  titles; "seen" comes only from the account. Ticking a title on the page would
+  have to write to the diary (it is the shared `TitleActions` job, from a title's
+  preview or detail page), so the planner reads and never writes.
+- Not covered, on purpose: the home and `/spotlight` panels and the Spotlight
+  banner (another owner's files; see the report of 3 Dec 2026 for the plan), the
+  people grids (people are not watched) and the year hub's poster marquee
+  (decorative).
+- **The Doomsday timeline stops** (since 3 Dec 2026): `prep-seen.ts` (pure,
+  tested) turns the library into a title-key map (`stopStates`), computed once in
+  the builder and passed to `HeroLanes` as a plain prop. Seen = grey stop, started
+  series = `--sig` progress arc, key entries only when present, "N titles, M seen"
+  on each character's label. `prep-builder.test.tsx` pins "nothing in the server
+  HTML" and "marks after hydration" by setting `useUserStore` directly (the way to
+  check it while signed out).
+
+## The Doomsday timeline: one screen (3 Dec 2026)
+
+The owner: "the tree in Doomsday needs scrolling on a normal full screen". It was
+a 1400 x 1973 viewBox (58 lanes at 25 units plus gaps and slanted title names),
+1264px tall at 1440x900. Now 940 x 795 (45 rows at 17 units), fully visible under
+the navbar at 1440x900, 1920x1080 and 2174x1263 (measured: chart bottom 885 of
+900, 1068 of 1080, 1251 of 1263).
+- **Packing** (`packRuns` in `prep-lanes-layout.ts`, tested): the arriving actor's
+  run owns row 0 and the gutter; every other run goes in the first row where its
+  span plus its actor's name (before the run, else after it) overlaps nothing,
+  else a new row named in the gutter. Mister Fantastic's four actors are one row.
+  `LABEL_CHAR` (6.6 units at 11.5px) is an estimate of Montserrat's advance; if
+  names ever collide, raise it, do not shrink the font.
+- **The stage** (`prep.module.css` `.stage`, from 80rem): `container-type: size`,
+  `height: calc(100svh - 4rem)`; its child grid's first column is
+  `clamp(36rem, (100cqh - var(--head) - 1.5rem) * var(--ratio), 100cqw - 27rem)`.
+  The cq units sit on the CHILD (a container cannot query itself). `--head` (8.4rem)
+  is the fixed header (title row, pills, key); if the header grows, raise it or the
+  chart letterboxes (`preserveAspectRatio="xMinYMin meet"`, so it never overflows).
+- **Under xl** the chart scrolls sideways (`min-width: 58rem`) and a second, narrow
+  SVG of the character names is `position: sticky; left: 0` over it. It shows only
+  when the scroller is narrower than the chart (`@container (max-width: 57.99rem)`,
+  itself inside `@media (max-width: 79.99rem)`: from xl the chart column can be
+  under 58rem and must not hide its own names). The chart's own role labels are
+  hidden while the pinned column shows, or they peek through its fade.
+- **Interaction**: stops are SVG `<a>` with `tabIndex=-1`; keyboard reaches them
+  from the character toggle with the arrow keys (`HeroLanes`, tested). A tap pins
+  the card (first tap `preventDefault`s the link); a mouse click follows it.
+  `CSS.escape` is not in jsdom: find a stop by comparing `data-stop` values.
+
+## Middle-earth: light, lettering, legibility (3 Dec 2026)
+
+Recipe in `DESIGN.md` → Feature pages → "Middle-earth: the title card and its
+light". Engineering notes:
+- `Cinzel_Decorative` is declared in `lore-page.tsx` with `preload: false`: the
+  universe route imports all three page modules, so a preload would be sent on
+  Dune and Doomsday too. Licence: SIL OFL 1.1 (google/fonts
+  `ofl/cinzeldecorative/OFL.txt`, checked 3 Dec 2026). The home and `/spotlight`
+  Middle-earth panel uses the same lettering since 3 Dec 2026: `loreTitleFace`
+  (Cinzel Decorative 400, `preload: false`) in `features/spotlight-fonts.ts`, the
+  page's 0.1em tracking and `--me-burnish` fill, its low warm light and the dimmed
+  band. Its capitals' advance widths (`CINZEL_DECORATIVE_400` in
+  `spotlight-type.ts`) were read with fontTools from the Latin subset next/font
+  downloads (`.next/dev/static/media`; there are two "Cinzel Decorative Regular"
+  files and one holds no Latin glyphs: check `getBestCmap()` covers A to Z). If the
+  page's title face or tracking changes, change the panel in the same commit.
+- The ring shader (`ring-3d.tsx`) has ONE low key light from below-front, a faint
+  fill from above, and the inscription always at least `lit(0.34)`. The verse
+  strip is Alcarin Tengwar (OFL) drawn at `scale(x, 1.8)`, skewed `-0.62`, then
+  thinned with a `destination-out` 1.1px stroke; at 1.8 the em box is 115 of the
+  128px row, so no stroke reaches the other row. Judge it by enlarging the lockup
+  in devtools (`font-size: 80svh` on the lockup) with the tab fronted: at hero size
+  the ring is about 130px and the pane's scaled screenshot shows no detail.
+- Contrast is measured with a canvas: draw the still with the same CSS `filter`
+  (`ctx.filter` takes CSS filter syntax), paint the shade gradients, and compare
+  each copy element's colour with the brightest pixel under its box. The stills
+  come through `/tmdb-img` in the dev pane (TMDB is blocked there), so they are
+  same-origin and readable; from `image.tmdb.org` the canvas would be tainted.
+- Known exception: the journey stills are TMDB `w1280` shown full-bleed (2634px at
+  2174 wide with the settle scale). They are graded dark and soft; `original` would
+  cost several MB a page. Revisit if the stills ever become the subject.
 
 ## Dev-only switch: `DEV_DISABLE_SCRAPER_SHED`
 

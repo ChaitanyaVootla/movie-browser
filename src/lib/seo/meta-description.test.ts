@@ -9,6 +9,7 @@ import {
   personDescription,
   stripInlineMarkdown,
   watchDescription,
+  watchIntro,
 } from "./meta-description";
 
 describe("stripInlineMarkdown", () => {
@@ -41,6 +42,47 @@ describe("watchDescription", () => {
     expect(d).not.toContain("*");
     expect(d.startsWith(intro)).toBe(true);
     expect(d.length).toBeLessThanOrEqual(META_DESCRIPTION_MAX);
+  });
+});
+
+describe("watchIntro", () => {
+  it("leads with where to watch for a title that is out", () => {
+    expect(watchIntro("Francis (1950)", "movie", "released", "1950-02-08")).toBe(
+      "Where to watch Francis (1950) — streaming options, ratings, cast & reviews.",
+    );
+    expect(watchIntro("Silo (2023)", "series", "released", "2023-05-04")).toBe(
+      "Where to watch Silo (2023) — streaming options, ratings, cast & episodes.",
+    );
+    // Not enough to say: same as released, never a claim about the future.
+    expect(watchIntro("Francis", "movie", "unknown")).toContain("Where to watch Francis");
+  });
+
+  it("does not promise streaming options and ratings for a title that is not out", () => {
+    const movie = watchIntro("Avengers: Doomsday (2026)", "movie", "upcoming", "2026-12-16");
+    expect(movie).toBe(
+      "Avengers: Doomsday (2026) — release date December 16, 2026. Trailer, cast, and where to watch once it is out.",
+    );
+    expect(movie).not.toMatch(/ratings|streaming options/);
+    expect(watchIntro("Some Show (2027)", "series", "upcoming", "2027-01-09")).toBe(
+      "Some Show (2027) — premiere date January 9, 2027. Trailer, cast, and where to watch once it airs.",
+    );
+  });
+
+  it("names the date as a noun, so a snippet kept after the release is still true", () => {
+    const intro = watchIntro("X (2026)", "movie", "upcoming", "2026-12-16");
+    expect(intro).not.toMatch(/\b(releases|opens|coming|will)\b/i);
+  });
+
+  it("covers a title with no date yet, and a canceled one", () => {
+    expect(watchIntro("X", "movie", "undated")).toBe(
+      "X is not out yet. Trailer, cast, and where to watch once it is released.",
+    );
+    expect(watchIntro("Y", "series", "undated")).toBe(
+      "Y is not out yet. Trailer, cast, and where to watch once it airs.",
+    );
+    expect(watchIntro("Z", "movie", "canceled")).toBe(
+      "Z was canceled before its release. Cast, crew, and what was planned.",
+    );
   });
 });
 

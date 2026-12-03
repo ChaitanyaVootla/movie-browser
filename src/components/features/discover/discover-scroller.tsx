@@ -30,6 +30,12 @@ interface DiscoverScrollerProps {
   className?: string;
   /** Content padding class */
   contentPadding?: string;
+  /**
+   * How many leading cards load eagerly (React 19 turns each into a head
+   * preload). Only a scroller at the top of a page should keep the default;
+   * a stack of eight scrollers made 64 eager posters on /topics.
+   */
+  eagerCount?: number;
 }
 
 export function DiscoverScroller({
@@ -41,6 +47,7 @@ export function DiscoverScroller({
   minItems = 15,
   className,
   contentPadding = "px-4 md:px-8 lg:px-12",
+  eagerCount = 8,
 }: DiscoverScrollerProps) {
   const loaderRef = useRef<HTMLDivElement>(null);
   const [results, setResults] = useState<MediaItem[]>(initialResults);
@@ -174,7 +181,7 @@ export function DiscoverScroller({
                 item={item}
                 className={posterCardClass}
                 wideClassName={wideCardClass}
-                priority={index < 8}
+                priority={index < eagerCount}
               />
             ))}
             {/* Loader sentinel */}

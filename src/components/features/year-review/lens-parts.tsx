@@ -2,6 +2,7 @@ import Image from "next/image";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { FigureLine } from "@/components/features/spotlight/figure-line";
 import { LeadTitle } from "@/components/features/spotlight/lead-title";
+import { SeenCount } from "@/components/features/spotlight/viewer-state";
 import { SITE_URL } from "@/lib/constants";
 import { PAGE_PADDING_X } from "@/lib/design";
 import { hookFor, type TitleHooks } from "@/lib/features/title-hooks";
@@ -181,7 +182,14 @@ export function RankedTitles({
   );
   return (
     <div className="space-y-8">
-      <LeadTitle title={lead} caption={caption(lead)} hook={hookFor(hooks, lead)} />
+      <div className="space-y-3">
+        {/* "You have seen 7 of 20", once the viewer's library is in; nothing before. */}
+        <SeenCount
+          hrefs={titles.map((title) => title.href)}
+          className="block text-sm font-medium"
+        />
+        <LeadTitle title={lead} caption={caption(lead)} hook={hookFor(hooks, lead)} />
+      </div>
       {rest.length > 0 &&
         (cut ? (
           <Expandable id={expand.id} more={expand.more} less={expand.less}>

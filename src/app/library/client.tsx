@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
 import { PlayCircle, Bookmark, Eye, Star, ListX } from "lucide-react";
@@ -12,7 +11,7 @@ import {
   selectIsHydrated,
 } from "@/stores/user";
 import { ContinueWatchingSection } from "@/components/features/home/personalized-sections";
-import { UpNextSection } from "@/components/features/home/up-next-section";
+import { useUpNext } from "@/components/features/home/up-next-section";
 import { WatchlistTab } from "@/components/features/library/watchlist-tab";
 import { WatchedTab } from "@/components/features/library/watched-tab";
 import { RatingsTab } from "@/components/features/library/ratings-tab";
@@ -46,7 +45,10 @@ export function LibraryClient() {
 
   const isHydrated = useUserStore(selectIsHydrated);
   const continueWatching = useUserStore(selectContinueWatching);
-  const [upNextCount, setUpNextCount] = useState<number | null>(null);
+  // Only to know whether anything is in progress (the empty state below).
+  // ContinueWatchingSection fetches the same list itself; one more bounded,
+  // per-viewer read until it can report its count (see the Phase 2 notes).
+  const upNext = useUpNext(status === "authenticated");
 
   if (status === "unauthenticated") {
     return (
@@ -72,7 +74,7 @@ export function LibraryClient() {
     status === "authenticated" &&
     isHydrated &&
     continueWatching.length === 0 &&
-    upNextCount === 0;
+    upNext?.length === 0;
 
   return (
     <Tabs
@@ -98,7 +100,10 @@ export function LibraryClient() {
       </div>
 
       <TabsContent value="watching" className="space-y-10">
-        <UpNextSection title="Up Next" onCount={setUpNextCount} />
+        {/* ONE row: ContinueWatchingSection already leads with every show's
+            next episode (Up Next) and then the titles opened on a service.
+            A separate Up Next row above it repeated the same shows as the
+            same 16:9 cards, and ended 850px short of a 2560px screen. */}
         <ContinueWatchingSection />
         {nothingInProgress && (
           <div className="flex flex-col items-center justify-center py-16 space-y-4">

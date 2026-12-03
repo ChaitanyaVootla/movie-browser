@@ -13,7 +13,12 @@ import {
 } from "@/server/db/cached-queries";
 import { combineRatings, type ProcessedRating } from "@/lib/ratings";
 import { getAIDataBatch } from "@/server/services/ai-data-service";
-import { getWatchOptionsForCountry, type ProcessedWatchOptions } from "@/lib/watch-options";
+import {
+  cinemaCountries,
+  getWatchOptionsForCountry,
+  type ProcessedWatchOptions,
+  type ScrapedWatchLinksMap,
+} from "@/lib/watch-options";
 import { SSR_RENDER_COUNTRY } from "@/server/utils";
 import { MOVIE_GENRES, TV_GENRES, CACHE_DURATIONS } from "@/lib/constants";
 import { dataLogger } from "@/lib/logger";
@@ -118,6 +123,8 @@ export interface HeroItemEnhancedData {
   item: WatchOptionsItem;
   /** AI-generated one-liner hook */
   hook?: string;
+  /** Countries where JustWatch lists a cinema offer (movies; absent when none) */
+  inCinemas?: string[];
 }
 
 export interface TrendingData {
@@ -250,9 +257,14 @@ export async function getTrending(): Promise<TrendingData> {
 
       // Process watch options for user's country
       const googleData = dbDoc?.googleData as
-        | { allWatchOptions?: Array<{ name: string; link: string; price?: string }> }
+        | {
+            allWatchOptions?: Array<{ name: string; link: string; price?: string }>;
+            watchLinksByCountry?: ScrapedWatchLinksMap;
+          }
         | undefined;
       const watchOptions = getWatchOptionsForCountry(countryCode, googleData, watchProviders);
+      // The one direct "in theaters" signal we hold (see release-state.ts)
+      const inCinemas = isMovie ? cinemaCountries(googleData?.watchLinksByCountry) : [];
 
       // Build light item for WatchOptions (continue watching tracking)
       const watchOptionsItem: WatchOptionsItem = {
@@ -276,6 +288,7 @@ export async function getTrending(): Promise<TrendingData> {
         watchOptions,
         item: watchOptionsItem,
         hook,
+        ...(inCinemas.length > 0 ? { inCinemas } : {}),
       };
     });
 

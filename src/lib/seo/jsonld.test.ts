@@ -6,9 +6,31 @@
  * tests or they regress the moment someone "tidies" the builder.
  */
 import { describe, it, expect } from "vitest";
-import { discussionForumPosting } from "./jsonld";
+import { discussionForumPosting, titleAggregateRating } from "./jsonld";
 
 const about = { "@type": "Movie", name: "Arrival" };
+
+describe("titleAggregateRating", () => {
+  it("marks up the community rating of a released title, as numbers", () => {
+    expect(titleAggregateRating(7.4549, 24960, false)).toEqual({
+      "@type": "AggregateRating",
+      ratingValue: 7.5,
+      ratingCount: 24960,
+      bestRating: 10,
+      worstRating: 0,
+    });
+  });
+
+  it("emits nothing without votes", () => {
+    expect(titleAggregateRating(0, 0, false)).toBeUndefined();
+    expect(titleAggregateRating(7, 0, false)).toBeUndefined();
+    expect(titleAggregateRating(undefined, undefined, false)).toBeUndefined();
+  });
+
+  it("emits nothing for a title that is not out, even when fans already voted", () => {
+    expect(titleAggregateRating(9.8, 12, true)).toBeUndefined();
+  });
+});
 
 describe("discussionForumPosting", () => {
   it("emits NOTHING for a thread with no published posts", () => {

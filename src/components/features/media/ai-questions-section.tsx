@@ -1,23 +1,16 @@
 /**
- * AI Questions Section
+ * "Ask Cue": suggested questions for the site's AI assistant, as ONE unframed
+ * row of the standard chips (DESIGN.md -> Components -> Chips; Title, person
+ * and search pages -> Ask Cue). A short muted label, then the chips: one
+ * scrolling line on phones, wrapping on wider screens. Clicking a chip opens
+ * the assistant with that question (unchanged).
  *
- * Displays AI-generated questions as clickable buttons below the overview.
- * Clicking a question triggers the AI chat with that question.
- * Uses the same animated icon and glow effect as the AI chat bubble.
- *
- * Features:
- * - Mobile: Shows 3 questions with "See more" expansion
- * - Hover animations for better interactivity
- * - Visual hint that clicking opens AI chat
+ * It used to sit in a glowing outlined panel with a spark icon, a heading and an
+ * "Opens AI chat" hint, the questions in a grid of bordered buttons, and a
+ * phone-only "See more" that hid half of them.
  */
 
 "use client";
-
-import { useState } from "react";
-import { MessageCircle, ChevronDown, ChevronUp } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { AISparkIcon } from "@/components/features/ai/ai-icon";
-import { GlowContainer } from "@/components/features/ai/ai-animations";
 
 interface AIQuestionsSectionProps {
   questions: string[];
@@ -44,109 +37,33 @@ function triggerAIChat(question: string, title: string, year: string | undefined
   window.dispatchEvent(event);
 }
 
-export function AIQuestionsSection({
-  questions,
-  title,
-  year,
-  tmdbId,
-  className,
-}: AIQuestionsSectionProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
-
+export function AIQuestionsSection({ questions, title, year, tmdbId, className }: AIQuestionsSectionProps) {
   if (!questions?.length) return null;
 
-  // Mobile: show 3 questions by default, desktop: show all
-  const MOBILE_LIMIT = 3;
-  const hasMore = questions.length > MOBILE_LIMIT;
-  const visibleQuestions = isExpanded ? questions : questions.slice(0, MOBILE_LIMIT);
-
   return (
-    <section className={cn("px-4 md:px-8 lg:px-12", className)}>
-      <GlowContainer isActive={true} borderRadius={12}>
-        <div className="rounded-xl bg-black/80 backdrop-blur-sm p-4 md:p-5">
-          {/* Header with chat hint */}
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <AISparkIcon size={16} className="text-brand" />
-              <h3 className="text-sm font-medium text-foreground/90">Ask about {title}</h3>
-            </div>
-            {/* Chat hint */}
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <MessageCircle className="h-3 w-3" />
-              <span className="hidden sm:inline">Opens AI chat</span>
-            </div>
-          </div>
-
-          {/* Questions - responsive grid that fills available space */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {visibleQuestions.map((question, index) => (
+    <section className={className} aria-labelledby={`ask-cue-${tmdbId}`}>
+      <div className="flex flex-col gap-2 md:flex-row md:items-baseline md:gap-4">
+        <h2
+          id={`ask-cue-${tmdbId}`}
+          className="shrink-0 px-4 text-sm font-medium text-muted-foreground md:pl-8 md:pr-0 lg:pl-12"
+        >
+          Ask Cue<span className="sr-only"> about {title}</span>
+        </h2>
+        {/* Phones: one line that scrolls to the screen edge. md+: wraps. */}
+        <ul className="flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-hide md:flex-wrap md:overflow-visible md:pl-0 md:pr-8 lg:pr-12">
+          {questions.map((question, index) => (
+            <li key={index} className="shrink-0 md:shrink">
               <button
-                key={index}
+                type="button"
                 onClick={() => triggerAIChat(question, title, year, tmdbId)}
-                className={cn(
-                  "flex items-center justify-start text-left",
-                  "px-3 py-2 rounded-lg",
-                  "text-xs font-medium",
-                  "bg-white/5 hover:bg-brand/20",
-                  "text-foreground/70 hover:text-foreground",
-                  "border border-white/10 hover:border-brand/50",
-                  "transition-all duration-200",
-                  "hover:shadow-lg hover:shadow-brand/10",
-                  "cursor-pointer",
-                  "active:scale-[0.98]"
-                )}
+                className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full bg-muted px-3 text-left text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground md:min-h-8 md:whitespace-normal"
               >
                 {question}
               </button>
-            ))}
-            {/* Desktop: Show remaining questions in same grid */}
-            {hasMore && !isExpanded && questions.slice(MOBILE_LIMIT).map((question, index) => (
-              <button
-                key={index + MOBILE_LIMIT}
-                onClick={() => triggerAIChat(question, title, year, tmdbId)}
-                className={cn(
-                  "hidden md:flex items-center justify-start text-left",
-                  "px-3 py-2 rounded-lg",
-                  "text-xs font-medium",
-                  "bg-white/5 hover:bg-brand/20",
-                  "text-foreground/70 hover:text-foreground",
-                  "border border-white/10 hover:border-brand/50",
-                  "transition-all duration-200",
-                  "hover:shadow-lg hover:shadow-brand/10",
-                  "cursor-pointer",
-                  "active:scale-[0.98]"
-                )}
-              >
-                {question}
-              </button>
-            ))}
-          </div>
-
-          {/* Mobile: See more/less toggle */}
-          {hasMore && (
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className={cn(
-                "mt-3 flex items-center gap-1 md:hidden",
-                "text-[11px] font-medium text-muted-foreground hover:text-foreground/80",
-                "transition-colors"
-              )}
-            >
-              {isExpanded ? (
-                <>
-                  <ChevronUp className="h-3 w-3" />
-                  <span>Show less</span>
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="h-3 w-3" />
-                  <span>See {questions.length - MOBILE_LIMIT} more questions</span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
-      </GlowContainer>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

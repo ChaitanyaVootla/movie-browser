@@ -47,6 +47,8 @@ export const MovieCard = memo(function MovieCard({
   personalOverride,
 }: MovieCardProps) {
   const [useFallback, setUseFallback] = useState(false);
+  /** Both sources failed: show the "No poster" tile, never a broken-image icon with alt text. */
+  const [failed, setFailed] = useState(false);
 
   const isMovie = isMovieCardItem(item);
   const title = isMovie ? item.title : item.name;
@@ -65,7 +67,7 @@ export const MovieCard = memo(function MovieCard({
     mediaType
   );
   const posterSrc = useFallback ? posterSources.fallback : posterSources.primary;
-  const hasPoster = posterSrc && (item.poster_path || !useFallback);
+  const hasPoster = !failed && posterSrc && (item.poster_path || !useFallback);
 
   return (
     // prefetch={false}: a browse grid would otherwise fire dozens of RSC
@@ -83,6 +85,7 @@ export const MovieCard = memo(function MovieCard({
             priority={priority}
             onError={() => {
               if (!useFallback && posterSources.fallback) setUseFallback(true);
+              else setFailed(true);
             }}
             unoptimized // CDN + TMDB-fallback srcs are already optimized (next.config images.unoptimized)
           />

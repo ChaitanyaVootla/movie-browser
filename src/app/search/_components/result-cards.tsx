@@ -1,170 +1,102 @@
 "use client";
 
-/** Result cards + empty/initial/loading states for /search (split from client.tsx). */
-import Link from "next/link";
-import Image from "next/image";
-import { Film, Tv, User, Search, ArrowRight, TrendingUp } from "lucide-react";
+/**
+ * Results + empty/initial/loading states for /search (split from client.tsx).
+ *
+ * Image-led like /browse: titles are the site's own poster card (`MediaCard`,
+ * hover preview, the viewer's marks after hydration) in the browse grid; people
+ * are round portraits. It used to be a full-width list of bordered boxes with
+ * an 80px thumbnail and the overview beside it (about 145px per result, inside
+ * a 1280px column that left 360px empty on each side of a 2000px screen).
+ */
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getMediaHref, getMediaPath } from "@/lib/utils";
-import { CardPendingOverlay } from "@/components/features/layout/nav-pending";
-import { TMDB_IMAGE_BASE, TMDB_POSTER_SIZES, TMDB_PROFILE_SIZES } from "@/lib/constants";
+import { getMediaPath } from "@/lib/utils";
+import { SectionHeading } from "@/components/features/layout/section-heading";
+import { MediaCard } from "@/components/features/movie/media-card";
+import { POSTER_GRID } from "@/components/features/media/poster-grid";
+import { PersonTile } from "@/components/features/person/person-tile";
 import type { HybridSearchResult } from "@/lib/search/hybrid";
+import {
+  splitResults,
+  titleSubtitle,
+  toCardItem,
+  type SearchPerson,
+  type SearchTitle,
+} from "./search-items";
 
-// Hybrid Result Card Component (for enhanced search results)
-export function HybridResultCard({ result }: { result: HybridSearchResult }) {
-  if (result.mediaType === "person") {
-    return <PersonResultCard result={result} />;
-  }
+/** The site's one poster grid (/browse, the library). */
+const RESULTS_GRID = POSTER_GRID;
 
-  const isMovie = result.mediaType === "movie";
-  const href = getMediaHref(result.id, isMovie, result.title);
+/** Above-the-fold posters load eagerly; the rest are lazy (no head preloads). */
+const EAGER_POSTERS = 7;
+
+export function SearchResults({ results }: { results: HybridSearchResult[] }) {
+  const { titles, people, peopleFirst } = splitResults(results);
+  const titleGrid = titles.length > 0 && <TitleGrid titles={titles} eager={!peopleFirst} />;
+  const peopleRow = people.length > 0 && <PeopleGrid people={people} />;
+  // Section headings only when both kinds are on screen.
+  const both = titles.length > 0 && people.length > 0;
 
   return (
-    <Link href={href} prefetch={false}>
-      <Card className="gap-0 overflow-hidden py-0 transition-colors hover:bg-accent/50">
-        <CardContent className="flex gap-4 p-3">
-          {/* Poster */}
-          <div className="relative h-28 w-20 flex-shrink-0 overflow-hidden rounded-md bg-muted">
-            {result.posterPath ? (
-              <Image
-                src={`${TMDB_IMAGE_BASE}/${TMDB_POSTER_SIZES.small}${result.posterPath}`}
-                alt={result.title}
-                fill
-                className="object-cover"
-                unoptimized
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center">
-                {isMovie ? (
-                  <Film className="h-8 w-8 text-muted-foreground" />
-                ) : (
-                  <Tv className="h-8 w-8 text-muted-foreground" />
-                )}
-              </div>
-            )}
-
-            {/* Navigation pending feedback */}
-            <CardPendingOverlay />
-          </div>
-
-          {/* Info */}
-          <div className="flex flex-1 flex-col justify-center overflow-hidden">
-            {/* Badges wrap under the title on narrow screens instead of
-                squeezing it to "Du…" (flex-shrink-0 badges never give way). */}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h3 className="line-clamp-2 font-semibold max-sm:w-full sm:truncate">{result.title}</h3>
-              <Badge variant="outline" className="flex-shrink-0">
-                {isMovie ? "Movie" : "TV"}
-              </Badge>
-              {result.isTrending && (
-                <Badge variant="secondary" className="flex-shrink-0 gap-1">
-                  <TrendingUp className="h-3 w-3" />
-                  Trending
-                </Badge>
-              )}
-            </div>
-            <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-              {result.year && <span>{result.year}</span>}
-              {result.voteAverage != null && result.voteAverage > 0 && (
-                <>
-                  <span>•</span>
-                  <span className="flex items-center gap-1">
-                    <span className="text-yellow-500">★</span>
-                    {result.voteAverage.toFixed(1)}
-                  </span>
-                </>
-              )}
-              {result.matchSource === "both" && (
-                <Badge variant="outline" className="text-xs">
-                  Best match
-                </Badge>
-              )}
-            </div>
-            {result.overview && (
-              <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{result.overview}</p>
-            )}
-            {result.genres && result.genres.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {result.genres.slice(0, 3).map((genre) => (
-                  <Badge key={genre} variant="secondary" className="text-xs">
-                    {genre}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <ArrowRight className="h-5 w-5 flex-shrink-0 self-center text-muted-foreground" />
-        </CardContent>
-      </Card>
-    </Link>
+    <div className="space-y-8 md:space-y-10">
+      {peopleFirst ? peopleRow : null}
+      {titleGrid && (
+        <section className="space-y-4">
+          {both && <SectionHeading>Movies and series</SectionHeading>}
+          {titleGrid}
+        </section>
+      )}
+      {peopleFirst ? null : peopleRow}
+    </div>
   );
 }
 
-function PersonResultCard({ result }: { result: HybridSearchResult }) {
-  const href = getMediaPath("person", result.id, result.title);
-
+function TitleGrid({ titles, eager }: { titles: SearchTitle[]; eager: boolean }) {
   return (
-    <Link href={href} prefetch={false}>
-      <Card className="gap-0 overflow-hidden py-0 transition-colors hover:bg-accent/50">
-        <CardContent className="flex gap-4 p-3">
-          {/* Profile Image */}
-          <div className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-full bg-muted">
-            {result.posterPath ? (
-              <Image
-                src={`${TMDB_IMAGE_BASE}/${TMDB_PROFILE_SIZES.medium}${result.posterPath}`}
-                alt={result.title}
-                fill
-                className="object-cover"
-                unoptimized
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center">
-                <User className="h-8 w-8 text-muted-foreground" />
-              </div>
-            )}
+    <div className={RESULTS_GRID}>
+      {titles.map((r, i) => (
+        <MediaCard
+          key={`${r.mediaType}-${r.id}`}
+          item={toCardItem(r)}
+          subtitle={titleSubtitle(r)}
+          showBadges={false}
+          priority={eager && i < EAGER_POSTERS}
+        />
+      ))}
+    </div>
+  );
+}
 
-            {/* Navigation pending feedback */}
-            <CardPendingOverlay className="rounded-full" />
-          </div>
-
-          {/* Info */}
-          <div className="flex flex-1 flex-col justify-center overflow-hidden">
-            {/* Badges wrap under the title on narrow screens instead of
-                squeezing it to "Du…" (flex-shrink-0 badges never give way). */}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h3 className="line-clamp-2 font-semibold max-sm:w-full sm:truncate">{result.title}</h3>
-              <Badge variant="outline" className="flex-shrink-0">
-                Person
-              </Badge>
-            </div>
-          </div>
-
-          <ArrowRight className="h-5 w-5 flex-shrink-0 self-center text-muted-foreground" />
-        </CardContent>
-      </Card>
-    </Link>
+/** Round portraits (`PersonTile`, the site's one person card), wrapping. */
+function PeopleGrid({ people }: { people: SearchPerson[] }) {
+  return (
+    <section className="space-y-4">
+      <SectionHeading>People</SectionHeading>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-4 gap-y-6 md:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] md:gap-x-6">
+        {people.map((p) => (
+          <PersonTile
+            key={p.id}
+            name={p.title}
+            href={getMediaPath("person", p.id, p.title)}
+            profilePath={p.posterPath}
+            className="mx-auto w-full max-w-[128px]"
+          />
+        ))}
+      </div>
+    </section>
   );
 }
 
 export function ResultsSkeleton() {
   return (
-    <div className="space-y-3">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <Card key={i} className="gap-0 py-0">
-          <CardContent className="flex gap-4 p-3">
-            <Skeleton className="h-28 w-20 rounded-md" />
-            <div className="flex-1 space-y-2 py-2">
-              <Skeleton className="h-5 w-1/3" />
-              <Skeleton className="h-4 w-1/4" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-3/4" />
-            </div>
-          </CardContent>
-        </Card>
+    <div className={RESULTS_GRID}>
+      {Array.from({ length: 14 }).map((_, i) => (
+        <div key={i} className="space-y-2">
+          <Skeleton className="aspect-[2/3] rounded-lg" />
+          <Skeleton className="h-4 w-3/4" />
+        </div>
       ))}
     </div>
   );

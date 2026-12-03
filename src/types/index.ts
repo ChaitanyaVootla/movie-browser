@@ -219,6 +219,23 @@ export interface Movie {
   external_data?: ExternalData;
   ratings?: ExternalRating[];
   watch_options?: ProcessedWatchOptions; // Processed watch options for current region
+  /**
+   * TMDB release types known for the film across countries (1 premiere,
+   * 2 limited theatrical, 3 theatrical, 4 digital, 5 physical, 6 TV). May be
+   * partial; undefined = unknown. Only used to rule out "In theaters".
+   */
+  release_types?: number[];
+  /**
+   * Earliest digital, physical or TV release TMDB lists in any country
+   * ("YYYY-MM-DD"). Once it has passed the film is out for home viewing, so a
+   * missing watch option means missing data, not "still in theaters".
+   */
+  home_release_date?: string;
+  /**
+   * Countries where JustWatch lists a cinema offer for the film (from the
+   * scraped deep links; IN, US, GB, CA, AU at most). Left out when none.
+   */
+  in_cinemas?: string[];
   keywords?: { keywords: Keyword[] };
   recommendations?: { results: MovieListItem[] };
   similar?: { results: MovieListItem[] };

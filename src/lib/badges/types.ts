@@ -47,6 +47,9 @@ export interface MediaBadge {
 export interface BadgeOptions {
   /** Max badges to return */
   maxBadges?: number;
-  /** Context where badges will be displayed */
+  /**
+   * Context where badges will be displayed. "detail" leaves out "Coming Soon":
+   * the detail hero shows the dated release pill ("Coming Dec 16") instead.
+   */
   context?: "card" | "detail" | "hover";
 }

@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useMemo, useRef, useEffect, useCallback, type CSSProperties } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import Image from "next/image";
-import { Play, Eye } from "lucide-react";
+import { Play, Eye, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { SectionHeading } from "@/components/features/layout/section-heading";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useWakeLock } from "@/hooks/use-wake-lock";
-import { formatViewCount, formatDuration, formatRelativeTime } from "@/lib/youtube-utils";
+import { formatViewCount, formatDuration } from "@/lib/youtube-utils";
 import { VideoStats, VideoStatsSkeleton } from "./video-stats";
 import { VideoComments } from "./video-comments";
 import type { Video, YouTubeVideoStats, YouTubeComment } from "@/types";
@@ -74,27 +75,28 @@ interface VideoThumbnailProps {
 }
 
 /**
- * One tile, ONE markup for both breakpoints: a 140px card in the mobile
- * horizontal strip, a thumbnail + info row in the desktop sidebar. (It used to
- * be rendered twice, in `hidden md:flex` + `md:hidden` blocks — see the
- * pwa-mobile rule on duplicating elements across CSS-hidden layouts.)
+ * One tile, ONE markup for both breakpoints: a 16:9 thumbnail with the title
+ * (two lines) and one meta line under it. A 160px card in the mobile strip, a
+ * cell of the queue grid beside the stage from `md`. (It used to be rendered
+ * twice, in `hidden md:flex` + `md:hidden` blocks — see the pwa-mobile rule on
+ * duplicating elements across CSS-hidden layouts.)
+ *
+ * Hover only signals "clickable" (play disc, brighter art); selection is a
+ * click / tap / Enter, and the chosen tile keeps a brand ring.
  */
 function VideoThumbnail({ video, isActive, onClick, onUnavailable, metadata }: VideoThumbnailProps) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cn(
-        "group flex-shrink-0 w-[140px] flex flex-col gap-1 rounded-lg text-left transition-all",
-        "md:w-full md:flex-row md:gap-3 md:p-2",
-        isActive ? "md:bg-white/10" : "md:hover:bg-white/5"
-      )}
+      aria-pressed={isActive}
+      className="group flex-shrink-0 w-[160px] md:w-auto flex flex-col gap-1.5 rounded-lg text-left"
     >
       {/* Thumbnail */}
       <div
         className={cn(
-          "relative w-full md:w-[120px] flex-shrink-0 aspect-video rounded-lg md:rounded overflow-hidden bg-muted",
-          isActive && "ring-2 ring-brand md:ring-0"
+          "relative w-full flex-shrink-0 aspect-video rounded-lg overflow-hidden bg-muted transition-shadow duration-200",
+          isActive && "ring-2 ring-brand"
         )}
       >
         <Image
@@ -105,18 +107,25 @@ function VideoThumbnail({ video, isActive, onClick, onUnavailable, metadata }: V
           onError={() => onUnavailable(video.key)}
           alt={video.name}
           fill
-          className="object-cover"
-          sizes="(max-width: 767px) 140px, 120px"
+          className={cn(
+            "object-cover transition-[filter] duration-200",
+            isActive ? "brightness-75" : "group-hover:brightness-110"
+          )}
+          sizes="(max-width: 767px) 160px, 240px"
+          loading="lazy"
           unoptimized
         />
-        {/* Play icon on hover (pointer devices) */}
-        {!isActive && (
-          <div className="absolute inset-0 hidden md:flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity">
-            <div className="rounded-full bg-white/90 p-1.5">
-              <Play className="h-3 w-3 text-black fill-black" />
-            </div>
+        {/* Play disc: the chosen tile always, the others on hover (pointer devices) */}
+        <div
+          className={cn(
+            "absolute inset-0 flex items-center justify-center transition-opacity duration-200",
+            isActive ? "opacity-100" : "hidden md:flex opacity-0 group-hover:opacity-100"
+          )}
+        >
+          <div className="rounded-full bg-white/90 p-1.5">
+            <Play className="h-3 w-3 text-black fill-black" />
           </div>
-        )}
+        </div>
         {/* Duration badge - bottom right */}
         {metadata?.duration && (
           <Badge
@@ -135,35 +144,26 @@ function VideoThumbnail({ video, isActive, onClick, onUnavailable, metadata }: V
         </Badge>
       </div>
 
-      {/* Info */}
-      <div className="flex-1 min-w-0 px-0.5 md:px-0 md:py-1">
+      {/* Info: the title (two lines) and one meta line */}
+      <div className="min-w-0 px-0.5">
         <p
           className={cn(
-            "text-[11px] line-clamp-1 transition-colors",
-            "md:text-sm md:font-medium md:line-clamp-2",
-            isActive
-              ? "text-brand"
-              : "text-muted-foreground md:text-foreground md:group-hover:text-brand"
+            "text-sm font-medium leading-5 line-clamp-2 transition-colors",
+            isActive ? "text-brand" : "text-foreground group-hover:text-brand"
           )}
         >
           {metadata?.title || video.name}
         </p>
-
-        {/* View count (+ publish date on desktop) */}
-        <div className="flex items-center gap-1 md:gap-1.5 text-muted-foreground mt-0.5 md:mt-1 text-[10px] md:text-xs">
-          {metadata?.viewCount ? (
+        <p className="mt-0.5 min-h-4 truncate text-xs text-muted-foreground">
+          {isActive ? (
+            "Now showing"
+          ) : metadata?.viewCount ? (
             <>
-              <Eye className="h-2.5 w-2.5 md:h-3 md:w-3" />
-              <span>{formatViewCount(metadata.viewCount)}</span>
+              <Eye className="mr-1 inline h-3 w-3 align-[-2px]" />
+              {formatViewCount(metadata.viewCount)} views
             </>
           ) : null}
-          {metadata?.viewCount && video.published_at ? (
-            <span className="hidden md:inline">•</span>
-          ) : null}
-          {video.published_at && (
-            <span className="hidden md:inline">{formatRelativeTime(video.published_at)}</span>
-          )}
-        </div>
+        </p>
       </div>
     </button>
   );
@@ -177,6 +177,16 @@ function VideoThumbnail({ video, isActive, onClick, onUnavailable, metadata }: V
  * 2026: every detail view eagerly loaded the player, TWICE on mobile, back
  * when the desktop and mobile layouts each had their own player slot).
  */
+/**
+ * The stage still: `maxresdefault` (1280×720) first, because the stage is up
+ * to 800px wide and `hqdefault` is 480×360 (a 4:3 frame with letterbox bars,
+ * i.e. 480×270 of picture: shown 1.7× its size). Not every video has a maxres
+ * still; YouTube answers a missing one with its 120×90 placeholder (or an
+ * error), and then we drop to `hqdefault`. Only a placeholder at that level
+ * means the video itself is gone.
+ */
+export const STAGE_STILLS = ["maxresdefault", "hqdefault"] as const;
+
 function PlayerFacade({
   video,
   onPlay,
@@ -186,6 +196,18 @@ function PlayerFacade({
   onPlay: () => void;
   onUnavailable: (key: string) => void;
 }) {
+  // Which still failed for which video: keyed, so a switch starts at maxres again.
+  const [fallback, setFallback] = useState<{ key: string; level: number }>({
+    key: video.key,
+    level: 0,
+  });
+  const level = fallback.key === video.key ? fallback.level : 0;
+  const still = STAGE_STILLS[level];
+  const fail = () => {
+    if (level + 1 < STAGE_STILLS.length) setFallback({ key: video.key, level: level + 1 });
+    else onUnavailable(video.key);
+  };
+
   return (
     <button
       type="button"
@@ -196,15 +218,17 @@ function PlayerFacade({
       aria-label={`Play ${video.name}`}
     >
       <Image
-        src={`https://i.ytimg.com/vi/${video.key}/hqdefault.jpg`}
+        key={`${video.key}-${still}`}
+        src={`https://i.ytimg.com/vi/${video.key}/${still}.jpg`}
         onLoad={(e) => {
-          if (isYouTubePlaceholderThumb(e.currentTarget)) onUnavailable(video.key);
+          if (isYouTubePlaceholderThumb(e.currentTarget)) fail();
         }}
-        onError={() => onUnavailable(video.key)}
+        onError={fail}
         alt=""
         fill
-        className="object-cover"
-        sizes="(max-width: 768px) 100vw, 60vw"
+        className="object-cover animate-in fade-in duration-300 motion-reduce:animate-none"
+        sizes="(max-width: 768px) 100vw, 800px"
+        loading="lazy"
         unoptimized
       />
       <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/30 transition-colors">
@@ -227,8 +251,7 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
   // or stop its audio: the old twin layouts once played two YouTube players at
   // once (double audio, Aug 2026). See .claude/rules/pwa-mobile.md.
   const [filter, setFilter] = useState("All");
-  const mainPlayerRef = useRef<HTMLDivElement>(null);
-  const [playerHeight, setPlayerHeight] = useState(0);
+  const [showComments, setShowComments] = useState(false);
   // Keys of videos YouTube no longer serves (deleted/private): their tiles are dropped.
   const [unavailableKeys, setUnavailableKeys] = useState<ReadonlySet<string>>(() => new Set());
   const markUnavailable = useCallback((key: string) => {
@@ -343,18 +366,6 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
     }
   }, [activeVideo?.key, fetchActiveVideoData]);
 
-  // Measure main player height for sidebar sync
-  useEffect(() => {
-    const updateHeight = () => {
-      if (mainPlayerRef.current) {
-        setPlayerHeight(mainPlayerRef.current.offsetHeight);
-      }
-    };
-    updateHeight();
-    window.addEventListener("resize", updateHeight);
-    return () => window.removeEventListener("resize", updateHeight);
-  }, []);
-
   if (!activeVideo) return null;
 
   const handleVideoSelect = (video: Video) => {
@@ -373,33 +384,31 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
   const activeStats = activeVideoData?.stats;
   const activeComments = activeVideoData?.comments?.comments || [];
 
-  // Desktop sidebar height = player + info below (approx 120px for title/stats)
-  const sidebarHeight = playerHeight > 0 ? playerHeight + 120 : 450;
-
   return (
-    <div className={cn("space-y-4", className)}>
-      {/* Header with YouTube logo and filter */}
-      <div className="flex items-center justify-between px-4 md:px-8 lg:px-12">
-        <Image
-          src="/images/youtube.svg"
-          alt="YouTube"
-          width={90}
-          height={20}
-          className="h-5"
-          style={{ width: "auto" }}
-        />
+    <section className={cn("space-y-4", className)}>
+      {/* Heading (with the YouTube mark) and the type filter */}
+      <div className="flex items-center justify-between gap-4 px-4 md:px-8 lg:px-12">
+        <div className="flex shrink-0 items-center gap-3">
+          <SectionHeading>Videos</SectionHeading>
+          <Image
+            src="/images/youtube.svg"
+            alt="From YouTube"
+            width={72}
+            height={16}
+            className="h-4 opacity-80"
+            style={{ width: "auto" }}
+          />
+        </div>
         {videoTypes.length > 2 && (
-          <ScrollArea className="max-w-[60%]">
+          <ScrollArea className="min-w-0 max-w-[60%]">
             <div className="flex gap-2">
               {videoTypes.map((type) => (
                 <Button
                   key={type}
                   variant={activeFilter === type ? "secondary" : "ghost"}
                   size="sm"
-                  className={cn(
-                    "text-xs h-7 px-3 shrink-0",
-                    activeFilter === type && "bg-secondary"
-                  )}
+                  aria-pressed={activeFilter === type}
+                  className="h-10 md:h-8 px-3 text-xs shrink-0"
                   onClick={() => setFilter(type)}
                 >
                   {type}
@@ -411,15 +420,15 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
         )}
       </div>
 
-      {/* Mobile: player, then a horizontal strip of thumbnails.
-          Desktop: player + a thumbnails sidebar with synced height. */}
-      <div className="flex flex-col gap-4 md:flex-row md:px-8 lg:px-12">
-        {/* Main video player - takes remaining space after the sidebar */}
-        <div className="flex-1 min-w-0 px-4 md:px-0">
-          <div
-            ref={mainPlayerRef}
-            className="relative aspect-video rounded-lg md:rounded-xl overflow-hidden bg-black"
-          >
+      {/* Phones: the stage, then a horizontal strip of tiles.
+          From md: the stage (800×450 at most, the home trailer stage's cap) and
+          beside it the queue, a grid of tiles exactly the stage column's height
+          (absolute inside its flex cell, so the stage sets the row height) that
+          scrolls inside, so wide screens show more trailers, not a bigger one. */}
+      <div className="flex flex-col gap-4 md:flex-row md:gap-6 md:px-8 lg:px-12">
+        {/* Stage */}
+        <div className="min-w-0 px-4 md:px-0 md:w-[55%] lg:w-[60%] md:max-w-[800px] md:shrink-0">
+          <div className="relative aspect-video rounded-lg md:rounded-xl overflow-hidden bg-black">
             {/* The iframe mounts only once the viewer presses play (facade
                 until then), in the gallery's single player slot. */}
             {isPlaying ? (
@@ -458,25 +467,37 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
               />
             ) : null}
 
-            {/* Comments card - desktop only (the mobile layout stays compact) */}
+            {/* YouTube comments: desktop only, and only on request. Under the
+                stage they were a 165px box of text on every title page. */}
             {activeComments.length > 0 && (
               <div className="hidden md:block">
-                <VideoComments comments={activeComments} isLoading={isLoadingActive} />
+                {showComments ? (
+                  <VideoComments comments={activeComments} isLoading={isLoadingActive} />
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="-ml-3 h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={() => setShowComments(true)}
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    Comments from YouTube
+                  </Button>
+                )}
               </div>
             )}
           </div>
         </div>
 
-        {/* Thumbnails: horizontal strip on mobile, scrolling sidebar
-            (35-40% width, player-synced height) on desktop. */}
-        <div className="md:w-[35%] lg:w-[40%] md:min-w-[320px] md:flex-shrink-0">
+        {/* Queue: horizontal strip on phones, a scrolling grid beside the stage from md */}
+        <div className="min-w-0 md:relative md:flex-1">
           <div
             data-testid="video-thumbnails"
             className={cn(
               "flex gap-3 overflow-x-auto scrollbar-thin touch-manipulation px-4 pb-4",
-              "md:flex-col md:gap-1 md:overflow-x-hidden md:overflow-y-auto md:px-0 md:pr-3 md:pb-0 md:h-[var(--video-sidebar-h)]"
+              "md:absolute md:inset-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] md:content-start md:gap-x-3 md:gap-y-4",
+              "md:overflow-x-hidden md:overflow-y-auto md:px-0 md:pr-2 md:pb-0"
             )}
-            style={{ "--video-sidebar-h": `${sidebarHeight}px` } as CSSProperties}
           >
             {filteredVideos.map((video) => (
               <VideoThumbnail
@@ -491,7 +512,7 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 

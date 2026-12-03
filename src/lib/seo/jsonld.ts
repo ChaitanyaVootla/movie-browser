@@ -15,6 +15,28 @@ export interface BreadcrumbItem {
   path?: string;
 }
 
+/**
+ * AggregateRating from TMDB's community votes. Undefined without votes, and
+ * for a title that is not out yet: votes cast before release are anticipation,
+ * not reviews, and review markup on an unreleased film is what Google's
+ * guidelines call misleading.
+ */
+export function titleAggregateRating(
+  voteAverage: number | null | undefined,
+  voteCount: number | null | undefined,
+  isUnreleased: boolean,
+): Record<string, unknown> | undefined {
+  if (isUnreleased || !voteAverage || !voteCount) return undefined;
+  return {
+    "@type": "AggregateRating",
+    // Number, not string — Google's documented type for ratingValue
+    ratingValue: Number(voteAverage.toFixed(1)),
+    ratingCount: voteCount,
+    bestRating: 10,
+    worstRating: 0,
+  };
+}
+
 /** BreadcrumbList schema. Last item should have no path (current page). */
 export function breadcrumbList(items: BreadcrumbItem[]): Record<string, unknown> {
   return {

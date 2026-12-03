@@ -15,7 +15,16 @@ export function FlagImage({ code, alt, ...rest }: Props) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) return null;
   return (
+    // Lazy by default: React 19 hoists every eager server-rendered <img> into a
+    // head preload, and a 14px flag must not compete with the hero image.
     // eslint-disable-next-line @next/next/no-img-element
-    <img {...rest} src={src} alt={alt ?? ""} onError={() => setFailed(true)} />
+    <img
+      loading="lazy"
+      decoding="async"
+      {...rest}
+      src={src}
+      alt={alt ?? ""}
+      onError={() => setFailed(true)}
+    />
   );
 }

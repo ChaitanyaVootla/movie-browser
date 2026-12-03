@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DiscoverGrid, DiscoverScroller } from "@/components/features/discover";
 import { PageMain } from "@/components/features/layout/page-main";
-import { cn } from "@/lib/utils";
 import { buildBrowseUrl, type DiscoverParams } from "@/lib/discover";
 import type { TopicMeta } from "@/lib/topics";
 import type { MediaItem } from "@/types";
@@ -46,16 +45,11 @@ export function TopicDetailClient({
 
         {/* Title Row */}
         <div className="flex flex-wrap items-center gap-3">
-          <div
-            className={cn(
-              "flex items-center justify-center w-9 h-9 rounded-lg",
-              mediaType === "tv" ? "bg-blue-500/10" : "bg-amber-500/10"
-            )}
-          >
+          <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-muted">
             {mediaType === "tv" ? (
-              <Tv className="h-4 w-4 text-blue-500" />
+              <Tv className="h-4 w-4 text-muted-foreground" />
             ) : (
-              <Film className="h-4 w-4 text-amber-500" />
+              <Film className="h-4 w-4 text-muted-foreground" />
             )}
           </div>
           <h1 className="text-xl md:text-2xl font-bold">{topic.name}</h1>
@@ -79,7 +73,7 @@ export function TopicDetailClient({
       {/* Scroll Variations (sub-categories) */}
       {topic.scrollVariations && topic.scrollVariations.length > 0 && (
         <section className="py-8 space-y-8">
-          {topic.scrollVariations.slice(0, 6).map((variation) => {
+          {topic.scrollVariations.slice(0, 6).map((variation, i) => {
             const variationParams = {
               ...params,
               ...variation.filterParams,
@@ -91,6 +85,8 @@ export function TopicDetailClient({
                 title={variation.name}
                 initialResults={variationPreviews[variation.key] || []}
                 params={variationParams}
+                // Only the first row is above the fold (eager = head preload).
+                eagerCount={i === 0 ? 8 : 0}
               />
             );
           })}
@@ -106,6 +102,8 @@ export function TopicDetailClient({
           totalResults={totalResults}
           params={params}
           infiniteScroll
+          // Under the scrollers the grid starts below the fold.
+          eagerCount={topic.scrollVariations?.length ? 0 : 7}
         />
       </section>
     </PageMain>

@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DiscoverScroller } from "@/components/features/discover";
 import { PageMain } from "@/components/features/layout/page-main";
-import { cn } from "@/lib/utils";
 import type { TopicMeta } from "@/lib/topics";
 import type { MediaItem } from "@/types";
 import type { DiscoverParams } from "@/lib/discover";
@@ -126,19 +125,16 @@ export function TopicsClient({
           <div className="flex flex-wrap gap-1.5">
             {quickLinkTopics.map((topic) => (
               <Link key={topic.key} href={`/topics/${topic.key}`} prefetch={false}>
+                {/* Semantic tokens: the kind is told by the glyph, not a hue
+                    (DESIGN.md: no hardcoded colours). */}
                 <Badge
                   variant="outline"
-                  className={cn(
-                    "cursor-pointer transition-colors hover:bg-muted text-xs py-0.5",
-                    topic.filterParams.media_type === "tv"
-                      ? "border-blue-500/30 hover:border-blue-500/50"
-                      : "border-amber-500/30 hover:border-amber-500/50"
-                  )}
+                  className="cursor-pointer transition-colors hover:bg-muted text-xs py-0.5"
                 >
                   {topic.filterParams.media_type === "tv" ? (
-                    <Tv className="h-3 w-3 mr-1 text-blue-500" />
+                    <Tv className="h-3 w-3 mr-1 text-muted-foreground" />
                   ) : (
-                    <Film className="h-3 w-3 mr-1 text-amber-500" />
+                    <Film className="h-3 w-3 mr-1 text-muted-foreground" />
                   )}
                   {topic.name}
                 </Badge>
@@ -157,9 +153,11 @@ export function TopicsClient({
 
       {/* Topic Scrollers */}
       <div className="space-y-8">
-        {displayTopics.map((topic) => (
+        {displayTopics.map((topic, i) => (
           <DiscoverScroller
             key={topic.key}
+            // Only the first row is above the fold; eager cards become head preloads.
+            eagerCount={i === 0 ? 8 : 0}
             title={topic.name}
             seeAllHref={`/topics/${topic.key}`}
             initialResults={topicPreviews[topic.key] || []}

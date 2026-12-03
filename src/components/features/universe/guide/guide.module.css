@@ -566,15 +566,23 @@
 
 /* ───────────── One role, three faces ───────────── */
 
+/* A grid of role cards, as many a row as fit (one on a phone, 4 at 1440, 6 at
+   2174): more roles on a wide screen, never bigger faces. */
+.faceCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 1.5rem 1.25rem;
+}
+
 .faceRow {
   border-top: 1px solid rgb(227 192 141 / 0.2);
-  padding-top: 1rem;
+  padding-top: 0.875rem;
 }
 
 .faceName {
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.625rem;
   font-family: var(--font-universe-display), sans-serif;
-  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-size: 1.25rem;
   letter-spacing: 0.14em;
   text-align: center;
   text-transform: uppercase;
@@ -595,6 +603,21 @@
 
 a:hover > .facePortrait {
   filter: none;
+}
+
+/* Which telling a face is from: the year, on the portrait's corner. */
+.faceYear {
+  position: absolute;
+  left: 0.25rem;
+  bottom: 0.25rem;
+  padding: 0 0.3125rem;
+  border-radius: 0.25rem;
+  background: rgb(0 0 0 / 0.7);
+  color: var(--u-bone);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .faceEmpty {

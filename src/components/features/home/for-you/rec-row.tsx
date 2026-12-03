@@ -19,7 +19,7 @@ import { NotForMeButton } from "./not-for-me-button";
 import { BecauseHeading, SeedHeading } from "./rec-row-heading";
 import { refKey, tagFor, toListItem } from "./rec-copy";
 
-export const POSTER_CARD = "w-[150px] sm:w-[180px] md:w-[200px] flex-shrink-0";
+export const POSTER_CARD = "w-[150px] sm:w-[170px] md:w-[180px] flex-shrink-0";
 export const WIDE_CARD = "w-[260px] sm:w-[300px] md:w-[340px] flex-shrink-0";
 const COLLAPSE_MS = 220;
 
@@ -56,9 +56,15 @@ export interface RecRowProps {
   onDismiss: (item: RecItemDTO, row: RecRowDTO) => void;
   onRemoveSeed?: (rowId: string) => void;
   empty?: ReactNode;
+  /**
+   * Force the cards' shape (presentation only: the card, the Not-for-me button
+   * and the anchor tag are unchanged). The because/seed rows use `wide` on very
+   * wide screens so a short row fills the width instead of leaving a dead band.
+   */
+  cardShape?: "poster" | "wide";
 }
 
-export function RecRow({ row, reason, heading, headingAction, subheader, dimmed, onWhy, onWhyRow, onDismiss, onRemoveSeed, empty }: RecRowProps) {
+export function RecRow({ row, reason, heading, headingAction, subheader, dimmed, onWhy, onWhyRow, onDismiss, onRemoveSeed, empty, cardShape }: RecRowProps) {
   const { trackAction } = useAnalytics();
   const tracked = useRef<string | null>(null);
   const cardRefs = useRef(new Map<string, HTMLDivElement>());
@@ -133,7 +139,7 @@ export function RecRow({ row, reason, heading, headingAction, subheader, dimmed,
                 })
               }
             >
-              <MediaCard item={toListItem(it)} className={POSTER_CARD} wideClassName={WIDE_CARD} />
+              <MediaCard item={toListItem(it)} className={POSTER_CARD} wideClassName={WIDE_CARD} shape={cardShape} />
               <NotForMeButton title={it.title} onDismiss={() => collapse(cardRefs.current.get(key) ?? null, () => onDismiss(it, row))} />
               {tag && (
                 <div className="mt-1.5 w-0 min-w-full">

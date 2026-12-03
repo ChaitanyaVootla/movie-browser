@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
+import { SeenCount, SeenTag, TitleArtMark } from "../../spotlight/viewer-state";
 import styles from "./guide.module.css";
 
 export interface OrderEntry {
@@ -43,6 +44,7 @@ export function WatchOrder({ entries }: { entries: OrderEntry[] }) {
   const [order, setOrder] = useState<OrderKey>("release");
   const rows = useMemo(() => arrange(entries, order), [entries, order]);
   const active = ORDERS.find((o) => o.key === order) ?? ORDERS[0];
+  const hrefs = useMemo(() => rows.map((row) => row.href), [rows]);
 
   function choose(next: OrderKey) {
     if (next === order) return;
@@ -86,7 +88,8 @@ export function WatchOrder({ entries }: { entries: OrderEntry[] }) {
           ))}
         </div>
         <p className="text-xs font-medium text-muted-foreground" aria-live="polite">
-          {active.hint} {rows.length} {rows.length === 1 ? "title" : "titles"}.
+          {active.hint} {rows.length} {rows.length === 1 ? "title" : "titles"}.{" "}
+          <SeenCount hrefs={hrefs} />
         </p>
       </div>
 
@@ -117,6 +120,7 @@ export function WatchOrder({ entries }: { entries: OrderEntry[] }) {
                   className="object-cover"
                 />
               )}
+              <TitleArtMark href={entry.href} variant="thumb" />
             </Link>
             <div className="min-w-0 space-y-1">
               <h3 className="text-base font-semibold leading-snug md:text-lg">
@@ -134,8 +138,11 @@ export function WatchOrder({ entries }: { entries: OrderEntry[] }) {
                 <span>{entry.storyDate}</span>
                 <span>{entry.continuity}</span>
                 {entry.essential && (
-                  <span className={cn(styles.essential, "rounded-full px-2 py-0.5")}>Essential</span>
+                  <span className={cn(styles.essential, "rounded-full px-2 py-0.5")}>
+                    Essential
+                  </span>
                 )}
+                <SeenTag href={entry.href} />
               </p>
               <p className="max-w-prose text-sm leading-relaxed text-foreground/80">{entry.note}</p>
               <p className="flex gap-4 pt-1 text-xs font-medium text-muted-foreground md:hidden">

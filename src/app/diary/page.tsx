@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { EyeOff, NotebookPen, Repeat, Star, StickyNote } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { getDiaryPage } from "@/server/actions/tracking";
@@ -15,7 +14,7 @@ import { DiaryFilters } from "@/components/features/tracking/diary-filters";
 import { DiaryHeatmap } from "@/components/features/tracking/diary-heatmap";
 import { episodeCode, groupDiaryByMonth } from "@/lib/tracking-format";
 import { getMediaPath } from "@/lib/utils";
-import { TMDB_IMAGE_BASE } from "@/lib/constants";
+import { TitleImage } from "@/components/features/home/rows/cards";
 import type { DiaryEntryDTO } from "@/types/social";
 
 export const dynamic = "force-dynamic";
@@ -53,67 +52,78 @@ function ScoreStars({ score }: { score: number }) {
   );
 }
 
-function DiaryRow({ entry }: { entry: DiaryEntryDTO }) {
+/**
+ * One diary entry as a poster tile (DESIGN.md -> Title, person and search
+ * pages -> Diary): the day on the vote-chip recipe at the top left of the art,
+ * the entry menu at the top right, the title under the art (one line) and one
+ * line of what this viewing carried (episode, score, note, rewatch, private).
+ * It used to be a 44px thumbnail in a bordered list inside a 672px column,
+ * which left about 940px blank on each side of a 2560px screen.
+ */
+function DiaryTile({ entry }: { entry: DiaryEntryDTO }) {
   const watched = entry.watchedAt ? new Date(entry.watchedAt) : null;
-  const day = watched ? watched.toLocaleDateString("en-US", { day: "numeric" }) : "—";
+  const day = watched ? watched.toLocaleDateString("en-US", { day: "numeric" }) : "";
   const weekday = watched ? watched.toLocaleDateString("en-US", { weekday: "short" }) : "";
   const href = getMediaPath(entry.mediaType, entry.tmdbId, entry.title);
+  const tile = {
+    id: entry.tmdbId,
+    mediaType: entry.mediaType === "movie" ? ("movie" as const) : ("tv" as const),
+    title: entry.title,
+    href,
+    posterPath: entry.posterPath,
+    backdropPath: null,
+  };
+  const episode =
+    entry.seasonNumber !== null && entry.episodeNumber !== null
+      ? episodeCode(entry.seasonNumber, entry.episodeNumber)
+      : null;
 
   return (
-    <div className="flex items-center gap-3 px-3 py-3 sm:px-4">
-      <div className="w-9 flex-shrink-0 text-center">
-        <p className="text-lg font-semibold leading-none tabular-nums">{day}</p>
-        <p className="text-[10px] font-medium uppercase text-muted-foreground">{weekday}</p>
+    <article className="group relative min-w-0">
+      <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-muted">
+        <TitleImage
+          item={tile}
+          kind="poster"
+          alt=""
+          className="transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none"
+        />
+        {day && (
+          <span className="absolute left-2 top-2 z-20 inline-flex items-baseline gap-1 rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
+            {day}
+            <span className="font-medium text-white/70">{weekday}</span>
+          </span>
+        )}
       </div>
       <Link
         href={href}
         prefetch={false}
-        className="relative h-16 w-11 flex-shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-border/50 transition-transform hover:scale-105"
+        className="mt-2 block truncate text-sm font-medium transition-colors hover:text-brand after:absolute after:inset-x-0 after:top-0 after:aspect-[2/3] after:rounded-lg"
       >
-        {entry.posterPath && (
-          <Image
-            src={`${TMDB_IMAGE_BASE}/w92${entry.posterPath}`}
-            alt={entry.title}
-            fill
-            className="object-cover"
-            sizes="44px"
-          />
-        )}
+        {entry.title}
       </Link>
-      <div className="min-w-0 flex-1 space-y-1">
-        <Link
-          href={href}
-          prefetch={false}
-          className="block text-sm font-semibold line-clamp-1 hover:text-brand transition-colors"
-        >
-          {entry.title}
-        </Link>
-        {(entry.seasonNumber !== null || entry.episodeName) && (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            {entry.seasonNumber !== null && entry.episodeNumber !== null && (
-              <span className="text-foreground/80">
-                {episodeCode(entry.seasonNumber, entry.episodeNumber)}
-              </span>
-            )}
-            {entry.episodeName && <span className="line-clamp-1">{entry.episodeName}</span>}
-          </p>
+      <div className="flex min-h-4 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        {episode && <span className="text-foreground/80">{episode}</span>}
+        {entry.score !== null && <ScoreStars score={entry.score} />}
+        {entry.kind === "NOTE" && (
+          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+            Note
+          </span>
         )}
-        <div className="flex items-center gap-2 text-muted-foreground">
-          {entry.score !== null && <ScoreStars score={entry.score} />}
-          {entry.kind === "NOTE" && (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
-              Note
-            </span>
-          )}
-          {entry.isRewatch && <Repeat className="h-3 w-3 text-brand" aria-label="Rewatch" />}
-          {entry.note && <StickyNote className="h-3 w-3" aria-label="Has note" />}
-          {entry.isPrivate && <EyeOff className="h-3 w-3" aria-label="Private" />}
-        </div>
+        {entry.isRewatch && <Repeat className="h-3 w-3 text-brand" aria-label="Rewatch" />}
+        {entry.note && <StickyNote className="h-3 w-3" aria-label="Has note" />}
+        {entry.isPrivate && <EyeOff className="h-3 w-3" aria-label="Private" />}
       </div>
-      <DiaryEntryActions entry={entry} />
-    </div>
+      {/* Above the stretched title link; the art is behind it */}
+      <div className="absolute right-1 top-1 z-20 rounded-full bg-black/60 text-white [&_button]:text-white">
+        <DiaryEntryActions entry={entry} />
+      </div>
+    </article>
   );
 }
+
+/** Poster tiles for a month: three on a phone, then as many ~144px posters as fit. */
+const DIARY_GRID =
+  "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]";
 
 function StatTile({ value, label }: { value: number; label: string }) {
   return (
@@ -164,8 +174,10 @@ export default async function DiaryPage({ searchParams }: DiaryPageProps) {
 
   return (
     <PageMain>
-      <div className="mx-auto w-full max-w-2xl space-y-6">
-        <header className="space-y-5">
+      {/* From lg: the summary (stats, heatmap, filters) in a sticky column on the
+          left, the months of posters filling the rest. */}
+      <div className="grid gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-12">
+        <header className="space-y-5 lg:sticky lg:top-20 lg:self-start">
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Diary</h1>
 
           {hasAnything && (
@@ -184,6 +196,8 @@ export default async function DiaryPage({ searchParams }: DiaryPageProps) {
                   <DiaryHeatmap dailyActivity={stats.dailyActivity} />
                 </section>
               )}
+
+              <DiaryFilters />
             </>
           )}
         </header>
@@ -200,8 +214,7 @@ export default async function DiaryPage({ searchParams }: DiaryPageProps) {
             </Button>
           </div>
         ) : (
-          <div className="space-y-6">
-            <DiaryFilters />
+          <div className="min-w-0 space-y-8">
 
             {groups.length === 0 ? (
               <p className="rounded-xl border border-dashed bg-card/50 px-4 py-8 text-center text-sm text-muted-foreground">
@@ -211,13 +224,13 @@ export default async function DiaryPage({ searchParams }: DiaryPageProps) {
               </p>
             ) : (
               groups.map((group) => (
-                <section key={group.key} className="space-y-2">
-                  <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <section key={group.key} className="space-y-3">
+                  <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {group.label}
                   </h2>
-                  <div className="rounded-xl border bg-card divide-y divide-border/50">
+                  <div className={DIARY_GRID}>
                     {group.entries.map((entry) => (
-                      <DiaryRow key={entry.id} entry={entry} />
+                      <DiaryTile key={entry.id} entry={entry} />
                     ))}
                   </div>
                 </section>

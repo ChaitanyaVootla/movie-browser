@@ -9,8 +9,8 @@
  * twin (same positions) cannot drift from the plate.
  *
  * The numbers are advance widths in em, read from the font files next/font
- * downloads (fontTools, 2 Dec 2026): Big Shoulders at wght 900, Gruppo 400,
- * Cinzel at wght 500.
+ * downloads (fontTools, 2 Dec 2026): Big Shoulders at wght 900, Gruppo 400;
+ * Cinzel Decorative 400 measured 3 Dec 2026 from its Latin subset.
  * Pair kerning is ignored (at most 1.6% of a word's width for the words in use).
  * A glyph that is not in a table gets that face's average advance.
  */
@@ -110,41 +110,46 @@ export const GRUPPO_400: FaceMetrics = {
   capHeight: 0.544,
 };
 
-/** Cinzel, weight 500: the Middle-earth lockup (set as HTML text, sized from this). */
-export const CINZEL_500: FaceMetrics = {
+/**
+ * Cinzel Decorative, weight 400: the Middle-earth lockup, the same face as the
+ * page's title (set as HTML text, sized from this). Capitals only: the lockup is
+ * uppercase. Its decorative alternates (the swashed A, the tall E) share the
+ * plain glyphs' advances.
+ */
+export const CINZEL_DECORATIVE_400: FaceMetrics = {
   advances: {
-    A: 0.714,
-    B: 0.615,
-    C: 0.767,
-    D: 0.814,
-    E: 0.595,
-    F: 0.559,
-    G: 0.811,
-    H: 0.829,
-    I: 0.354,
-    J: 0.344,
-    K: 0.69,
-    L: 0.58,
-    M: 0.938,
-    N: 0.849,
-    O: 0.852,
-    P: 0.603,
-    Q: 0.852,
-    R: 0.7,
-    S: 0.509,
-    T: 0.634,
-    U: 0.797,
-    V: 0.736,
-    W: 0.978,
-    X: 0.684,
-    Y: 0.675,
-    Z: 0.654,
+    A: 0.712,
+    B: 0.594,
+    C: 0.821,
+    D: 0.838,
+    E: 0.607,
+    F: 0.579,
+    G: 0.846,
+    H: 0.813,
+    I: 0.393,
+    J: 0.339,
+    K: 0.669,
+    L: 0.401,
+    M: 0.931,
+    N: 0.841,
+    O: 0.929,
+    P: 0.62,
+    Q: 0.919,
+    R: 0.652,
+    S: 0.549,
+    T: 0.618,
+    U: 0.783,
+    V: 0.718,
+    W: 0.954,
+    X: 0.662,
+    Y: 0.618,
+    Z: 0.636,
     " ": 0.25,
     "-": 0.38,
-    ":": 0.193,
-    "'": 0.18,
+    ":": 0.179,
+    "'": 0.17,
   },
-  fallback: 0.7,
+  fallback: 0.694,
   capHeight: 0.7,
 };
 

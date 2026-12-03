@@ -154,6 +154,44 @@ describe("MediaCard", () => {
     expect(useQuickInfoStore.getState().isOpen).toBe(false);
   });
 
+  // Release state (src/lib/release-state.ts): a title that is not out shows
+  // its date where the vote chip would be, and never a community score.
+  it("shows the vote chip for a released title", () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    render(<MediaCard item={MOVIE} />);
+    expect(screen.getByText("8.4")).toBeTruthy();
+    expect(screen.queryByTestId("release-date-chip")).toBeNull();
+  });
+
+  it("shows the release date instead of a vote for a film that is not out", () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    render(<MediaCard item={{ ...MOVIE, release_date: "2026-12-16", vote_average: 9.9 }} />);
+    const chip = screen.getByTestId("release-date-chip");
+    expect(chip.textContent).toContain("Dec 16");
+    expect(chip.getAttribute("title")).toBe("Releases December 16, 2026");
+    expect(screen.queryByText("9.9")).toBeNull();
+  });
+
+  it("fills the empty rating slot of an unrated, unaired series with its premiere date", () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    render(<MediaCard item={{ ...SERIES, first_air_date: "2027-01-09", vote_average: 0 }} />);
+    const chip = screen.getByTestId("release-date-chip");
+    expect(chip.textContent).toContain("Jan 9, 2027");
+    expect(chip.getAttribute("title")).toBe("Premieres January 9, 2027");
+  });
+
+  it("claims nothing for an undated title (a list item carries no status)", () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    render(<MediaCard item={{ ...MOVIE, release_date: "", vote_average: 0 }} />);
+    expect(screen.queryByTestId("release-date-chip")).toBeNull();
+  });
+
+  it("shows no chip at all when the card hides ratings", () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    render(<MediaCard item={{ ...MOVIE, release_date: "2026-12-16" }} showRating={false} />);
+    expect(screen.queryByTestId("release-date-chip")).toBeNull();
+  });
+
   it("ArrowDown on the focused card opens the preview with focus moving inside", () => {
     render(<MediaCard item={MOVIE} />);
     const link = screen.getByRole("link");
@@ -163,5 +201,33 @@ describe("MediaCard", () => {
       openedBy: "keyboard",
       focusInside: true,
     });
+  });
+});
+
+describe("MediaCard shape and poster fallback (Dec 2026)", () => {
+  it("forces the wide card whatever the preference, and falls back to 'No poster' when both sources fail", async () => {
+    const { MediaCard: Card } = await import("./media-card");
+    const { MovieCard: Poster } = await import("./movie-card");
+    const { fireEvent, render: r, screen: sc } = await import("@testing-library/react");
+    const film = {
+      id: 77,
+      title: "Lost Film",
+      poster_path: "/missing.jpg",
+      backdrop_path: "/b.jpg",
+      vote_average: 6,
+      vote_count: 10,
+      release_date: "2020-01-01",
+      popularity: 1,
+      adult: false,
+    };
+    const wide = r(<Card item={film} shape="wide" enableHover={false} />);
+    expect(wide.container.querySelector(".aspect-video")).not.toBeNull();
+    wide.unmount();
+    r(<Poster item={film} />);
+    const img = sc.getByRole("img");
+    fireEvent.error(img); // CDN fails -> TMDB
+    fireEvent.error(sc.getByRole("img")); // TMDB fails too
+    expect(sc.queryByRole("img")).toBeNull();
+    expect(sc.getByText("No poster")).toBeInTheDocument();
   });
 });

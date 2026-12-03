@@ -3,6 +3,7 @@
 import Image from "next/image";
 import NextLink from "next/link";
 import { Bar } from "@/components/features/spotlight/bar";
+import { SeenTag, TitleArtMark } from "@/components/features/spotlight/viewer-state";
 import { tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import { focusRing, textLink } from "./year-format";
@@ -70,6 +71,7 @@ export function PosterTile({
             className="object-cover"
           />
         )}
+        <TitleArtMark href={title.href} />
       </span>
       <span className="block text-sm font-semibold leading-snug underline-offset-4 group-hover:underline line-clamp-2">
         {title.title}
@@ -107,7 +109,9 @@ export function PosterList({
     <List
       start={ranked && start !== 1 ? start : undefined}
       className={cn(
-        "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
+        // About 11rem a poster on a desktop (7 at 1440, 8 from 1536): a wide screen
+        // shows more titles, never bigger ones (they were 288px wide at 1920).
+        "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8",
         className
       )}
     >
@@ -177,6 +181,7 @@ export function GrossList({
               {poster && (
                 <Image src={poster} alt="" fill sizes="64px" unoptimized className="object-cover" />
               )}
+              <TitleArtMark href={row.href} variant="thumb" />
             </span>
             <span className="block min-w-0">
               <NextLink
@@ -192,6 +197,7 @@ export function GrossList({
               <span className="block truncate text-xs text-muted-foreground tabular-nums">
                 {row.note}
               </span>
+              <SeenTag href={row.href} />
             </span>
             <span className={cn(styles.total, "text-2xl tabular-nums md:text-3xl")}>
               {row.gross}

@@ -829,17 +829,31 @@ export function extractKnownForCredits(
 /**
  * Extract light credits for UpcomingLatest section.
  * Returns both cast and crew credits, limited.
+ *
+ * `keep` narrows the credits to the ones the section can show (upcoming or
+ * recent) BEFORE the limits apply. Without it the first 20 credits in TMDB's
+ * order were sent, which for a long career holds no upcoming title at all:
+ * Robert Downey Jr.'s "Recent & Upcoming" row had one 2025 film and neither
+ * of his two announced ones. A predicate, not an import of
+ * `lib/person-credits`, to keep this file free of that import cycle.
  */
 export function extractUpcomingLatestCredits(
   cast: PersonCombinedCastCredit[] | undefined,
   crew: PersonCombinedCrewCredit[] | undefined,
   castLimit = 20,
-  crewLimit = 10
+  crewLimit = 10,
+  keep: (credit: PersonCombinedCastCredit | PersonCombinedCrewCredit) => boolean = () => true
 ): PersonCreditsLight {
-  // Filter BEFORE slicing, or dropped adult credits would silently eat slots.
+  // Filter BEFORE slicing, or dropped credits would silently eat slots.
   return {
-    cast: (cast || []).filter(isNonAdultCredit).slice(0, castLimit).map(extractLightCastCredit),
-    crew: (crew || []).filter(isNonAdultCredit).slice(0, crewLimit).map(extractLightCrewCredit),
+    cast: (cast || [])
+      .filter((c) => isNonAdultCredit(c) && keep(c))
+      .slice(0, castLimit)
+      .map(extractLightCastCredit),
+    crew: (crew || [])
+      .filter((c) => isNonAdultCredit(c) && keep(c))
+      .slice(0, crewLimit)
+      .map(extractLightCrewCredit),
   };
 }
 

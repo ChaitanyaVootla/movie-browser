@@ -3,6 +3,7 @@ import Link from "next/link";
 import { tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import kit from "./kit.module.css";
+import { SeenTag, TitleArtMark } from "./viewer-state";
 
 /*
  * The first title of a ranked list, large: its still, its rank, its name, the
@@ -68,6 +69,8 @@ export function LeadTitle({
               className="object-cover"
             />
           )}
+          {/* Viewer state, client-side only. "thumb": the rank numeral owns the corner. */}
+          <TitleArtMark href={title.href} variant="thumb" />
           <span className={kit.leadShade} />
           <span className={kit.leadRank} aria-hidden="true">
             {rank}
@@ -83,6 +86,7 @@ export function LeadTitle({
               {caption}
             </span>
           )}
+          <SeenTag href={title.href} className="flex" />
           {hook && (
             <span
               className={cn(

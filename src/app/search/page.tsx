@@ -51,15 +51,15 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const query = params.q?.trim() || "";
 
   return (
+    // Full width, like /browse: results are a poster grid that fills the screen
+    // (the old max-w-7xl column left ~360px blank each side at 2000px).
     <PageMain>
-      <div className="max-w-7xl mx-auto">
-        <h1 className="sr-only">
-          {query ? `Search results for “${query}”` : "Search movies, TV shows, and people"}
-        </h1>
-        <Suspense fallback={<SearchSkeleton />}>
-          <SearchClient initialQuery={query} />
-        </Suspense>
-      </div>
+      <h1 className="sr-only">
+        {query ? `Search results for “${query}”` : "Search movies, TV shows, and people"}
+      </h1>
+      <Suspense fallback={<SearchSkeleton />}>
+        <SearchClient initialQuery={query} />
+      </Suspense>
     </PageMain>
   );
 }

@@ -38,7 +38,7 @@ export interface HoverCardData {
   release_date?: string;
   runtime?: number; // minutes for movies
   number_of_seasons?: number; // for series
-  /** Series status for badge calculations */
+  /** TMDB status: series badges, and the release state of either type */
   status?: string;
   genres: Genre[];
   cast: Pick<CastMember, "id" | "name" | "character" | "profile_path">[];
@@ -132,6 +132,7 @@ async function getMovieHoverData(id: number, countryCode: string): Promise<Hover
       popularity: (tmdbData.popularity as number) || 0,
       year: releaseDate ? releaseDate.split("-")[0] : "",
       release_date: releaseDate,
+      status: tmdbData.status as string | undefined,
       runtime: tmdbData.runtime as number | undefined,
       genres: (tmdbData.genres as Genre[]) || [],
       cast: topCast,

@@ -69,9 +69,9 @@
 /* ───────────── Knockout word (year numerals, prep wordmark) ───────────── */
 
 /*
- * A wall of real <img> elements, a black plate that carries the word in white and
- * multiplies onto the wall (white shows the images, black stays black), and an
- * outline twin on top. The plate and the twin are SVGs with the same viewBox and
+ * A wall (ONE pre-composed image, see spotlight-art.ts), a black plate that carries
+ * the word in white and multiplies onto the wall (white shows the image, black
+ * stays black), and an outline twin on top. The plate and the twin are SVGs with the same viewBox and
  * the same glyph positions, so they cannot drift apart. The wall is the marquee's
  * own box: exactly behind the word, never wider or taller.
  */
@@ -90,6 +90,17 @@
 .wall {
   position: absolute;
   inset: 1px;
+}
+
+/*
+ * The composed wall: the stills or faces with the page's filters (and the prep
+ * wash) already applied, in the art's own shape, so `cover` crops nothing.
+ */
+.wallImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .plate {
@@ -127,23 +138,13 @@
   --figure-font: var(--font-spot-condensed), "Arial Narrow";
 }
 
-/* Shows through the digits if every still fails to load. */
+/*
+ * Shows through the digits until the composed wall loads (or if it never does).
+ * The wall itself (two stills per digit, a 4 x 2 contact sheet filled column by
+ * column, `brightness(1.28) contrast(0.92) saturate(1.1)`) is baked into the image.
+ */
 .yearWall {
   background: var(--yr-bulb);
-}
-
-/* Two stills per digit: a 4 x 2 contact sheet, filled column by column. */
-.yearWall {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  grid-auto-flow: column;
-}
-
-.yearStill {
-  position: relative;
-  min-width: 0;
-  filter: brightness(1.28) contrast(0.92) saturate(1.1);
 }
 
 .yearEdge text {
@@ -162,25 +163,13 @@
   --figure-font: var(--font-spot-condensed), "Arial Narrow";
 }
 
+/*
+ * Until the composed wall loads. The faces in one row of equal columns,
+ * `grayscale(1) contrast(1.02) brightness(1.6)`, under a multiplied 180deg wash
+ * (--pd-green-hi 0%, --pd-green 45%, #14613a 100%) are baked into the image.
+ */
 .prepWall {
-  display: flex;
   background: var(--pd-green);
-}
-
-.prepFace {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  filter: grayscale(1) contrast(1.02) brightness(1.6);
-}
-
-/* Green wash over the faces. */
-.prepWall::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, var(--pd-green-hi) 0%, var(--pd-green) 45%, #14613a 100%);
-  mix-blend-mode: multiply;
-  content: "";
 }
 
 .prepEdge text {
@@ -241,6 +230,16 @@
   --me-gold-hi: #f7e7a6;
   --me-gold-lo: #6f5216;
   --me-vellum: #ece3cc;
+  /* The page's burnished gold (universe/lore/lore.module.css): light catches the
+     top of the letters, the base sinks to bronze. */
+  --me-burnish: linear-gradient(
+    180deg,
+    #fbecbc 0%,
+    #e7c573 34%,
+    #c99a43 58%,
+    #e9c97c 74%,
+    #b8873a 100%
+  );
   --figure-font: var(--font-spot-lore), "Times New Roman";
 }
 
@@ -250,7 +249,10 @@
   align-items: center;
   justify-content: center;
   overflow: clip;
-  background: radial-gradient(ellipse 75% 85% at 50% 50%, #1c1204 0%, #000 78%);
+  /* The page's single low light: a warm pool rising from below the lettering. */
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 100%, rgb(160 82 20 / 0.34) 0%, transparent 72%),
+    radial-gradient(ellipse 75% 85% at 50% 55%, #130c03 0%, #050301 58%, #000 80%);
 }
 
 /*
@@ -259,17 +261,26 @@
  */
 .loreLockup {
   display: block;
-  font-family: var(--font-spot-lore), "Times New Roman", serif;
-  font-weight: 500;
+  font-family: var(--font-spot-lore-title), var(--font-spot-lore), "Times New Roman", serif;
+  font-weight: 400;
   font-size: min(
     calc(var(--art-h) * 0.6),
     calc((100cqw - 2 * var(--pad)) * 0.94 / var(--lockup-em, 8))
   );
   line-height: 1;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.1em;
+  /* tracking also pads the right edge: pull it back so the line stays centred */
+  margin-right: -0.1em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--me-vellum);
+  /* Burnished gold with a soft glow, as on the page. The glow is a drop-shadow
+     filter: a text-shadow would paint over text whose fill is a clipped background. */
+  color: #e7c573;
+  background: var(--me-burnish);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 0.09em rgb(255 168 64 / 0.22)) drop-shadow(0 0.02em 0.01em #000);
 }
 
 .loreO {
@@ -308,7 +319,8 @@
     transparent calc(100% - var(--band)),
     #000 calc(100% - var(--band) + 1px)
   );
-  filter: drop-shadow(0 0 0.14em rgb(255 122 40 / 0.5));
+  /* An object in low light, not a lamp: dimmer than it was, as on the page. */
+  filter: brightness(0.82) drop-shadow(0 0 0.1em rgb(255 122 40 / 0.28));
 }
 
 .loreTagline {
@@ -464,7 +476,12 @@
 .cardArt::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 30%, rgb(0 0 0 / 0.55) 62%, rgb(0 0 0 / 0.9) 100%);
+  background: linear-gradient(
+    180deg,
+    transparent 30%,
+    rgb(0 0 0 / 0.55) 62%,
+    rgb(0 0 0 / 0.9) 100%
+  );
   content: "";
 }
 

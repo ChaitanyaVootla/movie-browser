@@ -64,7 +64,7 @@ float script(float along, float across) {
 
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
-  vec3 ro = vec3(0.0, 0.0, 5.2);
+  vec3 ro = vec3(0.0, 0.0, 4.5);
   vec3 rd = normalize(vec3(uv, -1.45));
 
   float t = 0.0;
@@ -83,7 +83,7 @@ void main() {
   float heat = clamp(uHeat, 0.0, 1.0);
   vec3 ember = vec3(1.0, 0.42, 0.08);
   // Light spilling off the ring, stronger as it heats.
-  float halo = exp(-nearest * 5.5) * (0.03 + heat * 0.6);
+  float halo = exp(-nearest * 5.5) * (0.02 + heat * 0.45);
   vec3 col = ember * halo;
   float alpha = clamp(halo * 1.3, 0.0, 1.0);
 
@@ -96,16 +96,21 @@ void main() {
       ringDist(toRing(p + e.yyx)) - ringDist(toRing(p - e.yyx))));
     vec3 r = reflect(rd, n);
 
-    // A faked studio: a bright key above, a warm floor below, soft strip lights.
-    float sky = pow(clamp(r.y * 0.5 + 0.5, 0.0, 1.0), 2.6);
-    float floorGlow = pow(clamp(-r.y, 0.0, 1.0), 2.0);
-    float strips = smoothstep(0.72, 0.96, sin(r.x * 5.0 + r.z * 3.2) * 0.5 + 0.5);
-    vec3 env = vec3(0.07, 0.05, 0.02) + vec3(1.0, 0.90, 0.62) * sky * 1.35 +
-               vec3(1.0, 0.55, 0.20) * floorGlow * 0.35 + vec3(1.0, 0.95, 0.80) * strips * 0.55;
-    vec3 gold = vec3(1.0, 0.76, 0.33);
+    // One low, warm light, as on the page around it: firelight from below and in
+    // front. Most of the band falls into shadow; the light catches its rims. (It
+    // was a bright studio, and the ring read as a lamp beside the lettering.)
+    vec3 key = normalize(vec3(-0.25, -0.62, 0.74));
+    float facing = clamp(dot(r, key), 0.0, 1.0);
+    float broad = pow(clamp(dot(r, key) * 0.5 + 0.5, 0.0, 1.0), 3.0);
+    float rim = pow(facing, 7.0);
+    // A faint fill from above keeps the whole band reading as gold in the dark.
+    float fill = pow(clamp(dot(r, normalize(vec3(0.3, 0.7, 0.65))) * 0.5 + 0.5, 0.0, 1.0), 2.0);
+    vec3 env = vec3(0.05, 0.034, 0.014) + vec3(1.0, 0.72, 0.36) * broad * 0.85 +
+               vec3(1.0, 0.84, 0.54) * rim * 1.15 + vec3(0.9, 0.72, 0.42) * fill * 0.32;
+    vec3 gold = vec3(0.95, 0.70, 0.31);
     float fresnel = pow(1.0 - clamp(dot(-rd, n), 0.0, 1.0), 3.0);
-    vec3 surface = gold * env + vec3(1.0, 0.93, 0.72) * fresnel * 0.45;
-    surface += vec3(1.0, 0.97, 0.85) * pow(clamp(dot(r, normalize(vec3(0.35, 0.8, 0.5))), 0.0, 1.0), 48.0);
+    vec3 surface = gold * env + vec3(1.0, 0.82, 0.52) * fresnel * 0.22;
+    surface += vec3(1.0, 0.90, 0.70) * pow(facing, 64.0) * 0.75;
 
     // Script on the outer and inner faces, lit from within.
     float around = atan(q.z, q.x);
@@ -126,13 +131,17 @@ void main() {
     // up unevenly round the band, the way fire would: dull red first, then
     // orange, then yellow-white at the core of each stroke.
     float uneven = 0.5 + 0.5 * sin(around * 3.0 + 1.7) * sin(around * 7.0 + 0.4);
-    float lit = smoothstep(uneven * 0.3, uneven * 0.3 + 0.5, heat);
+    // The verse is always faintly alight (the films show it as metal glowing from
+    // within); heat from the pointer or the scroll brings it up to full fire.
+    float lit = smoothstep(uneven * 0.3, uneven * 0.3 + 0.5, max(heat, 0.34));
+    // Brighter where the page's one low light falls on the band.
+    float litSide = 0.55 + 0.9 * broad;
     vec3 hot = mix(vec3(0.72, 0.07, 0.0), vec3(1.0, 0.46, 0.05), smoothstep(0.0, 0.55, lit));
     hot = mix(hot, vec3(1.0, 0.94, 0.66), smoothstep(0.55, 1.0, lit));
     float flicker = 0.92 + 0.08 * sin(uTime * 5.0 + around * 9.0);
     surface = mix(surface, surface * vec3(1.0, 0.8, 0.6), heat * 0.22);
-    surface += vec3(1.0, 0.36, 0.04) * glowAround * lit * 0.85;
-    surface += hot * letters * lit * (1.1 + 2.4 * lit) * flicker;
+    surface += vec3(1.0, 0.36, 0.04) * glowAround * lit * 0.85 * litSide;
+    surface += hot * letters * lit * (1.1 + 2.4 * lit) * flicker * litSide;
 
     col = surface;
     alpha = 1.0;
@@ -145,7 +154,15 @@ void main() {
 const STRIP_WIDTH = 2048;
 const STRIP_HEIGHT = 256;
 
-/** The verse on a strip, one line per row, stretched to run once round the band. */
+/**
+ * The verse on a strip, one line per row, stretched to run once round the band.
+ *
+ * Set in Alcarin Tengwar (OFL), an upright book hand, and shaped here into the
+ * tall, slender, slanted hand of the films' inscription: stretched to 1.8 times
+ * its height, leaned hard to the right, and thinned by erasing a hairline
+ * round every stroke, which also sharpens the terminals. Only the font's own
+ * glyphs are used; nothing is traced from the films' artwork.
+ */
 function paintInscription(family: string): HTMLCanvasElement | null {
   const strip = document.createElement("canvas");
   strip.width = STRIP_WIDTH;
@@ -161,14 +178,22 @@ function paintInscription(family: string): HTMLCanvasElement | null {
   // reading left to right, outside and inside.
   const rows = [INSCRIPTION_OUTER, INSCRIPTION_INNER];
   rows.forEach((text, row) => {
-    ctx.font = `72px "${family}"`;
+    ctx.font = `64px "${family}"`;
     const width = ctx.measureText(text).width || 1;
     ctx.save();
     ctx.translate((STRIP_WIDTH - usable) / 2, row * (STRIP_HEIGHT / 2) + STRIP_HEIGHT / 4);
-    ctx.scale(usable / width, 1);
+    // Tall: the row is 128px high and the em box 115 of it, so no stroke reaches the other row.
+    ctx.scale(usable / width, 1.8);
     // Lean the letters like the hand on the Ring (the font itself is upright).
-    ctx.transform(1, 0, -0.42, 1, 0, 0);
+    ctx.transform(1, 0, -0.62, 1, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
     ctx.fillText(text, 0, 0);
+    // Slender, sharp strokes: erase a hairline round every one.
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.lineWidth = 1.1;
+    ctx.lineJoin = "miter";
+    ctx.strokeStyle = "#000";
+    ctx.strokeText(text, 0, 0);
     ctx.restore();
   });
   return strip;

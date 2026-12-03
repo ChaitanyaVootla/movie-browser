@@ -12,6 +12,17 @@
   --me-vellum: #ece3cc;
   --me-ember: #ff6a2b;
   --me-river: #2f5568;
+  /* Burnished gold for lettering: light catches the top, the base sinks to bronze.
+     Every stop is light enough for 3:1 against the darkest-graded stills (see
+     DESIGN.md → Feature pages → Middle-earth lighting). */
+  --me-burnish: linear-gradient(
+    180deg,
+    #fbecbc 0%,
+    #e7c573 34%,
+    #c99a43 58%,
+    #e9c97c 74%,
+    #b8873a 100%
+  );
   background: #000;
 }
 
@@ -59,22 +70,35 @@
   place-items: center;
   min-height: 100svh;
   overflow: clip;
-  background: radial-gradient(ellipse 70% 55% at 50% 46%, #1c1204 0%, #000 70%);
+  /* One low light source, as on a title card: a warm pool rising from below the
+     lettering, everything else falling away to black. */
+  background:
+    radial-gradient(ellipse 46% 34% at 50% 96%, rgb(160 82 20 / 0.34) 0%, transparent 72%),
+    radial-gradient(ellipse 62% 48% at 50% 62%, #130c03 0%, #050301 58%, #000 78%);
   text-align: center;
 }
 
+/* The title card: decorative capitals, widely tracked, in burnished gold with a
+   soft glow, lit from below. Each line carries its own sheen. */
 .lockup {
-  font-family: var(--font-lore-display), "Times New Roman", serif;
-  font-weight: 500;
-  font-size: min(23vw, 23svh);
-  line-height: 0.98;
-  letter-spacing: 0.04em;
+  font-family: var(--font-lore-title), var(--font-lore-display), "Times New Roman", serif;
+  font-weight: 400;
+  font-size: min(19vw, 20svh);
+  line-height: 1.04;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--me-vellum);
+  color: #e7c573;
 }
 
 .lockupLine {
   display: block;
+  /* tracking also pads the right edge: pull it back so the line stays centred */
+  margin-right: -0.1em;
+  background: var(--me-burnish);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 0.09em rgb(255 168 64 / 0.22)) drop-shadow(0 0.02em 0.01em #000);
 }
 
 .letterO {
@@ -90,7 +114,8 @@
   font-family: var(--font-lore), Georgia, serif;
   font-style: italic;
   font-size: clamp(1.25rem, 3.4vw, 2rem);
-  color: var(--me-gold-hi);
+  letter-spacing: 0.02em;
+  color: var(--me-vellum);
 }
 
 .scrollCue {
@@ -125,7 +150,7 @@
   @keyframes arrive {
     from {
       opacity: 0;
-      letter-spacing: 0.3em;
+      letter-spacing: 0.24em;
     }
   }
 
@@ -181,21 +206,26 @@
 .stillArt {
   position: absolute;
   inset: 0;
-  /* One grade for every still, whatever the source art looks like: dark, warm, quiet. */
-  filter: brightness(0.62) contrast(1.08) saturate(0.7) sepia(0.28);
+  /* One grade for every still, whatever the source art looks like: dark, warm,
+     quiet, as if lit by the one fire. */
+  filter: brightness(0.5) contrast(1.06) saturate(0.62) sepia(0.42);
 }
 
+/* Black from the top and the edges, deepest behind the copy; a low ember glow at
+   the foot is the scene's one light. The copy's contrast is measured against
+   this (DESIGN.md → Middle-earth lighting). */
 .shade {
   position: absolute;
   inset: 0;
   z-index: 1;
   background:
-    linear-gradient(to bottom, rgb(0 0 0 / 0.8) 0%, rgb(0 0 0 / 0) 26%),
+    linear-gradient(to bottom, rgb(0 0 0 / 0.85) 0%, rgb(0 0 0 / 0) 28%),
+    radial-gradient(ellipse 60% 26% at 50% 104%, rgb(150 70 14 / 0.3) 0%, transparent 70%),
     radial-gradient(
-      ellipse 80% 70% at 50% 52%,
-      rgb(0 0 0 / 0.66) 0%,
-      rgb(0 0 0 / 0.42) 55%,
-      rgb(0 0 0 / 0.86) 100%
+      ellipse 78% 72% at 50% 52%,
+      rgb(0 0 0 / 0.74) 0%,
+      rgb(0 0 0 / 0.6) 55%,
+      rgb(0 0 0 / 0.9) 100%
     );
 }
 
@@ -204,13 +234,17 @@
   justify-items: center;
   gap: 0.35rem;
   max-width: 46rem;
+  /* a dark halo round every line, so no bright patch of a still reaches the text */
+  text-shadow:
+    0 0 1.25rem rgb(0 0 0 / 0.85),
+    0 1px 2px rgb(0 0 0 / 0.9);
 }
 
 .bearer {
   font-family: var(--font-lore-display), "Times New Roman", serif;
   font-weight: 500;
   font-size: clamp(1.125rem, 3vw, 1.75rem);
-  letter-spacing: 0.22em;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--me-vellum);
 }
@@ -222,11 +256,15 @@
   line-height: 0.92;
   letter-spacing: -0.01em;
   color: var(--me-gold);
-  background: linear-gradient(180deg, var(--me-gold-hi) 8%, var(--me-gold) 52%, #8a651c 96%);
+  /* Burnished, not lamp-bright: the base used to sink to #8a651c, under 2:1
+     against a dark still. A text-shadow would paint over a clipped background,
+     so the glow is a filter. */
+  background: var(--me-burnish);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0.04em 0.18em rgb(0 0 0 / 0.7));
+  text-shadow: none;
+  filter: drop-shadow(0 0 0.12em rgb(0 0 0 / 0.9)) drop-shadow(0 0 0.05em rgb(255 160 60 / 0.18));
 }
 
 .unit {
@@ -240,7 +278,7 @@
   font-family: var(--font-lore), Georgia, serif;
   font-style: italic;
   font-size: 1.0625rem;
-  color: rgb(236 227 204 / 0.7);
+  color: rgb(236 227 204 / 0.84);
 }
 
 .line {
@@ -283,7 +321,7 @@
 }
 
 .watchNote {
-  color: rgb(236 227 204 / 0.65);
+  color: rgb(236 227 204 / 0.8);
 }
 
 @supports (animation-timeline: view()) {
@@ -499,20 +537,31 @@
       .hud {
         top: 5rem;
       }
+
+      /* ...and keep a tall scene's copy clear of the HUD (Gollum's ran into it at 1440x900) */
+      .scene {
+        padding-top: 8.5rem;
+        padding-bottom: 2.5rem;
+      }
+
+      .figure {
+        font-size: min(25vw, 21svh, 17rem);
+      }
     }
   }
 }
 
 /* ───────────── To scale ───────────── */
 
+/* Section titles echo the title card: tracked capitals in pale gold (12:1 on black). */
 .sectionTitle {
   font-family: var(--font-lore-display), "Times New Roman", serif;
   font-weight: 500;
   font-size: clamp(1.75rem, 4.6vw, 3rem);
   line-height: 1.1;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--me-vellum);
+  color: #ead08c;
 }
 
 .scaleBar {
@@ -617,6 +666,75 @@
 
 /* ───────────── Catalogue links ───────────── */
 
+/* Story order: nine titles. Posters in two or three columns on phones and
+   tablets; from 1024px a 3 x 3 grid of cards with the poster (8rem, TMDB w342)
+   beside the words. Nine posters in a 5-column grid were 400px wide at 2174 and
+   left a row of four; this fills every row at every width. */
+.storyGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem 1rem;
+}
+
+.storyCard {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .storyGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .storyGrid {
+    gap: 2rem 2.5rem;
+  }
+
+  .storyCard {
+    grid-template-columns: 8rem minmax(0, 1fr);
+    column-gap: 1.25rem;
+    row-gap: 0.375rem;
+  }
+
+  .storyCard > * {
+    grid-column: 2;
+  }
+
+  .storyCard > .storyPoster {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+  }
+}
+
+/* One role, two faces: the two portraits at most 11rem wide each. When the
+   three roles have room (the section is 96rem or wider), each puts its name and
+   note beside the portraits instead of leaving a band to their right. */
+.recastGrid {
+  container-type: inline-size;
+}
+
+.recast {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.recastFaces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 11rem));
+  gap: 1rem;
+}
+
+@container (min-width: 96rem) {
+  .recast {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+}
+
 .portrait {
   position: relative;
   aspect-ratio: 4 / 5;
@@ -650,11 +768,13 @@
   animation: none;
 }
 
+/* The flat fallback band: dimmer than it was, an object in low light rather
+   than a lamp (the WebGL ring follows the same light). */
 .letterOBand {
   --band: 0.115em;
   position: absolute;
   inset: 0;
-  filter: drop-shadow(0 0 0.14em rgb(255 122 40 / 0.5));
+  filter: brightness(0.82) drop-shadow(0 0 0.1em rgb(255 122 40 / 0.28));
 }
 
 .letterO[data-gl="on"] .letterOBand {

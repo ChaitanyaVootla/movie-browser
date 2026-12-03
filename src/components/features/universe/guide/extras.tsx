@@ -46,20 +46,23 @@ export function RoleFaces({
           Here is who played each part.
         </p>
       </div>
-      <div className="grid gap-3 text-center text-xs font-semibold text-white/70" style={columns}>
-        {tellings.map((telling) => (
-          <p key={telling.label}>{telling.label}</p>
-        ))}
-      </div>
-      <ul className="space-y-8">
+      <p className="text-xs font-semibold text-white/70">
+        Left to right: {tellings.map((telling) => telling.label).join(", ")}.
+      </p>
+      {/* One card per role, as many cards a row as fit: three faces of about 6rem
+          each. The portraits are TMDB w342, so none is drawn larger than its source
+          (they were 680px wide at 2174, one role per full-width row). */}
+      <ul className={styles.faceCards}>
         {rows.map((row) => (
           <li key={row.name} className={styles.faceRow}>
             <h3 className={styles.faceName}>{row.name}</h3>
-            <ul className="grid gap-3" style={columns}>
+            <ul className="grid gap-2" style={columns}>
               {row.faces.map((face, index) => {
                 const portrait = tmdbImage(face?.profilePath ?? null, "w342");
+                const telling = tellings[index]?.label ?? "";
+                const year = telling.slice(0, 4);
                 return (
-                  <li key={tellings[index]?.label ?? index}>
+                  <li key={telling || index}>
                     {face ? (
                       <Link href={face.href} prefetch={false} className={cn(focusRing, "group block")}>
                         <span className={styles.facePortrait}>
@@ -68,19 +71,25 @@ export function RoleFaces({
                               src={portrait}
                               alt=""
                               fill
-                              sizes="(min-width: 1024px) 22vw, 30vw"
+                              sizes="8rem"
                               unoptimized
                               className="object-cover"
                             />
                           )}
+                          <span className={styles.faceYear}>
+                            <span className="sr-only">{telling}: </span>
+                            <span aria-hidden="true">{year}</span>
+                          </span>
                         </span>
-                        <span className="mt-2 block text-center text-xs font-semibold underline-offset-4 group-hover:underline md:text-sm">
+                        <span className="mt-1.5 block text-center text-xs font-semibold leading-tight underline-offset-4 group-hover:underline line-clamp-2">
                           {face.name}
                         </span>
                       </Link>
                     ) : (
                       <span className={cn(styles.facePortrait, styles.faceEmpty)}>
-                        <span className="text-xs font-medium text-white/45">Not in this one</span>
+                        <span className="px-1 text-center text-[11px] font-medium leading-tight text-white/45">
+                          Not in {year}
+                        </span>
                       </span>
                     )}
                   </li>

@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { getWatchOptionsForCountry, mapWatchProvider, mergeDeepLinks, normalizeTMDBWatchProviders, providerKey } from "./watch-options";
+import {
+  cinemaCountries,
+  getWatchOptionsForCountry,
+  mapWatchProvider,
+  mergeDeepLinks,
+  normalizeTMDBWatchProviders,
+  providerKey,
+} from "./watch-options";
 import type { WatchProviderData } from "@/types";
 
 const tmdbUS: WatchProviderData = {
@@ -86,6 +93,27 @@ describe("getWatchOptionsForCountry", () => {
   it("falls back to another country when the requested one has nothing", () => {
     const res = getWatchOptionsForCountry("ZZ", undefined, { US: tmdbUS });
     expect(res).toMatchObject({ sourceCountry: "US", isFromFallback: true });
+  });
+});
+
+describe("cinemaCountries", () => {
+  it("lists the countries where JustWatch has a cinema offer", () => {
+    expect(
+      cinemaCountries({
+        CA: [{ name: "Cineplex Entertainment", link: "https://cineplex.com/x", price: "In cinemas" }],
+        US: [{ name: "Apple TV Store", link: "https://tv.apple.com/us/x", price: "Rent $24.99" }],
+        AU: [
+          { name: "Netflix", link: "https://netflix.com/title/1", price: "Subscription" },
+          { name: "Event Cinemas", link: "https://eventcinemas.com.au/x", price: "In cinemas" },
+        ],
+        IN: [{ name: "Netflix", link: "https://netflix.com/title/1" }],
+      })
+    ).toEqual(["AU", "CA"]);
+  });
+
+  it("is empty with no links", () => {
+    expect(cinemaCountries(undefined)).toEqual([]);
+    expect(cinemaCountries({})).toEqual([]);
   });
 });
 

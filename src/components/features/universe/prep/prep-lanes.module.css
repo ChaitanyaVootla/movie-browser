@@ -1,46 +1,114 @@
 /*
- * SPIKE: the character timeline (prep-lanes.tsx). Colours come from the custom
+ * The character timeline (prep-lanes.tsx). Colours come from the custom
  * properties that prep.module.css sets on the page (--pd-green and friends); --c is
- * a continuity colour set inline.
+ * a continuity colour set inline. Sizes are viewBox units, which are close to CSS
+ * pixels at 1440x900 (the chart is drawn at about 0.9 scale there).
  */
 
-/* ───────────── The lanes: characters, versions, universes ───────────── */
+/* ───────────── Frame: scrolls sideways under xl, fits the stage from xl ───────────── */
+
+.scroller {
+  container-type: inline-size;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.canvas {
+  position: relative;
+  display: grid;
+  /* Below this the names and the years would drop under 11px: scroll instead. */
+  min-width: 58rem;
+}
+
+.canvas > svg {
+  grid-area: 1 / 1;
+}
 
 .lanes {
   display: block;
   width: 100%;
-  min-width: 56rem;
   height: auto;
 }
 
-/* Axis: year ticks, and the names of the most shared titles. */
+/* The names column again, pinned while the chart scrolls (only when it does). */
+.gutter {
+  display: none;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  height: auto;
+  align-self: start;
+  pointer-events: none;
+}
+
+/* Only under xl: from xl the chart is never scrolled, whatever its width. */
+@media (max-width: 79.99rem) {
+  @container (max-width: 57.99rem) {
+    .gutter {
+      display: block;
+    }
+
+    /* The pinned column draws them; the chart's own would show through its fade. */
+    .lanes .roleLabel {
+      visibility: hidden;
+    }
+  }
+}
+
+/* 12px in the pinned column, so "Professor Xavier" fits its 124 units. */
+.pinRole {
+  fill: rgb(238 243 239 / 0.86);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.group[data-on="true"] .pinRole {
+  fill: var(--pd-green-hi);
+}
+
+@media (min-width: 80rem) {
+  /* The stage (prep.module.css) gives the chart a box exactly its shape. */
+  .scroller {
+    height: 100%;
+    overflow: visible;
+  }
+
+  .canvas {
+    min-width: 0;
+    height: 100%;
+  }
+
+  .lanes {
+    height: 100%;
+  }
+
+  .gutter {
+    display: none;
+  }
+}
+
+/* Alternate characters on a faint band: separates them without spending a gap. */
+.band {
+  fill: transparent;
+  pointer-events: none;
+}
+
+.band[data-even="true"] {
+  fill: rgb(255 255 255 / 0.035);
+}
+
+/* Axis: year ticks. */
 .yearLine {
   stroke: rgb(255 255 255 / 0.07);
   stroke-width: 1;
 }
 
 .yearText {
-  fill: rgb(197 206 209 / 0.7);
-  font-size: 17px;
+  fill: rgb(197 206 209 / 0.75);
+  font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  /* a black edge, so a leader passing behind a year does not strike it through */
-  paint-order: stroke;
-  stroke: #000;
-  stroke-width: 8px;
-  stroke-linejoin: round;
-}
-
-.nameLeader {
-  stroke: rgb(197 206 209 / 0.3);
-  stroke-width: 1;
-  stroke-dasharray: 2 4;
-}
-
-.nameText {
-  fill: var(--pd-steel);
-  font-size: 17px;
-  font-weight: 600;
 }
 
 /* Team-ups: one faint link per title that two or more arriving lanes share. */
@@ -69,28 +137,41 @@
 }
 
 .groupHit {
-  fill: rgb(255 255 255 / 0.025);
+  fill: transparent;
   stroke: transparent;
   stroke-width: 1.5;
   transition: fill 160ms ease-out;
 }
 
 .roleLabel {
-  fill: rgb(238 243 239 / 0.72);
-  font-size: 19px;
+  fill: rgb(238 243 239 / 0.8);
+  font-size: 14.5px;
   font-weight: 700;
   transition: fill 200ms ease-out;
 }
 
 .actorLabel {
-  fill: rgb(197 206 209 / 0.6);
-  font-size: 15px;
+  fill: rgb(197 206 209 / 0.7);
+  font-size: 12.5px;
   font-weight: 500;
   transition: fill 200ms ease-out;
 }
 
-.lane[data-arrives="true"] .actorLabel {
-  fill: rgb(238 243 239 / 0.82);
+.lane[data-arrives="true"] .actorLabel,
+.actorLabel[data-arrives="true"] {
+  fill: rgb(238 243 239 / 0.86);
+}
+
+/* An earlier actor's name, written beside their run. Black edge: it may cross a guide. */
+.inlineLabel {
+  fill: rgb(197 206 209 / 0.7);
+  font-size: 11.5px;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: #000;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  transition: fill 200ms ease-out;
 }
 
 .lane,
@@ -106,15 +187,15 @@
 }
 
 .laneGuide {
-  stroke: rgb(255 255 255 / 0.08);
+  stroke: rgb(255 255 255 / 0.1);
   stroke-width: 1;
-  stroke-dasharray: 1 6;
+  stroke-dasharray: 1 5;
   pointer-events: none;
 }
 
 .laneLine {
   fill: none;
-  stroke: rgb(197 206 209 / 0.3);
+  stroke: rgb(197 206 209 / 0.32);
   stroke-width: 1.75;
   stroke-linecap: round;
   pointer-events: none;
@@ -124,7 +205,7 @@
 }
 
 .lane[data-arrives="true"] .laneLine {
-  stroke: #1f5c3a;
+  stroke: #26704a;
 }
 
 /* Where an earlier actor's lane stops. */
@@ -150,7 +231,9 @@
   fill: var(--c);
   stroke: var(--c);
   stroke-width: 1.5;
-  transition: stroke 200ms ease-out;
+  transition:
+    stroke 160ms ease-out,
+    fill 160ms ease-out;
 }
 
 .stopDot[data-kind="series"] {
@@ -158,19 +241,40 @@
   stroke-width: 2;
 }
 
+/* The viewer's own state (DESIGN.md → Social signals: watched = greyscale).
+   Seen: the stop loses its colour. Watching: a --sig arc round it, as long as
+   the share of episodes watched. Neither renders before the store hydrates. */
+.stop[data-seen="seen"] .stopDot {
+  fill: #5b6264;
+  stroke: #5b6264;
+}
+
+.stop[data-seen="seen"] .stopDot[data-kind="series"] {
+  fill: #000;
+}
+
+.stopProgress {
+  fill: none;
+  stroke: var(--sig);
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
 @media (hover: hover) {
   .group:hover .groupHit {
-    fill: rgb(255 255 255 / 0.07);
+    fill: rgb(255 255 255 / 0.06);
   }
 
   .group:hover .roleLabel,
-  .group:hover .actorLabel {
+  .group:hover .actorLabel,
+  .group:hover .inlineLabel {
     fill: #fff;
   }
 
   .group:hover .laneLine {
     stroke: rgb(238 243 239 / 0.6);
-    stroke-width: 2.5;
+    stroke-width: 2.25;
   }
 
   .group:hover .lane[data-arrives="true"] .laneLine {
@@ -178,17 +282,24 @@
   }
 
   .group:hover .laneGuide {
-    stroke: rgb(255 255 255 / 0.22);
-  }
-
-  .stop:hover .stopDot {
-    stroke: #fff;
-    stroke-width: 2.5;
+    stroke: rgb(255 255 255 / 0.24);
   }
 }
 
+/* The stop whose card is open (hover, focus or tap). Not a selection. */
+.stop[data-active="true"] .stopDot,
+.stop:focus-visible .stopDot {
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.stop:focus-visible .stopHit {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
 .groupToggle:focus-visible .groupHit {
-  fill: rgb(255 255 255 / 0.07);
+  fill: rgb(255 255 255 / 0.06);
   stroke: #fff;
 }
 
@@ -198,7 +309,7 @@
 }
 
 .group[data-on="true"] .groupHit {
-  fill: rgb(57 181 106 / 0.1);
+  fill: rgb(57 181 106 / 0.12);
 }
 
 .group[data-on="true"] .roleLabel {
@@ -206,16 +317,16 @@
 }
 
 .group[data-on="true"] .actorLabel {
-  fill: rgb(238 243 239 / 0.9);
+  fill: rgb(238 243 239 / 0.92);
 }
 
 .group[data-on="true"] .laneGuide {
-  stroke: rgb(164 242 195 / 0.3);
+  stroke: rgb(164 242 195 / 0.32);
 }
 
 .group[data-on="true"] .laneLine {
   stroke: rgb(238 243 239 / 0.75);
-  stroke-width: 2.5;
+  stroke-width: 2.25;
 }
 
 .group[data-on="true"] .laneEnd {
@@ -224,15 +335,15 @@
 
 .group[data-on="true"] .lane[data-arrives="true"] .laneLine {
   stroke: var(--pd-green-hi);
-  stroke-width: 3;
-  filter: drop-shadow(0 0 6px rgb(57 181 106 / 0.9));
+  stroke-width: 2.75;
+  filter: drop-shadow(0 0 5px rgb(57 181 106 / 0.9));
 }
 
-/* One actor under more than one character: a dashed tie and the same mark on each lane. */
+/* One actor under more than one character: a dashed tie and the same mark on each row. */
 .actorTie {
   stroke: rgb(238 243 239 / 0.7);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 4;
+  stroke-width: 1.25;
+  stroke-dasharray: 3 3;
 }
 
 .actorGlyph {
@@ -250,7 +361,7 @@
 .laneCurve {
   fill: none;
   stroke: var(--pd-green-hi);
-  stroke-width: 3;
+  stroke-width: 2.75;
   stroke-linecap: round;
 }
 
@@ -259,7 +370,7 @@
   display: none;
   fill: none;
   stroke: #fff;
-  stroke-width: 3;
+  stroke-width: 2.75;
   stroke-linecap: round;
   stroke-dasharray: 0.04 0.96;
 }
@@ -276,24 +387,105 @@
   filter: drop-shadow(0 0 8px rgb(57 181 106 / 0.95));
 }
 
-.rootLeader {
-  stroke: rgb(57 181 106 / 0.5);
-  stroke-width: 1;
-  stroke-dasharray: 2 4;
+/* ───────────── The stop card ───────────── */
+
+.card {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--left) * 100%);
+  top: calc(var(--top) * 100%);
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  width: 19rem;
+  padding: 0.625rem 0.75rem 0.625rem 0.625rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 0.75rem;
+  background: rgb(8 10 9 / 0.96);
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.6);
+  translate: -1rem 0.875rem;
+  pointer-events: none;
 }
 
-.rootText {
-  fill: var(--pd-green-hi);
-  font-size: 18px;
-  font-weight: 700;
+.card[data-pinned="true"] {
+  pointer-events: auto;
+  padding-right: 2.75rem;
+}
+
+.card[data-flip="true"] {
+  translate: calc(-100% + 1rem) 0.875rem;
+}
+
+.card[data-above="true"] {
+  translate: -1rem calc(-100% - 0.875rem);
+}
+
+.card[data-above="true"][data-flip="true"] {
+  translate: calc(-100% + 1rem) calc(-100% - 0.875rem);
+}
+
+.cardPoster {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background: #101311;
+}
+
+.cardPoster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cardChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.5rem;
+  border: 1px solid color-mix(in oklab, var(--c) 55%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--c) 16%, transparent);
+  color: var(--u-bone);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.cardClose {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  color: rgb(255 255 255 / 0.75);
+}
+
+.cardClose:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .card {
+    animation: cardIn 160ms ease-out both;
+  }
+
+  @keyframes cardIn {
+    from {
+      opacity: 0;
+    }
+  }
+
   /* On load each lane draws from its first title, row by row. */
   .laneLine {
     stroke-dasharray: 1;
-    animation: laneDraw 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    animation-delay: calc(var(--row, 0) * 14ms);
+    animation: laneDraw 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--row, 0) * 12ms);
   }
 
   @keyframes laneDraw {
@@ -308,14 +500,14 @@
   /* Stops and end marks appear once their lane has passed them; links and the overlay after that. */
   .stop,
   .laneEnd {
-    animation: laneFade 500ms ease-out both;
-    animation-delay: calc(650ms + var(--row, 0) * 14ms);
+    animation: laneFade 450ms ease-out both;
+    animation-delay: calc(600ms + var(--row, 0) * 12ms);
   }
 
   .teamUps,
   .actorLinks,
   .lanesOverlay {
-    animation: laneFade 600ms ease-out 1500ms both;
+    animation: laneFade 500ms ease-out 1300ms both;
   }
 
   @keyframes laneFade {
@@ -341,7 +533,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lane,
-  .stop {
+  .stop,
+  .stopDot {
     transition: none;
   }
 }

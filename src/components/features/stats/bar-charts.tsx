@@ -20,7 +20,9 @@ export function MonthlyBarChart({ data }: { data: MonthlyDatum[] }) {
         {data.map((d) => (
           <div
             key={d.month}
-            className="flex flex-1 flex-col justify-end"
+            // h-full: a % bar height needs a sized parent. Without it every bar
+            // resolved to 0px and the chart drew nothing (seen Dec 2026).
+            className="flex h-full flex-1 flex-col justify-end"
             title={`${d.month}: ${d.count} watches`}
           >
             <div

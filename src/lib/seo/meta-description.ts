@@ -14,6 +14,7 @@
  *    A short bio is now extended with the known-for titles and the page's intent.
  */
 import { truncateAtWord } from "@/lib/utils";
+import { formatLongDate, type ReleasePhase } from "@/lib/release-state";
 
 /** Search engines show roughly 155-160 characters of a description. */
 export const META_DESCRIPTION_MAX = 160;
@@ -33,6 +34,38 @@ export function stripInlineMarkdown(text: string): string {
     .replace(/(^|[^\w])__([^_\n]+)__(?=$|[^\w])/g, "$1$2")
     .replace(/(^|[^\w])_([^_\s][^_\n]*?)_(?=$|[^\w])/g, "$1$2")
     .replace(/`([^`\n]+)`/g, "$1");
+}
+
+/**
+ * The first sentence of a movie / series description. `titleBase` is
+ * "Name (Year)".
+ *
+ * A title that is out leads with the "where to watch" intent. One that is not
+ * out must not promise streaming options and ratings it does not have: it leads
+ * with the date instead. The wording is a noun phrase ("release date December
+ * 16, 2026"), not a verb, because a search engine keeps a snippet for days
+ * after the page changed: "releases December 16" read on the 20th is wrong,
+ * "release date December 16" is not.
+ */
+export function watchIntro(
+  titleBase: string,
+  mediaType: "movie" | "series",
+  phase: ReleasePhase,
+  date?: string | null,
+): string {
+  const isMovie = mediaType === "movie";
+  if (phase === "upcoming") {
+    const noun = isMovie ? "release date" : "premiere date";
+    const out = isMovie ? "it is out" : "it airs";
+    return `${titleBase} — ${noun} ${formatLongDate(date)}. Trailer, cast, and where to watch once ${out}.`;
+  }
+  if (phase === "undated") {
+    return `${titleBase} is not out yet. Trailer, cast, and where to watch once it ${isMovie ? "is released" : "airs"}.`;
+  }
+  if (phase === "canceled") {
+    return `${titleBase} was canceled before ${isMovie ? "its release" : "it aired"}. Cast, crew, and what was planned.`;
+  }
+  return `Where to watch ${titleBase} — streaming options, ratings, cast & ${isMovie ? "reviews" : "episodes"}.`;
 }
 
 /**

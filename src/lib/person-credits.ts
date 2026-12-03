@@ -3,6 +3,7 @@
  */
 
 import { EXCLUDED_TV_GENRES, LATEST_MONTHS } from "./constants";
+import { daysSince, isAfterToday, monthsBefore, todayString } from "./release-state";
 import type { PersonCombinedCastCredit, PersonCombinedCrewCredit } from "@/types";
 import type { LightPersonCastCredit, LightPersonCrewCredit } from "@/types/client-props";
 
@@ -55,28 +56,34 @@ export function getCreditDate<T extends BaseCredit>(credit: T): Date | null {
   return isNaN(date.getTime()) ? null : date;
 }
 
-/**
- * Check if a credit is upcoming (release date in the future)
- */
-export function isUpcoming<T extends BaseCredit>(credit: T): boolean {
-  const date = getCreditDate(credit);
-  if (!date) return false;
-  return date > new Date();
+/** The credit's "YYYY-MM-DD" release / first air date, as stored. */
+function creditDay<T extends BaseCredit>(credit: T): string | undefined {
+  return credit.media_type === "movie" ? credit.release_date : credit.first_air_date;
 }
 
 /**
- * Check if a credit is "latest" (released within the last LATEST_MONTHS)
+ * Check if a credit is upcoming (dated after `today`, a "YYYY-MM-DD" day).
+ *
+ * `today` is a parameter so a client component can pass the day from
+ * `useToday`: the person page is cached for a day, and reading the clock in
+ * render made the server HTML and the hydration render disagree as soon as a
+ * release date passed in between.
  */
-export function isLatest<T extends BaseCredit>(credit: T): boolean {
-  const date = getCreditDate(credit);
-  if (!date) return false;
+export function isUpcoming<T extends BaseCredit>(
+  credit: T,
+  today: string = todayString()
+): boolean {
+  return isAfterToday(creditDay(credit), today);
+}
 
-  const now = new Date();
-  const cutoffDate = new Date();
-  cutoffDate.setMonth(cutoffDate.getMonth() - LATEST_MONTHS);
-
-  // Must be in the past but within the cutoff
-  return date <= now && date >= cutoffDate;
+/**
+ * Check if a credit is "latest" (out, and within the last LATEST_MONTHS)
+ */
+export function isLatest<T extends BaseCredit>(credit: T, today: string = todayString()): boolean {
+  const day = creditDay(credit);
+  const days = daysSince(day, today);
+  if (!day || days === null || days < 0) return false;
+  return day.slice(0, 10) >= monthsBefore(today, LATEST_MONTHS);
 }
 
 /**
@@ -84,7 +91,8 @@ export function isLatest<T extends BaseCredit>(credit: T): boolean {
  * Excludes talk shows from both categories
  */
 export function categorizeCredits<T extends BaseCredit>(
-  credits: T[]
+  credits: T[],
+  today: string = todayString()
 ): {
   upcoming: T[];
   latest: T[];
@@ -95,9 +103,9 @@ export function categorizeCredits<T extends BaseCredit>(
   const latest: T[] = [];
 
   filtered.forEach((credit) => {
-    if (isUpcoming(credit)) {
+    if (isUpcoming(credit, today)) {
       upcoming.push(credit);
-    } else if (isLatest(credit)) {
+    } else if (isLatest(credit, today)) {
       latest.push(credit);
     }
   });

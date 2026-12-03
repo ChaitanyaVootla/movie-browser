@@ -1,12 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { isSeenHref } from "@/lib/features/seen";
 import { formatRuntime } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
+import { useViewerLibrary } from "../../spotlight/viewer-state";
 import styles from "./guide.module.css";
 
 export interface MarathonEntry {
   key: string;
+  /** Site path: how the viewer's watched titles are matched. */
+  href: string;
   title: string;
   releaseYear: number;
   runtime: number;
@@ -23,6 +27,12 @@ const SCOPES: { key: Scope; label: string }[] = [
 ];
 
 const BREAKS = [0, 10, 20];
+
+/** Shown once the viewer has seen something in the chosen scope. */
+const SEEN_OPTIONS = [
+  { skip: false, label: "Keep" },
+  { skip: true, label: "Skip" },
+];
 
 function clock(totalMinutes: number): { time: string; dayOffset: number } {
   const dayOffset = Math.floor(totalMinutes / 1440);
@@ -44,10 +54,18 @@ export function Marathon({ entries }: { entries: MarathonEntry[] }) {
   const [scope, setScope] = useState<Scope>("essentials");
   const [start, setStart] = useState("18:00");
   const [breakMinutes, setBreakMinutes] = useState(10);
+  const [skipSeen, setSkipSeen] = useState(false);
+  // Null until the user store hydrates: the server HTML has no viewer in it.
+  const library = useViewerLibrary();
 
-  const picked = entries.filter((entry) =>
+  const inScope = entries.filter((entry) =>
     scope === "essentials" ? entry.essential : scope === "films" ? entry.isMovie : true
   );
+  const seenInScope = library ? inScope.filter((entry) => isSeenHref(entry.href, library)).length : 0;
+  const picked =
+    skipSeen && library && seenInScope > 0
+      ? inScope.filter((entry) => !isSeenHref(entry.href, library))
+      : inScope;
   const watching = picked.reduce((sum, entry) => sum + entry.runtime, 0);
   const breaks = Math.max(0, picked.length - 1) * breakMinutes;
 
@@ -88,6 +106,33 @@ export function Marathon({ entries }: { entries: MarathonEntry[] }) {
             </button>
           ))}
         </div>
+        {seenInScope > 0 && (
+          <div className="flex items-center justify-between gap-4" data-viewer-skip-seen="">
+            <span id="marathon-seen" className="text-sm font-medium">
+              You have seen {seenInScope}
+            </span>
+            <div role="radiogroup" aria-labelledby="marathon-seen" className="flex rounded-full bg-muted p-1">
+              {SEEN_OPTIONS.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={skipSeen === option.skip}
+                  onClick={() => setSkipSeen(option.skip)}
+                  className={cn(
+                    segment,
+                    "min-w-14",
+                    skipSeen === option.skip
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="flex items-center justify-between gap-4">
           <label htmlFor="marathon-start" className="text-sm font-medium">
             Start at

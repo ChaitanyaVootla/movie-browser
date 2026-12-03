@@ -101,7 +101,5 @@ export function NoFilterMatches({ onClear, label = "No titles match your filters
   );
 }
 
-export const LIBRARY_POSTER_GRID =
-  "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-2.5 md:gap-3";
-export const LIBRARY_WIDE_GRID =
-  "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4";
+// The site's one pair of title grids (media/poster-grid.ts).
+export { POSTER_GRID as LIBRARY_POSTER_GRID, WIDE_GRID as LIBRARY_WIDE_GRID } from "@/components/features/media/poster-grid";

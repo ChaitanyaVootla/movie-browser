@@ -11,6 +11,7 @@ vi.mock("./spotlight-fonts", () => ({
   condensedFace: { variable: "font-condensed" },
   duneFace: { variable: "font-dune" },
   loreFace: { variable: "font-lore" },
+  loreTitleFace: { variable: "font-lore-title" },
 }));
 vi.mock("@/components/features/layout/nav-pending", () => ({
   InlinePendingSpinner: () => null,
@@ -18,8 +19,16 @@ vi.mock("@/components/features/layout/nav-pending", () => ({
 
 import { FEATURE_PREVIEWS } from "@/lib/features/links.generated";
 import { FEATURES, listSpotlight, type FeaturePage } from "@/lib/features/registry";
-import { SpotlightPanel, SpotlightSection } from "./spotlight-preview";
-import { CINZEL_500, CONDENSED_900, GRUPPO_400, layoutWord, textWidthEm } from "./spotlight-type";
+import { SPOTLIGHT_ART } from "@/lib/features/spotlight-art.generated";
+import { artPath } from "./spotlight-art";
+import { PANEL_MAX_CARDS, SpotlightPanel, SpotlightSection } from "./spotlight-preview";
+import {
+  CINZEL_DECORATIVE_400,
+  CONDENSED_900,
+  GRUPPO_400,
+  layoutWord,
+  textWidthEm,
+} from "./spotlight-type";
 
 function feature(id: string): FeaturePage {
   const found = FEATURES.find((entry) => entry.id === id);
@@ -35,8 +44,9 @@ function count(html: string, needle: string): number {
   return html.split(needle).length - 1;
 }
 
+/** The cards a panel renders: the snapshot's items, up to what a panel can show. */
 function items(id: string) {
-  return FEATURE_PREVIEWS[id]?.items ?? [];
+  return (FEATURE_PREVIEWS[id]?.items ?? []).slice(0, PANEL_MAX_CARDS);
 }
 
 describe("SpotlightSection", () => {
@@ -116,7 +126,7 @@ describe("panels", () => {
     expect(count(year, 'data-card="person"')).toBeGreaterThan(0);
   });
 
-  it("year: numerals as wide as the panel, over eight lazy <img> stills from the snapshot", () => {
+  it("year: the numerals over ONE lazy pre-composed wall image, then the cards", () => {
     const html = panelHtml("year:2026");
     // The plate and its outline twin: the same word at the same glyph positions,
     // in viewBoxes exactly as wide as the word. The SVGs are 100% wide in CSS, so
@@ -126,13 +136,18 @@ describe("panels", () => {
     expect(count(html, `<text x="${word.xs.join(" ")}"`)).toBe(2);
     expect(count(html, ">2026</text>")).toBe(2);
     expect(html).toContain("The year in film and TV");
-    // Eight stills in the numerals, then one image per card.
-    const images = 8 + items("year:2026").length;
+    // One composed wall in the numerals (same origin, 1x and 2x), then one image per card.
+    const images = 1 + items("year:2026").length;
     expect(count(html, "<img")).toBe(images);
     expect(count(html, 'loading="lazy"')).toBe(images);
-    expect(html).toContain(
-      `https://image.tmdb.org/t/p/w300${FEATURE_PREVIEWS["year:2026"]?.images[0]}`
-    );
+    const art = SPOTLIGHT_ART["year:2026"];
+    expect(art).toBeDefined();
+    expect(html).toContain(`src="${artPath("year:2026", art?.key ?? "", 1)}"`);
+    expect(html).toContain(`${artPath("year:2026", art?.key ?? "", 2)} 2x`);
+    // No TMDB image inside the art (the cards may show the same titles).
+    const heading = html.slice(html.indexOf("<h3"), html.indexOf("</h3>"));
+    expect(heading).not.toContain("image.tmdb.org");
+    expect(count(heading, "<img")).toBe(1);
     expect(html).toContain("Open the 2026 review");
   });
 
@@ -142,11 +157,8 @@ describe("panels", () => {
     expect(count(html, `viewBox="0 0 ${word.width} 890"`)).toBe(2);
     expect(count(html, ">DOOMSDAY</text>")).toBe(2);
     expect(html).toContain("Catch up, one hero at a time");
-    expect(count(html, "<img")).toBe(
-      (FEATURE_PREVIEWS["universe:avengers-doomsday"]?.images.length ?? 0) +
-        items("universe:avengers-doomsday").length
-    );
-    expect(html).toContain("https://image.tmdb.org/t/p/w185/");
+    expect(count(html, "<img")).toBe(1 + items("universe:avengers-doomsday").length);
+    expect(html).toContain('src="/images/spotlight/universe-avengers-doomsday.');
     // The countdown's server render is the date sentence: no number that goes stale.
     expect(html).toContain("Avengers: Doomsday opens December 18, 2026");
     expect(html).toContain("Build your catch-up list");
@@ -173,7 +185,7 @@ describe("panels", () => {
     expect(count(html, "<img")).toBe(items("universe:middle-earth").length);
     // The O of "ONE" is the band, so the letters read "THE " + "NE RING".
     expect(html).toMatch(/>THE <span[^>]*><span[^>]*><\/span><\/span>NE RING<\/span>/);
-    const lockupEm = textWidthEm("THE NE RING", CINZEL_500, 0.04) + 0.85;
+    const lockupEm = textWidthEm("THE NE RING", CINZEL_DECORATIVE_400, 0.1) + 0.76 + 0.05 + 0.1;
     expect(html).toContain(`--lockup-em:${lockupEm.toFixed(3)}`);
     expect(html).toContain("About 4,860 years. Seven bearers. One way to end it.");
     expect(html).toContain("Follow the Ring");

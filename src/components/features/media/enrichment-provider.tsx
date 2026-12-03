@@ -217,21 +217,22 @@ export function LiveAISections({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: "easeOut" }}
     >
+      {/* Same order and spacing as the server-rendered pair (Deep dive, then Ask Cue) */}
+      {hasDeepDive && (
+        <DeepDiveSection
+          items={deepDiveItems}
+          className="mt-8 md:mt-12"
+          maxCollapsedItems={3}
+          mediaId={tmdbId}
+        />
+      )}
       {hasQuestions && (
         <AIQuestionsSection
           questions={questions}
           title={title}
           year={year}
           tmdbId={tmdbId}
-          className="mt-4"
-        />
-      )}
-      {hasDeepDive && (
-        <DeepDiveSection
-          items={deepDiveItems}
-          className="mt-6"
-          maxCollapsedItems={3}
-          mediaId={tmdbId}
+          className="mt-6 md:mt-8"
         />
       )}
     </m.div>

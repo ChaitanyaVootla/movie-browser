@@ -35,6 +35,8 @@ interface MediaCardProps {
    * returns null — cards stay clean when a count is absent or low.
    */
   commentCount?: number;
+  /** Force a shape, whatever the viewer's display-mode preference (default: follow it). */
+  shape?: "poster" | "wide";
 }
 
 /**
@@ -56,8 +58,10 @@ export function MediaCard({
   hideUserStatus = false,
   personalOverride,
   commentCount,
+  shape,
 }: MediaCardProps) {
-  const displayMode = usePreferencesStore(selectCardDisplayMode);
+  const preferred = usePreferencesStore(selectCardDisplayMode);
+  const displayMode = shape ?? preferred;
 
   const card =
     displayMode === "wide" ? (
@@ -109,13 +113,16 @@ export function MediaCard({
 interface MediaCardSkeletonProps {
   className?: string;
   wideClassName?: string;
+  /** Match a `MediaCard` whose shape is forced. */
+  shape?: "poster" | "wide";
 }
 
 /**
  * MediaCardSkeleton - Skeleton that matches the current display preference
  */
-export function MediaCardSkeleton({ className, wideClassName }: MediaCardSkeletonProps) {
-  const displayMode = usePreferencesStore(selectCardDisplayMode);
+export function MediaCardSkeleton({ className, wideClassName, shape }: MediaCardSkeletonProps) {
+  const preferred = usePreferencesStore(selectCardDisplayMode);
+  const displayMode = shape ?? preferred;
 
   if (displayMode === "wide") {
     return <WideMovieCardSkeleton className={wideClassName || className} />;

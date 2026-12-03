@@ -577,6 +577,25 @@ function transformPostgresMovieToTMDBFormat(movie: PostgresMovieWithRelations): 
           backdrop_path: movie.collection.backdropPath || undefined,
         }
       : null,
+    // What the stored certification rows say about HOW the film was released
+    // (see Movie.release_types / home_release_date). Read-only and derived:
+    // nothing upserts these back. Partial by construction, because only
+    // releases that carry a certification are stored in movie_certifications.
+    known_release_types: [
+      ...new Set(
+        movie.certifications
+          .map((c) => c.releaseType)
+          .filter((t): t is number => t !== null)
+      ),
+    ].sort((a, b) => a - b),
+    // Earliest digital (4), physical (5) or TV (6) release in any country.
+    known_home_release_date: movie.certifications
+      .flatMap((c) =>
+        c.releaseDate && c.releaseType !== null && c.releaseType >= 4
+          ? [c.releaseDate.toISOString().slice(0, 10)]
+          : []
+      )
+      .sort()[0],
     // Source indicator for debugging
     _source: "postgres" as const,
   } as TMDBMovie & { _source: "postgres" };

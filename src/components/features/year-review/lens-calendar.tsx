@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { CalendarData, YearMonth, YearTitle } from "@/server/services/year-review";
 import { FILM_PHRASE, FILM_SENTENCE } from "./definitions";
 import { Expandable } from "./expandable";
+import { TitleArtMark } from "@/components/features/spotlight/viewer-state";
 import { PosterGrid } from "./lens-parts";
 import { isYearOver } from "./lenses";
 import { ReleaseWeekdays } from "./year-extras";
@@ -98,6 +99,7 @@ export function CalendarStrip({
                         className="object-cover"
                       />
                     )}
+                    {top && <TitleArtMark href={top.href} variant="thumb" />}
                     <div className={styles.frameShade} />
                     <span className={styles.frameMonth}>{month.short}</span>
                     <p className={cn(styles.frameCount, "text-white")}>

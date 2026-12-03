@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Calendar, Clock, Play, Timer, Star } from "lucide-react";
+import { ArrowRight, Calendar, Play, Timer, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { SectionHeading } from "@/components/features/layout/section-heading";
 import type { Episode } from "@/types";
 import { EpisodeModal } from "./episode-modal";
+import { pickEntryEpisode } from "./entry-episode";
+import { useToday } from "@/hooks/use-today";
+import { daysSince, formatShortDate, isAfterToday } from "@/lib/release-state";
 
 interface NextEpisodeCardProps {
   episode: Episode;
@@ -15,17 +17,19 @@ interface NextEpisodeCardProps {
   seriesName: string;
   className?: string;
   onClick?: () => void;
+  /** Today ("YYYY-MM-DD"), or null before the day is known (see useToday). */
+  today: string | null;
 }
 
-// Calculate days until/since episode
-function getDaysText(airDate: string, isUpcoming: boolean): string {
-  const episodeDate = new Date(airDate);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  episodeDate.setHours(0, 0, 0, 0);
-
-  const diffTime = Math.abs(episodeDate.getTime() - today.getTime());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+// Calculate days until/since episode. Calendar days against `today`, and the
+// verb follows the date itself: a date still to come can only "air", never
+// have "aired". On the day itself the next episode "airs today" and the last
+// one "aired today" (we do not know the hour).
+function getDaysText(airDate: string, type: "next" | "last", today: string | null): string {
+  const since = today ? daysSince(airDate, today) : null;
+  if (since === null) return "";
+  const isUpcoming = since === 0 ? type === "next" : since < 0;
+  const diffDays = Math.abs(since);
 
   if (diffDays === 0) return isUpcoming ? "Airs today" : "Aired today";
   if (diffDays === 1) return isUpcoming ? "Airs tomorrow" : "Aired yesterday";
@@ -45,21 +49,17 @@ export function NextEpisodeCard({
   seriesName: _seriesName,
   className,
   onClick,
+  today,
 }: NextEpisodeCardProps) {
   const [imageError, setImageError] = useState(false);
 
-  const isUpcoming =
-    type === "next" && episode.air_date ? new Date(episode.air_date) > new Date() : false;
+  const isUpcoming = type === "next" && !!today && isAfterToday(episode.air_date, today);
 
-  const airDate = episode.air_date
-    ? new Date(episode.air_date).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      })
-    : null;
+  // The calendar day as written ("Dec 16, 2026"): toLocaleDateString on a
+  // date-only string printed the day before for viewers west of UTC.
+  const airDate = episode.air_date ? formatShortDate(episode.air_date) : null;
 
-  const daysText = episode.air_date ? getDaysText(episode.air_date, !!isUpcoming) : "";
+  const daysText = episode.air_date ? getDaysText(episode.air_date, type, today) : "";
 
   const stillUrl = episode.still_path
     ? `https://image.tmdb.org/t/p/w500${episode.still_path}`
@@ -172,6 +172,12 @@ interface EpisodeInfoSectionProps {
   seriesId: number;
   seriesName: string;
   className?: string;
+  /**
+   * The day the server rendered the page ("YYYY-MM-DD"): "Upcoming" vs "Latest"
+   * and "Airs in 3 days" come from it until mount, then from the viewer's own
+   * day, so cached HTML and hydration print the same text (see useToday).
+   */
+  ssrDay?: string;
 }
 
 export function EpisodeInfoSection({
@@ -180,50 +186,70 @@ export function EpisodeInfoSection({
   seriesId,
   seriesName,
   className,
+  ssrDay,
 }: EpisodeInfoSectionProps) {
   const [selectedEpisode, setSelectedEpisode] = useState<Episode | null>(null);
+  const today = useToday(ssrDay);
 
-  // Only show if we have at least one episode to display
-  if (!nextEpisode && !lastEpisode) return null;
-
-  // Prefer next episode if it's upcoming, otherwise show last
-  const hasUpcomingNext = nextEpisode?.air_date && new Date(nextEpisode.air_date) > new Date();
-  const displayedEpisode = hasUpcomingNext && nextEpisode ? nextEpisode : lastEpisode;
+  const episode = pickEntryEpisode(nextEpisode, lastEpisode, today);
+  if (!episode) return null;
+  const isNext = episode === nextEpisode;
+  const daysText = episode.air_date ? getDaysText(episode.air_date, isNext ? "next" : "last", today) : "";
+  const airDate = episode.air_date ? formatShortDate(episode.air_date) : null;
+  const still = episode.still_path ? `https://image.tmdb.org/t/p/w185${episode.still_path}` : null;
 
   return (
     <>
-      <section className={cn("space-y-4", className)}>
-        <div className="px-4 md:px-8 lg:px-12">
-          <SectionHeading icon={<Timer className="h-5 w-5 text-muted-foreground" />}>
-            {hasUpcomingNext ? "Upcoming Episode" : "Latest Episode"}
-          </SectionHeading>
-        </div>
-
-        <div className="px-4 md:px-8 lg:px-12">
-          {hasUpcomingNext && nextEpisode ? (
-            <NextEpisodeCard
-              episode={nextEpisode}
-              type="next"
-              seriesName={seriesName}
-              onClick={() => setSelectedEpisode(nextEpisode)}
+      {/* A strip in the title's entry row (beside Discussion and Reviews), the
+          same shape as theirs. It used to be its own "Latest Episode" section:
+          a 1,800px-wide box holding a 280px still and two short lines, and,
+          for most series, the same episode as the last card of the season row
+          right above it. */}
+      <button
+        type="button"
+        onClick={() => setSelectedEpisode(episode)}
+        className={cn(
+          "group flex min-h-14 w-full items-center gap-3 rounded-2xl border border-border bg-card/60 px-4 py-3 text-left transition-colors hover:border-brand/40 hover:bg-card",
+          className
+        )}
+      >
+        <span className="relative h-9 w-16 shrink-0 overflow-hidden rounded-md bg-muted">
+          {still ? (
+            <Image
+              src={still}
+              alt=""
+              fill
+              sizes="64px"
+              loading="lazy"
+              className="object-cover"
+              unoptimized
             />
-          ) : lastEpisode ? (
-            <NextEpisodeCard
-              episode={lastEpisode}
-              type="last"
-              seriesName={seriesName}
-              onClick={() => setSelectedEpisode(lastEpisode)}
-            />
-          ) : null}
-        </div>
-      </section>
+          ) : (
+            <span className="flex h-full items-center justify-center text-muted-foreground">
+              <Timer className="h-4 w-4" />
+            </span>
+          )}
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-semibold text-foreground">
+            {isNext ? "Next episode" : "New episode"}
+            {/* TMDB names a not-yet-titled episode "Episode 3": the line under says that already */}
+            {episode.name && !/^Episode \d+$/i.test(episode.name) ? `: ${episode.name}` : ""}
+          </span>
+          <span className="truncate text-xs text-muted-foreground">
+            Season {episode.season_number}, episode {episode.episode_number}
+            {daysText ? `, ${daysText.toLowerCase()}` : airDate ? `, ${airDate}` : ""}
+          </span>
+        </span>
+        <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-brand" />
+      </button>
 
       {/* Episode detail modal */}
       <EpisodeModal
         episode={selectedEpisode}
         seriesId={seriesId}
         seriesName={seriesName}
-        seasonNumber={displayedEpisode?.season_number ?? 1}
+        seasonNumber={episode.season_number ?? 1}
         onClose={() => setSelectedEpisode(null)}
       />
     </>

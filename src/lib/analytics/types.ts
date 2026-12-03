@@ -55,6 +55,7 @@ export type ActionType =
   | "gallery_nav"
   | "settings_change"
   | "continue_watching_click"
+  | "home_card_click"
   | "pwa_install"
   // Phase 0 tracking core (Jun 2026)
   | "log_watch"

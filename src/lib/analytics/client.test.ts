@@ -36,9 +36,13 @@ async function loadClient(configured = true): Promise<ClientModule> {
   if (configured) {
     process.env.CLICKHOUSE_HOST = "localhost";
     process.env.CLICKHOUSE_PASSWORD = "test-password";
+    // `getConfig()` is off outside production unless opted in (see client.ts):
+    // without this every "configured" test silently ran with analytics disabled.
+    process.env.ENABLE_DEV_ANALYTICS = "true";
   } else {
     delete process.env.CLICKHOUSE_HOST;
     delete process.env.CLICKHOUSE_PASSWORD;
+    delete process.env.ENABLE_DEV_ANALYTICS;
   }
   return import("./client");
 }

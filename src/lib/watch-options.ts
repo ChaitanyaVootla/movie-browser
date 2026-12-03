@@ -216,6 +216,29 @@ export type ScrapedWatchLinksMap = Record<
 >;
 
 /**
+ * The price label the scraper gives a JustWatch CINEMA offer (a ticketing or
+ * cinema-chain link, e.g. "Cineplex Entertainment"). Duplicated from
+ * `lambda/sources/justwatch.ts` (`priceLabel`): change both.
+ */
+export const CINEMA_PRICE_LABEL = "In cinemas";
+
+/**
+ * Countries where JustWatch lists the title as showing in cinemas, from the
+ * stored deep links. These links never become watch options (a cinema chain
+ * has no provider icon), but they are the one direct "it is in theaters"
+ * signal the app holds; see `getReleaseInfo` in `src/lib/release-state.ts`.
+ * Covers only the scraped countries (IN, US, GB, CA, AU) and is as fresh as
+ * the last scrape. Sorted; empty when there is none.
+ */
+export function cinemaCountries(scrapedLinks: ScrapedWatchLinksMap | undefined): string[] {
+  if (!scrapedLinks) return [];
+  return Object.entries(scrapedLinks)
+    .filter(([, links]) => links.some((l) => l.price === CINEMA_PRICE_LABEL))
+    .map(([country]) => country.toUpperCase())
+    .sort();
+}
+
+/**
  * Process scraped watch links from PostgreSQL (country-keyed format)
  */
 export function processScrapedWatchLinksFromPostgres(

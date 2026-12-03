@@ -42,7 +42,7 @@ export function getMovieBadges(movie: Movie | MovieListItem, options?: BadgeOpti
 
   // ===== Recency badges (don't require votes) =====
   if (isUnreleased) {
-    badges.push(createBadge("coming-soon"));
+    if (options?.context !== "detail") badges.push(createBadge("coming-soon"));
 
     // Highly anticipated - unreleased with high popularity
     if (popularity >= BADGE_THRESHOLDS.HIGHLY_ANTICIPATED_POPULARITY) {

@@ -1,24 +1,25 @@
 import type { MediaBadge, BadgeType } from "./types";
 import { BADGE_DEFINITIONS } from "./constants";
+import { daysSince, isAfterToday, todayString } from "@/lib/release-state";
 
 /**
- * Get days difference from today (positive = past, negative = future)
+ * Get days difference from today (positive = past, negative = future).
+ * Infinity when there is no usable date.
+ *
+ * Calendar days, through the shared release-state math: the old version parsed
+ * the date as a UTC instant and compared it with the local clock, so west of
+ * UTC a film dated tomorrow counted as released from the evening before (and
+ * got "Just Released").
  */
 export function getDaysDiff(dateString: string | undefined | null): number {
-  if (!dateString) return Infinity;
-  const date = new Date(dateString);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  date.setHours(0, 0, 0, 0);
-  return Math.floor((today.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+  return daysSince(dateString, todayString()) ?? Infinity;
 }
 
 /**
- * Check if date is in the future
+ * Check if date is in the future (a calendar day after today)
  */
 export function isFutureDate(dateString: string | undefined | null): boolean {
-  if (!dateString) return false;
-  return new Date(dateString) > new Date();
+  return isAfterToday(dateString, todayString());
 }
 
 /**

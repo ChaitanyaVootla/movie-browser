@@ -1,8 +1,4 @@
-export {
-  PersonalizedSections,
-  ContinueWatchingSection,
-  RecentVisitsSection,
-} from "./personalized-sections";
+export { ContinueWatchingSection, RecentVisitsSection } from "./personalized-sections";
 export { TopicPills } from "./topic-pills";
 export { MoodCards, MOODS } from "./mood-cards";
 export { TopicScroller } from "./topic-scroller";

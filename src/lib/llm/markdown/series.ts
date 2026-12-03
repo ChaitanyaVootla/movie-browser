@@ -1,5 +1,5 @@
 /**
- * Series → markdown. Pure. Emits ONLY spoiler-free AI fields.
+ * Series → markdown. Pure given `today`. Emits ONLY spoiler-free AI fields.
  *
  * Rich with navigable links (cast → person `.md`, ratings → source URLs, watch →
  * provider deep links, TMDB/IMDb/official-site). All from read-only PG data.
@@ -17,14 +17,16 @@ import {
   oneLine,
   personLink,
   ratingsSection,
+  releaseDateLine,
   titleWithYear,
   trailersSection,
   whereToWatchSection,
   yearFromDate,
 } from "./shared";
 import { aiInsightsSection, moodLine } from "./ai-insights";
+import { todayString } from "@/lib/release-state";
 
-function detailsSection(series: Series): string {
+function detailsSection(series: Series, today: string): string {
   const lines: string[] = [];
   if (series.genres.length) lines.push(`- Genres: ${series.genres.map((g) => g.name).join(", ")}`);
   if (series.number_of_seasons) {
@@ -33,7 +35,8 @@ function detailsSection(series: Series): string {
   }
   const runtime = series.episode_run_time?.find((r) => r > 0);
   if (runtime) lines.push(`- Episode runtime: ~${runtime} min`);
-  if (series.first_air_date) lines.push(`- First aired: ${series.first_air_date}`);
+  const firstAired = releaseDateLine("series", series.first_air_date, series.status, today);
+  if (firstAired) lines.push(firstAired);
   if (series.last_air_date) lines.push(`- Last aired: ${series.last_air_date}`);
   if (series.status) lines.push(`- Status: ${series.status}`);
   if (series.original_language) lines.push(`- Original language: ${series.original_language}`);
@@ -63,7 +66,12 @@ function seasonsSection(series: Series): string | null {
   return `## Seasons\n${lines.join("\n")}`;
 }
 
-export function seriesToMarkdown(series: Series, aiData: AIDataResponse | null): string {
+/** `today` ("YYYY-MM-DD") decides aired vs still to come; tests pass it. */
+export function seriesToMarkdown(
+  series: Series,
+  aiData: AIDataResponse | null,
+  today: string = todayString()
+): string {
   const year = yearFromDate(series.first_air_date);
   const heading = `# ${titleWithYear(series.name, year)}`;
 
@@ -73,7 +81,8 @@ export function seriesToMarkdown(series: Series, aiData: AIDataResponse | null):
   const overview = series.overview ? `## Overview\n${oneLine(series.overview)}` : null;
 
   const mood = moodLine(aiData);
-  const details = mood ? `${detailsSection(series)}\n${mood}` : detailsSection(series);
+  const detailLines = detailsSection(series, today);
+  const details = mood ? `${detailLines}\n${mood}` : detailLines;
 
   const canonical = `[View on The Movie Browser](${canonicalUrl("series", series.id, series.name)})`;
 

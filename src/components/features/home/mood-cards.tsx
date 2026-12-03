@@ -127,7 +127,9 @@ export function MoodCards({ className }: MoodCardsProps) {
         ref={setScrollRef}
         {...dragHandlers}
         className={cn(
+          // Phones and tablets: a scroller. From 1024px: one row of six that fills the width (no blank band).
           "flex gap-3 overflow-x-auto pb-2 scrollbar-hide touch-manipulation -mx-4 px-4 md:mx-0 md:px-0",
+          "lg:grid lg:grid-cols-6 lg:overflow-visible lg:pb-0",
           isDragging && "cursor-grabbing select-none"
         )}
       >
@@ -143,12 +145,12 @@ export function MoodCards({ className }: MoodCardsProps) {
             }
             className={cn(
               "relative flex flex-col items-center justify-center",
-              "min-w-[120px] h-[100px] sm:min-w-[140px] sm:h-[110px]",
+              "min-w-[120px] h-[100px] sm:min-w-[140px] sm:h-[110px] lg:h-[128px] lg:min-w-0",
               "rounded-xl overflow-hidden",
               "bg-gradient-to-br",
               mood.gradient,
               "border border-white/10 hover:border-white/25",
-              "transition-all duration-300 hover:scale-105",
+              "transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               "group flex-shrink-0"
             )}
           >

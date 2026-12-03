@@ -4,18 +4,11 @@ import type { Metadata } from "next";
 import { getSeries as getSeriesBase } from "@/server/actions/series";
 import { getSeasonEpisodesFromPostgres } from "@/server/db/postgres/season-episodes";
 import { getDefaultSeasonNumber } from "@/lib/series-default-season";
-import { watchDescription } from "@/lib/seo/meta-description";
+import { watchDescription, watchIntro } from "@/lib/seo/meta-description";
 import { watchTitle } from "@/lib/seo/meta-title";
 import { seriesExists } from "@/server/services/media-exists";
 import { getMediaPath } from "@/lib/utils";
-import {
-  breadcrumbList,
-  trailerVideoObject,
-  watchActions,
-  titleSameAs,
-  omitEmpty,
-  aiThemeKeywords,
-} from "@/lib/seo/jsonld";
+import { getReleaseInfo, todayString } from "@/lib/release-state";
 
 // Deduplicate getSeries calls within the same request
 // generateMetadata, HeroContentAsync, SeriesContentAsync all use the same cached result
@@ -74,6 +67,8 @@ import NextLink from "next/link";
 // route, so the barrels shipped unused editors/dialogs to every detail page.
 import { ReviewsSection } from "@/components/features/reviews/reviews-section";
 import { FeatureLinks } from "@/components/features/features/feature-links";
+import { UnreleasedPill } from "@/components/features/media/release-pills";
+import { SeriesSchema } from "./series-schema";
 import { ReviewsRatingsEntry } from "@/components/features/reviews/reviews-ratings-entry";
 import { DiscussionSection } from "@/components/features/discussion/discussion-section";
 import { DiscussionEntryStrip } from "@/components/features/discussion/discussion-entry-strip";
@@ -90,7 +85,6 @@ import {
 } from "./discussions-page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SITE_NAME, SITE_URL, TMDB_IMAGE_BASE, CDN_IMAGE_BASE } from "@/lib/constants";
-import type { Series } from "@/types";
 import {
   extractSeriesOverviewProps,
   extractWatchOptionsItem,
@@ -161,7 +155,13 @@ export async function generateMetadata({ params }: SeriesPageProps): Promise<Met
   // "where to watch X" is the #1 query class for this site — bake the intent
   // into the SERP title, within Google's ~60-character display budget.
   const title = watchTitle(titleBase, SITE_NAME);
-  const watchIntro = `Where to watch ${titleBase} — streaming options, ratings, cast & episodes.`;
+  // A series that has not aired leads with its premiere date, not with
+  // streaming options it does not have (wording in watchIntro).
+  const release = getReleaseInfo(
+    { mediaType: "series", date: series.first_air_date, status: series.status },
+    todayString()
+  );
+  const intro = watchIntro(titleBase, "series", release.phase, series.first_air_date);
   // Prefer the AI hook over the TMDB overview: every TMDB-based site serves
   // the identical overview text (duplicate SERP snippets); the hook is unique
   // to us. Fall back to the overview for un-enriched long-tail titles.
@@ -170,7 +170,7 @@ export async function generateMetadata({ params }: SeriesPageProps): Promise<Met
       ? aiData.hook.trim()
       : null;
   // watchDescription strips the markdown emphasis some hooks carry (*their*).
-  const description = watchDescription(watchIntro, aiHook ?? series.overview);
+  const description = watchDescription(intro, aiHook ?? series.overview);
   const backdropUrl = series.backdrop_path
     ? `${TMDB_IMAGE_BASE}/w1280${series.backdrop_path}`
     : undefined;
@@ -372,7 +372,8 @@ async function HeroContentAsync({ seriesId }: { seriesId: number }) {
       ? [{ name: "TMDB", rating: Math.round(series.vote_average * 10).toString() }]
       : [];
 
-  // Get badges for detail page (show more than cards)
+  // Get badges for detail page (show more than cards). "detail" leaves out
+  // "Coming Soon": the dated pill below says it better.
   const badges = getMediaBadges(series, { maxBadges: 3, context: "detail" });
 
   // Get English logo for fallback (prefer English, then first available)
@@ -393,6 +394,16 @@ async function HeroContentAsync({ seriesId }: { seriesId: number }) {
 
       {/* Status badges (trending, new season, currently airing, etc.) */}
       {badges.length > 0 && <DetailBadges badges={badges} className="drop-shadow-md" />}
+
+      {/* Not aired yet: "Premieres Dec 18" where the ratings would be. The day
+          is the render day; the viewer's own day takes over after mount. A
+          series never gets "In theaters": with no watch option we say nothing. */}
+      <UnreleasedPill
+        mediaType="series"
+        date={series.first_air_date}
+        status={series.status}
+        ssrDay={todayString()}
+      />
 
       {/* Ratings (live-updated via SSE when Lambda scrapes fresh data) */}
       <LiveRatings
@@ -506,7 +517,10 @@ async function SeriesContentAsync({ seriesId }: { seriesId: number }) {
           #discussion section lower on the page, links to the dedicated page. */}
       {/* Community entry row — Discussion + Reviews&Ratings as PEER teasers right
           below the action bar (spec §4.3). Both cacheable/anon-tier. */}
-      <div className="px-4 md:px-8 lg:px-12 mt-3 md:mt-4 grid gap-3 md:grid-cols-2">
+      {/* The next (or a just-aired) episode joins this row as a third strip;
+          the columns follow the strips that render (grid-flow-col +
+          auto-cols-fr), so a series with no news keeps two halves. */}
+      <div className="px-4 md:px-8 lg:px-12 mt-3 md:mt-4 grid gap-3 md:grid-flow-col md:auto-cols-fr">
         <Suspense fallback={null}>
           <DiscussionEntryStrip
             anchor={{ type: "series", seriesId: series.id, seasonNumber: null, episodeNumber: null }}
@@ -516,6 +530,14 @@ async function SeriesContentAsync({ seriesId }: { seriesId: number }) {
         <Suspense fallback={null}>
           <ReviewsRatingsEntry mediaType="series" tmdbId={series.id} href="#reviews" />
         </Suspense>
+        <EpisodeInfoSection
+          nextEpisode={extractLightEpisode(series.next_episode_to_air)}
+          lastEpisode={extractLightEpisode(series.last_episode_to_air)}
+          seriesId={series.id}
+          seriesName={series.name}
+          ssrDay={todayString()}
+          className="self-start"
+        />
       </div>
 
       {/* Season & Episode Selector - light seasons (no per-season overview/poster) */}
@@ -529,15 +551,6 @@ async function SeriesContentAsync({ seriesId }: { seriesId: number }) {
         />
       )}
 
-      {/* Next/Last Episode Info - display fields only */}
-      <EpisodeInfoSection
-        nextEpisode={extractLightEpisode(series.next_episode_to_air)}
-        lastEpisode={extractLightEpisode(series.last_episode_to_air)}
-        seriesId={series.id}
-        seriesName={series.name}
-        className="mt-6 md:mt-8"
-      />
-
       {/* Spotlight pages that refer to this series: a static lookup, nothing when none */}
       <FeatureLinks type="series" id={series.id} className="mt-4 md:mt-5" />
 
@@ -545,40 +558,11 @@ async function SeriesContentAsync({ seriesId }: { seriesId: number }) {
       <MediaOverview
         item={extractSeriesOverviewProps(series)}
         mediaType="series"
+        ssrDay={todayString()}
         aiSummary={extractOverviewAISummary(aiSummary)}
         aiInsights={extractOverviewAIInsights(aiData?.insights)}
       />
 
-      {/* AI Questions - clickable prompts that trigger AI chat */}
-      {aiSummary?.aiQuestions && aiSummary.aiQuestions.length > 0 && (
-        <AIQuestionsSection
-          questions={aiSummary.aiQuestions}
-          title={series.name}
-          year={series.first_air_date?.split("-")[0]}
-          tmdbId={series.id}
-          className="mt-4"
-        />
-      )}
-
-      {/* Deep Dive - trivia, insights, behind the scenes with spoiler gating */}
-      {aiData?.insights?.spoilerContent?.deepDive &&
-        aiData.insights.spoilerContent.deepDive.length > 0 && (
-          <DeepDiveSection
-            items={aiData.insights.spoilerContent.deepDive}
-            className="mt-6"
-            maxCollapsedItems={3}
-            mediaId={series.id}
-          />
-        )}
-
-      {/* Live AI sections — when server had no AI data, SSE delivers it with fade-in */}
-      {!aiData && (
-        <LiveAISections
-          title={series.name}
-          year={series.first_air_date?.split("-")[0]}
-          tmdbId={series.id}
-        />
-      )}
 
       {/* Video Gallery - field-picked to declared Video shape */}
       {youtubeVideos.length > 0 && (
@@ -609,6 +593,40 @@ async function SeriesContentAsync({ seriesId }: { seriesId: number }) {
           .map((s) => s.season_number)}
         className="mt-8 md:mt-12"
       />
+
+      {/* The curiosities, after what people think: the Deep dive facts,
+          then the questions to ask Cue (DESIGN.md -> Title, person and search
+          pages -> Page order). Both used to sit right under the overview. */}
+      {/* Deep Dive - trivia, insights, behind the scenes with spoiler gating */}
+      {aiData?.insights?.spoilerContent?.deepDive &&
+        aiData.insights.spoilerContent.deepDive.length > 0 && (
+          <DeepDiveSection
+            items={aiData.insights.spoilerContent.deepDive}
+            className="mt-8 md:mt-12"
+            maxCollapsedItems={3}
+            mediaId={series.id}
+          />
+        )}
+
+      {/* AI Questions - clickable prompts that trigger AI chat */}
+      {aiSummary?.aiQuestions && aiSummary.aiQuestions.length > 0 && (
+        <AIQuestionsSection
+          questions={aiSummary.aiQuestions}
+          title={series.name}
+          year={series.first_air_date?.split("-")[0]}
+          tmdbId={series.id}
+          className="mt-6 md:mt-8"
+        />
+      )}
+
+      {/* Live AI sections — when server had no AI data, SSE delivers it with fade-in */}
+      {!aiData && (
+        <LiveAISections
+          title={series.name}
+          year={series.first_air_date?.split("-")[0]}
+          tmdbId={series.id}
+        />
+      )}
 
       {/* Similar - AI-powered embedding similarity with TMDB fallback */}
       <Suspense fallback={<SimilarSectionSkeleton />}>
@@ -654,83 +672,6 @@ function EpisodeThreadsLink({
     >
       Browse per-episode discussions →
     </NextLink>
-  );
-}
-
-// JSON-LD structured data for SEO
-function SeriesSchema({ series, aiThemes }: { series: Series; aiThemes?: string[] }) {
-  // TMDB "created_by" maps to crew job "Creator"; fall back to created_by-less
-  const creators = series.credits?.crew?.filter((c) => c.job === "Creator") || [];
-  const actors = series.credits?.cast?.slice(0, 5) || [];
-  const canonicalPath = getMediaPath("series", series.id, series.name);
-  // Exclude season 0 ("Specials"): its inflated episode counts made
-  // numberOfEpisodes contradict the containsSeason sum (e.g. The Boys 40 vs 115)
-  const regularSeasons = series.seasons?.filter((s) => s.season_number > 0);
-
-  const schema = omitEmpty({
-    "@context": "https://schema.org",
-    "@type": "TVSeries",
-    name: series.name,
-    url: `${SITE_URL}${canonicalPath}`,
-    description: series.overview,
-    datePublished: series.first_air_date,
-    image: series.poster_path ? `${TMDB_IMAGE_BASE}/w500${series.poster_path}` : undefined,
-    aggregateRating:
-      series.vote_average && series.vote_count
-        ? {
-            "@type": "AggregateRating",
-            // Number, not string — Google's documented type for ratingValue
-            ratingValue: Number(series.vote_average.toFixed(1)),
-            ratingCount: series.vote_count,
-            bestRating: 10,
-            worstRating: 0,
-          }
-        : undefined,
-    genre: series.genres?.map((g) => g.name),
-    // AI-generated themes — unique-to-us keywords (genre is shared TMDB taxonomy)
-    keywords: aiThemeKeywords(aiThemes),
-    numberOfSeasons: regularSeasons?.length || series.number_of_seasons,
-    numberOfEpisodes: series.number_of_episodes,
-    creator: creators.map((c) => ({
-      "@type": "Person",
-      name: c.name,
-    })),
-    actor: actors.map((a) => ({
-      "@type": "Person",
-      name: a.name,
-    })),
-    productionCompany: series.production_companies?.slice(0, 3).map((c) => ({
-      "@type": "Organization",
-      name: c.name,
-    })),
-    containsSeason: regularSeasons?.map((s) => ({
-      "@type": "TVSeason",
-      seasonNumber: s.season_number,
-      numberOfEpisodes: s.episode_count,
-      name: s.name,
-    })),
-    trailer: trailerVideoObject(series.videos?.results, series.name),
-    sameAs: titleSameAs(series.external_ids?.imdb_id),
-    potentialAction: watchActions(series.watch_options?.options),
-  });
-
-  const breadcrumbs = breadcrumbList([
-    { name: "Home", path: "/" },
-    { name: "TV Series", path: "/browse" },
-    { name: series.name },
-  ]);
-
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbs) }}
-      />
-    </>
   );
 }
 

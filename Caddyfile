@@ -75,8 +75,10 @@ themoviebrowser.com {
 	# CloudFront/Origin-Shield savings come from that voluntary back-off).
 	#
 	#   TIER 1 — SHED (429): pure scrapers / SEO-audit / generic HTTP clients +
-	#     AI training/bulk crawlers (ClaudeBot/GPTBot/CCBot/PerplexityBot/
+	#     AI training/bulk crawlers (ClaudeBot/GPTBot/CCBot/
 	#     Amazonbot/meta-externalagent). No user/index value.
+	#     PerplexityBot left this tier Dec 3 2026: robots.txt now steers it to
+	#     the .md twins + Spotlight pages (an answer engine, not a trainer).
 	#   TIER 2 — SERVE (NOT matched here): real search indexers (Googlebot,
 	#     Bingbot, Applebot) + OpenAI's user-facing fetchers (OAI-SearchBot,
 	#     ChatGPT-User — low volume, real intent). robots.txt mirrors this split.
@@ -97,7 +99,7 @@ themoviebrowser.com {
 	# already UA-based — unlike @dcfleet below, which must NOT grow a UA
 	# exemption.)
 	@heavybots {
-		header_regexp User-Agent (?i)(bytespider|bytedance|semrushbot|ahrefsbot|dataforseo|mj12bot|dotbot|blexbot|petalbot|scrapy|python-requests|go-http-client|node-fetch|axios|wget|libwww|httpclient|headless|claudebot|gptbot|ccbot|perplexitybot|amazonbot|meta-externalagent)
+		header_regexp User-Agent (?i)(bytespider|bytedance|semrushbot|ahrefsbot|dataforseo|mj12bot|dotbot|blexbot|petalbot|scrapy|python-requests|go-http-client|node-fetch|axios|wget|libwww|httpclient|headless|claudebot|gptbot|ccbot|amazonbot|meta-externalagent)
 		not header_regexp User-Agent (?i)(linkedinbot|googlebot|bingbot|applebot|duckduckbot|yandexbot|slackbot|discordbot|twitterbot|facebookexternalhit|whatsapp|telegrambot|redditbot|pinterest|oai-searchbot|chatgpt-user)
 	}
 	# no-store: since CloudFront forwards the real UA (Jul 28 2026) this shed

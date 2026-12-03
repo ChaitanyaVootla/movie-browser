@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { Film, Tv, CalendarDays, Clapperboard, Play } from "lucide-react";
 import { SITE_URL } from "@/lib/constants";
 
 // ISR: Revalidate every 4 hours (matches trending/discover cache TTL)
-// Personalized sections (ContinueWatching, Recents) are client components and unaffected
+// The personal sections are client islands (POST actions / the user store after hydration).
 export const revalidate = 14400;
 
 // Self-canonical for the homepage only — the root layout deliberately carries
@@ -13,138 +12,64 @@ export const metadata: Metadata = {
     canonical: SITE_URL,
   },
 };
-import {
-  getTrending,
-  getUpcoming,
-  getNowPlaying,
-  getTrendingTrailers,
-  getYouTubeTrendingTrailers,
-} from "@/server/actions/trending";
-import { discoverBatch } from "@/server/actions/discover";
-import { getPublishedCommentCountsForType } from "@/server/db/postgres/comments";
+import { getTrending } from "@/server/actions/trending";
+import { getHomeRowsData } from "@/server/services/home-rows";
 import { HeroCarousel } from "@/components/features/movie/hero-carousel";
-import { MovieCarousel } from "@/components/features/movie/movie-carousel";
-import { UpcomingCarousel } from "@/components/features/movie/upcoming-carousel";
 import {
   ContinueWatchingSection,
   RecentVisitsSection,
   TopicPills,
   MoodCards,
-  TopicScroller,
-  TrailerCarousel,
-  YouTubeTrailerCarousel,
-  UpNextSection,
   GettingStartedStrip,
 } from "@/components/features/home";
+import { RewatchSection } from "@/components/features/home/rewatch-section";
 import { ForYouSection } from "@/components/features/home/for-you-section";
 import { SpotlightSection } from "@/components/features/features/spotlight-preview";
+import { TrailerTheater } from "@/components/features/home/rows/trailer-theater";
+import { ExpandingRow, LandscapeDetails } from "@/components/features/home/rows/rich-cards";
+import { DailyPick } from "@/components/features/home/rows/daily-pick";
+import {
+  Anniversaries,
+  Billboards,
+  HomeBand,
+  HomeChapter,
+  PeopleRow,
+  ReleaseCalendar,
+  TheaterMarquee,
+  TopTen,
+} from "@/components/features/home/rows/rows";
+import { JustAdded } from "@/components/features/home/rows/just-added";
 import { listHeroFeatures, listSpotlight, toFeatureCard } from "@/lib/features/registry";
+import { PAGE_PADDING_X } from "@/lib/design";
 import { buildBrowseUrl } from "@/lib/discover";
-import { getPopularTopics, getTopicByKey } from "@/lib/topics";
+import { todayString } from "@/lib/release-state";
+import { getPopularTopics } from "@/lib/topics";
+import { cn } from "@/lib/utils";
 
 /**
- * Pick N items from an array using a stable day-based rotation.
- * This ensures the same topics are shown for the entire day, enabling effective caching.
- * Topics rotate daily to keep the homepage fresh.
+ * The home page (DESIGN.md -> Home page). Below the hero the page has no side
+ * padding: every section pads itself (`PAD`), so rows run to the screen edge.
+ * Sections are grouped into chapters, no two neighbours share a card shape, and
+ * no section is taller than about 430px.
  */
-function stablePickForDay<T>(arr: T[], count: number): T[] {
-  // Use day of year as a stable seed (changes once per day)
-  const now = new Date();
-  const startOfYear = new Date(now.getFullYear(), 0, 0);
-  const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24));
-
-  // Rotate the starting index based on day of year
-  const startIndex = dayOfYear % arr.length;
-
-  // Pick items starting from the rotated index, wrapping around
-  const result: T[] = [];
-  for (let i = 0; i < count && i < arr.length; i++) {
-    result.push(arr[(startIndex + i) % arr.length]);
-  }
-  return result;
-}
-
-// Topic configuration for scrollers
-const TOPIC_SCROLLER_KEYS = [
-  "genre-action-movie",
-  "genre-comedy-movie",
-  "genre-horror-movie",
-  "theme-superhero-movie",
-  "genre-drama-tv",
-  "genre-sci-fi-fantasy-tv",
-];
+const PAD = PAGE_PADDING_X;
 
 export default async function HomePage() {
-  // Get stable topics for scrollers (pick 3, rotates daily for cacheability)
-  const selectedTopicKeys = stablePickForDay(TOPIC_SCROLLER_KEYS, 3);
-  const selectedTopics = selectedTopicKeys
-    .map((key) => getTopicByKey(key))
-    .filter((t): t is NonNullable<typeof t> => t !== null);
-
-  // Kick off all fetches that do NOT depend on trending data immediately, so they
-  // run concurrently with getTrending() instead of waiting for it to resolve.
-  // Only getTrendingTrailers reuses trending.movies, so it alone must await trending.
-  const trendingPromise = getTrending();
-  const upcomingPromise = getUpcoming();
-  const nowPlayingPromise = getNowPlaying();
-  const youtubeTrailersPromise = getYouTubeTrendingTrailers(12);
-  const topicPromises = selectedTopics.map((topic) =>
-    discoverBatch(
-      {
-        media_type: topic.filterParams.media_type || "movie", // Ensure media_type is set
-        ...topic.filterParams,
-        sort_by: "popularity.desc",
-        "vote_average.gte": 6,
-        "vote_count.gte": 100,
-      },
-      1 // Single page for scrollers
-    )
-  );
-
-  // Await trending once, then start the only trending-dependent fetch (trailers reuse
-  // trending.movies to avoid a duplicate TMDB call). Everything else is already in flight.
-  const trending = await trendingPromise;
-  const trendingTrailersPromise = getTrendingTrailers(10, trending.movies);
-  // Batched published-comment counts for the trending cards (Phase C social
-  // proof). Viewer-agnostic + ISR-cached; the badge self-hides below threshold.
-  const commentCountsPromise = Promise.all([
-    getPublishedCommentCountsForType(
-      "movie",
-      trending.movies.map((m) => m.id)
-    ),
-    getPublishedCommentCountsForType(
-      "series",
-      trending.tv.map((s) => s.id)
-    ),
-  ]).catch(() => [{}, {}] as [Record<number, number>, Record<number, number>]);
-
-  // Join all the in-flight work.
-  const [upcoming, nowPlaying, youtubeTrailers, trendingTrailers, topicResults, commentCounts] =
-    await Promise.all([
-      upcomingPromise,
-      nowPlayingPromise,
-      youtubeTrailersPromise,
-      trendingTrailersPromise,
-      Promise.all(topicPromises),
-      commentCountsPromise,
-    ]);
-  const [movieCommentCounts, seriesCommentCounts] = commentCounts;
-
-  // Prepare topic scroller data
-  const topicScrollers = selectedTopics.map((topic, index) => ({
-    topic,
-    results: topicResults[index]?.results || [],
-  }));
-
-  // Get all popular topics for pills
-  const popularTopics = getPopularTopics();
+  const [trending, rows] = await Promise.all([getTrending(), getHomeRowsData()]);
 
   // Spotlight (universe guides, year in review): static registry data and the
-  // generated snapshot, no fetch. Which two pages are previewed and whether the
-  // hero carries a slide depend on the date, which this ISR page re-reads every
-  // 4 hours.
+  // generated snapshot, no fetch.
   const spotlightFeatures = listSpotlight();
   const heroFeatureSlides = listHeroFeatures().map(toFeatureCard);
+  const popularTopics = getPopularTopics();
+
+  const moviesHref = buildBrowseUrl({ media_type: "movie", sort_by: "popularity.desc" });
+  const seriesHref = buildBrowseUrl({ media_type: "tv", sort_by: "popularity.desc" });
+  const upcomingHref = buildBrowseUrl({
+    media_type: "movie",
+    sort_by: "primary_release_date.asc",
+    "primary_release_date.gte": rows.day,
+  });
 
   const websiteJsonLd = {
     "@context": "https://schema.org",
@@ -176,131 +101,71 @@ export default async function HomePage() {
           items={trending.allItems}
           heroEnhancedData={trending.heroEnhancedData}
           featureSlides={heroFeatureSlides}
+          // The render day, for the hero's release pills; the client takes over
+          // with the viewer's own day after mount (this page is cached for 4h).
+          ssrDay={todayString()}
           className="mb-6"
         />
       )}
 
       {/* Single semantic H1 for SEO (visually hidden — the hero carousel is the
           visual headline). Gives crawlers a clear page topic. */}
-      <h1 className="sr-only">
-        The Movie Browser — Discover trending movies and TV shows
-      </h1>
+      <h1 className="sr-only">The Movie Browser — Discover trending movies and TV shows</h1>
 
-      {/* Content Sections */}
-      <div className="px-4 md:px-8 lg:px-12 pb-16 space-y-10">
-        {/* Spotlight: one full-width section, two panels at most, each a miniature
-            of a feature page's own hero. Not another scroller. */}
-        <SpotlightSection features={spotlightFeatures} />
+      <div className="space-y-16 pb-16 md:space-y-20">
+        {/* Spotlight, then the viewer's own rows around tonight's pick. The
+            personal sections are client islands that render nothing for guests
+            and nothing in this cached HTML (DESIGN.md -> Home page -> Your rows).
+            Shapes alternate: backdrops, the pick, posters, backdrops, posters. */}
+        <div className={cn("space-y-10", PAD)}>
+          <SpotlightSection features={spotlightFeatures} />
+          <GettingStartedStrip />
+          <ContinueWatchingSection />
+          {rows.pick && <DailyPick item={rows.pick} alternates={rows.pickAlternates} ssrDay={rows.day} />}
+          <ForYouSection />
+          <RewatchSection />
+          <RecentVisitsSection />
+          <TopicPills topics={popularTopics} />
+        </div>
 
-        {/* First-time signed-in users (no library yet) get a guided next step */}
-        <GettingStartedStrip />
+        <HomeChapter label="This week">
+          <TopTen items={rows.topTen} pad={PAD} />
+          {rows.trailers.length > 0 && (
+            <HomeBand>
+              <TrailerTheater trailers={rows.trailers} ssrDay={rows.day} pad={PAD} />
+            </HomeBand>
+          )}
+          <Billboards title="Trending series" items={rows.trendingSeries} seeAllHref={seriesHref} pad={PAD} />
+        </HomeChapter>
 
-        {/* Continue Watching - Top priority for logged-in users */}
-        <ContinueWatchingSection />
+        <HomeChapter label="Out now">
+          {rows.theaterLead && (
+            <TheaterMarquee
+              lead={rows.theaterLead}
+              rest={rows.theaterRest}
+              seeAllHref={moviesHref}
+              pad={PAD}
+            />
+          )}
+          {/* Just added (grouped posters) sits between the two backdrop sections, and
+              Streaming now (large backdrops) next to Coming soon (dated posters), so
+              no two neighbours share a shape. */}
+          <JustAdded lists={rows.justAdded} pad={PAD} />
+          <LandscapeDetails title="Streaming now" items={rows.streamable} ssrDay={rows.day} pad={PAD} />
+        </HomeChapter>
 
-        {/* Up Next - next unwatched episodes (client island, per-user) */}
-        <UpNextSection />
+        <HomeChapter label="Coming up">
+          <ReleaseCalendar items={rows.upcoming} seeAllHref={upcomingHref} pad={PAD} />
+        </HomeChapter>
 
-        {/* For you + "Because you loved …" + taste twins (client island, per-user;
-            the page stays ISR — recs load via a POST server action) */}
-        <ForYouSection />
-
-        {/* Topic Pills for Quick Navigation */}
-        <TopicPills topics={popularTopics} />
-
-        {/* Viral Trailers (YouTube-based, sorted by views) - primary */}
-        {/* Falls back to TMDB-based New Trailers if YouTube quota exceeded */}
-        {youtubeTrailers.length > 0 ? (
-          <YouTubeTrailerCarousel
-            title="Trending Trailers"
-            trailers={youtubeTrailers}
-            icon={<Play className="h-5 w-5 text-red-500" />}
-          />
-        ) : trendingTrailers.length > 0 ? (
-          <TrailerCarousel
-            title="Trending Trailers"
-            trailers={trendingTrailers}
-            icon={<Play className="h-5 w-5 text-red-500" />}
-          />
-        ) : null}
-
-        {/* Trending Movies */}
-        <MovieCarousel
-          title="Trending Movies"
-          items={trending.movies}
-          icon={<Film className="h-5 w-5 text-brand" />}
-          seeAllHref={buildBrowseUrl({ media_type: "movie", sort_by: "popularity.desc" })}
-          seeAllLabel="Browse All"
-          commentCounts={movieCommentCounts}
-        />
-
-        {/* Trending TV Shows */}
-        <MovieCarousel
-          title="Trending TV Shows"
-          items={trending.tv}
-          icon={<Tv className="h-5 w-5 text-brand" />}
-          seeAllHref={buildBrowseUrl({ media_type: "tv", sort_by: "popularity.desc" })}
-          seeAllLabel="Browse All"
-          commentCounts={seriesCommentCounts}
-        />
-
-        {/* Recent Visits - After trending sections for logged-in users */}
-        <RecentVisitsSection />
-
-        {/* Mood-Based Discovery Cards */}
-        <MoodCards />
-
-        {/* Now Playing in Theaters */}
-        {nowPlaying.length > 0 && (
-          <MovieCarousel
-            title="In Theaters Now"
-            items={nowPlaying}
-            icon={<Clapperboard className="h-5 w-5 text-brand" />}
-            // Server Component - Date.now() is evaluated once on server, not during re-renders
-            /* eslint-disable react-hooks/purity */
-            seeAllHref={buildBrowseUrl({
-              media_type: "movie",
-              sort_by: "popularity.desc",
-              "primary_release_date.lte": new Date().toISOString().split("T")[0],
-              "primary_release_date.gte": new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)
-                .toISOString()
-                .split("T")[0], // Last 60 days
-            })}
-            /* eslint-enable react-hooks/purity */
-            seeAllLabel="Browse All"
-          />
-        )}
-
-        {/* Topic Scrollers (Randomized, with watched/disliked filtering for logged-in users) */}
-        {topicScrollers.map(
-          ({ topic, results }) =>
-            results.length > 0 && (
-              <TopicScroller
-                key={topic.key}
-                title={topic.name}
-                items={results}
-                seeAllHref={`/topics/${topic.key}`}
-                seeAllLabel="View All"
-                filterWatched
-                filterDisliked
-              />
-            )
-        )}
-
-        {/* Coming Soon - Upcoming Movies sorted by release date */}
-        {upcoming.length > 0 && (
-          <UpcomingCarousel
-            title="Coming Soon"
-            items={upcoming}
-            icon={<CalendarDays className="h-5 w-5 text-brand" />}
-            seeAllHref={buildBrowseUrl({
-              media_type: "movie",
-              sort_by: "primary_release_date.asc",
-              "primary_release_date.gte": new Date().toISOString().split("T")[0],
-            })}
-            seeAllLabel="Browse All"
-          />
-        )}
+        <HomeChapter label="More to explore">
+          <ExpandingRow title="Trending films" items={rows.trendingFilms} ssrDay={rows.day} pad={PAD} />
+          <div className={PAD}>
+            <MoodCards />
+          </div>
+          <PeopleRow people={rows.people} pad={PAD} />
+          <Anniversaries items={rows.anniversaries} pad={PAD} />
+        </HomeChapter>
       </div>
     </div>
   );

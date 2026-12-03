@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { m } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { HERO_TAGLINE } from "@/lib/design";
 import { MediaLogo } from "@/components/features/movie/media-logo";
 import { RatingsBar } from "./ratings-bar";
 import { WatchOptions } from "./watch-options";
+import { ReleasePill, useReleaseInfo } from "./release-pills";
 import type { Rating, ProcessedWatchOptions } from "@/types";
 import type { WatchOptionsItem } from "@/types/client-props";
 
@@ -66,6 +68,14 @@ interface HeroContentProps {
   item?: WatchOptionsItem;
   /** AI-generated one-liner hook */
   hook?: string;
+  /** `release_date` (movie) or `first_air_date` (series): drives the release pills */
+  releaseDate?: string | null;
+  /** TMDB status, when known */
+  status?: string | null;
+  /** The day the server rendered the page ("YYYY-MM-DD"); see `useToday` */
+  ssrDay?: string | null;
+  /** Countries where JustWatch lists a cinema offer for the film */
+  cinemaCountries?: readonly string[] | null;
 }
 
 export function HeroContent({
@@ -82,7 +92,30 @@ export function HeroContent({
   watchOptions,
   item,
   hook,
+  releaseDate,
+  status,
+  ssrDay,
+  cinemaCountries,
 }: HeroContentProps) {
+  // Not out yet → say when, where the ratings would be. In cinemas (JustWatch
+  // lists it, or it is recent with no way to watch at home) → "In theaters",
+  // above the watch options. Without watch data (`watchOptions` undefined) the
+  // second, inferred case is never claimed.
+  const release = useReleaseInfo({
+    mediaType,
+    date: releaseDate,
+    status,
+    ssrDay,
+    hasWatchOptions: watchOptions ? watchOptions.options.length > 0 : undefined,
+    cinemaCountries,
+  });
+  // A pill that is there from the first render staggers in with its siblings.
+  // One that appears later (the viewer's day or country differs from the
+  // server's) gets NO variants: a variant child that mounts after the parent
+  // animated stays at its hidden opacity (performance.md item 20).
+  const [staggerChip] = useState(() => !!release.chip);
+  const [staggerTheaters] = useState(() => release.inTheaters);
+
   // Build ratings array - use provided ratings or fall back to TMDB vote
   const displayRatings = ratings?.length
     ? ratings
@@ -124,10 +157,25 @@ export function HeroContent({
           </m.blockquote>
         )}
 
+        {/* Not out yet: when it comes, where the ratings would be */}
+        {release.chip && (
+          <m.div variants={staggerChip ? heroItemVariants : undefined}>
+            <ReleasePill kind="unreleased" title={release.phrase}>
+              {release.chip}
+            </ReleasePill>
+          </m.div>
+        )}
+
         {/* Ratings */}
         {displayRatings.length > 0 && (
           <m.div variants={heroItemVariants}>
             <RatingsBar ratings={displayRatings} size="md" maxVisible={5} />
+          </m.div>
+        )}
+
+        {release.inTheaters && (
+          <m.div variants={staggerTheaters ? heroItemVariants : undefined}>
+            <ReleasePill kind="theaters">In theaters</ReleasePill>
           </m.div>
         )}
 

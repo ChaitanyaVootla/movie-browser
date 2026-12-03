@@ -36,7 +36,7 @@ export async function ReviewsRatingsEntry({ mediaType, tmdbId, seasonNumber, hre
           href={href}
           className="group flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card/60 px-4 py-3 transition-colors hover:border-brand/40 hover:bg-card"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center text-muted-foreground">
             <Star className="h-[18px] w-[18px]" />
           </span>
           <span className="flex min-w-0 flex-col">

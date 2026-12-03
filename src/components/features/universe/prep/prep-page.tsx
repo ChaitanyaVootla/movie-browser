@@ -288,7 +288,7 @@ export async function PrepPage({ universe }: { universe: PrepUniverse }) {
 
         <nav aria-label="More to explore" className="space-y-5">
           <h2 className={styles.sectionTitle}>More to explore</h2>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((other) => (
               <li key={other.slug}>
                 <Link

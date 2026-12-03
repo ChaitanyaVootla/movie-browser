@@ -23,7 +23,8 @@ function ShellSkeleton() {
         ))}
       </div>
       <div className="flex gap-4 overflow-hidden">
-        {Array.from({ length: 6 }).map((_, i) => (
+        {/* Enough to fill the widest screen (the row is clipped), so the skeleton leaves no empty band. */}
+        {Array.from({ length: 12 }).map((_, i) => (
           <MediaCardSkeleton
             key={i}
             className="w-[150px] sm:w-[180px] md:w-[200px] flex-shrink-0"

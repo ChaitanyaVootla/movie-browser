@@ -31,6 +31,10 @@ Disallow: /yt-img/
 Disallow: /g-avatar/
 # /browse results JSON (edge-cached data endpoint behind the /browse grid)
 Disallow: /browse/results
+# /browse?… filter permutations (Dec 3 2026): the page is one filter-agnostic
+# shell, so every query variant is the same HTML, yet each is its own edge-cache
+# MISS. Claude-SearchBot alone fetched ~10.7k of them a day. Plain /browse stays.
+Disallow: /browse?
 Disallow: /ratings
 Disallow: /watchlist
 Disallow: /watched
@@ -57,9 +61,6 @@ User-agent: Claude-Web
 Disallow: /
 
 User-agent: Google-Extended
-Disallow: /
-
-User-agent: PerplexityBot
 Disallow: /
 
 User-agent: CCBot
@@ -129,6 +130,26 @@ Allow: /*.md$
 Allow: /*.md?
 Disallow: /
 
+# Dec 3 2026 — PerplexityBot moved here from the blocked tier. It was blocked in
+# the Jul 2 cost-era reversal, when every crawl was an origin render; the .md
+# twins now make it cheap, and an answer engine cannot cite a site it cannot
+# read. Same rules as ShapBot, plus the Spotlight pages as HTML: they are a few
+# dozen edge-cached URLs, they are the pages worth citing, and unlike the .md
+# twins they do not send `X-Robots-Tag: noindex`.
+# (Perplexity-User, the fetch a person triggers, is not named anywhere and
+# follows the `*` group.)
+User-agent: PerplexityBot
+Disallow: /*/discussions
+Disallow: /*/discuss/
+Allow: /llms.txt
+Allow: /search.md
+Allow: /*.md$
+Allow: /*.md?
+Allow: /spotlight
+Allow: /universe/
+Allow: /year/
+Disallow: /
+
 # ---------------------------------------------------------------------------
 # DEFAULT — everyone else: index public pages, never the API/SSE or private
 # user content.
@@ -141,6 +162,10 @@ Disallow: /yt-img/
 Disallow: /g-avatar/
 # /browse results JSON (edge-cached data endpoint behind the /browse grid)
 Disallow: /browse/results
+# /browse?… filter permutations (Dec 3 2026): the page is one filter-agnostic
+# shell, so every query variant is the same HTML, yet each is its own edge-cache
+# MISS. Claude-SearchBot alone fetched ~10.7k of them a day. Plain /browse stays.
+Disallow: /browse?
 # Private user content - not for indexing
 Disallow: /ratings
 Disallow: /watchlist

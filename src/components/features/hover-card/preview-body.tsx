@@ -14,6 +14,7 @@ import { useUserStore, selectSeriesProgress } from "@/stores/user";
 // re-exports server components (SimilarSection…) and admin tools into every
 // route via the root Providers (performance.md item 15).
 import { MediaBadges } from "@/components/features/media/media-badges";
+import { ReleaseDateChip, useReleaseInfo } from "@/components/features/media/release-pills";
 import { CardProgressBar } from "@/components/features/media/social-signals";
 import { TitleActions } from "@/components/features/media/title-actions/title-actions";
 import { InlinePendingSpinner } from "@/components/features/layout/nav-pending";
@@ -23,6 +24,7 @@ import {
   ArtPendingOverlay,
   PreviewCast,
   PreviewDetailsSkeleton,
+  PreviewInTheaters,
   PreviewMeta,
   PreviewProviders,
   PreviewRatings,
@@ -107,6 +109,16 @@ export function PreviewBody({
     [data, isMovie]
   );
 
+  // Release state, from the list item first (so the art chip is right while
+  // details load) and from the details once they land (status, watch options).
+  // Client-only tree, so the viewer's own day is known from the first render.
+  const release = useReleaseInfo({
+    mediaType,
+    date: data?.release_date ?? ("title" in item ? item.release_date : item.first_air_date),
+    status: data?.status,
+    hasWatchOptions: data ? data.watch_options.options.length > 0 : undefined,
+  });
+
   const progress = useUserStore(selectSeriesProgress(item.id));
   const inProgress =
     !isMovie &&
@@ -116,7 +128,7 @@ export function PreviewBody({
 
   const rows: { key: string; node: ReactNode }[] = [];
   if (data) {
-    rows.push({ key: "meta", node: <PreviewMeta data={data} /> });
+    rows.push({ key: "meta", node: <PreviewMeta data={data} release={release} /> });
     if (data.overview) {
       rows.push({
         key: "overview",
@@ -183,6 +195,7 @@ export function PreviewBody({
         key: "providers",
         node: <PreviewProviders data={data} mediaType={mediaType} variant={variant} />,
       });
+    else if (release.inTheaters) rows.push({ key: "theaters", node: <PreviewInTheaters /> });
     if (data.cast.length > 0) rows.push({ key: "cast", node: <PreviewCast cast={data.cast} /> });
   }
 
@@ -235,15 +248,28 @@ export function PreviewBody({
               )}
             />
           )}
-          {item.vote_average > 0 && (
-            <span
+          {/* Same slot rule as the cards: the release date while the title is
+              not out, otherwise the community vote */}
+          {release.shortChip ? (
+            <ReleaseDateChip
+              label={release.shortChip}
+              phrase={release.phrase}
               className={cn(
-                "absolute rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold tabular-nums text-white",
+                "absolute",
                 variant === "drawer" ? "right-[3.75rem] top-4" : "right-3 top-3"
               )}
-            >
-              {item.vote_average.toFixed(1)}
-            </span>
+            />
+          ) : (
+            item.vote_average > 0 && (
+              <span
+                className={cn(
+                  "absolute rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold tabular-nums text-white",
+                  variant === "drawer" ? "right-[3.75rem] top-4" : "right-3 top-3"
+                )}
+              >
+                {item.vote_average.toFixed(1)}
+              </span>
+            )
           )}
           <h3
             id={titleId}

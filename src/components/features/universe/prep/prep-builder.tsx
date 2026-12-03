@@ -4,11 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { catchUpLeft, isSeenHref } from "@/lib/features/seen";
 import { formatRuntime } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
+import { InfoNote } from "../../spotlight/info-note";
+import { SeenTag, TitleArtMark, useViewerLibrary } from "../../spotlight/viewer-state";
 import { ShareButton } from "../share-button";
 import styles from "./prep.module.css";
+import { CastGrid } from "./prep-cast";
 import { HeroLanes } from "./prep-lanes";
+import { layout } from "./prep-lanes-layout";
+import { ContinuityPills, LanesKey } from "./prep-legend";
+import { stopStates } from "./prep-seen";
 
 /** One actor's run as the character: a lane on the timeline. */
 export interface BuilderVersion {
@@ -187,6 +194,10 @@ function chipStyle(color: string | undefined): CSSProperties {
   return { "--c": color ?? "currentColor" } as CSSProperties;
 }
 
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 export function PrepBuilder({
   heroes,
   titles,
@@ -204,10 +215,12 @@ export function PrepBuilder({
     () => new Map(continuities.map((continuity) => [continuity.key, continuity])),
     [continuities]
   );
-  const colors = useMemo(
-    () => Object.fromEntries(continuities.map((continuity) => [continuity.key, continuity.color])),
+  const continuityByKey = useMemo(
+    () => Object.fromEntries(continuities.map((continuity) => [continuity.key, continuity])),
     [continuities]
   );
+  // The timeline's geometry and its shape (width / height), which sizes the stage.
+  const chart = useMemo(() => layout(heroes, titles, targetDate), [heroes, titles, targetDate]);
   // A shared link carries the picks in the query. Read it without an effect so the
   // first client render matches the server (which renders the defaults).
   const search = useSyncExternalStore(
@@ -218,6 +231,13 @@ export function PrepBuilder({
   const [picked, setPicked] = useState<number[] | null>(null);
   const [toggled, setToggled] = useState<Extras | null>(null);
   const [filter, setFilter] = useState<string | null>(null);
+  // The viewer's own watched titles, after the user store hydrates (null before,
+  // so the first client render matches the cached server HTML).
+  const library = useViewerLibrary();
+  const [hideSeen, setHideSeen] = useState(false);
+  const states = useMemo(() => stopStates(titles, library), [titles, library]);
+  const anySeen = Object.values(states).some((entry) => entry.state === "seen");
+  const anyWatching = Object.values(states).some((entry) => entry.state === "started");
   const selected = picked ?? parseIds(search, known) ?? defaultIds;
   const extras = toggled ?? (search ? parseExtras(search) : NO_EXTRAS);
   const selectedSet = new Set(selected);
@@ -247,6 +267,24 @@ export function PrepBuilder({
   const films = rows.filter((row) => row.title.isMovie);
   const series = rows.length - films.length;
   const filmMinutes = films.reduce((sum, row) => sum + (row.title.runtime ?? 0), 0);
+  const left = library
+    ? catchUpLeft(
+        rows.map((row) => ({
+          href: row.title.href,
+          isMovie: row.title.isMovie,
+          runtime: row.title.runtime,
+        })),
+        library
+      )
+    : null;
+  // Only once the viewer has seen something on the list does it become "what is left".
+  const personal = left !== null && left.seen > 0 ? left : null;
+  const shownRows =
+    personal && hideSeen && library
+      ? rows.filter((row) => !isSeenHref(row.title.href, library))
+      : rows;
+
+  const listIndex = Object.fromEntries(rows.map((row, index) => [row.title.key, index + 1]));
 
   const roleList = chosen.map((hero) => hero.role).join(", ");
   const shareText =
@@ -257,227 +295,230 @@ export function PrepBuilder({
 
   return (
     <div className="space-y-16 md:space-y-24">
-      <div className="grid items-start gap-x-12 gap-y-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-        <section aria-labelledby="lanes-heading" className="min-w-0 space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="lanes-heading" className={styles.sectionTitle}>
-              Every road leads here
+      <div
+        className={styles.stage}
+        style={{ "--ratio": chart.ratio } as CSSProperties}
+        data-prep-stage=""
+      >
+        <div className={styles.stageGrid}>
+          <section aria-labelledby="lanes-heading" className={styles.chartCol}>
+            <div className={styles.chartHead}>
+              <h2 id="lanes-heading" className={styles.stageTitle}>
+                Every road leads here
+              </h2>
+              <InfoNote id="lanes-how" label="How to read it" about="the timeline">
+                Each character has one lane for every actor who has played it. The lane of the
+                actor in {wordmark} runs on to the right; the others stop after their last title.
+                An earlier actor&apos;s run shares a row when the years allow, with the name beside
+                it. Every stop is a title, coloured by the film universe it belongs to: point at
+                one, focus it or tap it for the title. Pick a character by its name or its lane.
+                Signed in, the titles you have seen turn grey.
+              </InfoNote>
+              <span className="ml-auto flex gap-2">
+                <button
+                  type="button"
+                  className={styles.ghostButton}
+                  onClick={() => commit(heroes.map((h) => h.id))}
+                >
+                  Everyone
+                </button>
+                <button type="button" className={styles.ghostButton} onClick={() => commit([])}>
+                  Clear
+                </button>
+              </span>
+            </div>
+            <ContinuityPills continuities={continuities} filter={filter} onFilter={setFilter} />
+            <LanesKey wordmark={wordmark} seen={anySeen} watching={anyWatching} />
+            <div className={styles.chartBox}>
+              <HeroLanes
+                chart={chart}
+                continuities={continuityByKey}
+                selected={selectedSet}
+                filter={filter}
+                onToggle={toggle}
+                states={states}
+                listIndex={listIndex}
+              />
+            </div>
+            <p className="sr-only">The lanes end at {rootLabel}.</p>
+          </section>
+
+          <section aria-labelledby="list-heading" className={styles.panel}>
+            <h2 id="list-heading" className={styles.sectionTitle}>
+              Your catch-up
             </h2>
-            <div className="flex gap-2">
+            <div aria-live="polite" className="space-y-2">
+              {personal ? (
+                <>
+                  <p className={styles.summaryFigure} data-viewer-left="">
+                    {personal.left === 0
+                      ? "Done"
+                      : personal.filmMinutesLeft > 0
+                        ? formatRuntime(personal.filmMinutesLeft)
+                        : `${personal.left}`}
+                  </p>
+                  <p className="text-sm text-white/75">
+                    {personal.left === 0
+                      ? `You have seen all ${personal.total} titles for ${plural(chosen.length, "hero", "heroes")}.`
+                      : `${plural(personal.filmsLeft, "film", "films")}${
+                          personal.seriesLeft > 0
+                            ? ` and ${plural(personal.seriesLeft, "series", "series")}`
+                            : ""
+                        } left for ${plural(chosen.length, "hero", "heroes")}. `}
+                    {personal.left > 0 && (
+                      <span className="text-[var(--sig)]">
+                        You have seen {personal.seen} of {personal.total}.
+                      </span>
+                    )}{" "}
+                    {personal.left > 0 && "Runtime counts the films you have not seen."}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className={styles.summaryFigure}>
+                    {filmMinutes > 0
+                      ? formatRuntime(filmMinutes)
+                      : rows.length > 0
+                        ? `${rows.length}`
+                        : "0h"}
+                  </p>
+                  <p className="text-sm text-white/75">
+                    {chosen.length === 0
+                      ? "Pick a hero to start your list."
+                      : `${plural(films.length, "film", "films")}${
+                          series > 0 ? ` and ${plural(series, "series", "series")}` : ""
+                        } for ${plural(chosen.length, "hero", "heroes")}. Runtime counts films only.`}
+                  </p>
+                </>
+              )}
+            </div>
+            <div className={styles.switches}>
+              {personal && (
+                <button
+                  type="button"
+                  role="switch"
+                  className={styles.switch}
+                  aria-checked={hideSeen}
+                  onClick={() => setHideSeen(!hideSeen)}
+                  data-viewer-hide-seen=""
+                >
+                  <span className={styles.switchTrack} aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">Hide what I have seen</span>
+                    <span className="block text-xs font-medium text-muted-foreground">
+                      {`${plural(personal.seen, "title", "titles")} you marked as watched`}
+                    </span>
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
-                className={styles.ghostButton}
-                onClick={() => commit(heroes.map((h) => h.id))}
+                role="switch"
+                className={styles.switch}
+                aria-checked={extras.versions}
+                onClick={() => commit(selected, { ...extras, versions: !extras.versions })}
               >
-                Everyone
+                <span className={styles.switchTrack} aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">Include earlier versions</span>
+                  <span className="block text-xs font-medium text-muted-foreground">
+                    {versionExtra > 0
+                      ? `Other actors as the same characters: ${versionExtra} more ${versionExtra === 1 ? "title" : "titles"}`
+                      : "No other actor has played your picks"}
+                  </span>
+                </span>
               </button>
-              <button type="button" className={styles.ghostButton} onClick={() => commit([])}>
-                Clear
+              <button
+                type="button"
+                role="switch"
+                className={styles.switch}
+                aria-checked={extras.roles}
+                onClick={() => commit(selected, { ...extras, roles: !extras.roles })}
+              >
+                <span className={styles.switchTrack} aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">
+                    Include other roles by the same actor
+                  </span>
+                  <span className="block text-xs font-medium text-muted-foreground">
+                    {roleExtra > 0
+                      ? `The same actors as other characters: ${roleExtra} more ${roleExtra === 1 ? "title" : "titles"}`
+                      : "None of your picks played another character here"}
+                  </span>
+                </span>
               </button>
             </div>
-          </div>
-          <p className="max-w-2xl text-sm text-white/75">
-            Each character has one lane for every actor who has played it. The lane of the actor in{" "}
-            {wordmark} runs on to the right; the others stop after their last title. Every stop is a
-            title, coloured by the film universe it belongs to. Pick the characters you care about.
-          </p>
-
-          <div className="space-y-3">
-            <ul
-              className="flex flex-wrap gap-2"
-              aria-label="Film universes. Choose one to dim the rest."
-            >
-              {continuities.map((continuity) => (
-                <li key={continuity.key}>
-                  <button
-                    type="button"
-                    className={styles.legendPill}
-                    style={chipStyle(continuity.color)}
-                    aria-pressed={filter === continuity.key}
-                    title={continuity.label}
-                    onClick={() => setFilter(filter === continuity.key ? null : continuity.key)}
-                  >
-                    <span className={styles.chipDot} aria-hidden="true" />
-                    {continuity.short}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <ul className={styles.legendKey}>
-              <li>
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <circle className={styles.keyFilm} cx="8" cy="8" r="5" />
-                </svg>
-                Film
-              </li>
-              <li>
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <circle className={styles.keySeries} cx="8" cy="8" r="4.25" />
-                </svg>
-                Series
-              </li>
-              <li>
-                <svg viewBox="0 0 28 16" aria-hidden="true">
-                  <path className={styles.keyArrives} d="M1 8H27" />
-                </svg>
-                In {wordmark}
-              </li>
-              <li>
-                <svg viewBox="0 0 28 16" aria-hidden="true">
-                  <path className={styles.keyEnds} d="M1 8H22M22 2V14" />
-                </svg>
-                Another actor, ends at their last title
-              </li>
-              <li>
-                <svg viewBox="0 0 28 16" aria-hidden="true">
-                  <path className={styles.keyTie} d="M1 8H27" />
-                  <path className={styles.keyGlyph} d="M14 3L19 8L14 13L9 8Z" />
-                </svg>
-                Same actor, another character
-              </li>
-            </ul>
-          </div>
-
-          <div className={styles.lanesScroll}>
-            <HeroLanes
-              heroes={heroes}
-              titles={titles}
-              colors={colors}
-              selected={selectedSet}
-              filter={filter}
-              onToggle={toggle}
-              rootLabel={rootLabel}
-              targetDate={targetDate}
+            <ShareButton
+              title={`${label} catch-up`}
+              text={shareText}
+              path={sharePath}
+              className={styles.shareButton}
+              label="Share my list"
             />
-          </div>
-        </section>
-
-        <section aria-labelledby="list-heading" className={cn(styles.panel, "min-w-0 space-y-5")}>
-          <h2 id="list-heading" className={styles.sectionTitle}>
-            Your catch-up
-          </h2>
-          <div aria-live="polite" className="space-y-2">
-            <p className={styles.summaryFigure}>
-              {filmMinutes > 0
-                ? formatRuntime(filmMinutes)
-                : rows.length > 0
-                  ? `${rows.length}`
-                  : "0h"}
-            </p>
-            <p className="text-sm text-white/75">
-              {chosen.length === 0
-                ? "Pick a hero to start your list."
-                : `${films.length} ${films.length === 1 ? "film" : "films"}${
-                    series > 0 ? ` and ${series} ${series === 1 ? "series" : "series"}` : ""
-                  } for ${chosen.length} ${chosen.length === 1 ? "hero" : "heroes"}. Runtime counts films only.`}
-            </p>
-          </div>
-          <div className="space-y-2">
-            <button
-              type="button"
-              role="switch"
-              className={styles.switch}
-              aria-checked={extras.versions}
-              onClick={() => commit(selected, { ...extras, versions: !extras.versions })}
-            >
-              <span className={styles.switchTrack} aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">Include earlier versions</span>
-                <span className="block text-xs font-medium text-muted-foreground">
-                  {versionExtra > 0
-                    ? `Other actors as the same characters: ${versionExtra} more ${versionExtra === 1 ? "title" : "titles"}`
-                    : "No other actor has played your picks"}
-                </span>
-              </span>
-            </button>
-            <button
-              type="button"
-              role="switch"
-              className={styles.switch}
-              aria-checked={extras.roles}
-              onClick={() => commit(selected, { ...extras, roles: !extras.roles })}
-            >
-              <span className={styles.switchTrack} aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">
-                  Include other roles by the same actor
-                </span>
-                <span className="block text-xs font-medium text-muted-foreground">
-                  {roleExtra > 0
-                    ? `The same actors as other characters: ${roleExtra} more ${roleExtra === 1 ? "title" : "titles"}`
-                    : "None of your picks played another character here"}
-                </span>
-              </span>
-            </button>
-          </div>
-          <ShareButton
-            title={`${label} catch-up`}
-            text={shareText}
-            path={sharePath}
-            className={styles.shareButton}
-            label="Share my list"
-          />
-          <ol className={styles.panelList}>
-            {rows.map((row, index) => {
-              const continuity = byContinuity.get(row.title.continuity);
-              return (
-                <li
-                  key={row.title.key}
-                  className={styles.row}
-                  style={{ viewTransitionName: `prep-${row.title.key}` }}
-                >
-                  <span className={styles.rowIndex} aria-hidden="true">
-                    {index + 1}
-                  </span>
-                  <span className={styles.rowPoster}>
-                    {row.title.posterUrl && (
-                      <Image
-                        src={row.title.posterUrl}
-                        alt=""
-                        fill
-                        sizes="48px"
-                        unoptimized
-                        className="object-cover"
-                      />
-                    )}
-                  </span>
-                  <span className="min-w-0 space-y-1">
-                    <Link
-                      href={row.title.href}
-                      prefetch={false}
-                      className="block truncate rounded-sm text-sm font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      {row.title.title}{" "}
-                      <span className="font-normal text-muted-foreground">({row.title.year})</span>
-                    </Link>
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-muted-foreground">
-                      <span>
-                        {row.title.isMovie
-                          ? row.title.runtime
-                            ? formatRuntime(row.title.runtime)
-                            : "Film"
-                          : "Series"}
-                      </span>
-                      {continuity && (
-                        <span
-                          className={styles.chip}
-                          style={chipStyle(continuity.color)}
-                          title={continuity.label}
-                        >
-                          <span className={styles.chipDot} aria-hidden="true" />
-                          {continuity.short}
-                        </span>
+            <ol className={styles.panelList}>
+              {shownRows.map((row, index) => {
+                const continuity = byContinuity.get(row.title.continuity);
+                return (
+                  <li
+                    key={row.title.key}
+                    className={styles.row}
+                    style={{ viewTransitionName: `prep-${row.title.key}` }}
+                  >
+                    <span className={styles.rowIndex} aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <span className={styles.rowPoster}>
+                      {row.title.posterUrl && (
+                        <Image
+                          src={row.title.posterUrl}
+                          alt=""
+                          fill
+                          sizes="48px"
+                          unoptimized
+                          className="object-cover"
+                        />
                       )}
+                      <TitleArtMark href={row.title.href} variant="thumb" />
                     </span>
-                    <span className={cn(styles.who, "block text-xs font-medium")}>
-                      {row.who.join(", ")}
+                    <span className="min-w-0 space-y-1">
+                      <Link
+                        href={row.title.href}
+                        prefetch={false}
+                        className="block truncate rounded-sm text-sm font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        {row.title.title}{" "}
+                        <span className="font-normal text-muted-foreground">({row.title.year})</span>
+                      </Link>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-muted-foreground">
+                        <span>
+                          {row.title.isMovie
+                            ? row.title.runtime
+                              ? formatRuntime(row.title.runtime)
+                              : "Film"
+                            : "Series"}
+                        </span>
+                        {continuity && (
+                          <span
+                            className={styles.chip}
+                            style={chipStyle(continuity.color)}
+                            title={continuity.label}
+                          >
+                            <span className={styles.chipDot} aria-hidden="true" />
+                            {continuity.short}
+                          </span>
+                        )}
+                        <SeenTag href={row.title.href} />
+                      </span>
+                      <span className={cn(styles.who, "block text-xs font-medium")}>
+                        {row.who.join(", ")}
+                      </span>
                     </span>
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        </div>
       </div>
 
       {children}
@@ -486,71 +527,13 @@ export function PrepBuilder({
         <h2 id="roster-heading" className={styles.sectionTitle}>
           The cast
         </h2>
-        <ul className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-5 lg:grid-cols-8">
-          {heroes.map((hero) => {
-            const on = selectedSet.has(hero.id);
-            const own = hero.versions.find((version) => version.arrives)?.titleKeys.length ?? 0;
-            const faces = hero.versions.length;
-            const also = hero.otherRoles[0]?.role;
-            return (
-              <li key={hero.id}>
-                <button
-                  type="button"
-                  className={styles.tile}
-                  aria-pressed={on}
-                  onClick={() => toggle(hero.id)}
-                >
-                  <span className={styles.tileArt}>
-                    {hero.portraitUrl && (
-                      <Image
-                        src={hero.portraitUrl}
-                        alt=""
-                        fill
-                        sizes="(min-width: 1280px) 12vw, (min-width: 640px) 22vw, 30vw"
-                        unoptimized
-                        className={cn(styles.tileFace, "object-cover")}
-                      />
-                    )}
-                    <span className={styles.tileCheck} aria-hidden="true">
-                      ✓
-                    </span>
-                  </span>
-                  <span className="mt-2 block text-sm font-semibold leading-tight line-clamp-2">
-                    {hero.role}
-                  </span>
-                  <span className="block truncate text-xs font-medium text-muted-foreground">
-                    {hero.actor}
-                  </span>
-                  <span className={styles.strand} aria-hidden="true">
-                    {hero.marks.map((mark, index) => (
-                      <span
-                        key={index}
-                        className={styles.mark}
-                        data-kind={mark.kind}
-                        style={{ "--x": mark.x } as CSSProperties}
-                      />
-                    ))}
-                  </span>
-                  <span className="mt-1 block text-[11px] font-medium text-muted-foreground tabular-nums">
-                    {own === 0
-                      ? "No earlier titles"
-                      : `${own} earlier ${own === 1 ? "title" : "titles"}`}
-                  </span>
-                  {faces > 1 && (
-                    <span className="block text-[11px] font-medium text-muted-foreground tabular-nums">
-                      Played by {faces} actors
-                    </span>
-                  )}
-                  {also && (
-                    <span className="block truncate text-[11px] font-medium text-muted-foreground">
-                      Also played {also}
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <CastGrid
+          heroes={heroes}
+          titles={titles}
+          selected={selectedSet}
+          library={library}
+          onToggle={toggle}
+        />
       </section>
     </div>
   );

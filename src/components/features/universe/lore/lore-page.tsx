@@ -1,4 +1,4 @@
-import { Cinzel, EB_Garamond } from "next/font/google";
+import { Cinzel, Cinzel_Decorative, EB_Garamond } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -12,6 +12,7 @@ import { formatRuntime, tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import { getTitleHooks } from "@/server/services/title-hooks";
 import { hydrateEntries, hydratePeople, resolveStills } from "@/server/services/universes/hydrate";
+import { SeenCount, TitleArtMark } from "../../spotlight/viewer-state";
 import { ShareButton } from "../share-button";
 import styles from "./lore.module.css";
 import { Ring3D } from "./ring-3d";
@@ -20,6 +21,22 @@ const displayFace = Cinzel({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-lore-display",
+});
+
+/*
+ * The title card: Cinzel Decorative (SIL OFL 1.1, Natanael Gama; licence text at
+ * github.com/google/fonts/blob/main/ofl/cinzeldecorative/OFL.txt). Flared roman
+ * capitals with calligraphic swashes, the feel of the film trilogy's title card
+ * without copying its artwork or using a personal-use-only lookalike face.
+ * `preload: false`: the universe route declares every universe page's faces, so a
+ * preload would also be sent on the Dune and Doomsday pages, which never use it.
+ */
+const titleFace = Cinzel_Decorative({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  display: "swap",
+  preload: false,
+  variable: "--font-lore-title",
 });
 
 const textFace = EB_Garamond({
@@ -99,7 +116,13 @@ export async function LorePage({ universe }: { universe: LoreUniverse }) {
 
   return (
     <div
-      className={cn(styles.page, displayFace.variable, textFace.variable, "dark text-foreground")}
+      className={cn(
+        styles.page,
+        displayFace.variable,
+        titleFace.variable,
+        textFace.variable,
+        "dark text-foreground"
+      )}
     >
       <script
         type="application/ld+json"
@@ -381,10 +404,16 @@ export async function LorePage({ universe }: { universe: LoreUniverse }) {
         </section>
 
         <section aria-labelledby="all-heading" className="space-y-8">
-          <h2 id="all-heading" className={styles.sectionTitle}>
-            On screen, in story order
-          </h2>
-          <ol className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="space-y-2">
+            <h2 id="all-heading" className={styles.sectionTitle}>
+              On screen, in story order
+            </h2>
+            <SeenCount
+              hrefs={inStoryOrder.map((entry) => entry.href)}
+              className="block text-sm font-medium"
+            />
+          </div>
+          <ol className={styles.storyGrid}>
             {inStoryOrder.map((entry) => {
               const poster = tmdbImage(entry.posterPath, "w342");
               const hook = hookFor(hooks, { id: entry.tmdbId, mediaType: entry.mediaType });
@@ -393,19 +422,20 @@ export async function LorePage({ universe }: { universe: LoreUniverse }) {
                   <Link
                     href={entry.href}
                     prefetch={false}
-                    className={cn(focusRing, "group block space-y-2")}
+                    className={cn(focusRing, styles.storyCard, "group")}
                   >
-                    <span className="relative block aspect-[2/3] overflow-hidden rounded-lg bg-muted">
+                    <span className={cn(styles.storyPoster, "relative block aspect-[2/3] overflow-hidden rounded-lg bg-muted")}>
                       {poster && (
                         <Image
                           src={poster}
                           alt=""
                           fill
-                          sizes="(min-width: 1024px) 18vw, (min-width: 640px) 30vw, 45vw"
+                          sizes="(min-width: 1024px) 8rem, (min-width: 640px) 30vw, 45vw"
                           unoptimized
                           className="object-cover"
                         />
                       )}
+                      <TitleArtMark href={entry.href} />
                     </span>
                     <span className={cn(styles.when, "block")}>{entry.storyDate}</span>
                     <span className="block text-sm font-semibold leading-snug underline-offset-4 group-hover:underline">
@@ -443,16 +473,16 @@ export async function LorePage({ universe }: { universe: LoreUniverse }) {
               is played twice.
             </p>
           </div>
-          <div className="grid gap-x-10 md:grid-cols-3">
+          <div className={cn(styles.recastGrid, "grid gap-x-10 md:grid-cols-3")}>
             {universe.recasts.map((role) => (
-              <div key={role.character} className={cn(styles.rule, "space-y-4 py-6")}>
+              <div key={role.character} className={cn(styles.rule, styles.recast, "py-6")}>
                 <div className="space-y-1">
                   <h3 className={cn(styles.display, "text-xl tracking-[0.08em] uppercase")}>
                     {role.character}
                   </h3>
                   <p className="text-sm text-muted-foreground">{role.note}</p>
                 </div>
-                <ul className="grid grid-cols-2 gap-4">
+                <ul className={styles.recastFaces}>
                   {role.actors.map((actor) => {
                     const person = people.get(actor.personId);
                     const entry = byKey.get(actor.entryKey);
@@ -471,7 +501,7 @@ export async function LorePage({ universe }: { universe: LoreUniverse }) {
                               src={portrait}
                               alt=""
                               fill
-                              sizes="(min-width: 768px) 168px, 45vw"
+                              sizes="11rem"
                               unoptimized
                               className="object-cover"
                             />
@@ -509,7 +539,7 @@ export async function LorePage({ universe }: { universe: LoreUniverse }) {
 
         <nav aria-label="More to explore" className="space-y-6">
           <h2 className={styles.sectionTitle}>More to explore</h2>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((other) => (
               <li key={other.slug}>
                 <Link

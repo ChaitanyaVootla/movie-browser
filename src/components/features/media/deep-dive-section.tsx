@@ -1,81 +1,39 @@
 /**
- * DeepDiveSection - Trivia, Insights & Behind-the-Scenes
+ * DeepDiveSection - trivia, insights and behind-the-scenes facts.
  *
- * A collapsible section with trivia, cultural insights, and memorable moments.
- * Items with spoiler warnings are gated with a reveal button.
+ * DESIGN.md -> Title, person and search pages -> Insight lists. A plain
+ * `SectionHeading` and the facts as a quiet editorial list: each fact one
+ * sentence in body type at a reading measure (tracks of 22 to 38rem, as many
+ * as fit), separated by hairlines. The first fact leads, one step larger. The
+ * kind of fact ("Trivia", "Behind the scenes") is a muted word at the start of
+ * the sentence, never a badge. Spoiler facts stay gated exactly as before.
  *
- * Subcategories:
- * - trivia: Fun facts and production details
- * - insight: Deeper analysis and thematic connections
- * - memorable: Iconic scenes and moments (often spoilers)
- * - cultural: Cultural impact and references
+ * It used to be a framed panel with a gradient icon tile, a subline restating
+ * the heading, and nested boxes each with a coloured icon tile (cyan, amber,
+ * rose, violet) and an uppercase label: the tells of generated UI.
  */
 
 "use client";
 
 import { useState, useEffect, startTransition } from "react";
 import { useUserStore } from "@/stores/user";
-import {
-  Lightbulb,
-  Target,
-  Sparkles,
-  Globe,
-  ChevronDown,
-  ChevronUp,
-  Eye,
-  EyeOff,
-  AlertTriangle,
-  type LucideIcon,
-} from "lucide-react";
+import { SectionHeading } from "@/components/features/layout/section-heading";
 import { cn } from "@/lib/utils";
 
-const DEEP_DIVE_CONFIG: Record<
-  string,
-  { icon: LucideIcon; label: string; color: string }
-> = {
-  trivia: {
-    icon: Target,
-    label: "Trivia",
-    color: "text-cyan-400 bg-cyan-500/10 border-cyan-500/30",
-  },
-  insight: {
-    icon: Lightbulb,
-    label: "Insight",
-    color: "text-amber-400 bg-amber-500/10 border-amber-500/30",
-  },
-  memorable: {
-    icon: Sparkles,
-    label: "Memorable",
-    color: "text-rose-400 bg-rose-500/10 border-rose-500/30",
-  },
-  cultural: {
-    icon: Globe,
-    label: "Cultural",
-    color: "text-violet-400 bg-violet-500/10 border-violet-500/30",
-  },
+/** The kind of fact, in sentence case (the AI subcategory). */
+const KIND_LABELS: Record<string, string> = {
+  trivia: "Trivia",
+  insight: "Insight",
+  memorable: "Memorable",
+  cultural: "Culture",
 };
 
-// Spoiler level badges
-const SPOILER_CONFIG: Record<
-  string,
-  { label: string; color: string; bgColor: string }
-> = {
-  none: { label: "", color: "", bgColor: "" },
-  mild: {
-    label: "Minor Spoilers",
-    color: "text-yellow-500",
-    bgColor: "bg-yellow-500/10 border-yellow-500/30",
-  },
-  moderate: {
-    label: "Moderate Spoilers",
-    color: "text-orange-500",
-    bgColor: "bg-orange-500/10 border-orange-500/30",
-  },
-  heavy: {
-    label: "Major Spoilers",
-    color: "text-red-500",
-    bgColor: "bg-red-500/10 border-red-500/30",
-  },
+/** How much a gated fact gives away, in words (no hue: spoilers are not a danger state). */
+const SPOILER_LABELS: Record<string, string> = {
+  none: "",
+  mild: "minor spoiler",
+  moderate: "spoiler",
+  heavy: "major spoiler",
 };
 
 interface DeepDiveItem {
@@ -116,97 +74,59 @@ interface DeepDiveSectionProps {
   mediaId?: number;
 }
 
-function SpoilerGatedItem({ item, autoReveal = false }: { item: DeepDiveItem; autoReveal?: boolean }) {
+/** The kind as a muted word, then the sentence (or the reveal control). */
+function FactItem({
+  item,
+  autoReveal = false,
+  lead = false,
+}: {
+  item: DeepDiveItem;
+  autoReveal?: boolean;
+  lead?: boolean;
+}) {
   const [revealed, setRevealed] = useState(autoReveal);
-
-  const config = DEEP_DIVE_CONFIG[item.subcategory];
-  const Icon = config?.icon ?? Lightbulb;
-  const label = config?.label ?? item.subcategory;
-  const colorClass =
-    config?.color ?? "text-brand bg-brand/10 border-brand/30";
-
-  const spoilerLevel = normalizeSpoilerLevel(item.spoilerLevel);
-  const spoilerConfig = SPOILER_CONFIG[spoilerLevel];
-  const hasSpoiler = spoilerLevel !== "none";
+  const kind = KIND_LABELS[item.subcategory] ?? item.subcategory;
+  const level = normalizeSpoilerLevel(item.spoilerLevel);
+  const spoiler = SPOILER_LABELS[level];
+  const gated = level !== "none" && !revealed;
 
   return (
-    <div
+    <li
       className={cn(
-        "group relative",
-        "p-3 rounded-lg",
-        "bg-white/[0.02] hover:bg-white/[0.04]",
-        "border border-white/5 hover:border-white/10",
-        "transition-all duration-200"
+        "border-t border-border py-3 leading-relaxed",
+        lead ? "text-base md:text-lg text-foreground" : "text-sm 2xl:text-base text-foreground/85"
       )}
     >
-      <div className="flex items-start gap-3">
-        {/* Icon badge */}
-        <div
-          className={cn(
-            "flex-shrink-0 flex items-center justify-center",
-            "w-7 h-7 rounded-md border",
-            colorClass
-          )}
+      <span className="font-medium text-muted-foreground">
+        {kind}
+        {spoiler && `, ${spoiler}`}.
+      </span>{" "}
+      {gated ? (
+        <button
+          type="button"
+          onClick={() => setRevealed(true)}
+          className="-my-2 inline-flex min-h-10 items-center text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground md:min-h-0"
         >
-          <Icon className="h-3.5 w-3.5" />
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              {label}
-            </span>
-            {hasSpoiler && (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium border",
-                  spoilerConfig.bgColor,
-                  spoilerConfig.color
-                )}
+          Reveal
+        </button>
+      ) : (
+        <>
+          {item.text}
+          {level !== "none" && (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={() => setRevealed(false)}
+                className="text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground"
               >
-                <AlertTriangle className="h-2.5 w-2.5" />
-                {spoilerConfig.label}
-              </span>
-            )}
-          </div>
-
-          {/* Spoiler gated content */}
-          {hasSpoiler && !revealed ? (
-            <button
-              onClick={() => setRevealed(true)}
-              className={cn(
-                "flex items-center gap-2 mt-1",
-                "px-3 py-1.5 rounded-md",
-                "text-xs font-medium",
-                "bg-white/5 hover:bg-white/10",
-                "border border-white/10 hover:border-white/20",
-                "text-muted-foreground hover:text-foreground",
-                "transition-all duration-200"
-              )}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              <span>Reveal {spoilerConfig.label.toLowerCase()}</span>
-            </button>
-          ) : (
-            <div className="relative">
-              <p className="text-sm text-foreground/85 leading-relaxed">
-                {item.text}
-              </p>
-              {hasSpoiler && revealed && (
-                <button
-                  onClick={() => setRevealed(false)}
-                  className="absolute -right-1 -top-1 p-1 rounded-md hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors"
-                  title="Hide spoiler"
-                >
-                  <EyeOff className="h-3 w-3" />
-                </button>
-              )}
-            </div>
+                Hide
+              </button>
+            </>
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </li>
   );
 }
 
@@ -218,7 +138,7 @@ export function DeepDiveSection({
   isWatched: isWatchedProp,
   mediaId,
 }: DeepDiveSectionProps) {
-  const storeWatched = useUserStore((s) => mediaId ? s.isWatched(mediaId) : false);
+  const storeWatched = useUserStore((s) => (mediaId ? s.isWatched(mediaId) : false));
   const isWatched = isWatchedProp ?? storeWatched;
   const [isExpanded, setIsExpanded] = useState(defaultExpanded || isWatched);
 
@@ -229,119 +149,60 @@ export function DeepDiveSection({
 
   if (!items?.length) return null;
 
-  // Separate spoiler-free and spoiler items
-  const spoilerFreeItems = items.filter(
-    (item) => normalizeSpoilerLevel(item.spoilerLevel) === "none"
-  );
-  const spoilerItems = items.filter(
-    (item) => normalizeSpoilerLevel(item.spoilerLevel) !== "none"
-  );
+  const spoilerFreeItems = items.filter((item) => normalizeSpoilerLevel(item.spoilerLevel) === "none");
+  const spoilerItems = items.filter((item) => normalizeSpoilerLevel(item.spoilerLevel) !== "none");
 
-  // In collapsed state, show only spoiler-free items up to max
-  const displayItems = isExpanded
-    ? items
-    : spoilerFreeItems.slice(0, maxCollapsedItems);
-
-  const hasMoreItems =
-    spoilerFreeItems.length > maxCollapsedItems || spoilerItems.length > 0;
+  // Collapsed: only spoiler-free facts, up to max (unchanged gating).
+  const displayItems = isExpanded ? items : spoilerFreeItems.slice(0, maxCollapsedItems);
+  const hasMoreItems = spoilerFreeItems.length > maxCollapsedItems || spoilerItems.length > 0;
   const hiddenCount = items.length - displayItems.length;
+  const hiddenSpoilers = isExpanded ? 0 : spoilerItems.length;
 
   return (
-    <section className={cn("px-4 md:px-8 lg:px-12", className)}>
-      <div className="rounded-xl bg-black/60 backdrop-blur-sm p-4 md:p-5 border border-white/5">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500/20 to-rose-500/20 border border-violet-500/30">
-              <Lightbulb className="h-4 w-4 text-violet-400" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground/90">
-                Deep Dive
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Trivia, insights & behind the scenes
-              </p>
-            </div>
-          </div>
+    <section className={cn("px-4 md:px-8 lg:px-12 space-y-3", className)}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <SectionHeading>Deep dive</SectionHeading>
+        {hasMoreItems && (
+          <button
+            type="button"
+            onClick={() => setIsExpanded(!isExpanded)}
+            aria-expanded={isExpanded}
+            className="inline-flex min-h-10 items-center text-sm text-muted-foreground transition-colors hover:text-foreground md:min-h-8"
+          >
+            {isExpanded
+              ? "Show fewer"
+              : `Show ${hiddenCount} more${hiddenSpoilers > 0 ? `, ${hiddenSpoilers} with spoilers` : ""}`}
+          </button>
+        )}
+      </div>
 
-          {hasMoreItems && (
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className={cn(
-                "flex items-center gap-1",
-                "px-2.5 py-1 rounded-md",
-                "text-[11px] font-medium",
-                "bg-white/5 hover:bg-white/10",
-                "border border-white/10 hover:border-white/20",
-                "text-muted-foreground hover:text-foreground",
-                "transition-all duration-200"
-              )}
-            >
-              {isExpanded ? (
-                <>
-                  <ChevronUp className="h-3.5 w-3.5" />
-                  <span>Show less</span>
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="h-3.5 w-3.5" />
-                  <span>
-                    Show {hiddenCount} more
-                    {spoilerItems.length > 0 && " (includes spoilers)"}
-                  </span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
-
-        {/* Items */}
-        <div className="space-y-2">
+      {displayItems.length > 0 ? (
+        // Tracks of 22 to 38rem (about 60 to 75 characters a line), as many as
+        // fit: one on a phone, two or three on a desktop, four at 2560px.
+        <ul className="grid gap-x-12 sm:grid-cols-[repeat(auto-fill,minmax(min(22rem,100%),38rem))]">
           {displayItems.map((item, index) => (
-            <SpoilerGatedItem
+            <FactItem
               key={`${item.subcategory}-${index}`}
               item={item}
               autoReveal={isWatched}
+              lead={index === 0 && normalizeSpoilerLevel(item.spoilerLevel) === "none"}
             />
           ))}
-        </div>
-
-        {/* Collapsed spoiler handling:
-            - All items gated (nothing visible) → actionable reveal button, otherwise
-              the section is just a heading + banner and reads as broken.
-            - Some items visible → passive warning banner (header button expands). */}
-        {!isExpanded &&
-          spoilerItems.length > 0 &&
-          (displayItems.length === 0 ? (
-            <button
-              onClick={() => setIsExpanded(true)}
-              className={cn(
-                "flex w-full items-center justify-center gap-2",
-                "px-3 py-3 rounded-lg",
-                "text-xs font-medium",
-                "bg-white/5 hover:bg-white/10",
-                "border border-white/10 hover:border-white/20",
-                "text-muted-foreground hover:text-foreground",
-                "transition-all duration-200"
-              )}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              <span>
-                Show {spoilerItems.length} item{spoilerItems.length > 1 ? "s" : ""}{" "}
-                (includes spoilers)
-              </span>
-            </button>
-          ) : (
-            <div className="mt-3 flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-500/5 border border-amber-500/20">
-              <AlertTriangle className="h-3.5 w-3.5 text-amber-500/70" />
-              <span className="text-[11px] text-amber-500/80">
-                {spoilerItems.length} item{spoilerItems.length > 1 ? "s" : ""} hidden
-                due to spoilers
-              </span>
-            </div>
-          ))}
-      </div>
+        </ul>
+      ) : (
+        // Every fact is a spoiler: say so in one line instead of an empty block.
+        <p className="text-sm text-muted-foreground">
+          {spoilerItems.length} {spoilerItems.length === 1 ? "fact gives" : "facts give"} away the
+          story.{" "}
+          <button
+            type="button"
+            onClick={() => setIsExpanded(true)}
+            className="underline decoration-dotted underline-offset-4 hover:text-foreground"
+          >
+            Show {spoilerItems.length === 1 ? "it" : "them"}
+          </button>
+        </p>
+      )}
     </section>
   );
 }

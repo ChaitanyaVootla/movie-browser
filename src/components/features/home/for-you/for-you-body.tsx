@@ -9,7 +9,7 @@
  * server actions after hydration (never in cacheable HTML); the only search-
  * param reader is TuneUrlSync inside its own Suspense. Guests see nothing.
  */
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,8 @@ const CalibrationDeck = dynamic(() => import("./calibration-deck"), { ssr: false
 function CardSkeletons() {
   return (
     <>
-      {Array.from({ length: 6 }).map((_, i) => (
+      {/* Enough to fill the widest screen (the row is clipped), so the skeleton leaves no empty band. */}
+      {Array.from({ length: 12 }).map((_, i) => (
         <MediaCardSkeleton key={i} className={POSTER_CARD} wideClassName={WIDE_CARD} />
       ))}
     </>
@@ -54,6 +55,22 @@ function RowSkeleton() {
         <CardSkeletons />
       </div>
     </section>
+  );
+}
+
+/** From this width a because/seed row's posters would leave the right third empty: they go wide. */
+const WIDE_ROWS_QUERY = "(min-width: 1800px)";
+
+/** True on screens at least 1800px wide. False on the server and before mount (this island never renders there anyway). */
+function useWideRows(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia(WIDE_ROWS_QUERY);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(WIDE_ROWS_QUERY).matches,
+    () => false
   );
 }
 
@@ -117,6 +134,7 @@ export default function ForYouBody() {
   /** The why sheet chunk loads on first open only. */
   const [whyLoaded, setWhyLoaded] = useState(false);
   const { trackAction } = useAnalytics();
+  const wideRows = useWideRows();
 
   if (!enabled) return null;
 
@@ -194,6 +212,7 @@ export default function ForYouBody() {
           onWhyRow={onWhyRow}
           onDismiss={actions.dismiss}
           onRemoveSeed={actions.removeSeed}
+          cardShape={wideRows ? "wide" : undefined}
         />
       );
       return row.kind === "seed" ? <GrowIn key={row.id}>{node}</GrowIn> : node;

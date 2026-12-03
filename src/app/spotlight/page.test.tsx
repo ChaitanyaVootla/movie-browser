@@ -11,6 +11,7 @@ vi.mock("@/components/features/features/spotlight-fonts", () => ({
   condensedFace: { variable: "font-condensed" },
   duneFace: { variable: "font-dune" },
   loreFace: { variable: "font-lore" },
+  loreTitleFace: { variable: "font-lore-title" },
 }));
 vi.mock("@/components/features/layout/nav-pending", () => ({
   InlinePendingSpinner: () => null,

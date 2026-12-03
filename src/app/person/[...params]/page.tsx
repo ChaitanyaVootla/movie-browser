@@ -32,6 +32,8 @@ import {
 } from "@/components/features/person";
 import { MediaContextUpdater } from "@/components/features/media";
 import { FeatureLinks } from "@/components/features/features/feature-links";
+import { todayString } from "@/lib/release-state";
+import { isLatest, isUpcoming } from "@/lib/person-credits";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SITE_NAME, SITE_URL, TMDB_IMAGE_BASE } from "@/lib/constants";
 import {
@@ -304,11 +306,16 @@ async function PersonContentAsync({ id }: { id: number }) {
     person.known_for_department,
     15
   );
+  // The render day: decides which credits are upcoming or recent here, and is
+  // handed to the section, which re-checks with the viewer's own day after
+  // mount (this page is cached for a day).
+  const today = todayString();
   const upcomingLatestCredits = extractUpcomingLatestCredits(
     person.combined_credits?.cast,
     person.combined_credits?.crew,
     20, // cast limit
-    10 // crew limit
+    10, // crew limit
+    (credit) => isUpcoming(credit, today) || isLatest(credit, today)
   );
   const filmographyData = {
     id: person.id,
@@ -332,7 +339,11 @@ async function PersonContentAsync({ id }: { id: number }) {
 
       <article className="pb-12">
         {/* Hero section with profile image, bio, and external links */}
-        <PersonHero person={heroProps} />
+        <PersonHero
+          person={heroProps}
+          ssrDay={today}
+          backdropPath={knownForCredits.find((c) => c.backdrop_path)?.backdrop_path ?? null}
+        />
 
         {/* Spotlight pages that refer to this person: a static lookup, nothing when none */}
         <FeatureLinks type="person" id={person.id} />
@@ -342,6 +353,7 @@ async function PersonContentAsync({ id }: { id: number }) {
           <UpcomingLatestSection
             castCredits={upcomingLatestCredits.cast}
             crewCredits={upcomingLatestCredits.crew}
+            ssrDay={today}
             className="mt-8"
           />
         )}

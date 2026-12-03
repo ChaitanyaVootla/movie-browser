@@ -43,9 +43,9 @@ import { buildUnderstanding, removeChipFromQuery } from "./_components/query-und
 import { FilterChipsDisplay } from "./_components/filter-chips";
 import {
   EmptyState,
-  HybridResultCard,
   InitialState,
   ResultsSkeleton,
+  SearchResults,
 } from "./_components/result-cards";
 import type { HybridSearchResult } from "@/lib/search/hybrid";
 
@@ -225,8 +225,8 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
 
   return (
     <div className="space-y-6">
-      {/* Search Header */}
-      <div className="space-y-4">
+      {/* Search Header: a reading-width column; the results below use the full width */}
+      <div className="max-w-3xl space-y-4">
         <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Search</h2>
 
         {/* Search Input */}
@@ -419,11 +419,7 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
       {isLoading ? (
         <ResultsSkeleton />
       ) : filteredResults.length > 0 ? (
-        <div className="space-y-3">
-          {filteredResults.map((result) => (
-            <HybridResultCard key={`${result.mediaType}-${result.id}`} result={result} />
-          ))}
-        </div>
+        <SearchResults results={filteredResults} />
       ) : query.trim() && !isLoading ? (
         <EmptyState query={query} suggestions={suggestions} onSuggestionClick={handleSuggestionClick} />
       ) : (

@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import { buildBrowseUrl } from "@/lib/discover";
 import { filterOutTalkShows } from "@/lib/person-credits";
 import { usePreferencesStore, selectCardDisplayMode } from "@/stores/preferences";
+import { SectionHeading } from "@/components/features/layout/section-heading";
+import { packDecades, rowTitle } from "./filmography-rows";
 import type { MovieListItem, SeriesListItem } from "@/types";
 import type {
   LightPersonCastCredit,
@@ -300,7 +302,7 @@ export function PersonFilmography({ person, className }: PersonFilmographyProps)
   return (
     <section className={cn(className)}>
       <div className="px-4 md:px-8 lg:px-12">
-        <h2 className="text-xl font-semibold mb-4">Filmography</h2>
+        <SectionHeading className="mb-4">Filmography</SectionHeading>
       </div>
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "movies" | "tv")}>
@@ -415,27 +417,55 @@ function DecadeScrollers({
     );
   }
 
+  // Filter based on display mode - poster or backdrop - then pack neighbouring
+  // small decades into one row (see filmography-rows.ts).
+  const rows = packDecades(
+    Array.from(groupedCredits.entries()).map(
+      ([decade, credits]): [string, CreditWithSubtitle[]] => [
+        decade,
+        credits.filter((c) =>
+          displayMode === "wide" ? c.credit.backdrop_path : c.credit.poster_path
+        ),
+      ]
+    )
+  );
+
   return (
     <>
-      {Array.from(groupedCredits.entries()).map(([decade, credits]) => {
-        // Filter based on display mode - poster or backdrop
-        const filteredCredits = credits.filter((c) =>
-          displayMode === "wide" ? c.credit.backdrop_path : c.credit.poster_path
-        );
-        if (filteredCredits.length === 0) return null;
-
+      {rows.map((row) => {
+        const count = row.groups.reduce((n, g) => n + g.items.length, 0);
+        const shared = row.groups.length > 1;
         return (
-          <MediaScroller key={decade} title={decade} showControls={filteredCredits.length > 5}>
-            {filteredCredits.map((item) => (
-              <MediaCard
-                key={item.credit.credit_id}
-                item={creditToListItem(item.credit)}
-                className={posterCardClass}
-                wideClassName={wideCardClass}
-                showRating
-                subtitle={item.subtitle}
-              />
-            ))}
+          <MediaScroller
+            key={row.decades.join("|")}
+            title={rowTitle(row.decades)}
+            showControls={count > 5}
+          >
+            {row.groups.flatMap((group, gi) => [
+              // In a shared row each decade's posters start with its label, so
+              // the row reads "1980s [poster] | TBA [poster poster]".
+              shared ? (
+                <div
+                  key={`label-${group.decade}`}
+                  className={cn(
+                    "flex-shrink-0 self-start pt-1 text-sm font-semibold text-muted-foreground",
+                    gi > 0 && "ml-2 border-l border-border pl-4"
+                  )}
+                >
+                  {group.decade}
+                </div>
+              ) : null,
+              ...group.items.map((item) => (
+                <MediaCard
+                  key={item.credit.credit_id}
+                  item={creditToListItem(item.credit)}
+                  className={posterCardClass}
+                  wideClassName={wideCardClass}
+                  showRating
+                  subtitle={item.subtitle}
+                />
+              )),
+            ])}
           </MediaScroller>
         );
       })}

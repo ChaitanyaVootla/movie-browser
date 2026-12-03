@@ -44,6 +44,8 @@ export function MediaHero({ item, mediaType, className }: MediaHeroProps) {
             voteAverage={item.vote_average}
             tmdbLogoPath={tmdbLogoPath}
             watchOptions={item.watch_options}
+            releaseDate={isMovie(item) ? item.release_date : item.first_air_date}
+            status={item.status}
             item={item}
             priority
             className="pb-5 md:pb-6 lg:pb-8"

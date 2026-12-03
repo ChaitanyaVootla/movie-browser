@@ -254,8 +254,16 @@ them all. Brave has an independent index with NO submission console. Apple
      the neighbours' 24h, because the generator rewrites them nightly.
 - Meta descriptions: Bing flags many as too short — open item.
 - AI answer engines: `OAI-SearchBot` + `ChatGPT-User` allowed (ChatGPT search
-  can cite us); `PerplexityBot` currently BLOCKED in robots.txt (cost-era
-  decision — reconsider now that the `.md` layer + CDN absorb crawl cost);
+  can cite us); `PerplexityBot` is steered to the `.md` twins + Spotlight HTML
+  in robots.txt and out of Caddy `@heavybots` since Dec 3 2026 (was blocked in
+  the cost era). **A 403 `Your request was blocked.` on a curl with a PerplexityBot UA is NOT
+  the real bot being blocked**: it is Cloudflare's managed rule "Block AI
+  training crawlers for Bot Preference Sync disallow" (`ai_training: disallow`)
+  firing on an unverified client; the genuine `Mozilla/5.0 (compatible;
+  PerplexityBot/1.0; …)` got 200s the same day (Cloudflare GraphQL grouped by
+  `userAgent` + `edgeResponseStatus`). `/browse?…` variants are disallowed for
+  every group since the same date (one shell, each query an edge MISS;
+  Claude-SearchBot fetched ~10.7k/day);
   ClaudeBot/GPTBot training crawlers stay blocked (see cdn.md + robots.txt).
 
 ## ShapBot steered to the `.md` layer (Nov 24 2026)

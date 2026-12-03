@@ -20,11 +20,20 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { formatLongDate } from "@/lib/release-state";
+import { useToday } from "@/hooks/use-today";
 import { TMDB_IMAGE_BASE, TMDB_PROFILE_SIZES } from "@/lib/constants";
 import type { PersonHeroProps as PersonHeroData } from "@/types/client-props";
 
 interface PersonHeroProps {
   person: PersonHeroData;
+  /**
+   * A backdrop (TMDB path) of the title the person is best known for. From
+   * 1800px it fills the room right of the biography (it was empty there).
+   */
+  backdropPath?: string | null;
+  /** The day the server rendered the page: the age in the cached HTML (see useToday). */
+  ssrDay?: string;
   className?: string;
 }
 
@@ -58,39 +67,37 @@ const itemVariants = {
   },
 };
 
-// Format age from birthday
-function calculateAge(birthday: string | null, deathday?: string | null): number | null {
-  if (!birthday) return null;
-  const birth = new Date(birthday);
-  const end = deathday ? new Date(deathday) : new Date();
-  let age = end.getFullYear() - birth.getFullYear();
-  const monthDiff = end.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && end.getDate() < birth.getDate())) {
-    age--;
-  }
+/**
+ * Age in whole years from calendar days ("YYYY-MM-DD"), to the death day or to
+ * `today`. Pure: the page is cached for a day, so "today" comes from
+ * `useToday(ssrDay)` (the render day in the HTML, the viewer's day after
+ * mount) and is never read during render.
+ */
+export function calculateAge(
+  birthday: string | null,
+  deathday: string | null | undefined,
+  today: string | null
+): number | null {
+  const end = deathday || today;
+  if (!birthday || !end) return null;
+  const [by, bm, bd] = birthday.split("-").map(Number);
+  const [ey, em, ed] = end.split("-").map(Number);
+  if (!by || !ey) return null;
+  let age = ey - by;
+  if ((em ?? 0) < (bm ?? 0) || ((em ?? 0) === (bm ?? 0) && (ed ?? 0) < (bd ?? 0))) age--;
   return age;
 }
 
 // Format date
+// The calendar day as written. `new Date("1970-10-08").toLocaleDateString()`
+// printed October 7 for every viewer west of UTC (the day parses as UTC
+// midnight), and differed from the server's text at hydration.
 function formatDate(dateStr: string | null): string | null {
-  if (!dateStr) return null;
-  return new Date(dateStr).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+  return formatLongDate(dateStr) || null;
 }
 
-// Truncate biography for initial display
-function truncateBio(bio: string, maxLength = 600): { text: string; truncated: boolean } {
-  if (!bio || bio.length <= maxLength) return { text: bio, truncated: false };
-  const truncated = bio.slice(0, maxLength).trim();
-  const lastSpace = truncated.lastIndexOf(" ");
-  return {
-    text: lastSpace > maxLength - 100 ? truncated.slice(0, lastSpace) + "..." : truncated + "...",
-    truncated: true,
-  };
-}
+/** A biography longer than this is clamped (CSS only: the full text is always in the HTML). */
+const BIO_CLAMP_CHARS = 600;
 
 // Gender label - reserved for future use
 function _getGenderLabel(gender: number): string {
@@ -106,7 +113,7 @@ function _getGenderLabel(gender: number): string {
   }
 }
 
-export function PersonHero({ person, className }: PersonHeroProps) {
+export function PersonHero({ person, backdropPath, ssrDay, className }: PersonHeroProps) {
   const [isBioExpanded, setIsBioExpanded] = useState(false);
   // Captured once on mount: false on first load (SSR HTML already painted —
   // skip the animation), true on client-side navigations (animate in).
@@ -115,10 +122,11 @@ export function PersonHero({ person, className }: PersonHeroProps) {
     hasHydrated = true;
   }, []);
   const { trackExternalLink } = useAnalytics();
-  const age = calculateAge(person.birthday, person.deathday);
+  const today = useToday(ssrDay);
+  const age = calculateAge(person.birthday, person.deathday, today);
   const formattedBirthday = formatDate(person.birthday);
   const formattedDeathday = formatDate(person.deathday);
-  const { text: bioText, truncated: isBioTruncated } = truncateBio(person.biography);
+  const isBioTruncated = (person.biography?.length ?? 0) > BIO_CLAMP_CHARS;
 
   // Get external links
   const externalIds = person.external_ids;
@@ -134,7 +142,27 @@ export function PersonHero({ person, className }: PersonHeroProps) {
     <section
       className={cn("relative bg-gradient-to-b from-background/50 to-background", className)}
     >
-      <div className="px-4 md:px-8 lg:px-12 pt-16 md:pt-20 pb-8 md:pb-12">
+      {/* The backdrop of the best-known title, from 1800px only (narrower, the
+          room right of the biography is under ~700px, a strip). It is a cell of
+          the row, never under the text; 1280px at most, its source width. */}
+      {backdropPath && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 hidden w-[min(calc(100%-72ch-30rem),1280px)] min-[112.5rem]:block"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- decorative TMDB art (image optimization is off globally) */}
+          <img
+            src={`${TMDB_IMAGE_BASE}/w1280${backdropPath}`}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover opacity-70"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-background via-background/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/60" />
+        </div>
+      )}
+      <div className="relative px-4 md:px-8 lg:px-12 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] md:pt-20 pb-8 md:pb-12">
         <m.div
           className="flex flex-col md:flex-row gap-8 md:gap-12"
           variants={containerVariants}
@@ -143,7 +171,7 @@ export function PersonHero({ person, className }: PersonHeroProps) {
         >
           {/* Profile Image */}
           <m.div variants={itemVariants} className="flex-shrink-0 mx-auto md:mx-0">
-            <div className="relative w-48 h-72 md:w-64 md:h-96 rounded-2xl overflow-hidden bg-muted shadow-2xl ring-1 ring-white/10">
+            <div className="relative w-48 h-72 md:w-64 md:h-96 rounded-2xl overflow-hidden bg-muted shadow-2xl ring-1 ring-border">
               {person.profile_path ? (
                 <Image
                   src={`${TMDB_IMAGE_BASE}/${TMDB_PROFILE_SIZES.large}${person.profile_path}`}
@@ -164,8 +192,9 @@ export function PersonHero({ person, className }: PersonHeroProps) {
             </div>
           </m.div>
 
-          {/* Info Section */}
-          <div className="flex-1 min-w-0">
+          {/* Info Section: a reading measure (72ch), not the whole screen. The
+              biography ran about 250 characters a line on a wide screen. */}
+          <div className="flex-1 min-w-0 md:max-w-[72ch]">
             {/* Name */}
             <m.h1
               variants={itemVariants}
@@ -213,7 +242,7 @@ export function PersonHero({ person, className }: PersonHeroProps) {
               )}
               {person.popularity > 0 && (
                 <div className="flex items-center gap-1.5">
-                  <Star className="h-4 w-4 text-yellow-500" />
+                  <Star className="h-4 w-4" />
                   <span>Popularity: {person.popularity.toFixed(0)}</span>
                 </div>
               )}
@@ -310,11 +339,21 @@ export function PersonHero({ person, className }: PersonHeroProps) {
             {person.biography && (
               <m.div variants={itemVariants} className="mt-6">
                 <h2 className="text-lg font-semibold mb-2">Biography</h2>
-                <p className="text-muted-foreground leading-relaxed whitespace-pre-line">
-                  {isBioExpanded ? person.biography : bioText}
+                {/* The FULL biography is always in the HTML (crawlers, no-JS
+                    readers); a long one is clamped visually until "Read more". */}
+                <p
+                  id="person-bio"
+                  className={cn(
+                    "text-muted-foreground leading-relaxed whitespace-pre-line",
+                    isBioTruncated && !isBioExpanded && "line-clamp-5"
+                  )}
+                >
+                  {person.biography}
                 </p>
                 {isBioTruncated && (
                   <button
+                    aria-expanded={isBioExpanded}
+                    aria-controls="person-bio"
                     onClick={() => setIsBioExpanded(!isBioExpanded)}
                     className="mt-2 inline-flex items-center gap-1 text-sm text-primary hover:underline transition-colors"
                   >

@@ -11,6 +11,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSeason } from "@/server/actions/series";
 import { isStaleServerActionError, recoverFromStaleAction } from "@/lib/stale-action";
+import { formatMonthYear } from "@/lib/release-state";
 import type { Episode } from "@/types";
 import type { SeasonSelectorSeason } from "@/types/client-props";
 import { SeasonProgressBar } from "@/components/features/tracking/season-progress-bar";
@@ -237,10 +238,7 @@ export function SeasonSelector({
 
       {selectedSeason && selectedSeason.air_date && (
         <span className="hidden shrink-0 text-xs text-muted-foreground whitespace-nowrap sm:inline">
-          {new Date(selectedSeason.air_date).toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "short",
-          })}
+          {formatMonthYear(selectedSeason.air_date)}
         </span>
       )}
 

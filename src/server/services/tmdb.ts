@@ -64,13 +64,21 @@ async function rawFetchFromTMDB<T>(
         },
       });
 
-      clearTimeout(timeoutId);
-
       if (!response.ok) {
+        clearTimeout(timeoutId);
         throw new Error(`TMDB API error: ${response.status} ${response.statusText}`);
       }
 
-      return response.json();
+      // Read the body INSIDE the try and under the same timer. Headers arriving
+      // is not the end of the request: with the timer cleared at that point, a
+      // body that stalled had no time limit (it hung until the 90s render
+      // deadline), and a body that failed to parse rejected outside this try,
+      // so it was never retried.
+      try {
+        return (await response.json()) as T;
+      } finally {
+        clearTimeout(timeoutId);
+      }
     } catch (error) {
       lastError = error as Error;
 

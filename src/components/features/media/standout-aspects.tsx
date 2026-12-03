@@ -1,25 +1,13 @@
 /**
- * Standout Aspects - Visual highlights for production quality
+ * Standout aspects: what the film does best, as a quiet typographic list
+ * (DESIGN.md -> Title, person and search pages -> Insight lists). Each item is
+ * one sentence led by its craft in the foreground ("Score."), the sentence in
+ * the muted colour, items separated by hairlines, two columns from sm.
  *
- * Displays what makes this movie technically/artistically standout.
- * Uses icons and cards for visual interest while staying clean.
+ * It used to be a grid of bordered boxes, each with a tinted icon tile, under
+ * an uppercase label: decoration that read as generated. No icons, no boxes,
+ * no per-item colour.
  */
-
-import {
-  Music,
-  Volume2,
-  Theater,
-  Clapperboard,
-  Camera,
-  Sparkles,
-  Wrench,
-  PenTool,
-  Film,
-  Building2,
-  Shirt,
-  Flame,
-  type LucideIcon,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface HighlightItem {
@@ -33,61 +21,42 @@ interface StandoutAspectsProps {
   maxItems?: number;
 }
 
-// Config with icons and labels
-const HIGHLIGHT_CONFIG: Record<string, { icon: LucideIcon; label: string }> = {
-  score: { icon: Music, label: "Score" },
-  sound: { icon: Volume2, label: "Sound" },
-  acting: { icon: Theater, label: "Acting" },
-  direction: { icon: Clapperboard, label: "Direction" },
-  cinematography: { icon: Camera, label: "Cinematography" },
-  vfx: { icon: Sparkles, label: "Visual Effects" },
-  practical: { icon: Wrench, label: "Practical Effects" },
-  writing: { icon: PenTool, label: "Writing" },
-  editing: { icon: Film, label: "Editing" },
-  production: { icon: Building2, label: "Production" },
-  costume: { icon: Shirt, label: "Costume" },
-  stunt: { icon: Flame, label: "Stunts" },
+/** The craft each highlight is about, in sentence case. */
+export const HIGHLIGHT_LABELS: Record<string, string> = {
+  score: "Score",
+  sound: "Sound",
+  acting: "Acting",
+  direction: "Direction",
+  cinematography: "Cinematography",
+  vfx: "Visual effects",
+  practical: "Practical effects",
+  writing: "Writing",
+  editing: "Editing",
+  production: "Production",
+  costume: "Costume",
+  stunt: "Stunts",
 };
 
-export function StandoutAspects({
-  highlights,
-  className,
-  maxItems = 4,
-}: StandoutAspectsProps) {
+export function StandoutAspects({ highlights, className, maxItems = 4 }: StandoutAspectsProps) {
   if (!highlights?.length) return null;
-
-  const displayItems = highlights.slice(0, maxItems);
+  const items = highlights.slice(0, maxItems);
 
   return (
-    <div className={cn("space-y-2", className)}>
-      {/* Section header */}
-      <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Standout Aspects</h3>
-
-      {/* Grid of highlight cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {displayItems.map((item, index) => {
-          const config = HIGHLIGHT_CONFIG[item.subcategory];
-          const Icon = config?.icon;
-          const label = config?.label ?? item.subcategory;
-
-          return (
-            <div
-              key={`${item.subcategory}-${index}`}
-              className="flex gap-2.5 p-2.5 rounded-lg bg-white/[0.03] border border-white/5"
-            >
-              {Icon && (
-                <div className="flex-shrink-0 w-7 h-7 rounded-md bg-brand/10 flex items-center justify-center">
-                  <Icon className="w-3.5 h-3.5 text-brand" />
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-foreground/90 mb-0.5">{label}</p>
-                <p className="text-xs text-foreground/80 leading-relaxed line-clamp-2">{item.text}</p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <section className={cn("space-y-2", className)}>
+      <h3 className="text-sm font-semibold text-foreground">Standout aspects</h3>
+      <ul className="grid gap-x-8 sm:grid-cols-2">
+        {items.map((item, index) => (
+          <li
+            key={`${item.subcategory}-${index}`}
+            className="border-t border-border py-3 text-sm leading-relaxed"
+          >
+            <span className="font-medium text-foreground">
+              {HIGHLIGHT_LABELS[item.subcategory] ?? item.subcategory}.
+            </span>{" "}
+            <span className="text-muted-foreground">{item.text}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

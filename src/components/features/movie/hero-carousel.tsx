@@ -22,6 +22,8 @@ interface HeroItemEnhancedData {
   item: WatchOptionsItem;
   /** AI-generated one-liner hook */
   hook?: string;
+  /** Countries where JustWatch lists a cinema offer (movies; absent when none) */
+  inCinemas?: string[];
 }
 
 interface HeroCarouselProps {
@@ -36,6 +38,12 @@ interface HeroCarouselProps {
   className?: string;
   /** Duration for each slide in ms */
   slideDuration?: number;
+  /**
+   * The day the server rendered the page ("YYYY-MM-DD"). The release pills
+   * ("Coming Dec 16", "In theaters") use it until mount, then the viewer's own
+   * day: the home page is cached for hours (see `useToday`).
+   */
+  ssrDay?: string;
 }
 
 const SWIPE_THRESHOLD = 50; // Minimum distance for swipe
@@ -48,6 +56,12 @@ const FIRST_ADVANCE_MS = 10000;
 type HeroSlide =
   | { kind: "title"; key: string; item: MediaItem }
   | { kind: "feature"; key: string; feature: FeatureCardData };
+
+function releaseDateOf(item: MediaItem): string | undefined {
+  return item.media_type === "movie"
+    ? (item as { release_date?: string }).release_date
+    : (item as { first_air_date?: string }).first_air_date;
+}
 
 function titleOf(item: MediaItem): string {
   return item.media_type === "movie"
@@ -76,6 +90,7 @@ export function HeroCarousel({
   featureSlides,
   className,
   slideDuration = 8000,
+  ssrDay,
 }: HeroCarouselProps) {
   const router = useRouter();
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -359,6 +374,9 @@ export function HeroCarousel({
                     voteAverage={item.vote_average || 0}
                     watchOptions={enhanced?.watchOptions}
                     hook={enhanced?.hook}
+                    releaseDate={releaseDateOf(item)}
+                    ssrDay={ssrDay}
+                    cinemaCountries={enhanced?.inCinemas}
                     item={
                       enhanced?.item || {
                         id: item.id,

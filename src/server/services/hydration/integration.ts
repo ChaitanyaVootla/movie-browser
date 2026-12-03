@@ -19,7 +19,11 @@ import {
   type HydrationOptions,
 } from "./index";
 import type { TmdbMovieData, TmdbSeriesData } from "./sources/tmdb";
-import { getWatchOptionsForCountry, type ScrapedWatchLinksMap } from "@/lib/watch-options";
+import {
+  cinemaCountries,
+  getWatchOptionsForCountry,
+  type ScrapedWatchLinksMap,
+} from "@/lib/watch-options";
 import { getCountryCode, SSR_RENDER_COUNTRY } from "@/server/utils";
 import type { Movie, Series, ExternalRating, WatchProviderData } from "@/types";
 
@@ -131,6 +135,10 @@ function transformHydratedMovieToMovie(
   // NOTE: watch_providers removed from initial payload to reduce RSC size (~150KB savings)
   // Country-specific options are fetched on demand via /api/watch-providers/[mediaType]/[id]
 
+  // Cinema-chain links never become watch options (no provider icon), but they
+  // are the one direct "in theaters" signal we hold (release-state.ts).
+  const inCinemas = cinemaCountries(scrapedWatchLinksMap);
+
   return {
     id: tmdb.id,
     title: tmdb.title,
@@ -165,6 +173,40 @@ function transformHydratedMovieToMovie(
     belongs_to_collection: tmdb.belongs_to_collection as Movie["belongs_to_collection"],
     ratings,
     watch_options: watchOptions,
+    ...knownReleaseFacts(tmdb),
+    ...(inCinemas.length > 0 ? { in_cinemas: inCinemas } : {}),
+  };
+}
+
+/**
+ * How TMDB says a film was released, from whichever source the hydration
+ * result came from: a real TMDB response carries `release_dates` for every
+ * country; PG's read transform carries what its certification rows store
+ * (`known_*`, partial). Fields are left out when nothing is known.
+ *
+ * - `release_types`: the distinct types (2 and 3 are theatrical);
+ * - `home_release_date`: the earliest digital (4), physical (5) or TV (6)
+ *   release in any country.
+ *
+ * Used only to keep "In theaters" off films that have no cinema release or
+ * are already out for home viewing (src/lib/release-state.ts).
+ */
+export function knownReleaseFacts(
+  tmdb: Pick<TmdbMovieData, "release_dates" | "known_release_types" | "known_home_release_date">
+): Pick<Movie, "release_types" | "home_release_date"> {
+  const releases = (tmdb.release_dates?.results ?? []).flatMap((c) => c.release_dates ?? []);
+  const fromTmdb = releases.length > 0;
+  const types = fromTmdb ? releases.map((r) => r.type) : (tmdb.known_release_types ?? []);
+  const distinct = [...new Set(types)].filter((t) => Number.isInteger(t)).sort((a, b) => a - b);
+  const homeDate = fromTmdb
+    ? releases
+        .filter((r) => r.type >= 4 && /^\d{4}-\d{2}-\d{2}/.test(r.release_date ?? ""))
+        .map((r) => r.release_date.slice(0, 10))
+        .sort()[0]
+    : tmdb.known_home_release_date;
+  return {
+    ...(distinct.length > 0 ? { release_types: distinct } : {}),
+    ...(homeDate ? { home_release_date: homeDate } : {}),
   };
 }
 
@@ -385,7 +427,9 @@ function transformToHoverCard(
     release_date: releaseDate || undefined,
     runtime: isMovie ? (tmdb.runtime ?? undefined) : undefined,
     number_of_seasons: !isMovie ? tmdb.number_of_seasons : undefined,
-    status: !isMovie ? tmdb.status : undefined,
+    // Series: badge calculations. Movies: "Not released yet" / "In theaters"
+    // (src/lib/release-state.ts); the badge code ignores it for a movie.
+    status: tmdb.status || undefined,
     genres: tmdb.genres || [],
     cast,
     ratings,

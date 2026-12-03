@@ -11,6 +11,7 @@ import { useSeriesTracking } from "@/components/features/tracking/series-trackin
 import { useSeasonProgress } from "@/components/features/tracking/season-progress-context";
 import { episodeKey } from "@/lib/tracking-format";
 import { cn } from "@/lib/utils";
+import { formatLongDate } from "@/lib/release-state";
 import type { Episode } from "@/types";
 import { EpisodeModal } from "./episode-modal";
 
@@ -68,13 +69,9 @@ function EpisodeCard({
   const tracking = useSeriesTracking();
   const season = useSeasonProgress();
   const isUpcoming = episode.air_date ? new Date(episode.air_date) > new Date() : false;
-  const airDate = episode.air_date
-    ? new Date(episode.air_date).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : null;
+  // The calendar day as written (toLocaleDateString on a date-only string
+  // printed the day before for viewers west of UTC).
+  const airDate = formatLongDate(episode.air_date) || null;
 
   const stillUrl = episode.still_path
     ? `https://image.tmdb.org/t/p/w400${episode.still_path}`
@@ -91,7 +88,9 @@ function EpisodeCard({
   return (
     <div
       data-episode-number={episode.episode_number}
-      className="group flex-shrink-0 w-[240px] md:w-[280px] text-left"
+      // 320px from 1800px: a six-episode season then spans a 2174px screen instead
+      // of stopping 350px short; the w400 still is never shown past its size.
+      className="group flex-shrink-0 w-[240px] md:w-[280px] min-[112.5rem]:w-[320px] text-left"
     >
       {/* Episode info header */}
       <div className="flex items-center justify-between mb-1.5 text-xs text-muted-foreground">
@@ -147,7 +146,7 @@ function EpisodeCard({
                 !isUpcoming && "group-hover:scale-105",
                 watched && "opacity-50 group-hover:opacity-75"
               )}
-              sizes="280px"
+              sizes="(min-width: 1800px) 320px, 280px"
               onError={() => setImageError(true)}
             />
           ) : (

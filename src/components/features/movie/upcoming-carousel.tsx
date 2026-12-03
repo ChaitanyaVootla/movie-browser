@@ -54,6 +54,9 @@ export function UpcomingCarousel({
               className={posterCardClass}
               wideClassName={wideCardClass}
               priority={false}
+              // The subtitle already carries the release date, so the card's
+              // top-right slot (vote or date chip) would only repeat it.
+              showRating={false}
               subtitle={item.releaseLabel}
             />
           ))}

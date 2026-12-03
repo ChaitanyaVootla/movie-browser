@@ -32,3 +32,18 @@ export const STICKY_BAR_SAFE_AREA = "pt-[calc(env(safe-area-inset-top,0px)+0.5re
  */
 export const HERO_TAGLINE =
   "border-l-2 border-brand/50 pl-3 text-xs md:text-sm text-white/90 italic font-medium text-left max-w-xl leading-relaxed line-clamp-2";
+
+/**
+ * Our AI one-liner on a home page card (DESIGN.md Typography + Home page). The
+ * hero tagline's signature, a brand rule on the left and italics, one step
+ * quieter than the title or logo above it so the eye lands there first: small,
+ * dimmed, two lines at most. ONE recipe for every card; never set a one-liner in
+ * body-size or larger text, and never in full-strength white.
+ *
+ * `CARD_ONE_LINER` is for card surfaces (theme tokens); `CARD_ONE_LINER_ON_IMAGE`
+ * is for copy over artwork, which is always dark (the over-imagery exception).
+ */
+const CARD_ONE_LINER_BASE =
+  "border-l-2 border-brand/50 pl-3 text-xs md:text-sm italic font-medium text-left leading-relaxed line-clamp-2";
+export const CARD_ONE_LINER = `${CARD_ONE_LINER_BASE} text-muted-foreground`;
+export const CARD_ONE_LINER_ON_IMAGE = `${CARD_ONE_LINER_BASE} text-white/75`;

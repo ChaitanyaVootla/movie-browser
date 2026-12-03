@@ -1,5 +1,13 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
+
+// The view-transition Link reads a context that only the app's root
+// <ViewTransitions> provides; outside it, it throws. These tests check markup,
+// not transitions, so it renders as a plain next/link.
+vi.mock("@/lib/view-transitions", async () => {
+  const { default: NextLink } = await import("next/link");
+  return { Link: NextLink };
+});
 import { DiscussionPageHeader } from "./discussion-page-header";
 
 afterEach(cleanup);

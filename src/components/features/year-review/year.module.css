@@ -288,6 +288,19 @@
  * utility can no longer inherit something tighter. (Unlayered module CSS wins
  * over Tailwind's layered utilities, so this is the value that applies.)
  */
+/* People grids (lens-people.tsx). As many columns as fit, so a wide screen shows
+   more people, not bigger faces: about 11vw a portrait, 9.5rem to 13rem (two on
+   a phone, 7 at 1440, 8 at 1920). The portraits are TMDB h632 (421px wide), at
+   least twice the widest column. The hub row (`peopleRow`, eight actors) lets
+   its columns grow to fill the line instead of leaving an empty slot. */
+.peopleGrid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(9.5rem, 11vw, 13rem), 1fr));
+}
+
+.peopleRow {
+  grid-template-columns: repeat(auto-fit, minmax(clamp(8.5rem, 10vw, 11rem), 1fr));
+}
+
 .rank {
   font-family: var(--font-year-display), "Arial Narrow", sans-serif;
   font-weight: 900;

@@ -82,6 +82,50 @@ navigation, via shell components inside `page.tsx`:
   `HeroBackdropShell` do. `next/image` already handles this itself (it re-assigns
   `src` on mount when `onError` is set). Tests: `media/hero-image-fallback.test.tsx`.
 
+## Dates under ISR: never read the clock in render (Dec 2026)
+
+Home is cached for 4 hours, title pages for 1, person pages for 24, plus the CDN
+on top. Anything a component derives from "today" (released or not, "Coming Dec
+16", "In theaters", "Airs in 3 days", which credits are upcoming) is wrong in two
+ways if it calls `new Date()` while rendering:
+
+1. the cached HTML keeps yesterday's answer ("Releases" on a film that is out);
+2. the hydration render computes a different text than the HTML it hydrates:
+   React #418, and the whole tree re-renders on the client (see `performance.md`
+   item 17b).
+
+The pattern, used by every release-state surface:
+
+- A server component passes `ssrDay={todayString()}` (`src/lib/release-state.ts`)
+  to the client component.
+- The client component calls `useToday(ssrDay)` (`src/hooks/use-today.ts`): the
+  server's render day until mount (HTML and hydration agree), the viewer's own
+  day after. So a page that sat in the cache past a release date corrects itself
+  on load, and a no-JS reader sees text that was true when it was rendered.
+- A client subtree with no server day (cards inside client carousels) calls
+  `useToday()` and shows nothing date-relative until mount (`useCardBadge`).
+- Pure helpers take `today` as a "YYYY-MM-DD" parameter (`getReleaseInfo`,
+  `categorizeCredits`), so they are testable and cannot read the clock.
+- Server-only text that is cached for long (meta descriptions, JSON-LD, the
+  `.md` twins: a day at the edge, a week stale) uses wording that stays true
+  after the date passes: a noun ("release date December 16, 2026"), or a stamp
+  ("not released yet as of 2026-12-03"). Never a bare future-tense verb.
+
+Two more traps found in the same pass:
+
+- **`new Date("2026-12-16").toLocaleDateString()` prints December 15 west of
+  UTC.** A date-only string parses as UTC midnight and is printed in local time,
+  so every viewer in the Americas saw release, air and birth dates one day
+  early, and the text differed from the UTC server's at hydration. Format a
+  calendar day with `formatShortDate` / `formatLongDate` / `formatMonthYear`
+  (`release-state.ts`: no `Date` parsing, no `Intl`, same text everywhere).
+- **Compare calendar days, not instants.** `new Date(date) > new Date()` is false
+  from 00:00 UTC on the day, which is the evening BEFORE in the Americas: a film
+  dated tomorrow got the "Just Released" badge. Use `daysSince` / `isAfterToday`.
+
+Pinned by `release-state.test.ts` and `media/release-pills.test.tsx` (the server
+HTML follows `ssrDay` whatever the clock says; a stale page corrects on mount).
+
 ### Detail-page `loading.tsx` requires proxy status authority (June 2026)
 
 A route with `loading.tsx` streams every response, and a streamed response is

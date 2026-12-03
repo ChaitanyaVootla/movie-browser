@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { POSTER_GRID, WIDE_GRID } from "@/components/features/media/poster-grid";
 import { MediaCard, MediaCardSkeleton } from "@/components/features/movie/media-card";
 import { cn } from "@/lib/utils";
 import { SectionHeading } from "@/components/features/layout/section-heading";
@@ -41,6 +42,12 @@ interface DiscoverGridProps {
    * filter-agnostic ISR shell, so the first render shows the default grid).
    */
   restoreReady?: boolean;
+  /**
+   * How many leading cards load eagerly (each eager card becomes a head
+   * preload under React 19). 7 = the first row on /browse; pass 0 when the
+   * grid sits below the fold (the topic page puts it under six scrollers).
+   */
+  eagerCount?: number;
 }
 
 /**
@@ -60,6 +67,7 @@ export function DiscoverGrid({
   className,
   infiniteScroll = false,
   restoreReady = true,
+  eagerCount = 7,
 }: DiscoverGridProps) {
   const initial =
     initialResults !== undefined &&
@@ -137,9 +145,9 @@ export function DiscoverGrid({
 
   // Grid classes based on display mode
   const posterGridClass =
-    "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 md:gap-3";
+    POSTER_GRID;
   const wideGridClass =
-    "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4";
+    WIDE_GRID;
 
   // Infinite scroll observer
   useEffect(() => {
@@ -205,7 +213,7 @@ export function DiscoverGrid({
           aria-busy={isPlaceholder || undefined}
         >
           {filteredResults.map((item, index) => (
-            <MediaCard key={`${item.media_type}-${item.id}`} item={item} priority={index < 7} />
+            <MediaCard key={`${item.media_type}-${item.id}`} item={item} priority={index < eagerCount} />
           ))}
         </div>
       )}
@@ -263,9 +271,9 @@ export function DiscoverGridServer({
 
   // Grid classes based on display mode
   const posterGridClass =
-    "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 md:gap-3";
+    POSTER_GRID;
   const wideGridClass =
-    "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4";
+    WIDE_GRID;
 
   const formatNumber = (num: number) => {
     if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;

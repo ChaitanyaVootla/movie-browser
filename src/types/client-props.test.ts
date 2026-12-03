@@ -13,6 +13,7 @@ import {
   extractUpcomingLatestCredits,
   extractFilmographyCredits,
 } from "./client-props";
+import { isLatest, isUpcoming } from "@/lib/person-credits";
 
 function cast(
   id: number,
@@ -100,6 +101,26 @@ describe("filmography extractors drop adult credits", () => {
       1
     );
     expect(titlesOf(result.cast)).toEqual(["Clean Film"]);
+  });
+
+  it("extractUpcomingLatestCredits narrows to what the section shows BEFORE the limit", () => {
+    // A long career in TMDB's order: old films first, the announced one last.
+    // Slicing first sent 2 old films and the section had nothing upcoming.
+    const today = "2026-12-03";
+    const credits = [
+      cast(1, "Old Film", false),
+      cast(2, "Older Film", false, { release_date: "1999-03-31" }),
+      cast(3, "Last Year's Film", false, { release_date: "2025-09-30" }),
+      cast(4, "Announced Film", false, { release_date: "2026-12-16" }),
+    ];
+    const result = extractUpcomingLatestCredits(
+      credits,
+      [],
+      2,
+      2,
+      (c) => isUpcoming(c, today) || isLatest(c, today)
+    );
+    expect(titlesOf(result.cast)).toEqual(["Last Year's Film", "Announced Film"]);
   });
 
   it("keeps a credit whose adult flag is absent (TMDB omits it on some TV credits)", () => {

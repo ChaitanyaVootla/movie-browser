@@ -305,6 +305,7 @@ export async function GuidePage({ universe }: { universe: GuideUniverse }) {
               .sort((a, b) => a.releaseYear - b.releaseYear || a.storyOrder - b.storyOrder)
               .map((entry) => ({
                 key: entry.key,
+                href: entry.href,
                 title: entry.displayTitle,
                 releaseYear: entry.releaseYear,
                 runtime: entry.runtime ?? 0,
@@ -411,7 +412,7 @@ export async function GuidePage({ universe }: { universe: GuideUniverse }) {
 
         <nav aria-label="More to explore" className="space-y-4">
           <h2 className={styles.sectionTitle}>More to explore</h2>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((other) => (
               <li key={other.slug}>
                 <Link

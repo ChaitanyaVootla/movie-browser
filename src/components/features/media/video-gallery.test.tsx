@@ -95,7 +95,8 @@ describe("VideoGallery — no player until play", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const html = renderToString(<VideoGallery videos={VIDEOS as any} />);
     expect(html).not.toContain("<iframe");
-    expect(html).toContain("i.ytimg.com/vi/abc123/hqdefault.jpg");
+    // The stage is up to 800px wide: the 1280px still first (see STAGE_STILLS).
+    expect(html).toContain("i.ytimg.com/vi/abc123/maxresdefault.jpg");
   });
 
   it.each([
@@ -218,6 +219,22 @@ describe("VideoGallery — unavailable YouTube videos", () => {
       expect(screen.getByRole("button", { name: "Play Teaser" })).toBeInTheDocument()
     );
     expect(screen.queryByRole("button", { name: "Play Official Trailer" })).toBeNull();
+  });
+
+  it("falls back from the maxres stage still to hqdefault, not to 'video gone'", async () => {
+    await renderGallery();
+    const stage = () =>
+      document.querySelector<HTMLImageElement>('img[src*="i.ytimg.com/vi/abc123/"]');
+    expect(stage()?.getAttribute("src")).toContain("maxresdefault.jpg");
+    // A missing maxres still is YouTube's 120px placeholder: drop one level.
+    loadImage(stage()!, 120);
+    await waitFor(() => expect(stage()?.getAttribute("src")).toContain("hqdefault.jpg"));
+    expect(screen.getByRole("button", { name: "Play Official Trailer" })).toBeInTheDocument();
+    // A placeholder at the last level means the video itself is gone.
+    loadImage(stage()!, 120);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Play Official Trailer" })).toBeNull()
+    );
   });
 
   it("renders nothing when every video is gone", async () => {

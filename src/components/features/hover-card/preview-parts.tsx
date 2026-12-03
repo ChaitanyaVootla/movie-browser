@@ -3,12 +3,13 @@
 import { useEffect } from "react";
 import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
-import { Clock, Tv2 } from "lucide-react";
+import { Clock, Ticket, Tv2 } from "lucide-react";
 import type { HoverCardData } from "@/server/actions/hover-card";
 import { cn, getMediaPath } from "@/lib/utils";
 import { TMDB_IMAGE_BASE } from "@/lib/constants";
 import { getRatingIcon, getRatingColor, type ProcessedRating } from "@/lib/ratings";
 import { useAnalytics } from "@/hooks/use-analytics";
+import type { ReleaseInfo } from "@/lib/release-state";
 
 /**
  * Presentational pieces of the title preview, shared by the desktop hover
@@ -25,10 +26,16 @@ function formatRuntime(minutes: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-export function PreviewMeta({ data }: { data: HoverCardData }) {
+export function PreviewMeta({ data, release }: { data: HoverCardData; release?: ReleaseInfo }) {
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground">
-      {data.year && <span className="font-semibold text-foreground">{data.year}</span>}
+      {/* Not out yet: when it comes ("Coming Dec 16"), not a bare year that
+          reads as a release that already happened */}
+      {release?.chip ? (
+        <span className="font-semibold text-foreground">{release.chip}</span>
+      ) : (
+        data.year && <span className="font-semibold text-foreground">{data.year}</span>
+      )}
       {!!data.runtime && (
         <span className="inline-flex items-center gap-1">
           <Clock className="h-3 w-3" aria-hidden />
@@ -44,6 +51,19 @@ export function PreviewMeta({ data }: { data: HoverCardData }) {
       {data.genres.slice(0, 2).map((genre) => (
         <span key={genre.id}>{genre.name}</span>
       ))}
+    </p>
+  );
+}
+
+/**
+ * Shown where "Where to watch" would be, for a recent film with no way to
+ * watch it at home (the rule is `getReleaseInfo(…).inTheaters`).
+ */
+export function PreviewInTheaters() {
+  return (
+    <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <Ticket className="h-3.5 w-3.5" aria-hidden />
+      In theaters
     </p>
   );
 }

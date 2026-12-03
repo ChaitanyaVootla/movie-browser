@@ -44,6 +44,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollContainer } from "@/components/features/media/scroll-container";
 import { EpisodeModalActions } from "@/components/features/tracking/episode-modal-actions";
 import { cn, getMediaPath } from "@/lib/utils";
+import { formatShortDate } from "@/lib/release-state";
 import { useHistoryDismiss } from "@/hooks/use-history-dismiss";
 import { getEpisode } from "@/server/actions/series";
 import type { Episode, CastMember, CrewMember, EpisodeStill } from "@/types";
@@ -459,13 +460,8 @@ function EpisodeContent({
 }) {
   const displayEpisode = fullEpisode || episode;
 
-  const airDate = displayEpisode.air_date
-    ? new Date(displayEpisode.air_date).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
-    : null;
+  // The calendar day as written (see episode-scroller).
+  const airDate = formatShortDate(displayEpisode.air_date) || null;
 
   const isUpcoming = displayEpisode.air_date && new Date(displayEpisode.air_date) > new Date();
 

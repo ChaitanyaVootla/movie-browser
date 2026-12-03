@@ -4,12 +4,9 @@ import { useMemo } from "react";
 import { Sparkles } from "lucide-react";
 import { MediaCard } from "@/components/features/movie/media-card";
 import { MediaScroller } from "@/components/features/media/media-scroller";
-import { usePreferencesStore, selectCardDisplayMode } from "@/stores/preferences";
-import {
-  categorizeCredits,
-  deduplicateCredits,
-  getCreditDate,
-} from "@/lib/person-credits";
+import { categorizeCredits, deduplicateCredits } from "@/lib/person-credits";
+import { useToday } from "@/hooks/use-today";
+import { daysSince, formatMonthYear } from "@/lib/release-state";
 import type { MovieListItem, SeriesListItem } from "@/types";
 import type { LightPersonCastCredit, LightPersonCrewCredit } from "@/types/client-props";
 
@@ -19,6 +16,12 @@ interface UpcomingLatestSectionProps {
   castCredits: LightPersonCastCredit[];
   crewCredits: LightPersonCrewCredit[];
   className?: string;
+  /**
+   * The day the server rendered the page ("YYYY-MM-DD"). Which credits count as
+   * upcoming, and the "In 2 weeks" labels, come from it until mount and from
+   * the viewer's own day after: this page is cached for a day (see useToday).
+   */
+  ssrDay: string;
 }
 
 // Max number of latest items to show
@@ -69,17 +72,17 @@ function getSubtitle(credit: Credit): string {
 }
 
 // Format date for display
-function formatReleaseDate(credit: Credit, isUpcoming: boolean): string {
-  const date = getCreditDate(credit);
-  if (!date) return "";
+function formatReleaseDate(credit: Credit, isUpcoming: boolean, today: string): string {
+  const day = credit.media_type === "movie" ? credit.release_date : credit.first_air_date;
+  const since = daysSince(day, today);
+  if (!day || since === null) return "";
 
   // For upcoming items, show relative time
   if (isUpcoming) {
-    const now = new Date();
-    const diffMs = date.getTime() - now.getTime();
-    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    const diffDays = -since;
 
-    if (diffDays <= 7) return `In ${diffDays} day${diffDays === 1 ? "" : "s"}`;
+    if (diffDays === 1) return "Tomorrow";
+    if (diffDays <= 7) return `In ${diffDays} days`;
     if (diffDays <= 30) {
       const weeks = Math.ceil(diffDays / 7);
       return `In ${weeks} week${weeks === 1 ? "" : "s"}`;
@@ -91,7 +94,7 @@ function formatReleaseDate(credit: Credit, isUpcoming: boolean): string {
   }
 
   // Default: show month and year
-  return date.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  return formatMonthYear(day);
 }
 
 /**
@@ -105,32 +108,40 @@ export function UpcomingLatestSection({
   castCredits,
   crewCredits,
   className,
+  ssrDay,
 }: UpcomingLatestSectionProps) {
-  const displayMode = usePreferencesStore(selectCardDisplayMode);
+  const today = useToday(ssrDay) ?? ssrDay;
 
-  // Card sizing based on display mode
-  const posterCardClass = "w-[130px] sm:w-[145px] md:w-[160px] flex-shrink-0";
-  const wideCardClass = "w-[220px] sm:w-[260px] md:w-[300px] flex-shrink-0";
+  // Always wide (16:9) cards, whatever the poster/wide preference: this row is
+  // a handful of titles (five latest + what is coming), so posters left most of
+  // a wide screen empty (content ended at ~910px of 2000), and it sat directly
+  // above "Known for", another poster row (DESIGN.md: neighbours never share a
+  // card shape). Wide cards fill the width and set this row apart.
+  // 420px from 1800px: five cards then span a 2174px screen, and the CDN wide
+  // still is 500px wide, so the art is never shown larger than its source.
+  const wideCardClass =
+    "w-[240px] sm:w-[280px] md:w-[320px] lg:w-[360px] min-[112.5rem]:w-[420px] min-[140rem]:w-[480px] flex-shrink-0";
 
   // Combine, categorize, and merge credits
   const combinedCredits = useMemo(() => {
     // Merge cast and crew credits
     const allCredits = [...castCredits, ...crewCredits];
     const deduplicated = deduplicateCredits(allCredits);
-    const { upcoming, latest } = categorizeCredits(deduplicated);
+    const { upcoming, latest } = categorizeCredits(deduplicated, today);
 
-    // Filter by display mode (poster or backdrop available)
-    const filterByMode = (c: Credit) => (displayMode === "wide" ? c.backdrop_path : c.poster_path);
+    // A wide card needs a still: a poster-only credit would be a grey box with
+    // the title printed in it.
+    const hasArt = (c: Credit) => Boolean(c.backdrop_path);
 
-    const upcomingFiltered = upcoming.filter(filterByMode);
-    const latestFiltered = latest.filter(filterByMode).slice(0, MAX_LATEST);
+    const upcomingFiltered = upcoming.filter(hasArt);
+    const latestFiltered = latest.filter(hasArt).slice(0, MAX_LATEST);
 
     // Combine: latest first (already sorted most recent first), then upcoming (soonest first)
     return [
       ...latestFiltered.map((credit) => ({ credit, isUpcoming: false })),
       ...upcomingFiltered.map((credit) => ({ credit, isUpcoming: true })),
     ];
-  }, [castCredits, crewCredits, displayMode]);
+  }, [castCredits, crewCredits, today]);
 
   // Don't render if no items
   if (combinedCredits.length === 0) {
@@ -140,13 +151,13 @@ export function UpcomingLatestSection({
   return (
     <MediaScroller
       title="Recent & Upcoming"
-      titleIcon={<Sparkles className="h-5 w-5 text-amber-500" />}
+      titleIcon={<Sparkles className="h-5 w-5 text-brand" />}
       showControls={combinedCredits.length > 5}
       className={className}
     >
       {combinedCredits.map(({ credit, isUpcoming }) => {
         const subtitle = getSubtitle(credit);
-        const dateLabel = formatReleaseDate(credit, isUpcoming);
+        const dateLabel = formatReleaseDate(credit, isUpcoming, today);
         const fullSubtitle = subtitle
           ? dateLabel
             ? `${subtitle} • ${dateLabel}`
@@ -156,8 +167,8 @@ export function UpcomingLatestSection({
         return (
           <MediaCard
             key={credit.credit_id}
+            shape="wide"
             item={creditToListItem(credit)}
-            className={posterCardClass}
             wideClassName={wideCardClass}
             showRating={!isUpcoming} // Hide rating for upcoming (might not exist)
             subtitle={fullSubtitle}

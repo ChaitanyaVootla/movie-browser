@@ -44,7 +44,10 @@ export default async function StatsPage() {
 
   return (
     <PageMain>
-      <div className="mx-auto w-full max-w-3xl space-y-8 md:space-y-10">
+      {/* Full width: the people rows and the breakdown bars use the screen; the
+          small blocks (the year's bars, streaks, rewatches) pair up from lg.
+          It was one 768px column: about 900px blank each side at 2560. */}
+      <div className="w-full space-y-8 md:space-y-10">
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Stats</h1>
 
         <StatTiles
@@ -69,10 +72,24 @@ export default async function StatsPage() {
           </div>
         ) : (
           <>
-        <section className="space-y-4">
-          <SectionHeading>Last 12 months</SectionHeading>
-          <MonthlyBarChart data={stats.monthlyCounts} />
-        </section>
+        <div className="grid gap-8 md:gap-10 lg:grid-cols-2">
+          <section className="space-y-4">
+            <SectionHeading>Last 12 months</SectionHeading>
+            <MonthlyBarChart data={stats.monthlyCounts} />
+          </section>
+          <div className="space-y-8 md:space-y-10">
+            <section className="space-y-4">
+              <SectionHeading>Streaks</SectionHeading>
+              <StreaksRow current={stats.currentStreakDays} longest={stats.longestStreakDays} />
+            </section>
+            {stats.rewatchChampions.length > 0 && (
+              <section className="space-y-4">
+                <SectionHeading>Rewatch champions</SectionHeading>
+                <RewatchChampions champions={stats.rewatchChampions} />
+              </section>
+            )}
+          </div>
+        </div>
 
         <section className="space-y-4">
           <SectionHeading>Taste breakdown</SectionHeading>
@@ -100,25 +117,19 @@ export default async function StatsPage() {
           </div>
         </section>
 
-        <section className="space-y-4">
-          <SectionHeading>Most watched actors</SectionHeading>
-          <TopPeopleRow people={stats.topActors} />
-        </section>
+        {/* Side by side from lg: ten people are about 1,500px, half a wide screen */}
+        <div className="grid gap-8 md:gap-10 lg:grid-cols-2">
+          <section className="min-w-0 space-y-4">
+            <SectionHeading>Most watched actors</SectionHeading>
+            <TopPeopleRow people={stats.topActors} />
+          </section>
 
-        <section className="space-y-4">
-          <SectionHeading>Most watched directors</SectionHeading>
-          <TopPeopleRow people={stats.topDirectors} />
-        </section>
+          <section className="min-w-0 space-y-4">
+            <SectionHeading>Most watched directors</SectionHeading>
+            <TopPeopleRow people={stats.topDirectors} />
+          </section>
+        </div>
 
-        <section className="space-y-4">
-          <SectionHeading>Streaks</SectionHeading>
-          <StreaksRow current={stats.currentStreakDays} longest={stats.longestStreakDays} />
-        </section>
-
-        <section className="space-y-4">
-          <SectionHeading>Rewatch champions</SectionHeading>
-          <RewatchChampions champions={stats.rewatchChampions} />
-        </section>
           </>
         )}
       </div>

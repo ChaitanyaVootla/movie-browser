@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { MediaCard } from "@/components/features/movie/media-card";
+import { cn } from "@/lib/utils";
 import { MediaScroller } from "@/components/features/media/media-scroller";
 import { useScrollRestorationGate } from "@/components/features/layout/scroll-restoration";
 import { useUrlState } from "@/hooks/use-url-state";
@@ -166,12 +167,13 @@ export function WatchlistTab() {
                 title="Currently Airing"
                 series={watchlist.series.currentlyAiring}
                 sectionType="airing"
+                // Wide cards: the timely row, and never the same shape as the
+                // poster rows under it (a few airing shows as posters left
+                // most of a wide screen empty).
+                wide
                 badge={
-                  <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                    <span className="relative flex h-2 w-2 mr-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                    </span>
+                  <Badge variant="secondary" className="gap-1.5 text-muted-foreground">
+                    <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
                     Airing
                   </Badge>
                 }
@@ -183,7 +185,7 @@ export function WatchlistTab() {
                 series={watchlist.series.returning}
                 sectionType="returning"
                 badge={
-                  <Badge variant="secondary" className="text-blue-500">
+                  <Badge variant="secondary" className="text-muted-foreground">
                     <Calendar className="h-3 w-3 mr-1" />
                     Coming Back
                   </Badge>
@@ -246,11 +248,14 @@ function SeriesSection({
   series,
   badge,
   sectionType,
+  wide = false,
 }: {
   title: string;
   series: WatchlistSeries[];
   badge?: React.ReactNode;
   sectionType: SeriesSectionType;
+  /** 16:9 cards whatever the display preference. */
+  wide?: boolean;
 }) {
   return (
     <MediaScroller
@@ -278,8 +283,18 @@ function SeriesSection({
             adult: false,
           }}
           subtitle={getSeriesSubtitle(item, sectionType)}
+          shape={wide ? "wide" : undefined}
           className="w-[130px] sm:w-[145px] md:w-[160px] flex-shrink-0"
-          wideClassName="w-[220px] sm:w-[260px] md:w-[300px] flex-shrink-0"
+          wideClassName={
+            wide
+              ? // A short row uses bigger cards (480px; the CDN still is 500px),
+                // so three shows do not sit in one corner of a wide screen.
+                cn(
+                  "w-[240px] sm:w-[280px] md:w-[320px] lg:w-[360px] min-[112.5rem]:w-[420px] flex-shrink-0",
+                  series.length < 5 && "lg:w-[480px] min-[112.5rem]:w-[480px]"
+                )
+              : "w-[220px] sm:w-[260px] md:w-[300px] flex-shrink-0"
+          }
           hideUserStatus
         />
       ))}

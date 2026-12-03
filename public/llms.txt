@@ -1,7 +1,8 @@
 # The Movie Browser
 
-> AI-first movie & TV discovery. Clean markdown for every title, person, and
-> topic is available by appending `.md` to any page URL.
+> Track, discover and find where to watch TV shows and movies. Clean markdown
+> for every title, person, and topic is available by appending `.md` to any
+> page URL.
 
 Movies, series, and people each have a markdown view at `<url>.md`
 (e.g. https://themoviebrowser.com/movie/27205/inception.md). The markdown twins

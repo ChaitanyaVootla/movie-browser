@@ -5,6 +5,7 @@
 import { SITE_URL, TMDB_IMAGE_BASE } from "@/lib/constants";
 import { getMediaPath } from "@/lib/utils";
 import { getBackdropSources, getPosterSources, type MediaType } from "@/lib/image";
+import { getReleaseInfo } from "@/lib/release-state";
 import type { CastMember, Rating, Video, WatchProviderData } from "@/types";
 import type { LlmCardItem } from "../data";
 
@@ -34,6 +35,32 @@ export function yearFromDate(date: string | null | undefined): string | null {
   if (!date) return null;
   const match = /^(\d{4})/.exec(date);
   return match ? match[1] : null;
+}
+
+/**
+ * The date line of `## Details`, worded by the title's release state
+ * (src/lib/release-state.ts) instead of a fixed "Released:".
+ *
+ * A `.md` response is edge-cached for a day and may be served stale for a week
+ * more, so a date still to come is stamped with the day the line was written:
+ * "not released yet as of 2026-12-03" stays true whenever it is read, where a
+ * bare "Releases:" would not. Null when there is nothing to say.
+ */
+export function releaseDateLine(
+  mediaType: "movie" | "series",
+  date: string | null | undefined,
+  status: string | null | undefined,
+  today: string
+): string | null {
+  const isMovie = mediaType === "movie";
+  const info = getReleaseInfo({ mediaType, date, status }, today);
+  const noun = isMovie ? "Release date" : "Premiere date";
+  const notYet = isMovie ? "not released yet" : "not aired yet";
+  if (info.phase === "undated") return `- ${noun}: not announced (${notYet} as of ${today})`;
+  if (!date || !info.dateLabel) return null;
+  if (info.phase === "upcoming") return `- ${noun}: ${date} (${notYet} as of ${today})`;
+  if (info.phase === "canceled") return `- ${noun}: ${date} (canceled)`;
+  return `- ${info.dateLabel}: ${date}`;
 }
 
 /** Title with a trailing "(Year)" when a year is available. */

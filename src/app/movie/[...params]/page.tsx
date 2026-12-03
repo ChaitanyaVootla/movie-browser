@@ -24,20 +24,20 @@ export const revalidate = 3600;
 export async function generateStaticParams(): Promise<{ params: string[] }[]> {
   return [];
 }
-import { getMovieCollection } from "@/server/services/tmdb";
 import { movieExists } from "@/server/services/media-exists";
 import { getMediaPath } from "@/lib/utils";
-import { watchDescription } from "@/lib/seo/meta-description";
+import { watchDescription, watchIntro } from "@/lib/seo/meta-description";
 import { watchTitle } from "@/lib/seo/meta-title";
 import {
   breadcrumbList,
   trailerVideoObject,
   watchActions,
   titleSameAs,
+  titleAggregateRating,
   omitEmpty,
   aiThemeKeywords,
 } from "@/lib/seo/jsonld";
-import { getCollectionFromPostgres } from "@/server/db/postgres";
+import { getReleaseInfo, todayString } from "@/lib/release-state";
 import { getAIData, aiDataResponseToSummary } from "@/server/services/ai-data-service";
 import {
   MediaActionBar,
@@ -46,7 +46,6 @@ import {
   ImageGallery,
   SimilarSection,
   SimilarSectionSkeleton,
-  CollectionSection,
   RecentTracker,
   HeroBackdropShell,
   HeroLogoShell,
@@ -79,14 +78,15 @@ import {
   MovieDiscussionsView,
 } from "./discussions-page";
 import { FeatureLinks } from "@/components/features/features/feature-links";
+import { InTheatersPill, UnreleasedPill } from "@/components/features/media/release-pills";
+import { CollectionAsync } from "./collection-async";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SITE_NAME, SITE_URL, TMDB_IMAGE_BASE, CDN_IMAGE_BASE } from "@/lib/constants";
-import type { Collection, Movie } from "@/types";
+import type { Movie } from "@/types";
 import {
   extractMovieOverviewProps,
   extractWatchOptionsItem,
   extractTrailerData,
-  extractLightCollection,
   extractLightVideos,
   extractLightGalleryImages,
   extractOverviewAISummary,
@@ -151,7 +151,13 @@ export async function generateMetadata({ params }: MoviePageProps): Promise<Meta
   // "where to watch X" is the #1 query class for this site — bake the intent
   // into the SERP title, within Google's ~60-character display budget.
   const title = watchTitle(titleBase, SITE_NAME);
-  const watchIntro = `Where to watch ${titleBase} — streaming options, ratings, cast & reviews.`;
+  // A film that is not out leads with its date, not with streaming options it
+  // does not have (the wording is in watchIntro; the day is the render day).
+  const release = getReleaseInfo(
+    { mediaType: "movie", date: movie.release_date, status: movie.status },
+    todayString()
+  );
+  const intro = watchIntro(titleBase, "movie", release.phase, movie.release_date);
   // Prefer the AI hook over the TMDB overview: every TMDB-based site serves
   // the identical overview text (duplicate SERP snippets); the hook is unique
   // to us. Fall back to the overview for un-enriched long-tail titles.
@@ -160,7 +166,7 @@ export async function generateMetadata({ params }: MoviePageProps): Promise<Meta
       ? aiData.hook.trim()
       : null;
   // watchDescription strips the markdown emphasis some hooks carry (*their*).
-  const description = watchDescription(watchIntro, aiHook ?? movie.overview);
+  const description = watchDescription(intro, aiHook ?? movie.overview);
   const backdropUrl = movie.backdrop_path
     ? `${TMDB_IMAGE_BASE}/w1280${movie.backdrop_path}`
     : undefined;
@@ -359,8 +365,12 @@ async function HeroContentAsync({ movieId }: { movieId: number }) {
       ? [{ name: "TMDB", rating: Math.round(movie.vote_average * 10).toString() }]
       : [];
 
-  // Get badges for detail page (show more than cards)
+  // Get badges for detail page (show more than cards). "detail" leaves out
+  // "Coming Soon": the dated pill below says it better.
   const badges = getMediaBadges(movie, { maxBadges: 3, context: "detail" });
+  // The render day, for the release pills (they switch to the viewer's own day
+  // after mount: this HTML is cached for an hour or more).
+  const ssrDay = todayString();
 
   // Get English logo for fallback (prefer English, then first available)
   const englishLogo = movie.images?.logos?.find((logo) => logo.iso_639_1 === "en");
@@ -381,6 +391,14 @@ async function HeroContentAsync({ movieId }: { movieId: number }) {
       {/* Status badges (trending, new, critically acclaimed, etc.) */}
       {badges.length > 0 && <DetailBadges badges={badges} className="drop-shadow-md" />}
 
+      {/* Not out yet: "Coming Dec 16" where the ratings would be */}
+      <UnreleasedPill
+        mediaType="movie"
+        date={movie.release_date}
+        status={movie.status}
+        ssrDay={ssrDay}
+      />
+
       {/* Ratings (live-updated via SSE when Lambda scrapes fresh data) */}
       <LiveRatings
         initialRatings={displayRatings}
@@ -392,6 +410,19 @@ async function HeroContentAsync({ movieId }: { movieId: number }) {
 
       {/* Refresh indicator — subtle pulsing dot when enrichment is in progress */}
       <EnrichmentRefreshIndicator />
+
+      {/* "In theaters": JustWatch lists a cinema offer for the viewer's
+          country, or the film is recent and has no streaming, rental or
+          purchase option anywhere we look (the rule is getReleaseInfo). */}
+      <InTheatersPill
+        date={movie.release_date}
+        status={movie.status}
+        hasWatchOptions={!!movie.watch_options?.options?.length}
+        releaseTypes={movie.release_types}
+        homeReleaseDate={movie.home_release_date}
+        cinemaCountries={movie.in_cinemas}
+        ssrDay={ssrDay}
+      />
 
       {/* Watch Options - using light item props to reduce RSC payload */}
       {movie.watch_options?.options?.length ? (
@@ -491,40 +522,11 @@ async function MovieContentAsync({ movieId }: { movieId: number }) {
       <MediaOverview
         item={extractMovieOverviewProps(movie)}
         mediaType="movie"
+        ssrDay={todayString()}
         aiSummary={extractOverviewAISummary(aiSummary)}
         aiInsights={extractOverviewAIInsights(aiData?.insights)}
       />
 
-      {/* AI Questions - clickable prompts that trigger AI chat */}
-      {aiSummary?.aiQuestions && aiSummary.aiQuestions.length > 0 && (
-        <AIQuestionsSection
-          questions={aiSummary.aiQuestions}
-          title={movie.title}
-          year={movie.release_date?.split("-")[0]}
-          tmdbId={movie.id}
-          className="mt-4"
-        />
-      )}
-
-      {/* Deep Dive - trivia, insights, behind the scenes with spoiler gating */}
-      {aiData?.insights?.spoilerContent?.deepDive &&
-        aiData.insights.spoilerContent.deepDive.length > 0 && (
-          <DeepDiveSection
-            items={aiData.insights.spoilerContent.deepDive}
-            className="mt-6"
-            maxCollapsedItems={3}
-            mediaId={movie.id}
-          />
-        )}
-
-      {/* Live AI sections — when server had no AI data, SSE delivers it with fade-in */}
-      {!aiData && (
-        <LiveAISections
-          title={movie.title}
-          year={movie.release_date?.split("-")[0]}
-          tmdbId={movie.id}
-        />
-      )}
 
       {/* Collection/Franchise - Deferred with Suspense */}
       {movie.belongs_to_collection && (
@@ -563,6 +565,40 @@ async function MovieContentAsync({ movieId }: { movieId: number }) {
         className="mt-8 md:mt-12"
       />
 
+      {/* The curiosities, after what people think: the Deep dive facts,
+          then the questions to ask Cue (DESIGN.md -> Title, person and search
+          pages -> Page order). Both used to sit right under the overview. */}
+      {/* Deep Dive - trivia, insights, behind the scenes with spoiler gating */}
+      {aiData?.insights?.spoilerContent?.deepDive &&
+        aiData.insights.spoilerContent.deepDive.length > 0 && (
+          <DeepDiveSection
+            items={aiData.insights.spoilerContent.deepDive}
+            className="mt-8 md:mt-12"
+            maxCollapsedItems={3}
+            mediaId={movie.id}
+          />
+        )}
+
+      {/* AI Questions - clickable prompts that trigger AI chat */}
+      {aiSummary?.aiQuestions && aiSummary.aiQuestions.length > 0 && (
+        <AIQuestionsSection
+          questions={aiSummary.aiQuestions}
+          title={movie.title}
+          year={movie.release_date?.split("-")[0]}
+          tmdbId={movie.id}
+          className="mt-6 md:mt-8"
+        />
+      )}
+
+      {/* Live AI sections — when server had no AI data, SSE delivers it with fade-in */}
+      {!aiData && (
+        <LiveAISections
+          title={movie.title}
+          year={movie.release_date?.split("-")[0]}
+          tmdbId={movie.id}
+        />
+      )}
+
       {/* Similar - AI-powered embedding similarity with TMDB fallback */}
       <Suspense fallback={<SimilarSectionSkeleton />}>
         <SimilarSection
@@ -595,6 +631,10 @@ function MovieSchema({ movie, aiThemes }: { movie: Movie; aiThemes?: string[] })
   const director = movie.credits?.crew?.find((c) => c.job === "Director");
   const actors = movie.credits?.cast?.slice(0, 5) || [];
   const canonicalPath = getMediaPath("movie", movie.id, movie.title);
+  const release = getReleaseInfo(
+    { mediaType: "movie", date: movie.release_date, status: movie.status },
+    todayString()
+  );
 
   const schema = omitEmpty({
     "@context": "https://schema.org",
@@ -604,17 +644,12 @@ function MovieSchema({ movie, aiThemes }: { movie: Movie; aiThemes?: string[] })
     description: movie.overview,
     datePublished: movie.release_date,
     image: movie.poster_path ? `${TMDB_IMAGE_BASE}/w500${movie.poster_path}` : undefined,
-    aggregateRating:
-      movie.vote_average && movie.vote_count
-        ? {
-            "@type": "AggregateRating",
-            // Number, not string — Google's documented type for ratingValue
-            ratingValue: Number(movie.vote_average.toFixed(1)),
-            ratingCount: movie.vote_count,
-            bestRating: 10,
-            worstRating: 0,
-          }
-        : undefined,
+    // No review markup for a film that is not out (see titleAggregateRating)
+    aggregateRating: titleAggregateRating(
+      movie.vote_average,
+      movie.vote_count,
+      release.isUnreleased
+    ),
     genre: movie.genres?.map((g) => g.name),
     // AI-generated themes — unique-to-us keywords (genre is shared TMDB taxonomy)
     keywords: aiThemeKeywords(aiThemes),
@@ -656,54 +691,6 @@ function MovieSchema({ movie, aiThemes }: { movie: Movie; aiThemes?: string[] })
       />
     </>
   );
-}
-
-// Async collection component - tries PostgreSQL first, falls back to TMDB
-async function CollectionAsync({
-  collectionId,
-  currentMovieId,
-}: {
-  collectionId: number;
-  currentMovieId: number;
-}) {
-  try {
-    // Try PostgreSQL first
-    const USE_POSTGRES = process.env.USE_POSTGRES_DATA === "true";
-    let collection: Collection | null = null;
-
-    if (USE_POSTGRES) {
-      collection = await getCollectionFromPostgres(collectionId);
-    }
-
-    // Fallback to TMDB if not in PostgreSQL
-    if (!collection) {
-      const collectionData = await getMovieCollection(collectionId);
-      if (!collectionData) return null;
-
-      collection = {
-        id: collectionData.id as number,
-        name: collectionData.name as string,
-        overview: collectionData.overview as string | undefined,
-        poster_path: collectionData.poster_path as string | null,
-        backdrop_path: collectionData.backdrop_path as string | null,
-        parts: collectionData.parts as Collection["parts"],
-      };
-    }
-
-    // Extract light collection to strip overview from parts (~2-15KB savings)
-    // Note: JSX in try/catch is valid in RSC - it catches data fetch errors, not render errors
-    /* eslint-disable react-hooks/error-boundaries */
-    return (
-      <CollectionSection
-        collection={extractLightCollection(collection)}
-        currentMovieId={currentMovieId}
-        className="mt-8 md:mt-12"
-      />
-    );
-    /* eslint-enable react-hooks/error-boundaries */
-  } catch {
-    return null;
-  }
 }
 
 export default async function MoviePage({ params, searchParams }: MoviePageProps) {

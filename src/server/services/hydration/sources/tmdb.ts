@@ -136,6 +136,14 @@ export interface TmdbMovieData {
       }>;
     }>;
   };
+  /**
+   * Set ONLY by PG's read transform (`getMovieFromPostgres`), which has no
+   * `release_dates`: the distinct release types of the stored certification
+   * rows, and the earliest digital / physical / TV date among them. Read by
+   * `transformHydratedMovieToMovie`; never written anywhere.
+   */
+  known_release_types?: number[];
+  known_home_release_date?: string;
   "watch/providers": {
     results: Record<
       string,
