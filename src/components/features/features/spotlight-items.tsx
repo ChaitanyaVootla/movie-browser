@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { DeferredImg } from "@/components/features/layout/deferred-img";
 import { TMDB_IMAGE_BASE } from "@/lib/constants";
 import type { FeaturePreviewItem } from "@/lib/features/links.generated";
 import type { FeaturePage } from "@/lib/features/registry";
@@ -74,13 +75,12 @@ function WideCard({ item }: { item: FeaturePreviewItem }) {
     return (
       <li className={cn(styles.card, styles.cardPerson)} data-card="person">
         <span className={styles.cardFace}>
-          <Image
+          <DeferredImg
             src={tmdb(item.image, "w185")}
             alt=""
-            fill
-            sizes="80px"
-            unoptimized
-            className="object-cover"
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover"
           />
         </span>
         <span className={styles.cardText}>
@@ -93,14 +93,14 @@ function WideCard({ item }: { item: FeaturePreviewItem }) {
   return (
     <li className={styles.card} data-card="title">
       <span className={styles.cardArt}>
-        <Image
+        <DeferredImg
           // The backdrop when TMDB has one, else the poster (cropped to the card).
+          // Deferred on the home page so it does not compete with the hero image.
           src={tmdb(item.wide ?? item.image, "w300")}
           alt=""
-          fill
-          sizes="(min-width: 768px) 16vw, 42vw"
-          unoptimized
-          className="object-cover"
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
         />
       </span>
       <span className={styles.cardText}>

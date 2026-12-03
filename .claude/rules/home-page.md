@@ -113,6 +113,16 @@ the screen, so "lazy" did not keep the section art out of the first load.
   render `BLANK_IMG` (a 1x1 GIF data URI: no request, alt text kept, so link names
   and crawlers still read the title) until `load`. Outside it (diary, title
   pages) nothing changes: the context defaults to off.
+- **Any new art below the hero must defer too.** The first pass missed the
+  Spotlight panels (server component, own `<img>`/`next/image`): the applied
+  mobile run still showed their wall art and card stills, ~250 KB at HIGH
+  priority, starting at 3.9 s inside the hero's 7.8 s download. A server
+  component uses `DeferredImg` (`layout/deferred-img.tsx`, a client `<img>` that
+  reads the same context) instead of becoming a client component. Check a run's
+  `network-requests` for images that start before the LCP image ends.
+- After the first fix: LCP 13.8 s → 8.8 s (applied slow 4G, Dec 3 2026). The hero
+  LOGO for Avengers: Doomsday is a 197 KB webp, larger than its backdrop, and is
+  preloaded with slide 0; logo files on the image CDN are not size-capped.
 - Server HTML of `/` after the change: 167 stand-ins, one hero slide, 2 image
   preloads (was 4). Pinned by `cards.test.tsx` and `hero-carousel.test.tsx`.
 - **Measure with applied throttling.** Lighthouse's default (simulated) mobile run

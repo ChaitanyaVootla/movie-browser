@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
+import { DeferredImg } from "@/components/features/layout/deferred-img";
 import { InlinePendingSpinner } from "@/components/features/layout/nav-pending";
 import { DuneSky } from "@/components/features/universe/guide/dune-sky";
 import { FEATURE_PREVIEWS, type FeaturePreviewData } from "@/lib/features/links.generated";
@@ -243,8 +244,8 @@ function Knockout({ featureId, spec, wallClass, edgeClass }: KnockoutProps) {
       <span className={cn(styles.wall, wallClass)}>
         {art && (
           // A same-origin static file at its final size: nothing for next/image to do.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          // Deferred on the home page so it does not compete with the hero image.
+          <DeferredImg
             src={artPath(featureId, art.key, 1)}
             srcSet={`${artPath(featureId, art.key, 1)} 1x, ${artPath(featureId, art.key, 2)} 2x`}
             width={art.width}
