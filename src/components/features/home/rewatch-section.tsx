@@ -21,15 +21,36 @@ import { REWATCH_MIN_ITEMS, type RewatchPick } from "@/lib/rewatch/select";
 import { todayString } from "@/lib/release-state";
 import { getMediaHref } from "@/lib/utils";
 import { MediaScroller } from "@/components/features/media/media-scroller";
-import { BackdropTile, PERSONAL_TILE } from "@/components/features/home/rows/cards";
+import { BackdropTile, PERSONAL_TILE, ServiceLogo } from "@/components/features/home/rows/cards";
 
 /** The vote chip's neutral recipe (over imagery). */
 const CHIP = "line-clamp-1 rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold text-white";
 
+/**
+ * Where to watch it again: the service's logo (the same icon every other card
+ * uses), with its name for assistive tech and as the tooltip; the name as a chip
+ * only when the service has no logo.
+ */
+function ServiceBadge({ name, logoPath }: { name: string; logoPath: string | null }) {
+  if (!logoPath) return <span className={CHIP}>On {name}</span>;
+  return (
+    <ServiceLogo
+      name={`On ${name}`}
+      logoPath={logoPath}
+      className="h-8 w-8 rounded-lg shadow-sm ring-1 ring-white/20"
+    />
+  );
+}
+
+/** How long to wait for GeoIP before asking with the default country. */
+export const REWATCH_GEO_WAIT_MS = 2500;
+/** The app's fallback country when GeoIP gives nothing (as in `UserStoreProvider`). */
+const DEFAULT_COUNTRY = "IN";
+
 /** Skip the request entirely below this many watched films (no history to draw on). */
 export const REWATCH_MIN_WATCHED = 3;
 
-/** A watched film's backdrop, its title and the one reason under it; "On {service}" top right. */
+/** A watched film's backdrop, its title and the one reason under it; the service's logo top right. */
 function RewatchCard({ pick, position }: { pick: RewatchPick; position: number }) {
   const href = getMediaHref(pick.id, true, pick.title);
   return (
@@ -38,7 +59,7 @@ function RewatchCard({ pick, position }: { pick: RewatchPick; position: number }
       heading="none"
       caption
       sub={<span data-reason={pick.reasonKind}>{pick.reason}</span>}
-      badge={pick.provider ? <span className={CHIP}>On {pick.provider}</span> : undefined}
+      badge={pick.provider ? <ServiceBadge name={pick.provider} logoPath={pick.providerLogo ?? null} /> : undefined}
       // Every card is a film the viewer has watched: no grey, no chip (the reason says it).
       marks="none"
       dim={false}
@@ -57,12 +78,22 @@ export function RewatchSection() {
   const [picks, setPicks] = useState<RewatchPick[] | null>(null);
 
   const eligible = mounted && status === "authenticated" && hydrated && watchedCount >= REWATCH_MIN_WATCHED;
+  // The service badge needs the viewer's country, which GeoIP sets shortly after
+  // load (and never on localhost, where there is no Cloudflare country header).
+  // Wait for it briefly, then use the app's default country rather than none.
+  const [geoWaitOver, setGeoWaitOver] = useState(false);
+  useEffect(() => {
+    if (!eligible || country) return;
+    const timer = window.setTimeout(() => setGeoWaitOver(true), REWATCH_GEO_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [eligible, country]);
+  const ready = eligible && (country !== null || geoWaitOver);
 
   useEffect(() => {
-    if (!eligible || picks !== null) return;
+    if (!ready || picks !== null) return;
     let cancelled = false;
     // The viewer's own day, read after mount: never in the cached render.
-    getRewatchPicks({ today: todayString(), country })
+    getRewatchPicks({ today: todayString(), country: country ?? DEFAULT_COUNTRY })
       .then((data) => {
         if (!cancelled) setPicks(data);
       })
@@ -74,9 +105,9 @@ export function RewatchSection() {
     return () => {
       cancelled = true;
     };
-    // One request per page view: a later country change (GeoIP landing) does not refetch.
+    // One request per page view: a later country change does not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eligible]);
+  }, [ready]);
 
   if (!eligible || !picks || picks.length < REWATCH_MIN_ITEMS) return null;
 

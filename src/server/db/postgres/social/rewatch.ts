@@ -39,6 +39,7 @@ interface RawRow {
   sequel_title: string | null;
   sequel_date: string | null;
   provider: string | null;
+  provider_logo: string | null;
 }
 
 /**
@@ -133,10 +134,10 @@ export async function fetchRewatchHistory(
            to_char(p.rated_on, 'YYYY-MM-DD') AS rated_on,
            p.favorite, p.sequel_title,
            to_char(p.sequel_date, 'YYYY-MM-DD') AS sequel_date,
-           prov.name AS provider
+           prov.name AS provider, prov.logo_path AS provider_logo
     FROM pool p
     LEFT JOIN LATERAL (
-      SELECT sp.name
+      SELECT sp.name, sp.logo_path
       FROM watch_options wo JOIN streaming_providers sp ON sp.id = wo.provider_id
       WHERE ${country}::text IS NOT NULL
         AND wo.movie_id = p.movie_id AND wo.country_code = ${country}::text
@@ -163,5 +164,6 @@ export async function fetchRewatchHistory(
     sequelTitle: r.sequel_title,
     sequelDate: r.sequel_date,
     provider: r.provider,
+    providerLogo: r.provider_logo,
   }));
 }

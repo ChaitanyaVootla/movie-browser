@@ -41,6 +41,8 @@ export interface RewatchHistoryRow {
   sequelDate: string | null;
   /** A subscription / free service carrying it in the viewer's country. */
   provider: string | null;
+  /** That service's logo (TMDB file path), when known. */
+  providerLogo?: string | null;
 }
 
 export type RewatchReasonKind =
@@ -61,6 +63,8 @@ export interface RewatchPick {
   reason: string;
   reasonKind: RewatchReasonKind;
   provider: string | null;
+  /** The service's logo (TMDB file path); the card shows it instead of the name. */
+  providerLogo?: string | null;
 }
 
 /** Below this the section does not render at all. */
@@ -241,6 +245,7 @@ export function selectRewatch(rows: readonly RewatchHistoryRow[], today: string)
       reason: s.reason,
       reasonKind: s.reasonKind,
       provider: s.row.provider,
+      providerLogo: s.row.providerLogo ?? null,
     });
   }
   return picks.length >= REWATCH_MIN_ITEMS ? picks : [];
