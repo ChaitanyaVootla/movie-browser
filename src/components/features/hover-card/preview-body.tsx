@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, type ReactNode, type Ref } from "react";
+import { CancelledLabel } from "@/components/features/media/cancelled";
+import { isCancelledStatus } from "@/lib/series-status";
 import Image from "next/image";
 import Link from "next/link";
 import { m } from "framer-motion";
@@ -188,6 +190,12 @@ export function PreviewBody({
     ),
   });
   if (data) {
+    // A cancelled series says so first: the reason not to spend long on it.
+    if (!isMovie && isCancelledStatus(data.status))
+      rows.push({
+        key: "cancelled",
+        node: <CancelledLabel size="compact" seasons={data.number_of_seasons} />,
+      });
     if (data.ratings.length > 0)
       rows.push({ key: "ratings", node: <PreviewRatings ratings={data.ratings} /> });
     if (data.watch_options.options.length > 0)

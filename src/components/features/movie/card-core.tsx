@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { CancelledChip } from "@/components/features/media/cancelled";
 import { cn } from "@/lib/utils";
 import { getMediaBadges, getBadgeScoopColor, type MediaBadge } from "@/lib/badges";
 import { useMounted } from "@/hooks/use-mounted";
@@ -136,6 +137,9 @@ export function CardArtOverlays({
           {item.vote_average.toFixed(1)}
         </span>
       ) : null}
+
+      {/* Top-left: a cancelled series says so (looked up after mount, see cancelled.tsx) */}
+      <CancelledChip seriesId={isMovieCardItem(item) ? null : item.id} />
 
       {/* Bottom-left scoop: the viewer's personal cluster supersedes the quality badge */}
       {showPersonal ? (

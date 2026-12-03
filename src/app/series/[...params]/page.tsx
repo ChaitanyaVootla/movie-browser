@@ -1,3 +1,5 @@
+import { CancelledLabel } from "@/components/features/media/cancelled";
+import { isCancelledStatus } from "@/lib/series-status";
 import { Suspense, cache } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -394,6 +396,12 @@ async function HeroContentAsync({ seriesId }: { seriesId: number }) {
 
       {/* Status badges (trending, new season, currently airing, etc.) */}
       {badges.length > 0 && <DetailBadges badges={badges} className="drop-shadow-md" />}
+
+      {/* Cancelled: the loudest tell on the page, so nobody weighs a show that
+          stopped without its planned ending for long (owner, Dec 3 2026). */}
+      {isCancelledStatus(series.status) && (
+        <CancelledLabel seasons={series.number_of_seasons} />
+      )}
 
       {/* Not aired yet: "Premieres Dec 18" where the ratings would be. The day
           is the render day; the viewer's own day takes over after mount. A

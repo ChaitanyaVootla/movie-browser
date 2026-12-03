@@ -1356,6 +1356,24 @@ lead when the best match is a person. Headings only when both kinds show.
   wire the hardware/gesture Back button to close (not navigate the page) via
   `useHistoryDismiss(open, onClose)` (`src/hooks/use-history-dismiss.ts`); see
   `.claude/rules/pwa-mobile.md` → "Mobile overlays".
+- **Cancelled series** — the one status that is a warning, on purpose (owner,
+  Dec 3 2026: people spent too long weighing shows that stopped without their
+  planned ending). TMDB `Canceled` only; `Ended` gets nothing (that story is
+  usually finished). Solid `bg-destructive text-white`, a `Ban` icon, never the
+  neutral glass of the release pills. Code: `media/cancelled.tsx`, rules and
+  wording in `src/lib/series-status.ts`.
+  - *Hero label* (series detail hero, above the release pill and the ratings):
+    `h-8 rounded-full px-3 text-xs font-semibold`, "Cancelled after 2 seasons"
+    ("Cancelled" when the season count is unknown). The hover preview and the
+    quick-info drawer show the compact size (`h-6 px-2.5`) as their first row
+    once details load.
+  - *Card chip* (`MovieCard`, `PosterTile`, `BackdropTile`): top-left corner,
+    `px-2 py-0.5 text-xs font-semibold`, the word "Cancelled" with the season
+    phrase as tooltip and screen-reader text. On a backdrop tile it sits just
+    under the viewer's chip when that shows. Card lists carry no status, so
+    the chip asks `/series-status?ids=` after mount, batched per page (one
+    request for every card that mounts in the same tick, at most 60 ids),
+    Postgres only, edge-cached a day; it is never in cached HTML.
 - **Release state** — a title that is not out says so where its rating would
   be, so the slot is never just empty (it read as a broken layout on phones).
   ONE source for the state and every word of it: `getReleaseInfo` in
@@ -1436,6 +1454,7 @@ class strings**:
 | Card core (personal state, overlays, inset focus ring) | `useCardPersonalState`, `CardArtOverlays` — `@/components/features/movie/card-core` |
 | Home Spotlight section and its panels (also every page on `/spotlight`) | `SpotlightSection`, `SpotlightPanel` — `@/components/features/features/spotlight-preview` |
 | Spotlight banner (title and person pages) | `FeatureLinks` — `@/components/features/features/feature-links` |
+| Cancelled series (hero label, card chip, preview row) | `CancelledLabel`, `CancelledChip`, `useSeriesCancelled` — `@/components/features/media/cancelled`; rules in `@/lib/series-status` |
 | Release state (unreleased pill, "In theaters" pill, card date chip) | `UnreleasedPill`, `InTheatersPill`, `ReleasePill`, `ReleaseDateChip`, `useReleaseInfo` — `@/components/features/media/release-pills`; wording and rules in `@/lib/release-state` |
 
 When a recipe changes here, change its canonical implementation in the same commit

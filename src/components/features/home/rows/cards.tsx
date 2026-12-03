@@ -6,6 +6,8 @@ import Link from "next/link";
 import { HoverCardWrapper } from "@/components/features/hover-card/hover-card-wrapper";
 import { CardPendingOverlay } from "@/components/features/layout/nav-pending";
 import { ViewerMarks } from "@/components/features/media/viewer-marks";
+import { CancelledChip } from "@/components/features/media/cancelled";
+import { useTitleViewerState } from "@/components/features/media/viewer-state";
 import { useMissedImageError } from "@/components/features/media/use-missed-image-error";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { BLANK_IMG, useArtDeferred } from "@/hooks/use-after-page-load";
@@ -241,6 +243,7 @@ export function PosterTile({
               className="transition-transform duration-300 group-hover/tile:scale-105"
             />
             <ViewerMarks id={item.id} mediaType={item.mediaType} mark="corner" />
+            <CancelledChip seriesId={item.mediaType === "tv" ? item.id : null} />
             <CardPendingOverlay />
             <span aria-hidden className={FOCUS_RING} />
           </span>
@@ -341,6 +344,7 @@ export function BackdropTile({
               className="transition-transform duration-500 group-hover/tile:scale-[1.04]"
             />
             <ViewerMarks id={item.id} mediaType={item.mediaType} mark={marks} dim={dim} />
+            <BackdropCancelledChip item={item} underPersonalChip={marks === "chip"} />
             {onArt && (
               <>
                 <span
@@ -403,5 +407,20 @@ export function BackdropTile({
         </article>
       )}
     </Previewable>
+  );
+}
+
+/**
+ * A backdrop tile's Cancelled chip: top-left, or just under the viewer's own
+ * chip when the tile shows one there (`ViewerMarks mark="chip"`).
+ */
+function BackdropCancelledChip({ item, underPersonalChip }: { item: TileTitle; underPersonalChip: boolean }) {
+  const viewer = useTitleViewerState(item.id, item.mediaType);
+  const shifted = underPersonalChip && viewer.ready && viewer.show;
+  return (
+    <CancelledChip
+      seriesId={item.mediaType === "tv" ? item.id : null}
+      className={cn("left-3", shifted ? "top-11" : "top-3")}
+    />
   );
 }
