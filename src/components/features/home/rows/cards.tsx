@@ -8,6 +8,7 @@ import { CardPendingOverlay } from "@/components/features/layout/nav-pending";
 import { ViewerMarks } from "@/components/features/media/viewer-marks";
 import { useMissedImageError } from "@/components/features/media/use-missed-image-error";
 import { useAnalytics } from "@/hooks/use-analytics";
+import { BLANK_IMG, useArtDeferred } from "@/hooks/use-after-page-load";
 import { CARD_ONE_LINER_ON_IMAGE } from "@/lib/design";
 import { cn } from "@/lib/utils";
 import { artSources, toPreviewItem, type ArtKind, type ArtSource, type TileTitle } from "./art";
@@ -59,19 +60,24 @@ export function TitleImage({
   const list = sources ?? artSources(item, kind, source);
   const [index, setIndex] = useState(0);
   const src = list[index] ?? null;
+  // Inside a DeferArtUntilLoad (the home page below its hero): a blank stand-in
+  // with the same alt until the page has loaded, so the hero image gets the
+  // connection to itself. See `use-after-page-load.ts`.
+  const deferred = useArtDeferred();
+  const shown = deferred ? BLANK_IMG : src;
   const next = () => setIndex((i) => (list[i] === src ? i + 1 : i));
-  const ref = useMissedImageError(src, next);
-  if (!src) return null;
+  const ref = useMissedImageError(shown, deferred ? () => {} : next);
+  if (!src || !shown) return null;
   return (
     <img
       ref={ref}
-      key={src}
-      src={src}
+      key={shown}
+      src={shown}
       alt={alt}
       loading="lazy"
       decoding="async"
       draggable={false}
-      onError={next}
+      onError={deferred ? undefined : next}
       className={cn("absolute inset-0 h-full w-full object-cover", className)}
     />
   );
@@ -98,17 +104,22 @@ export function TitleLogo({
 }) {
   const src = logoPath ? tmdbImg(logoPath, size) : null;
   const [failed, setFailed] = useState<string | null>(null);
-  const ref = useMissedImageError(src, () => setFailed(src));
+  const deferred = useArtDeferred();
+  const shown = deferred && src ? BLANK_IMG : src;
+  const ref = useMissedImageError(shown, () => {
+    if (!deferred) setFailed(src);
+  });
   if (!src || failed === src) return <span className={textClassName}>{title}</span>;
   return (
     <img
       ref={ref}
+      key={shown ?? undefined}
       loading="lazy"
       decoding="async"
       draggable={false}
-      src={src}
+      src={shown ?? undefined}
       alt={title}
-      onError={() => setFailed(src)}
+      onError={deferred ? undefined : () => setFailed(src)}
       className={cn("object-contain object-left", className)}
     />
   );

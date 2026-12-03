@@ -4,8 +4,8 @@
  * feature slide safe for the LCP: it never takes slide 0, and with no feature
  * slides the carousel is exactly the title carousel it was.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeatureCardData } from "@/lib/features/registry";
 import type { MediaItem } from "@/types";
 
@@ -28,6 +28,7 @@ vi.mock("@/components/features/layout/nav-pending", () => ({
 }));
 
 import { HeroCarousel } from "./hero-carousel";
+import { __resetPageLoadForTests } from "@/hooks/use-after-page-load";
 
 const movie = (id: number, title: string) =>
   ({ id, media_type: "movie", title, backdrop_path: `/b${id}.jpg` }) as unknown as MediaItem;
@@ -94,5 +95,77 @@ describe("HeroCarousel slides", () => {
   it("renders nothing without titles, even with a feature slide", () => {
     const { container } = render(<HeroCarousel items={[]} featureSlides={[YEAR]} />);
     expect(container.firstChild).toBeNull();
+  });
+});
+
+describe("HeroCarousel loading order", () => {
+  // The LCP image (slide 0's backdrop) must not share the connection with the
+  // other slides' art: they mount only after the page's load event.
+  const MANY = [1, 2, 3, 4, 5, 6].map((id) => movie(id, `Title ${id}`));
+
+  function setReadyState(state: DocumentReadyState) {
+    Object.defineProperty(document, "readyState", { configurable: true, get: () => state });
+  }
+
+  beforeEach(() => {
+    // The page-load signal is module state shared by every caller: start over.
+    __resetPageLoadForTests(false);
+  });
+
+  afterEach(() => {
+    setReadyState("complete");
+    __resetPageLoadForTests(false);
+    vi.useRealTimers();
+  });
+
+  it("server HTML holds slide 0's backdrop only", async () => {
+    const { renderToString } = await import("react-dom/server");
+    const html = renderToString(<HeroCarousel items={MANY} />);
+    expect(html.match(/data-testid="title-backdrop"/g)).toHaveLength(1);
+    expect(html).toContain('data-id="1"');
+  });
+
+  it("mounts the neighbouring slides once the page has loaded", () => {
+    setReadyState("loading");
+    render(<HeroCarousel items={MANY} />);
+    expect(screen.getAllByTestId("title-backdrop").map((el) => el.dataset.id)).toEqual(["1"]);
+
+    setReadyState("complete");
+    fireEvent(window, new Event("load"));
+    // slide 0, its next neighbour and its previous one (wrapping to the last)
+    expect(screen.getAllByTestId("title-backdrop").map((el) => el.dataset.id)).toEqual([
+      "1",
+      "2",
+      "6",
+    ]);
+  });
+
+  it("mounts them after a cap even if the load event never comes", () => {
+    vi.useFakeTimers();
+    setReadyState("loading");
+    render(<HeroCarousel items={MANY} />);
+    expect(screen.getAllByTestId("title-backdrop")).toHaveLength(1);
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+    });
+    expect(screen.getAllByTestId("title-backdrop")).toHaveLength(3);
+  });
+
+  it("does not auto-advance before the neighbours are mounted", () => {
+    vi.useFakeTimers();
+    setReadyState("loading");
+    render(<HeroCarousel items={MANY} />);
+    act(() => {
+      vi.advanceTimersByTime(12_000);
+    });
+    // still slide 0: the first advance waits for the neighbours (cap at 15s)
+    expect(screen.getByRole("link", { name: "View Title 1" })).toBeTruthy();
+  });
+
+  it("a click on a dot mounts the target slide at once", () => {
+    setReadyState("loading");
+    render(<HeroCarousel items={MANY} />);
+    fireEvent.click(screen.getByRole("button", { name: "Go to slide 4" }));
+    expect(screen.getAllByTestId("title-backdrop").map((el) => el.dataset.id)).toContain("4");
   });
 });

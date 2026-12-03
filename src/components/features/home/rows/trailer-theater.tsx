@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { CARD_ONE_LINER } from "@/lib/design";
 import { cn } from "@/lib/utils";
+import { BLANK_IMG, useArtDeferred } from "@/hooks/use-after-page-load";
 import type { HomeTrailer } from "./types";
 import { tmdbImg } from "./shared";
 import { Actions, Availability, CastLine, Ratings, metaLine } from "./rich-cards";
@@ -54,6 +55,7 @@ export function TrailerTheater({
   ssrDay: string;
   pad?: string;
 }) {
+  const stageDeferred = useArtDeferred();
   const reducer = useMemo(() => theaterReducer(trailers.length), [trailers.length]);
   const [state, dispatch] = useReducer(reducer, undefined, initialTheater);
   const [inView, setInView] = useState(false);
@@ -155,7 +157,8 @@ export function TrailerTheater({
             key={current.youtubeKey}
             loading="lazy"
             decoding="async"
-            src={stillSrc(current)}
+            // Held until the page has loaded on the home page (DeferArtUntilLoad).
+            src={stageDeferred ? BLANK_IMG : stillSrc(current)}
             alt=""
             onAnimationEnd={() => setLeaving(null)}
             className={cn("absolute inset-0 h-full w-full object-cover", switched && SWITCH_STILL)}

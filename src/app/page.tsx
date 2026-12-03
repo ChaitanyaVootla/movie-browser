@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 import { getTrending } from "@/server/actions/trending";
 import { getHomeRowsData } from "@/server/services/home-rows";
 import { HeroCarousel } from "@/components/features/movie/hero-carousel";
+import { DeferArtUntilLoad } from "@/components/features/home/defer-art";
 import {
   ContinueWatchingSection,
   RecentVisitsSection,
@@ -112,61 +113,82 @@ export default async function HomePage() {
           visual headline). Gives crawlers a clear page topic. */}
       <h1 className="sr-only">The Movie Browser — Discover trending movies and TV shows</h1>
 
-      <div className="space-y-16 pb-16 md:space-y-20">
-        {/* Spotlight, then the viewer's own rows around tonight's pick. The
+      {/* Everything below the hero holds its art until the page has loaded, so the
+          hero image (the LCP) has the connection to itself (use-after-page-load.ts). */}
+      <DeferArtUntilLoad>
+        <div className="space-y-16 pb-16 md:space-y-20">
+          {/* Spotlight, then the viewer's own rows around tonight's pick. The
             personal sections are client islands that render nothing for guests
             and nothing in this cached HTML (DESIGN.md -> Home page -> Your rows).
             Shapes alternate: backdrops, the pick, posters, backdrops, posters. */}
-        <div className={cn("space-y-10", PAD)}>
-          <SpotlightSection features={spotlightFeatures} />
-          <GettingStartedStrip />
-          <ContinueWatchingSection />
-          {rows.pick && <DailyPick item={rows.pick} alternates={rows.pickAlternates} ssrDay={rows.day} />}
-          <ForYouSection />
-          <RewatchSection />
-          <RecentVisitsSection />
-          <TopicPills topics={popularTopics} />
-        </div>
+          <div className={cn("space-y-10", PAD)}>
+            <SpotlightSection features={spotlightFeatures} />
+            <GettingStartedStrip />
+            <ContinueWatchingSection />
+            {rows.pick && (
+              <DailyPick item={rows.pick} alternates={rows.pickAlternates} ssrDay={rows.day} />
+            )}
+            <ForYouSection />
+            <RewatchSection />
+            <RecentVisitsSection />
+            <TopicPills topics={popularTopics} />
+          </div>
 
-        <HomeChapter label="This week">
-          <TopTen items={rows.topTen} pad={PAD} />
-          {rows.trailers.length > 0 && (
-            <HomeBand>
-              <TrailerTheater trailers={rows.trailers} ssrDay={rows.day} pad={PAD} />
-            </HomeBand>
-          )}
-          <Billboards title="Trending series" items={rows.trendingSeries} seeAllHref={seriesHref} pad={PAD} />
-        </HomeChapter>
-
-        <HomeChapter label="Out now">
-          {rows.theaterLead && (
-            <TheaterMarquee
-              lead={rows.theaterLead}
-              rest={rows.theaterRest}
-              seeAllHref={moviesHref}
+          <HomeChapter label="This week">
+            <TopTen items={rows.topTen} pad={PAD} />
+            {rows.trailers.length > 0 && (
+              <HomeBand>
+                <TrailerTheater trailers={rows.trailers} ssrDay={rows.day} pad={PAD} />
+              </HomeBand>
+            )}
+            <Billboards
+              title="Trending series"
+              items={rows.trendingSeries}
+              seeAllHref={seriesHref}
               pad={PAD}
             />
-          )}
-          {/* Just added (grouped posters) sits between the two backdrop sections, and
+          </HomeChapter>
+
+          <HomeChapter label="Out now">
+            {rows.theaterLead && (
+              <TheaterMarquee
+                lead={rows.theaterLead}
+                rest={rows.theaterRest}
+                seeAllHref={moviesHref}
+                pad={PAD}
+              />
+            )}
+            {/* Just added (grouped posters) sits between the two backdrop sections, and
               Streaming now (large backdrops) next to Coming soon (dated posters), so
               no two neighbours share a shape. */}
-          <JustAdded lists={rows.justAdded} pad={PAD} />
-          <LandscapeDetails title="Streaming now" items={rows.streamable} ssrDay={rows.day} pad={PAD} />
-        </HomeChapter>
+            <JustAdded lists={rows.justAdded} pad={PAD} />
+            <LandscapeDetails
+              title="Streaming now"
+              items={rows.streamable}
+              ssrDay={rows.day}
+              pad={PAD}
+            />
+          </HomeChapter>
 
-        <HomeChapter label="Coming up">
-          <ReleaseCalendar items={rows.upcoming} seeAllHref={upcomingHref} pad={PAD} />
-        </HomeChapter>
+          <HomeChapter label="Coming up">
+            <ReleaseCalendar items={rows.upcoming} seeAllHref={upcomingHref} pad={PAD} />
+          </HomeChapter>
 
-        <HomeChapter label="More to explore">
-          <ExpandingRow title="Trending films" items={rows.trendingFilms} ssrDay={rows.day} pad={PAD} />
-          <div className={PAD}>
-            <MoodCards />
-          </div>
-          <PeopleRow people={rows.people} pad={PAD} />
-          <Anniversaries items={rows.anniversaries} pad={PAD} />
-        </HomeChapter>
-      </div>
+          <HomeChapter label="More to explore">
+            <ExpandingRow
+              title="Trending films"
+              items={rows.trendingFilms}
+              ssrDay={rows.day}
+              pad={PAD}
+            />
+            <div className={PAD}>
+              <MoodCards />
+            </div>
+            <PeopleRow people={rows.people} pad={PAD} />
+            <Anniversaries items={rows.anniversaries} pad={PAD} />
+          </HomeChapter>
+        </div>
+      </DeferArtUntilLoad>
     </div>
   );
 }

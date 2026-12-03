@@ -9,6 +9,8 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useUserStore } from "@/stores/user";
 import { BackdropTile, PosterTile } from "./cards";
+import { DeferArtUntilLoad } from "../defer-art";
+import { __resetPageLoadForTests } from "@/hooks/use-after-page-load";
 import type { TileTitle } from "./art";
 
 const FILM: TileTitle = {
@@ -86,5 +88,50 @@ describe("BackdropTile", () => {
     expect(chip?.className).toContain("left-3");
     expect(chip?.className).toContain("top-3");
     expect(container.querySelector("[data-viewer-seen]")).toBeNull();
+  });
+});
+
+describe("art inside DeferArtUntilLoad", () => {
+  // The home page holds the art below its hero until `load`, so the hero image
+  // (the LCP) does not share a slow connection with it.
+  const realSrc = (img: HTMLImageElement) => !img.src.startsWith("data:");
+
+  afterEach(() => __resetPageLoadForTests(false));
+
+  it("server HTML: a blank stand-in that keeps the alt text", () => {
+    const html = renderToString(
+      <DeferArtUntilLoad>
+        <PosterTile item={FILM} className="w-40" />
+      </DeferArtUntilLoad>
+    );
+    expect(html).toContain('src="data:image/gif;base64');
+    expect(html).toContain('alt="Five"');
+    expect(html).not.toContain("poster.webp");
+  });
+
+  it("swaps in the real image once the page has loaded", () => {
+    __resetPageLoadForTests(false);
+    Object.defineProperty(document, "readyState", { configurable: true, get: () => "loading" });
+    render(
+      <DeferArtUntilLoad>
+        <PosterTile item={FILM} className="w-40" />
+      </DeferArtUntilLoad>
+    );
+    const before = screen.getByAltText("Five") as HTMLImageElement;
+    expect(realSrc(before)).toBe(false);
+
+    Object.defineProperty(document, "readyState", { configurable: true, get: () => "complete" });
+    act(() => {
+      window.dispatchEvent(new Event("load"));
+    });
+    expect(realSrc(screen.getByAltText("Five") as HTMLImageElement)).toBe(true);
+  });
+
+  it("outside the wrapper, art loads as before", () => {
+    __resetPageLoadForTests(false);
+    Object.defineProperty(document, "readyState", { configurable: true, get: () => "loading" });
+    render(<PosterTile item={FILM} className="w-40" />);
+    expect(realSrc(screen.getByAltText("Five") as HTMLImageElement)).toBe(true);
+    Object.defineProperty(document, "readyState", { configurable: true, get: () => "complete" });
   });
 });

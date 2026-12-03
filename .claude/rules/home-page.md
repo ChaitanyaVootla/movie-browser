@@ -94,6 +94,32 @@ engineering side.
   preloads that compete with the hero).
 - `Actions` mounts `TitleActions` only near the screen (`useNearViewport`).
 
+### The hero gets the connection to itself until `load` (Dec 3 2026)
+
+Measured on production with Lighthouse using APPLIED throttling (`--throttling-method=devtools`,
+slow 4G + 4x CPU), not the default simulation: the hero backdrop (133 KB) was
+requested at 0.75 s and took **13 s** to arrive, LCP 13.8 s, because ~2.7 MB of
+other art downloaded beside it: the hero's slides 2 and 3 (~370 KB of backdrops
+and logos, high priority, at the same instant) and ~1.2 MB of section art. On a
+slow connection Chrome fetches `loading="lazy"` images 1,250 to 2,500px ahead of
+the screen, so "lazy" did not keep the section art out of the first load.
+- **`useAfterPageLoad()`** (`src/hooks/use-after-page-load.ts`): one shared
+  `load` listener, true at `load` or after `LOAD_CAP_MS` (15 s) at most; `false`
+  on the server and during hydration (`useSyncExternalStore` server snapshot).
+- **The hero** mounts slide 0 only (plus a slide the viewer navigates to) until
+  then, and does not auto-advance before its neighbours are mounted.
+- **`DeferArtUntilLoad`** (`home/defer-art.tsx`) wraps everything below the hero
+  in `page.tsx`. Inside it `TitleImage`, `TitleLogo` and the trailer stage still
+  render `BLANK_IMG` (a 1x1 GIF data URI: no request, alt text kept, so link names
+  and crawlers still read the title) until `load`. Outside it (diary, title
+  pages) nothing changes: the context defaults to off.
+- Server HTML of `/` after the change: 167 stand-ins, one hero slide, 2 image
+  preloads (was 4). Pinned by `cards.test.tsx` and `hero-carousel.test.tsx`.
+- **Measure with applied throttling.** Lighthouse's default (simulated) mobile run
+  reported LCP 11.4 s as "render delay" and pointed at JavaScript; the applied
+  run showed the image itself downloading for 13 s. The simulation extrapolates
+  from an unthrottled trace and can blame the wrong phase.
+
 ## The viewer's own state (hard invariant: nothing personal in the HTML)
 
 - The page is ISR and edge-cached. No `auth()`/`headers()`/`cookies()`/`searchParams`

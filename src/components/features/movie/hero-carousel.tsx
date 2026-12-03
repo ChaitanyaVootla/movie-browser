@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { m } from "framer-motion";
 import { cn, getMediaHref } from "@/lib/utils";
 import { MediaBackdrop } from "@/components/features/media/media-backdrop";
+import { useAfterPageLoad } from "@/hooks/use-after-page-load";
 import { HeroContent, heroContainerVariants } from "@/components/features/media/hero-content";
 import {
   FeatureHeroBackdrop,
@@ -51,6 +52,7 @@ const SWIPE_THRESHOLD = 50; // Minimum distance for swipe
 // shortly after ~the first seconds without input); advancing at the default 8s
 // re-stamped home LCP at 8.3s in prod. Subsequent cycles use slideDuration.
 const FIRST_ADVANCE_MS = 10000;
+
 
 /** A slide is a TMDB title or a feature page. A feature is never dressed up as a title. */
 type HeroSlide =
@@ -101,6 +103,15 @@ export function HeroCarousel({
   const [hasCycled, setHasCycled] = useState(false);
   // Touch handling for swipe
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  // The other slides are mounted (and their art fetched) only once the page has
+  // loaded, or as soon as the viewer navigates. Measured on production, slow 4G
+  // + 4x CPU (Dec 3 2026): slides 2 and 3 requested ~370 KB of backdrops and
+  // logos at high priority in the same moment as slide 0's backdrop, which then
+  // took 13 s to arrive; nothing advances before FIRST_ADVANCE_MS anyway. False
+  // on the server and during hydration (see `useAfterPageLoad`).
+  const pageLoaded = useAfterPageLoad();
+  const [viewerNavigated, setViewerNavigated] = useState(false);
+  const neighboursReady = pageLoaded || viewerNavigated;
 
   const slides = buildSlides(items, featureSlides ?? []);
   const slideCount = slides.length;
@@ -120,9 +131,12 @@ export function HeroCarousel({
   // Slides stay mounted in a window around the current index (±1, wrapping, plus
   // slide 0) so the next backdrop is fetched and paintable BEFORE the swap —
   // swapping to an already-mounted, same-size element can never re-stamp LCP,
-  // and slide 0 (the LCP element) is never unmounted.
+  // and slide 0 (the LCP element) is never unmounted. Until the page has loaded
+  // the window is slide 0 (and whatever the viewer navigated to) only, so the
+  // LCP image does not share the connection with art nobody can see yet.
   const isInWindow = useCallback(
     (index: number) => {
+      if (!neighboursReady) return index === 0 || index === currentIndex;
       const len = slideCount;
       if (len <= 4) return true;
       const dist = Math.min(
@@ -131,22 +145,25 @@ export function HeroCarousel({
       );
       return dist <= 1 || index === 0;
     },
-    [slideCount, currentIndex]
+    [slideCount, currentIndex, neighboursReady]
   );
 
   const goToSlide = useCallback((index: number) => {
+    setViewerNavigated(true);
     setHasCycled(true);
     setCurrentIndex(index);
     setAnimationKey((k) => k + 1);
   }, []);
 
   const goToPrevious = useCallback(() => {
+    setViewerNavigated(true);
     setHasCycled(true);
     setCurrentIndex((prev) => (prev === 0 ? slideCount - 1 : prev - 1));
     setAnimationKey((k) => k + 1);
   }, [slideCount]);
 
   const goToNext = useCallback(() => {
+    setViewerNavigated(true);
     setHasCycled(true);
     setCurrentIndex((prev) => (prev + 1) % slideCount);
     setAnimationKey((k) => k + 1);
@@ -199,7 +216,8 @@ export function HeroCarousel({
   // Auto-advance; the animationKey dep re-arms the timeout after each cycle
   const cycleMs = hasCycled ? slideDuration : Math.max(slideDuration, FIRST_ADVANCE_MS);
   useEffect(() => {
-    if (!isAutoPlaying || slideCount <= 1) return;
+    // Never advance onto a slide whose art has not been requested yet.
+    if (!isAutoPlaying || slideCount <= 1 || !neighboursReady) return;
 
     const timeout = setTimeout(() => {
       setHasCycled(true);
@@ -207,7 +225,7 @@ export function HeroCarousel({
       setAnimationKey((k) => k + 1);
     }, cycleMs);
     return () => clearTimeout(timeout);
-  }, [isAutoPlaying, slideCount, cycleMs, animationKey]);
+  }, [isAutoPlaying, slideCount, cycleMs, animationKey, neighboursReady]);
 
   // Pause on hover
   const handleMouseEnter = () => setIsAutoPlaying(false);
