@@ -144,6 +144,24 @@ wrong. After any Caddyfile change shipped via deploy, `docker compose up -d
 retry backoff). Symptom: `wget localhost:2019/config/` inside the container
 shows hosts that don't match the file on disk.
 
+**Zero-downtime alternative (used Dec 3 2026, web-2):** the mount is read-only, so
+you cannot write the new file into the container, but you can hand Caddy the new
+config through its admin API, which is all a reload does:
+```
+docker exec -i movie-browser-caddy caddy adapt --config /dev/stdin --adapter caddyfile \
+  < ~/movie-browser-next/Caddyfile > /tmp/caddy-new.json     # check it is non-empty JSON
+curl -s -X POST -H "Content-Type: application/json" --data-binary @/tmp/caddy-new.json \
+  http://localhost:2019/load                                    # 200 = live, no restart
+```
+The container is `network_mode: host`, so the admin API is `localhost:2019` on the
+HOST (the container's `wget` returned empty there). The mounted file stays stale
+until the next container restart, which re-resolves the mount to the new file.
+**Verify against the running config, not the file:** compare `grep -c <changed token>`
+on the host file, on `docker exec … cat /etc/caddy/Caddyfile`, and in
+`curl localhost:2019/config/`. Today a combined command printed the host and
+container counts on adjacent lines and the stale container file read as updated;
+run them separately and label each.
+
 PG init: only `postgres/init/01-extensions.sql` runs on container start (extensions + shadow DB).
 Search indexes (`02-search-indexes.sql`) must run **after** `yarn db:push` creates tables.
 
