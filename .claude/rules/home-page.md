@@ -252,6 +252,14 @@ stage sat hard left with the same emptiness. Rebuilt as ONE layout for both:
 
 ## Layout traps found building this
 
+- **An unnamed `group-hover` fires when ANY `.group` ancestor is hovered.** The
+  Tonight's pick card was a `group`, so hovering anywhere on it zoomed all four
+  "Also tonight" tiles at once. Tiles are `group group/tile` and their own
+  effects (zoom, title colour, focus ring) use `group-hover/tile:` /
+  `group-focus-visible/tile:`. The plain `group` stays only for `ViewerMarks`'
+  watched overlay. Never put an unnamed `group` on a container that holds tiles.
+  Check it with the CSS `scale` property (Tailwind v4's `scale-*` sets `scale`,
+  not `transform`).
 - **An `sr-only` span inside a horizontal scroller widens the whole page.** It is
   `position: absolute`; with no positioned ancestor inside the scroll area it is
   not clipped by the scroller's `overflow`, so the tenth card's label sat 2,300px

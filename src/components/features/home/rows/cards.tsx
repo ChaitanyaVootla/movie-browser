@@ -36,9 +36,14 @@ import { tmdbImg } from "./shared";
 /** The width of a backdrop card in the viewer's own rows (Continue watching, Watch again, Up Next). */
 export const PERSONAL_TILE = "w-[260px] sm:w-[300px] md:w-[340px] 2xl:w-[400px]";
 
-/** Focus ring drawn inside the art (a scroller's overflow clips an outer ring). */
+/**
+ * Focus ring drawn inside the art (a scroller's overflow clips an outer ring).
+ * Tiles are a NAMED group (`group/tile`): an unnamed `group-hover` also fires
+ * when any `.group` ancestor is hovered, so tiles inside a larger card (Tonight's
+ * pick) all animated together.
+ */
 const FOCUS_RING =
-  "pointer-events-none absolute inset-0 z-40 rounded-[inherit] ring-inset ring-ring group-focus-visible:ring-2 group-has-[a:focus-visible]:ring-2";
+  "pointer-events-none absolute inset-0 z-40 rounded-[inherit] ring-inset ring-ring group-focus-visible/tile:ring-2 group-has-[a:focus-visible]/tile:ring-2";
 
 /** A title's art, our CDN first with the TMDB file as the fallback; nothing (the box's `bg-muted`) when all fail. */
 export function TitleImage({
@@ -224,7 +229,7 @@ export function PosterTile({
           prefetch={false}
           aria-label={label}
           onClick={onClick}
-          className={cn("group relative block flex-shrink-0 outline-none", cardClass)}
+          className={cn("group group/tile relative block flex-shrink-0 outline-none", cardClass)}
         >
           {above}
           <span className="relative block aspect-[2/3] overflow-hidden rounded-lg bg-muted">
@@ -233,14 +238,14 @@ export function PosterTile({
               kind="poster"
               source={source}
               alt={caption ? "" : item.title}
-              className="transition-transform duration-300 group-hover:scale-105"
+              className="transition-transform duration-300 group-hover/tile:scale-105"
             />
             <ViewerMarks id={item.id} mediaType={item.mediaType} mark="corner" />
             <CardPendingOverlay />
             <span aria-hidden className={FOCUS_RING} />
           </span>
           {caption && (
-            <span className="mt-2 block truncate text-sm font-medium text-foreground transition-colors group-hover:text-brand">
+            <span className="mt-2 block truncate text-sm font-medium text-foreground transition-colors group-hover/tile:text-brand">
               {item.title}
             </span>
           )}
@@ -322,7 +327,7 @@ export function BackdropTile({
   return (
     <Previewable item={item} enabled={preview} className={className}>
       {(cardClass) => (
-        <article className={cn("group relative flex-shrink-0", cardClass)}>
+        <article className={cn("group group/tile relative flex-shrink-0", cardClass)}>
           <div
             className={cn(
               "relative aspect-video overflow-hidden rounded-xl bg-muted",
@@ -333,7 +338,7 @@ export function BackdropTile({
               item={item}
               kind={size === "lg" ? "backdrop-lg" : "backdrop"}
               sources={sources}
-              className="transition-transform duration-500 group-hover:scale-[1.04]"
+              className="transition-transform duration-500 group-hover/tile:scale-[1.04]"
             />
             <ViewerMarks id={item.id} mediaType={item.mediaType} mark={marks} dim={dim} />
             {onArt && (
@@ -371,7 +376,7 @@ export function BackdropTile({
             <span aria-hidden className={FOCUS_RING} />
           </div>
           {caption && (
-            <h3 className="mt-2 truncate text-sm font-medium text-foreground transition-colors group-hover:text-brand">
+            <h3 className="mt-2 truncate text-sm font-medium text-foreground transition-colors group-hover/tile:text-brand">
               {item.title}
             </h3>
           )}

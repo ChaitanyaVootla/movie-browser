@@ -121,7 +121,7 @@ export function DailyPick({
       <article
         data-pick-id={pick.id}
         className={cn(
-          "group relative flex flex-col overflow-hidden rounded-xl border bg-card lg:h-[380px] lg:flex-row",
+          "relative flex flex-col overflow-hidden rounded-xl border bg-card lg:h-[380px] lg:flex-row",
           hold && "invisible"
         )}
       >
