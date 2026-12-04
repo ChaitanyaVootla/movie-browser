@@ -444,6 +444,7 @@ export async function getOwnProfileSettings(): Promise<OwnProfileSettingsDTO> {
   }));
   return {
     username: user?.username ?? null,
+    name: user?.name ?? null,
     displayName: user?.name ?? user?.username ?? "You",
     googleImageUrl: user?.image ?? null,
     customization: {

@@ -1045,6 +1045,18 @@ model User {
   @@map("users")
 }
 
+// Tombstone for a self-deleted account. Its only job: stop the session
+// self-heal in src/lib/user-id.ts from re-creating the users row from a JWT
+// that is still alive on another device. Holds a SHA-256 of the Google sub,
+// no name or email. A fresh, explicit Google sign-in removes it. See
+// src/server/db/postgres/social/account.ts.
+model DeletedAccount {
+  googleIdHash String   @id @map("google_id_hash")
+  deletedAt    DateTime @default(now()) @map("deleted_at")
+
+  @@map("deleted_accounts")
+}
+
 // Username-change history trail (Twitter-style): every prior handle a user
 // has left behind, recorded when they change away from it. See claimUsername
 // in src/server/actions/profile.ts.

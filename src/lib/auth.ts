@@ -53,6 +53,23 @@ validateAuthConfig();
 // Read directly (not from user-id.ts) to avoid circular dependency
 const usePostgres = process.env.USER_DATA_SOURCE === "postgres";
 
+/**
+ * An explicit Google sign-in after a self-delete is a new sign-up: lift the
+ * deleted-account tombstone that blocks the user-id.ts self-heal. Never lets
+ * a failure here block the login.
+ */
+async function liftDeletedAccountTombstone(googleId: string): Promise<void> {
+  try {
+    const { clearAccountTombstone } = await import("@/server/db/postgres/social/account");
+    await clearAccountTombstone(googleId);
+  } catch (error: unknown) {
+    console.error(
+      "Error clearing deleted-account tombstone:",
+      error instanceof Error ? error.message : String(error)
+    );
+  }
+}
+
 // =============================================================================
 // MongoDB Connection
 // =============================================================================
@@ -119,6 +136,7 @@ async function getOrCreateGoogleUser(tokenInfo: GoogleTokenInfo) {
   // PostgreSQL path: use Prisma directly
   if (usePostgres) {
     const location = await resolveLoginLocation();
+    await liftDeletedAccountTombstone(tokenInfo.sub);
     let user = await prisma.user.findUnique({ where: { email: tokenInfo.email } });
     if (!user) {
       user = await prisma.user.create({
@@ -391,6 +409,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     ...authConfig.callbacks,
 
+    // The name in the session comes from the DATABASE, not from Google: the
+    // user can change their display name in Settings, and Google would put
+    // the original back on every sign-in. Read it on sign-in and when the
+    // client calls update() after a rename (never trust a client-sent name).
+    async jwt(params) {
+      const token = authConfig.callbacks?.jwt
+        ? await authConfig.callbacks.jwt(params)
+        : params.token;
+      if (!token) return token;
+      if (usePostgres && (params.user || params.trigger === "update") && token.email) {
+        try {
+          const row = await prisma.user.findUnique({
+            where: { email: token.email },
+            select: { name: true },
+          });
+          if (row?.name) token.name = row.name;
+        } catch (error: unknown) {
+          console.error(
+            "Error reading display name for session:",
+            error instanceof Error ? error.message : String(error)
+          );
+        }
+      }
+      return token;
+    },
+
     async signIn({ user, account }) {
       // LOCAL-ONLY: allow the test-auth provider through. It can only be
       // registered when TEST_AUTH_ENABLED (non-prod + ENABLE_TEST_AUTH), so
@@ -401,6 +445,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (account?.provider === "google" || account?.provider === "google-one-tap") {
         // PostgreSQL path: upsert user on sign-in
         if (usePostgres && account?.provider === "google" && account.providerAccountId) {
+          await liftDeletedAccountTombstone(account.providerAccountId);
           try {
             const location = await resolveLoginLocation();
             let metadata: Prisma.InputJsonValue | undefined;

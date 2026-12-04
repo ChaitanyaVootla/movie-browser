@@ -67,6 +67,11 @@ export function parseGoogleSub(sub: string | undefined | null): number | null {
 
 const userIdCache = new Map<string, number>();
 
+/** Drop a cached googleId -> users.id mapping (after the account is deleted). */
+export function forgetPgUserId(googleId: string): void {
+  userIdCache.delete(googleId);
+}
+
 async function getPostgresUserId(sessionUser: Session["user"]): Promise<number | null> {
   const googleId = sessionUser.googleId || sessionUser.id;
   if (!googleId) return null;
@@ -93,6 +98,20 @@ async function getPostgresUserId(sessionUser: Session["user"]): Promise<number |
   // Idempotent via @unique googleId upsert (safe under concurrent requests).
   const email = sessionUser.email;
   if (!email) return null;
+
+  // ...unless the account deleted itself. A JWT can outlive the delete on
+  // another device; re-creating the row from it would undo the deletion.
+  // Signing in again with Google (auth.ts) lifts the tombstone.
+  try {
+    const { isAccountTombstoned } = await import("@/server/db/postgres/social/account");
+    if (await isAccountTombstoned(googleId)) return null;
+  } catch (error: unknown) {
+    authLogger.error(
+      { err: error instanceof Error ? error.message : String(error), googleId },
+      "deleted-account check failed; not auto-provisioning"
+    );
+    return null;
+  }
 
   try {
     const provisioned = await prisma.user.upsert({

@@ -392,6 +392,8 @@ export interface ProfileCustomizationInput {
 
 export interface OwnProfileSettingsDTO {
   username: string | null;
+  /** Stored display name (users.name) for the editor; null if never set. */
+  name: string | null;
   displayName: string;
   googleImageUrl: string | null;
   customization: ProfileCustomizationInput;

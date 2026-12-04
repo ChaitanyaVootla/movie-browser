@@ -8,6 +8,8 @@ import { SectionHeading } from "@/components/features/layout/section-heading";
 import { SignInButton } from "@/components/features/auth";
 import {
   BlockedUsersSettings,
+  DeleteAccountSection,
+  DisplayNameForm,
   FourFavoritesEditor,
   PrivacySettings,
   ProfileEditor,
@@ -48,6 +50,7 @@ export default async function SettingsPage() {
 
         <section className="space-y-4">
           <SectionHeading>Account</SectionHeading>
+          <DisplayNameForm currentName={settings.name} />
           <UsernameForm
             currentUsername={settings.username}
             previousUsernames={settings.previousUsernames}
@@ -90,6 +93,11 @@ export default async function SettingsPage() {
             <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
           </Link>
           <ExportDataButton />
+        </section>
+
+        <section id="delete-account" className="space-y-4">
+          <SectionHeading>Delete account</SectionHeading>
+          <DeleteAccountSection />
         </section>
       </div>
     </PageMain>

@@ -14,6 +14,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import {
   BlockedUsersSettings,
+  DeleteAccountSection,
+  DisplayNameForm,
   FourFavoritesEditor,
   PrivacySettings,
   ProfileEditor,
@@ -86,7 +88,8 @@ export function ProfileSettingsDialog({
             </section>
 
             <section className="space-y-3">
-              <SectionHeading>Username</SectionHeading>
+              <SectionHeading>Name &amp; username</SectionHeading>
+              <DisplayNameForm currentName={settings.name} />
               <UsernameForm
                 currentUsername={settings.username}
                 previousUsernames={settings.previousUsernames}
@@ -124,6 +127,11 @@ export function ProfileSettingsDialog({
                 <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
               </Link>
               <ExportDataButton />
+            </section>
+
+            <section className="space-y-3">
+              <SectionHeading>Delete account</SectionHeading>
+              <DeleteAccountSection />
             </section>
           </div>
         )}

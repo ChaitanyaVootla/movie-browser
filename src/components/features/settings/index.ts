@@ -1,4 +1,6 @@
 export { UsernameForm } from "./username-form";
+export { DisplayNameForm } from "./display-name-form";
+export { DeleteAccountSection } from "./delete-account-section";
 export { UsernameClaimPrompt } from "./username-claim-prompt";
 export { ProfileEditor } from "./profile-editor";
 export { FourFavoritesEditor } from "./four-favorites-editor";

@@ -213,6 +213,24 @@ widget-dashboard spec `docs/superpowers/specs/2026-06-13-profile-widget-dashboar
   { scope })` defaults to `"public"`; the profile score histogram drops scores whose
   title has only private watches. **Any new profile/public read of watch data must
   filter `is_private = false`.**
+- **Display name + account deletion (Dec 4 2026, after a user complained their full
+  Google name went public with no way to change it or leave).** Settings → Account has
+  `DisplayNameForm` (1-50 chars, `lib/display-name.ts`; required, never blank, because
+  "former member" is reserved for deleted authors) and `DeleteAccountSection` (type
+  "delete"). Actions: `server/actions/account.ts`; DB: `social/account.ts`.
+  - The session name comes from the DB, not Google: `auth.ts` wraps the jwt callback to
+    read `users.name` on sign-in and on `trigger === "update"`. **`useSession().update()`
+    with NO argument only GETs** and never fires the update trigger; call
+    `update({ refresh: "name" })`. Sign-in never writes `name` on an existing row.
+  - Delete = hard delete inside `auditedTransaction(userId)`: every user table cascades;
+    comments are scrubbed to `DELETED_BY_USER` first (reply trees survive, userId goes
+    NULL), likes they gave are decremented, and the audit rows holding their data
+    (actor = them, their users row, their comments/reviews) are purged. A
+    `deleted_accounts` tombstone (SHA-256 of the Google sub) stops `user-id.ts`'s
+    self-heal from re-creating the row from a JWT still alive on another device; an
+    explicit Google sign-in lifts it. NOT covered yet: ClickHouse rows
+    (`ai_usage.user_name` + prompt text, `user_actions`, `page_views`) and PM2 logs.
+  - Live-DB test: `social/account.test.ts` (refuses any DB but :5436).
 - **Audit backbone** — generic trigger-based `audit_log` over an opt-in set of
   low-churn tables. Detailed in **`.claude/rules/audit-log.md`** — read it before
   touching `postgres/init/05-audit.sql` or `src/server/db/audit.ts`.

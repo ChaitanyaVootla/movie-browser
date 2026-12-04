@@ -38,7 +38,8 @@ export type AuditTx = Prisma.TransactionClient;
  */
 export async function auditedTransaction<T>(
   actorId: number | null,
-  fn: (tx: AuditTx) => Promise<T>
+  fn: (tx: AuditTx) => Promise<T>,
+  options?: { timeout?: number }
 ): Promise<T> {
   return prisma.$transaction(async (tx) => {
     // SET LOCAL cannot take a bind parameter directly, so set the GUC via
@@ -49,5 +50,5 @@ export async function auditedTransaction<T>(
       actorId === null ? "" : String(actorId)
     }, true)`;
     return fn(tx);
-  });
+  }, options);
 }
