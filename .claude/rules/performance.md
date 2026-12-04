@@ -96,6 +96,13 @@ ssh -i movie-browser-ec2-key.pem -o StrictHostKeyChecking=no ubuntu@16.112.156.1
       matter what `revalidate` says (it won't appear in
       `.next/prerender-manifest.json` `dynamicRoutes`, and no route-cache entries
       are ever written). Empty array = prerender nothing, cache on demand.
+      **Never pair a non-empty list with `dynamicParams = false`** (fallback
+      off). `cache-handler.cjs` keeps entries in `bounded-isr/{BUILD_ID}` and
+      never holds the build's prerendered HTML, so the first request is a cache
+      miss, and on a fallback-off route a miss is a 404. Dec 4 2026: all four
+      `/library/<section>` pages 404'd at the origin while
+      `prerender-manifest.json` listed every one. Return `[]` and `notFound()`
+      unknown params in the page instead.
    3. **No dynamic APIs anywhere in the render tree** — page, layout, AND every
       server function the render calls. Burned us thrice: `<ServerPageTracker />`
       awaiting `headers()` in `app/layout.tsx` (tracking now lives in

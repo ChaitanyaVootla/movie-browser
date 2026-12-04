@@ -5,19 +5,19 @@ import { PageMain } from "@/components/features/layout/page-main";
 import { LibraryTitle } from "@/components/features/library/library-nav";
 import { LibrarySectionView } from "@/components/features/library/library-section";
 import { LibraryGridSkeleton } from "@/components/features/library/library-states";
-import {
-  LIBRARY_SECTIONS,
-  LIBRARY_SECTION_LABELS,
-  isLibrarySection,
-} from "@/lib/library-routes";
+import { LIBRARY_SECTION_LABELS, isLibrarySection } from "@/lib/library-routes";
 
 // Same caching as /library (see its page.tsx): a viewer-agnostic shell, ISR at
 // 1h so a deploy reaches the edge within ~2h; the viewer's data is a client island.
 export const revalidate = 3600;
-export const dynamicParams = false;
 
-export function generateStaticParams() {
-  return LIBRARY_SECTIONS.map((section) => ({ section }));
+// Rendered on demand and then cached, like every dynamic route here. NOT
+// `dynamicParams = false` with the four sections listed: the custom ISR cache
+// handler (cache-handler.cjs) never holds the build's prerenders, and a cache
+// miss on a fallback-off route is a 404 — all four sections 404'd in prod on
+// Dec 4 2026. Unknown sections still 404 via notFound() below.
+export function generateStaticParams(): { section: string }[] {
+  return [];
 }
 
 const DESCRIPTIONS = {
