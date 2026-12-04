@@ -74,10 +74,12 @@ widget-dashboard spec `docs/superpowers/specs/2026-06-13-profile-widget-dashboar
   globals.css) — cacheable/SEO; OWNER edit = `react-grid-layout` v2
   (`profile-dashboard-editor.tsx`, owner-only, `dynamic ssr:false`) swapped in by
   `profile-dashboard-switch.tsx` via `editMode` in `profile-viewer-context.tsx`;
-  Save → `updateProfileLayoutAction`. **Settings = on-profile MODAL**
-  (`profile-settings-dialog.tsx`, hero "Settings" button) holding appearance +
-  account/privacy/blocked/data (the `/settings` page still exists as the
-  username-claim bootstrap + nav fallback). GOTCHAS (each burned time):
+  Save → `updateProfileLayoutAction`. **Settings = ONE page, `/settings`** (Dec 4
+  2026: the on-profile settings modal was removed because the page and the modal
+  showed the same sections in a different order, and users could not tell them
+  apart). The hero's "Settings" button links there; the hero's "Edit layout"
+  (was "Customize") is the only in-place profile editing. Don't add a second
+  settings surface. GOTCHAS (each burned time):
   (a) `react-grid-layout` v2.2.3 is a React-19 hook-API rewrite — NO
   `WidthProvider`; use `useContainerWidth` + `dragConfig`/`resizeConfig` +
   `verticalCompactor` (v1 breaks on React 19 — removed `findDOMNode`).
@@ -462,7 +464,7 @@ show `fetch_retry … "This operation was aborted"`.
 | Ratings | `user-ratings.ts` | `social/ratings.ts` | (in media action bar) |
 | Stats | (page) | `social/{stats,stats-compute,stats-dirty}.ts` | `features/stats/*` |
 | Profiles | `profile.ts`, `social.ts` | `social/{public-profile,follows}.ts` | `features/profile/*`, `features/settings/*` |
-| Profile dashboard | `profile.ts` (`updateProfileLayoutAction`, `searchTitlesForBackdrop`, `getTitleImages`) | `social/public-profile.ts` (dailyActivity/recentWatches/topCountries) | `features/profile/{profile-dashboard,profile-dashboard-switch,profile-dashboard-editor,profile-settings-dialog,profile-viewer-context}.tsx`, `features/profile/widgets/*` |
+| Profile dashboard | `profile.ts` (`updateProfileLayoutAction`, `searchTitlesForBackdrop`, `getTitleImages`) | `social/public-profile.ts` (dailyActivity/recentWatches/topCountries) | `features/profile/{profile-dashboard,profile-dashboard-switch,profile-dashboard-editor,profile-viewer-context,owner-actions}.tsx`, `app/settings/page.tsx`, `features/profile/widgets/*` |
 | Reviews | `reviews.ts`, `reviews-helpers.ts`, `review-reactions.ts` | `social/reviews.ts` (incl. `getVisibleReviews`), `social/ratings.ts` (`liked`, `getRatingHistogram`) | `features/reviews/*` (composer, card, like button, histogram, section, client, own-slot, star-rating-input) |
 | Shared rich-text | `catalog-search.ts` (`searchMentionEntities`, `getEntityImages`) | `services/discussion/spoiler-gate.ts` (`visibleReviewScopeWhere`), `services/discussion/comment-schemas.ts` (`MediaAnchor`) | `features/rich-text/*` (editor, toolbar, emoji, mentions, image picker, `RichTextBody`) — shared by discussion + reviews |
 | Discussion | `comments.ts`, `comment-reads.ts`, `thread-summary.ts` | `postgres/comments.ts`, `services/discussion/*` | `features/discussion/*` |

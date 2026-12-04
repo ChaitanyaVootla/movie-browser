@@ -139,8 +139,8 @@ overlay stayed = the "back went back a page but the modal remained" bug). Fixed 
   "dead" and a forward in-drawer navigation is never undone.
 - **Do NOT hand-roll `pushState`/`popstate` per component** (search-command's old
   bespoke handler leaked a dangling entry on non-Back closes — replaced). One hook,
-  everywhere. Every Vaul `Drawer` consumer + `search-command` + `trailer-modal` +
-  `profile-settings-dialog` now route through it.
+  everywhere. Every Vaul `Drawer` consumer + `search-command` + `trailer-modal` now
+  route through it.
 - The `mobile-quick-info-drawer` (touch long-press at ANY width, `pointerType === "touch"`;
   it renders the shared `PreviewBody` + `TitleActions`, and its state lives in
   `hover-card/quick-info-store.ts`) keeps its `usePathname` auto-close as a separate
