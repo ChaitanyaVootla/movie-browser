@@ -7,6 +7,7 @@ import { useSafeSession } from "@/hooks/use-safe-session";
 import { useUserStore, selectIsHydrated } from "@/stores/user";
 import { buildBrowseUrl } from "@/lib/discover";
 import { cn } from "@/lib/utils";
+import { libraryHref } from "@/lib/library-routes";
 
 const DISMISS_KEY = "mb:getting-started-dismissed";
 
@@ -83,7 +84,7 @@ export function GettingStartedStrip() {
           label="Browse TV shows"
         />
         <StartLink
-          href="/library?tab=watchlist"
+          href={libraryHref("watchlist")}
           icon={<Bookmark className="size-4" />}
           label="Your watchlist"
         />

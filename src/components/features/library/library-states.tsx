@@ -1,5 +1,7 @@
 "use client";
 
+import { signIn } from "next-auth/react";
+import { ListX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MediaCardSkeleton } from "@/components/features/movie/media-card";
@@ -32,6 +34,25 @@ export function LibraryError({ label }: { label: string }) {
       <p className="text-destructive">{label}</p>
       <Button variant="outline" onClick={() => window.location.reload()}>
         Try again
+      </Button>
+    </div>
+  );
+}
+
+/** Signed-out Library (overview and every section): what it is, and the one way in. */
+export function LibrarySignIn() {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 space-y-6">
+      <div className="text-center space-y-2">
+        <ListX className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+        <h2 className="text-2xl font-semibold">Sign in to see your library</h2>
+        <p className="text-muted-foreground max-w-md">
+          Keep track of what you&apos;re watching, want to watch, have watched and rated, all in
+          one place.
+        </p>
+      </div>
+      <Button size="lg" onClick={() => signIn("google")}>
+        Sign in with Google
       </Button>
     </div>
   );

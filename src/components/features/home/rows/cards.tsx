@@ -207,6 +207,16 @@ export interface PosterTileProps {
   source?: ArtSource;
   /** Open the hover preview / quick-info drawer (default true). */
   preview?: boolean;
+  /**
+   * The viewer's scoop ("corner", default) or none. "none" where every card in
+   * the row has the same mark, so it says nothing (the Library's Watchlist).
+   */
+  marks?: "corner" | "none";
+  /**
+   * Grey the art when watched (default true). Off where the row IS the
+   * viewer's history (Recently watched): there grey reads as disabled.
+   */
+  dim?: boolean;
   track?: { section: string; position: number };
 }
 
@@ -220,6 +230,8 @@ export function PosterTile({
   label,
   source = "cdn",
   preview = true,
+  marks = "corner",
+  dim = true,
   track,
 }: PosterTileProps) {
   const onClick = useTileClick(item, track);
@@ -242,7 +254,7 @@ export function PosterTile({
               alt={caption ? "" : item.title}
               className="transition-transform duration-300 group-hover/tile:scale-105"
             />
-            <ViewerMarks id={item.id} mediaType={item.mediaType} mark="corner" />
+            <ViewerMarks id={item.id} mediaType={item.mediaType} mark={marks} dim={dim} />
             <CancelledChip seriesId={item.mediaType === "tv" ? item.id : null} />
             <CardPendingOverlay />
             <span aria-hidden className={FOCUS_RING} />

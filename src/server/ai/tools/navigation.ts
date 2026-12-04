@@ -14,14 +14,14 @@ const ID_REQUIRED = new Set(["movie", "series", "person", "movie_discussions", "
 
 // User-specific pages (only meaningful when logged in)
 const USER_PAGES: Record<string, string> = {
-  // Watchlist / Watched / Ratings are tabs of /library (old routes redirect).
-  watchlist: "/library?tab=watchlist",
+  // Watchlist / Watched / Ratings are sections of /library (old routes redirect).
+  watchlist: "/library/watchlist",
   diary: "/diary",
   stats: "/stats",
   library: "/library",
   lists: "/lists",
-  ratings: "/library?tab=ratings",
-  watched: "/library?tab=watched",
+  ratings: "/library/ratings",
+  watched: "/library/watched",
   notifications: "/notifications",
   settings: "/settings",
 };

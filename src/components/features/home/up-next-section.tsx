@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ListVideo } from "lucide-react";
 import { useSafeSession } from "@/hooks/use-safe-session";
 import { useAnalytics } from "@/hooks/use-analytics";
@@ -19,30 +20,25 @@ import type { TileTitle } from "./rows/art";
 
 /**
  * The viewer's Up Next items (next unwatched episode of each WATCHING /
- * REWATCHING show), fetched once per mount through the POST action. Null while
- * loading, [] for guests' never-run request, an error, or nothing to show.
+ * REWATCHING show), through the POST action. Null while loading, [] for an
+ * error or nothing to show. A TanStack query, so the Library's overview chip,
+ * its Continue watching row and the Watching section share ONE request.
  */
 export function useUpNext(enabled: boolean, limit = 12): UpNextItemDTO[] | null {
-  const [items, setItems] = useState<UpNextItemDTO[] | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    getUpNext(limit)
-      .then((data) => {
-        if (!cancelled) setItems(data);
-      })
-      .catch((error: unknown) => {
-        if (isStaleServerActionError(error)) {
-          recoverFromStaleAction();
-          return;
-        }
-        if (!cancelled) setItems([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, limit]);
-  return items;
+  const { data } = useQuery({
+    queryKey: ["up-next", limit],
+    queryFn: async (): Promise<UpNextItemDTO[]> => {
+      try {
+        return await getUpNext(limit);
+      } catch (error: unknown) {
+        if (isStaleServerActionError(error)) recoverFromStaleAction();
+        return [];
+      }
+    },
+    enabled,
+    staleTime: 30_000,
+  });
+  return enabled ? (data ?? null) : null;
 }
 
 /** The card's title, image list and resume link for one Up Next item. */

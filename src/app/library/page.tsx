@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { Metadata } from "next";
-import { LibraryClient } from "./client";
 import { PageMain } from "@/components/features/layout/page-main";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LibraryTitle } from "@/components/features/library/library-nav";
+import { LibraryOverview, OverviewSkeleton } from "@/components/features/library/library-overview";
 
 // Static pages default to s-maxage=31536000, and Cloudflare honours it — a
 // deploy that changes this page would stay invisible at the edge for up to a
@@ -23,27 +23,16 @@ export const metadata: Metadata = {
   },
 };
 
-function LibrarySkeleton() {
-  return (
-    <div className="space-y-8">
-      <Skeleton className="h-10 w-56 rounded-lg" />
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-3 md:gap-4">
-        {Array.from({ length: 14 }).map((_, i) => (
-          <div key={i} className="space-y-2">
-            <Skeleton className="aspect-[2/3] w-full rounded-lg" />
-            <Skeleton className="h-4 w-3/4" />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
+/**
+ * The Library overview: a row per part of your collection, each opening its
+ * full section at /library/<section> (see `src/lib/library-routes.ts`).
+ */
 export default function LibraryPage() {
   return (
-    <PageMain>
-      <Suspense fallback={<LibrarySkeleton />}>
-        <LibraryClient />
+    <PageMain className="space-y-4 md:space-y-5">
+      <LibraryTitle />
+      <Suspense fallback={<OverviewSkeleton />}>
+        <LibraryOverview />
       </Suspense>
     </PageMain>
   );

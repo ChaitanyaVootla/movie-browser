@@ -28,6 +28,17 @@ const prodDb = process.argv.includes("--prod-db");
  * The sign-in code takes its own address from AUTH_URL, and .env.local carries
  * the production one, so it is pointed at this server here.
  */
+/**
+ * `--test-auth`: the local-only test sign-in (`/api/test-auth/login`, user
+ * `test-local-user`) for clicking through signed-in pages. Refused with
+ * `--prod-db`: test auth must never touch production data.
+ */
+const testAuth = process.argv.includes("--test-auth");
+if (testAuth && prodDb) {
+  console.error("[spike] --test-auth is local-DB only; refusing with --prod-db");
+  process.exit(1);
+}
+
 const port = (process.argv.find((arg) => arg.startsWith("--port=")) ?? "--port=3009").slice(7);
 const origin = `http://localhost:${port}`;
 const databaseEnv = prodDb
@@ -52,6 +63,7 @@ const child = spawn(process.execPath, [next, "dev", "--turbo", "-p", port], {
     MAX_BACKGROUND_REFRESH: "0",
     // Lets the Claude desktop browser pane load pages (see src/proxy.ts).
     DEV_DISABLE_SCRAPER_SHED: "true",
+    ...(testAuth ? { ENABLE_TEST_AUTH: "true" } : {}),
   },
 });
 

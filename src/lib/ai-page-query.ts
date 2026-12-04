@@ -1,8 +1,9 @@
 /**
  * Which query-string params of the current page Cue (the AI agent) may see.
  *
- * View state like the Library tab now lives in the URL (`/library?tab=ratings`),
- * so the pathname alone no longer says what the user is looking at. Only a
+ * View state like the Library section's filters lives in the URL
+ * (`/library/ratings?type=series&rating=loved`), so the pathname alone does not
+ * say everything the user is looking at. Only a
  * small per-route WHITELIST is forwarded, with values length-capped — the
  * URL can carry anything, and none of it should reach the LLM unfiltered.
  * Applied on the client (assistant-floaty) AND re-applied server-side in
@@ -13,7 +14,7 @@ const ALLOWED: Record<string, readonly string[]> = {
   // Home: the For-you Tune state (`/?tune=series,darker`, taste v2 §5.2) so Cue
   // knows how the row is currently steered.
   "": ["tune"],
-  library: ["tab", "type", "rating", "sort", "genre", "q"],
+  library: ["type", "rating", "sort", "genre", "q"],
   discussions: ["tab"],
   search: ["q", "type"],
   diary: ["media", "rewatch"],
@@ -54,18 +55,26 @@ export function pickPageQuery(
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** Human-readable view of a library URL for the agent's hint, e.g. "Ratings tab (type=series)". */
-export function describeLibraryView(query: Record<string, string> | undefined): string {
-  const tab = query?.tab ?? "watching";
+/**
+ * Human-readable view of a library URL for the agent's hint:
+ * "overview (rows of every section)" or "Ratings section (type=series)".
+ */
+export function describeLibraryView(
+  pathname: string,
+  query: Record<string, string> | undefined,
+): string {
+  const section = pathname.split("/").filter(Boolean)[1];
   const label: Record<string, string> = {
     watching: "Watching (Up Next + Continue Watching)",
     watchlist: "Watchlist",
     watched: "Watched",
     ratings: "Ratings",
   };
+  if (!section || !label[section]) {
+    return "overview (a row each of Continue watching, Airing next, Watchlist, Recently watched, Recently rated)";
+  }
   const rest = Object.entries(query ?? {})
-    .filter(([k]) => k !== "tab")
     .map(([k, v]) => `${k}=${v}`)
     .join(", ");
-  return `${label[tab] ?? tab} tab${rest ? ` (${rest})` : ""}`;
+  return `${label[section]} section${rest ? ` (${rest})` : ""}`;
 }

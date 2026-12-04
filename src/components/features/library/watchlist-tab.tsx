@@ -1,7 +1,5 @@
 "use client";
 
-import { useSession } from "next-auth/react";
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Film, Tv, Clock, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,39 +13,9 @@ import { useUrlState } from "@/hooks/use-url-state";
 import { buildBrowseUrl } from "@/lib/discover";
 import { pickParam } from "@/lib/url-state";
 import { LibraryGridSkeleton, LibraryError } from "./library-states";
-import { WatchlistMovies, type WatchlistMoviesData } from "./watchlist-movies";
-
-interface WatchlistSeries {
-  id: number;
-  name: string;
-  poster_path: string | null;
-  backdrop_path: string | null;
-  vote_average: number;
-  first_air_date?: string;
-  status: string;
-  number_of_seasons: number;
-  next_episode_to_air?: {
-    air_date: string;
-    episode_number: number;
-    season_number: number;
-  } | null;
-  last_episode_to_air?: {
-    air_date: string;
-    episode_number: number;
-    season_number: number;
-  } | null;
-  addedAt: Date;
-}
-
-interface WatchlistData {
-  movies: WatchlistMoviesData;
-  series: {
-    currentlyAiring: WatchlistSeries[];
-    returning: WatchlistSeries[];
-    completed: WatchlistSeries[];
-    totalCount: number;
-  };
-}
+import { WatchlistMovies } from "./watchlist-movies";
+import { useWatchlistQuery, type WatchlistSeries } from "./library-queries";
+import { relativeDayLabel } from "@/lib/library-overview";
 
 type SeriesSectionType = "airing" | "returning" | "completed";
 
@@ -58,7 +26,7 @@ function getSeriesSubtitle(series: WatchlistSeries, section: SeriesSectionType):
 
   if (section === "airing" && series.next_episode_to_air) {
     const ep = series.next_episode_to_air;
-    return `S${ep.season_number}E${ep.episode_number} • ${formatAirDate(ep.air_date)}`;
+    return `S${ep.season_number}E${ep.episode_number} • ${relativeDayLabel(ep.air_date)}`;
   }
   if (section === "completed") {
     const status = series.status === "Canceled" ? "Canceled" : "Ended";
@@ -67,58 +35,23 @@ function getSeriesSubtitle(series: WatchlistSeries, section: SeriesSectionType):
   return seasonText;
 }
 
-/** Format air date to human readable relative/absolute date */
-function formatAirDate(dateStr: string): string {
-  const date = new Date(dateStr);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  date.setHours(0, 0, 0, 0);
-
-  const diffDays = Math.round((date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Tomorrow";
-  if (diffDays === -1) return "Yesterday";
-  if (diffDays > 0 && diffDays <= 7) return `in ${diffDays} days`;
-  if (diffDays < 0 && diffDays >= -7) return `${Math.abs(diffDays)} days ago`;
-
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
-async function fetchWatchlist(): Promise<WatchlistData> {
-  const response = await fetch("/api/user/watchlist");
-  if (!response.ok) {
-    throw new Error("Failed to fetch watchlist");
-  }
-  return response.json();
-}
-
 const WATCHLIST_TYPES = ["series", "movies"] as const;
 
 /**
- * Library → Watchlist tab ("want to watch"). TV Shows / Movies sub-tab and the
+ * Library → Watchlist (`/library/watchlist`) ("want to watch"). TV Shows / Movies sub-tab and the
  * movie filters live in the URL (`type`, `q`, `genre`, `sort`), so Back from a
  * title returns to exactly this view. In-progress shows are NOT here — starting
- * a show moves it to the Watching tab (Up Next).
+ * a show moves it to Watching (Up Next).
  */
 export function WatchlistTab() {
-  const { status: authStatus } = useSession();
-  const url = useUrlState({ type: "series" });
-  const activeTab = pickParam(url.get("type"), WATCHLIST_TYPES, "series");
+  // No default for `type`: which sub-tab a bare URL opens depends on the data
+  // (below), so a chosen sub-tab is always spelled out in the URL.
+  const url = useUrlState({});
 
-  const {
-    data: watchlist,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ["watchlist"],
-    queryFn: fetchWatchlist,
-    enabled: authStatus === "authenticated",
-    staleTime: 30000,
-  });
-  useScrollRestorationGate(authStatus !== "loading" && !isLoading);
+  const { data: watchlist, isLoading, error } = useWatchlistQuery();
+  useScrollRestorationGate(!isLoading);
 
-  if (authStatus === "loading" || isLoading) {
+  if (isLoading) {
     return <LibraryGridSkeleton />;
   }
 
@@ -128,6 +61,12 @@ export function WatchlistTab() {
 
   const movieCount = watchlist.movies?.totalCount || 0;
   const seriesCount = watchlist.series?.totalCount || 0;
+  // A bare /library/watchlist opens on TV shows, unless only movies are saved.
+  const activeTab = pickParam(
+    url.get("type"),
+    WATCHLIST_TYPES,
+    seriesCount === 0 && movieCount > 0 ? "movies" : "series"
+  );
 
   return (
     <Tabs

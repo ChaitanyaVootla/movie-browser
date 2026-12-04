@@ -1318,8 +1318,31 @@ lead when the best match is a person. Headings only when both kinds show.
 
 **Signed-in pages**:
 
-- **Library, Watching**: ONE row, Continue watching (it already leads with every
-  show's next episode). A separate Up Next row above it repeated the same shows.
+- **Library overview** (`/library`, Dec 2026; was four tabs): the title, then the
+  section chips, then one short row per part of the collection, each with "See all N"
+  into its full section at `/library/<section>`. Rows in this order (what you are
+  most likely to do next first): Continue watching (16:9, "See all" only past four),
+  Airing next (16:9 at 240 to 300px, the episode and its day), Watchlist (posters,
+  movies and shows together, newest save first, the airing shows left out), Recently
+  watched, Recently rated. Posters are `PosterTile` at 120/136/152px with a caption
+  and one line ("Movie · 2024", "Watched yesterday", "Rated 3 days ago"). A row hides
+  when empty, shows its skeleton while loading and a one-line "Try again" on error;
+  a fully empty library gets one dashed panel with the two browse buttons. Inside the
+  Library a mark every card shares is noise: Airing next and Watchlist use
+  `marks="none"`, and the history rows use `dim={false}` (grey art there read as
+  disabled). Ratings show as the poster's own scoop, never repeated in the line.
+- **Library section chips** (`LibrarySectionNav`): the chip recipe at `text-sm px-4
+  min-h-10 md:min-h-9`, an icon each, `bg-brand/15 text-brand ring-1 ring-brand/40`
+  plus `aria-current` on the current section. The overview adds counts and, after a
+  hairline, Diary and Stats; a section page shows the chips without counts (it does
+  not fetch the other sections just to count them).
+- **Library title = breadcrumb** (`LibraryTitle`): "Library" on the overview; on a
+  section ONE line at the page-title size, "Library › Watchlist", where "Library" is
+  the muted link up and the section is the `h1`. Not a small crumb trail over a
+  second title.
+- **Library, Watching** (`/library/watching`): every in-progress title as a wrapping
+  16:9 grid (1 / 2 / 3, 4 columns from 1800px); the overview shows the same set as
+  one row. A separate Up Next row above it repeated the same shows.
 - **Library, Watchlist (series)**: "Currently airing" is wide cards (the timely
   row, and a different shape from the poster rows under it), 480px when it has
   fewer than five; the status badges are neutral (a `bg-success` dot for

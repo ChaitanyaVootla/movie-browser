@@ -1,8 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { useSession } from "next-auth/react";
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Film, Tv, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,7 +22,6 @@ import {
   thumbLabel,
   type RatedTitle,
   type RatingFilter,
-  type RatingsPayload,
 } from "@/lib/library-ratings";
 import {
   LIBRARY_POSTER_GRID,
@@ -33,14 +30,7 @@ import {
   NoFilterMatches,
 } from "./library-filter-bar";
 import { LibraryGridSkeleton, LibraryError } from "./library-states";
-
-async function fetchRatings(): Promise<RatingsPayload> {
-  const response = await fetch("/api/user/ratings");
-  if (!response.ok) {
-    throw new Error("Failed to fetch ratings");
-  }
-  return response.json();
-}
+import { useRatingsQuery } from "./library-queries";
 
 const MEDIA_TYPES = ["movies", "series"] as const;
 const SORT_OPTIONS = [
@@ -51,38 +41,33 @@ const SORT_OPTIONS = [
   { value: "date_asc", label: "Oldest First" },
   { value: "title", label: "Title A-Z" },
 ];
-const DEFAULTS = { type: "movies", rating: "all", sort: "rated" };
+// No default for `type`: a bare URL opens on whichever kind you have rated (below).
+const DEFAULTS = { rating: "all", sort: "rated" };
 
 /**
- * Library → Ratings tab: every title you've rated — ½-star scores (score/2),
+ * Library → Ratings (`/library/ratings`): every title you've rated — ½-star scores (score/2),
  * loved hearts and legacy thumbs — by media type. All state is in the URL
  * (`type`, `rating`, `q`, `sort`). Each card carries ITS OWN row's score/heart
  * via `personalOverride` (from the API payload), so the tab is correct even
  * before the user store hydrates.
  */
 export function RatingsTab() {
-  const { status: authStatus } = useSession();
   const displayMode = usePreferencesStore(selectCardDisplayMode);
   const url = useUrlState(DEFAULTS);
-  const mediaType = pickParam(url.get("type"), MEDIA_TYPES, "movies");
   const filter = pickParam(url.get("rating"), RATING_FILTERS, "all");
   const searchQuery = url.get("q") ?? "";
   const sortBy = pickParam(url.get("sort"), RATING_SORTS, "rated");
 
-  const {
-    data: ratings,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ["ratings"],
-    queryFn: fetchRatings,
-    enabled: authStatus === "authenticated",
-    staleTime: 30000,
-  });
-  useScrollRestorationGate(authStatus !== "loading" && !isLoading);
+  const { data: ratings, isLoading, error } = useRatingsQuery();
+  useScrollRestorationGate(!isLoading);
 
-  const typeKey = mediaType === "movies" ? "movie" : "series";
   const counts = useMemo(() => countRatings(ratings?.items ?? []), [ratings]);
+  const mediaType = pickParam(
+    url.get("type"),
+    MEDIA_TYPES,
+    counts.movie.all === 0 && counts.series.all > 0 ? "series" : "movies"
+  );
+  const typeKey = mediaType === "movies" ? "movie" : "series";
 
   const filteredItems = useMemo(() => {
     if (!ratings) return [];
@@ -96,7 +81,7 @@ export function RatingsTab() {
     return sortRatedTitles(list, sortBy);
   }, [ratings, typeKey, filter, searchQuery, sortBy]);
 
-  if (authStatus === "loading" || isLoading) {
+  if (isLoading) {
     return <LibraryGridSkeleton />;
   }
 

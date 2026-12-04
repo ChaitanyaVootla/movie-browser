@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { getMediaHrefFromItem, getMediaPath, isMovieItem } from "./utils";
-import { LIBRARY_TABS, legacyLibraryUrl, libraryHref } from "./library-routes";
+import {
+  LIBRARY_SECTIONS,
+  legacyLibraryUrl,
+  libraryHref,
+  librarySectionFromPath,
+  libraryUrlFromLegacyQuery,
+} from "./library-routes";
 import { mergeSearch, pickParam, withSearch } from "./url-state";
 
 describe("media link helpers", () => {
@@ -42,37 +48,46 @@ describe("media link helpers", () => {
 });
 
 describe("libraryHref / legacyLibraryUrl", () => {
-  it("watching is the bare default", () => {
+  it("the overview is bare; sections are paths with their view params", () => {
     expect(libraryHref()).toBe("/library");
-    expect(libraryHref("watching")).toBe("/library");
-    expect(libraryHref("watchlist")).toBe("/library?tab=watchlist");
+    expect(libraryHref("watching")).toBe("/library/watching");
+    expect(libraryHref("watchlist")).toBe("/library/watchlist");
     expect(libraryHref("ratings", { type: "series", rating: undefined })).toBe(
-      "/library?tab=ratings&type=series"
+      "/library/ratings?type=series"
     );
   });
 
   it("maps every legacy route, preserving the sub-view", () => {
-    expect(legacyLibraryUrl("watchlist")).toBe("/library?tab=watchlist");
-    expect(legacyLibraryUrl("watchlist", { tab: "movies" })).toBe(
-      "/library?tab=watchlist&type=movies"
-    );
-    expect(legacyLibraryUrl("watchlist", { tab: "series" })).toBe("/library?tab=watchlist");
-    expect(legacyLibraryUrl("watched", { anything: "x" })).toBe("/library?tab=watched");
-    expect(legacyLibraryUrl("ratings")).toBe("/library?tab=ratings");
+    expect(legacyLibraryUrl("watchlist")).toBe("/library/watchlist");
+    expect(legacyLibraryUrl("watchlist", { tab: "movies" })).toBe("/library/watchlist?type=movies");
+    expect(legacyLibraryUrl("watchlist", { tab: "series" })).toBe("/library/watchlist");
+    expect(legacyLibraryUrl("watched", { anything: "x" })).toBe("/library/watched");
+    expect(legacyLibraryUrl("ratings")).toBe("/library/ratings");
     expect(legacyLibraryUrl("ratings", { type: "series", rating: "dislikes" })).toBe(
-      "/library?tab=ratings&type=series&rating=dislikes"
+      "/library/ratings?type=series&rating=dislikes"
     );
     // Junk values don't leak through.
     expect(legacyLibraryUrl("ratings", { type: "<script>", rating: ["dislikes", "x"] })).toBe(
-      "/library?tab=ratings&rating=dislikes"
+      "/library/ratings?rating=dislikes"
     );
   });
 
-  it("every tab round-trips through pickParam", () => {
-    for (const tab of LIBRARY_TABS) {
-      const qs = libraryHref(tab).split("?")[1] ?? "";
-      expect(pickParam(new URLSearchParams(qs).get("tab"), LIBRARY_TABS, "watching")).toBe(tab);
+  it("moves the old tabbed /library?tab=X links to the section, keeping the rest", () => {
+    expect(libraryUrlFromLegacyQuery("tab=watchlist&type=movies&sort=title")).toBe(
+      "/library/watchlist?type=movies&sort=title"
+    );
+    expect(libraryUrlFromLegacyQuery("?tab=watching")).toBe("/library/watching");
+    expect(libraryUrlFromLegacyQuery("tab=nope&q=x")).toBeNull();
+    expect(libraryUrlFromLegacyQuery("")).toBeNull();
+  });
+
+  it("reads the section back from a pathname", () => {
+    for (const section of LIBRARY_SECTIONS) {
+      expect(librarySectionFromPath(libraryHref(section, { q: "x" }).split("?")[0])).toBe(section);
     }
+    expect(librarySectionFromPath("/library")).toBeNull();
+    expect(librarySectionFromPath("/library/nope")).toBeNull();
+    expect(librarySectionFromPath("/watchlist")).toBeNull();
   });
 });
 

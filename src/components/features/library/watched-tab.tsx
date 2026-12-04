@@ -1,12 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { useSession } from "next-auth/react";
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { MediaCard } from "@/components/features/movie/media-card";
 import { useScrollRestorationGate } from "@/components/features/layout/scroll-restoration";
 import { usePreferencesStore, selectCardDisplayMode } from "@/stores/preferences";
@@ -19,32 +16,7 @@ import {
   NoFilterMatches,
 } from "./library-filter-bar";
 import { LibraryGridSkeleton, LibraryError } from "./library-states";
-
-interface WatchedMovie {
-  id: number;
-  title: string;
-  poster_path: string | null;
-  backdrop_path: string | null;
-  vote_average: number;
-  release_date?: string;
-  runtime?: number;
-  genres?: { id: number; name: string }[];
-  watchedAt: Date;
-}
-
-interface WatchedData {
-  movies: WatchedMovie[];
-  totalCount: number;
-  allGenres: { id: number; name: string }[];
-}
-
-async function fetchWatched(): Promise<WatchedData> {
-  const response = await fetch("/api/user/watched");
-  if (!response.ok) {
-    throw new Error("Failed to fetch watched movies");
-  }
-  return response.json();
-}
+import { useWatchedQuery } from "./library-queries";
 
 const SORT_OPTIONS = [
   { value: "watched", label: "Recently Watched" },
@@ -56,26 +28,16 @@ const SORT_OPTIONS = [
 ];
 const DEFAULTS = { sort: "watched", genre: "all" };
 
-/** Library → Watched tab: movies marked watched, filterable (state in the URL). */
+/** Library → Watched (`/library/watched`): movies marked watched, filterable (state in the URL). */
 export function WatchedTab() {
-  const { status: authStatus } = useSession();
   const displayMode = usePreferencesStore(selectCardDisplayMode);
   const url = useUrlState(DEFAULTS);
   const searchQuery = url.get("q") ?? "";
   const selectedGenre = url.get("genre") ?? "all";
   const sortBy = url.get("sort") ?? "watched";
 
-  const {
-    data: watched,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ["watched"],
-    queryFn: fetchWatched,
-    enabled: authStatus === "authenticated",
-    staleTime: 30000,
-  });
-  useScrollRestorationGate(authStatus !== "loading" && !isLoading);
+  const { data: watched, isLoading, error } = useWatchedQuery();
+  useScrollRestorationGate(!isLoading);
 
   const filteredMovies = useMemo(() => {
     if (!watched) return [];
@@ -119,7 +81,7 @@ export function WatchedTab() {
 
   const hasFilters = searchQuery.trim() || selectedGenre !== "all" || sortBy !== "watched";
 
-  if (authStatus === "loading" || isLoading) {
+  if (isLoading) {
     return <LibraryGridSkeleton />;
   }
 
@@ -149,14 +111,19 @@ export function WatchedTab() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">Watched Movies</h2>
-          <Badge variant="outline" className="text-muted-foreground">
+        {/* The page's h1 says "Watched"; this line says what is (and is not) in it. */}
+        <p className="text-sm text-muted-foreground">
+          <span className="tabular-nums">
             {hasFilters
-              ? `${filteredMovies.length} of ${watched.totalCount}`
-              : `${watched.totalCount} movies`}
-          </Badge>
-        </div>
+              ? `${filteredMovies.length} of ${watched.totalCount} movies`
+              : `${watched.totalCount} ${watched.totalCount === 1 ? "movie" : "movies"}`}
+          </span>
+          {" · "}
+          Episodes you watch are in your{" "}
+          <Link href="/diary" className="font-medium text-foreground underline-offset-4 hover:underline">
+            diary
+          </Link>
+        </p>
         <LibraryFilterBar
           search={searchQuery}
           onSearchChange={(q) => url.set({ q })}

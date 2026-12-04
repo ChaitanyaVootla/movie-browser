@@ -4,19 +4,37 @@
     {
       "name": "mb-spike",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["scripts/spike/dev.cjs"],
+      "runtimeArgs": [
+        "scripts/spike/dev.cjs"
+      ],
+      "port": 3009
+    },
+    {
+      "name": "mb-local-test-auth",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/spike/dev.cjs",
+        "--test-auth"
+      ],
       "port": 3009
     },
     {
       "name": "mb-spike-prod-db",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["scripts/spike/dev.cjs", "--prod-db"],
+      "runtimeArgs": [
+        "scripts/spike/dev.cjs",
+        "--prod-db"
+      ],
       "port": 3009
     },
     {
       "name": "mb-local-3000",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["scripts/spike/dev.cjs", "--prod-db", "--port=3000"],
+      "runtimeArgs": [
+        "scripts/spike/dev.cjs",
+        "--prod-db",
+        "--port=3000"
+      ],
       "port": 3000
     }
   ]

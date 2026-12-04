@@ -6,6 +6,7 @@ import { useAnalytics } from "@/hooks/use-analytics";
 import { cn, getDisplayTitle, getMediaHrefFromItem, isMovieItem } from "@/lib/utils";
 import { useUserStore, selectContinueWatching, selectRecents, selectIsHydrated } from "@/stores/user";
 import type { ContinueWatchingItem, RecentItem } from "@/stores/user";
+import type { UpNextItemDTO } from "@/types/social";
 import { MediaScroller } from "@/components/features/media/media-scroller";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -58,34 +59,64 @@ function RowSkeleton({ heading }: { heading: React.ReactNode }) {
 }
 
 /**
+ * What "Continue watching" holds for the signed-in viewer: the Up Next
+ * episodes, then the rest (`continueItems`). Null while loading or signed out.
+ * Shared by the row and the Library's Watching chip, so the count on the chip
+ * is the row's count.
+ */
+export function useWatchingItems(): {
+  upNext: UpNextItemDTO[];
+  rest: ContinueWatchingItem[];
+  count: number;
+} | null {
+  const { status } = useSafeSession();
+  const isHydrated = useUserStore(selectIsHydrated);
+  const continueWatching = useUserStore(selectContinueWatching);
+  const upNext = useUpNext(status === "authenticated");
+  const history = useViewerHistory();
+  if (status !== "authenticated" || !isHydrated || upNext === null) return null;
+  const rest = continueItems(upNext, continueWatching, history);
+  return { upNext, rest, count: upNext.length + rest.length };
+}
+
+/** The Watching section's grid: one column on phones, up to four on wide screens. */
+const WATCHING_GRID = "grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 min-[112.5rem]:grid-cols-4";
+
+/**
  * "Continue watching": the next episode of every show the viewer is watching
  * (Up Next, `getUpNext`) and then the titles they last opened a service for
  * (the store's continue-watching list), one card per title, never a title they
  * have since finished (`continueItems`). Episodes resume the series page at that
  * episode; the others open the service, as before. No grey and no chip: every
  * card in this row is something to continue.
+ *
+ * `layout="grid"` is the Library's Watching section (every card, wrapping);
+ * `seeAllHref` adds the row's "See all" (only worth it past a screenful).
  */
-export function ContinueWatchingSection() {
+export function ContinueWatchingSection({
+  layout = "row",
+  seeAllHref,
+}: {
+  layout?: "row" | "grid";
+  seeAllHref?: string;
+} = {}) {
   const { status } = useSafeSession();
   const { trackAction } = useAnalytics();
-  const isHydrated = useUserStore(selectIsHydrated);
-  const continueWatching = useUserStore(selectContinueWatching);
-  const upNext = useUpNext(status === "authenticated");
-  const history = useViewerHistory();
+  const items = useWatchingItems();
 
   if (status !== "authenticated") return null;
   const heading = (
     <SectionHeading icon={<PlayCircle className="h-5 w-5 text-brand" />}>Continue watching</SectionHeading>
   );
-  if (!isHydrated || upNext === null) return <RowSkeleton heading={heading} />;
+  if (items === null) return layout === "grid" ? <GridSkeleton /> : <RowSkeleton heading={heading} />;
 
-  const rest = continueItems(upNext, continueWatching, history);
-  const count = upNext.length + rest.length;
+  const { upNext, rest, count } = items;
   if (count === 0) return null;
-  const width = cn(PERSONAL_TILE, count < FILL_BELOW && FILL_CARD);
+  const width =
+    layout === "grid" ? "w-full" : cn(PERSONAL_TILE, count < FILL_BELOW && FILL_CARD);
 
-  return (
-    <MediaScroller title={heading} contentPadding="" showControls={count > 4}>
+  const cards = (
+    <>
       {upNext.map((item, i) => {
         const { tile, sources, sub } = upNextTile(item);
         return (
@@ -142,7 +173,34 @@ export function ContinueWatchingSection() {
           />
         );
       })}
+    </>
+  );
+
+  if (layout === "grid") return <div className={WATCHING_GRID}>{cards}</div>;
+  return (
+    <MediaScroller
+      title={heading}
+      contentPadding=""
+      showControls={count > 4}
+      seeAllHref={seeAllHref && count > 4 ? seeAllHref : undefined}
+      seeAllLabel="See all"
+    >
+      {cards}
     </MediaScroller>
+  );
+}
+
+function GridSkeleton() {
+  return (
+    <div className={WATCHING_GRID} aria-busy="true">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div key={i} className="space-y-2">
+          <Skeleton className="aspect-video rounded-xl" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-3 w-1/2" />
+        </div>
+      ))}
+    </div>
   );
 }
 

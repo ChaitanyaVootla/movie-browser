@@ -101,7 +101,7 @@ export const getPageContextTool = tool(
         "Viewing their watched history. You can suggest similar content or use smart_discover with hideWatched: true to find fresh picks.";
     } else if (pageType === "library") {
       response.hint =
-        `On their library page, viewing the ${describeLibraryView(pageContext.query)}. ` +
+        `On their library page, viewing the ${describeLibraryView(pageContext.path, pageContext.query)}. ` +
         "The library holds Watching (in progress), Watchlist, Watched and Ratings. Use get_user_profile for their taste, or smart_discover({ fromWatchlist: true }) for saved items.";
     } else if (pageType === "diary") {
       response.hint =

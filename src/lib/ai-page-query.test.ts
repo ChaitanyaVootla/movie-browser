@@ -3,8 +3,7 @@ import { describeLibraryView, pickPageQuery } from "./ai-page-query";
 
 describe("pickPageQuery", () => {
   it("forwards only whitelisted library params", () => {
-    expect(pickPageQuery("/library", "?tab=ratings&type=series&rating=loved&utm_source=x")).toEqual({
-      tab: "ratings",
+    expect(pickPageQuery("/library/ratings", "?tab=x&type=series&rating=loved&utm_source=x")).toEqual({
       type: "series",
       rating: "loved",
     });
@@ -12,12 +11,12 @@ describe("pickPageQuery", () => {
 
   it("works on a client-sent record too (server re-sanitizes the body)", () => {
     expect(
-      pickPageQuery("/library", { tab: "watchlist", secret: "nope", q: "  heat  " })
-    ).toEqual({ tab: "watchlist", q: "heat" });
+      pickPageQuery("/library/watchlist", { type: "movies", secret: "nope", q: "  heat  " })
+    ).toEqual({ type: "movies", q: "heat" });
   });
 
   it("drops empty / over-long values and unknown routes", () => {
-    expect(pickPageQuery("/library", "?tab=&q=" + "x".repeat(101))).toBeUndefined();
+    expect(pickPageQuery("/library", "?type=&q=" + "x".repeat(101))).toBeUndefined();
     expect(pickPageQuery("/movie/1/heat", "?tab=ratings")).toBeUndefined();
     expect(pickPageQuery("/", "?tab=x")).toBeUndefined();
   });
@@ -36,16 +35,19 @@ describe("pickPageQuery", () => {
   });
 
   it("ignores prototype keys on records", () => {
-    const rec = Object.create({ tab: "inherited" }) as Record<string, string>;
+    const rec = Object.create({ type: "inherited" }) as Record<string, string>;
     expect(pickPageQuery("/library", rec)).toBeUndefined();
   });
 });
 
 describe("describeLibraryView", () => {
-  it("names the tab and its filters", () => {
-    expect(describeLibraryView(undefined)).toBe("Watching (Up Next + Continue Watching) tab");
-    expect(describeLibraryView({ tab: "ratings", type: "series", rating: "loved" })).toBe(
-      "Ratings tab (type=series, rating=loved)"
+  it("names the section (from the path) and its filters", () => {
+    expect(describeLibraryView("/library", undefined)).toMatch(/^overview/);
+    expect(describeLibraryView("/library/watching", undefined)).toBe(
+      "Watching (Up Next + Continue Watching) section"
+    );
+    expect(describeLibraryView("/library/ratings", { type: "series", rating: "loved" })).toBe(
+      "Ratings section (type=series, rating=loved)"
     );
   });
 });
