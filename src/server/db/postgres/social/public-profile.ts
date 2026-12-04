@@ -158,7 +158,7 @@ export async function getPublicProfileByUsername(
   username: string
 ): Promise<PublicProfileDTO | null> {
   const user = await prisma.user.findFirst({
-    where: { username: { equals: username, mode: "insensitive" } },
+    where: { username: { equals: username, mode: "insensitive" }, deactivatedAt: null },
     select: {
       id: true, username: true, name: true, image: true, bio: true,
       isPublic: true, metadata: true, createdAt: true,

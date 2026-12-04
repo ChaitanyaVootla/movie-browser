@@ -8,7 +8,7 @@ import { checkDisplayName } from "@/lib/display-name";
 import { auditedTransaction } from "@/server/db/audit";
 import {
   DELETE_ACCOUNT_TIMEOUT_MS,
-  deleteAccount,
+  deactivateAccount,
   setDisplayName,
 } from "@/server/db/postgres/social/account";
 
@@ -45,8 +45,10 @@ const DeleteAccountSchema = z.object({ confirm: z.string().max(40) });
 export type DeleteAccountResult = { ok: true } | { ok: false; error: string };
 
 /**
- * Permanently delete the signed-in account and its data. The client signs the
- * browser out after this returns ok.
+ * "Delete my account": deactivate the signed-in account (see
+ * deactivateAccount: the data stays, everything the user made is hidden, and
+ * signing in again restores it). The client signs the browser out after this
+ * returns ok.
  */
 export async function deleteAccountAction(
   input: z.infer<typeof DeleteAccountSchema>
@@ -57,19 +59,18 @@ export async function deleteAccountAction(
       return { ok: false, error: `Type "${DELETE_CONFIRM_WORD}" to confirm.` };
     }
     const userId = await requirePgUserId();
-    const deleted = await auditedTransaction(userId, (tx) => deleteAccount(tx, userId), {
+    const account = await auditedTransaction(userId, (tx) => deactivateAccount(tx, userId), {
       timeout: DELETE_ACCOUNT_TIMEOUT_MS,
     });
-    if (!deleted) return { ok: false, error: "Account not found." };
+    if (!account) return { ok: false, error: "Account not found." };
 
-    forgetPgUserId(deleted.googleId);
-    if (deleted.username) revalidatePath(`/u/${deleted.username}`);
-    // Id only: the log must not keep the name or email we just erased.
-    userApiLogger.info({ action: "deleteAccount", userId }, "account deleted by its owner");
+    forgetPgUserId(account.googleId);
+    if (account.username) revalidatePath(`/u/${account.username}`);
+    userApiLogger.info({ action: "deactivateAccount", userId }, "account deactivated by its owner");
     return { ok: true };
   } catch (error: unknown) {
     userApiLogger.error({
-      action: "deleteAccount",
+      action: "deactivateAccount",
       error: error instanceof Error ? error.message : String(error),
     });
     return { ok: false, error: "Couldn't delete your account. Try again, or email us." };

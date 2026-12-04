@@ -16,7 +16,9 @@ import { prisma } from "@/server/db/postgres";
 import { auditedTransaction } from "@/server/db/audit";
 import {
   clearAccountTombstone,
+  deactivateAccount,
   deleteAccount,
+  restoreDeactivatedAccount,
   hashGoogleId,
   isAccountTombstoned,
   setDisplayName,
@@ -84,6 +86,55 @@ afterAll(async () => {
     await prisma.movie.deleteMany({ where: { id: TEST_MOVIE_ID } });
   }
   await prisma.$disconnect();
+});
+
+describe("account: deactivate + restore (live DB)", () => {
+  it("hides everything the user made, then puts back exactly that", async () => {
+    if (!dbReady) return;
+
+    const published = await prisma.comment.create({
+      data: { userId: otherId, movieId: TEST_MOVIE_ID, body: "visible", status: CommentStatus.PUBLISHED },
+    });
+    const pending = await prisma.comment.create({
+      data: { userId: otherId, movieId: TEST_MOVIE_ID, body: "pending", status: CommentStatus.PENDING_REVIEW },
+    });
+    const ownDeleted = await prisma.comment.create({
+      data: { userId: otherId, movieId: TEST_MOVIE_ID, body: "", status: CommentStatus.DELETED_BY_USER },
+    });
+    const review = await prisma.userReview.create({
+      data: { userId: otherId, movieId: TEST_MOVIE_ID, mediaType: MediaType.MOVIE, body: "review", status: CommentStatus.PUBLISHED },
+    });
+
+    const ref = await auditedTransaction(otherId, (tx) => deactivateAccount(tx, otherId));
+    expect(ref?.userId).toBe(otherId);
+    const hidden = await prisma.user.findUnique({ where: { id: otherId } });
+    expect(hidden?.deactivatedAt).not.toBeNull();
+    expect(hidden?.isPublic).toBe(false);
+    expect((await prisma.comment.findUnique({ where: { id: published.id } }))?.status).toBe(CommentStatus.DELETED_BY_USER);
+    expect((await prisma.comment.findUnique({ where: { id: pending.id } }))?.status).toBe(CommentStatus.DELETED_BY_USER);
+    expect((await prisma.userReview.findUnique({ where: { id: review.id } }))?.status).toBe(CommentStatus.DELETED_BY_USER);
+    // The data itself is kept.
+    expect((await prisma.comment.findUnique({ where: { id: published.id } }))?.body).toBe("visible");
+
+    // Deactivating twice changes nothing (the snapshot is not overwritten).
+    await auditedTransaction(otherId, (tx) => deactivateAccount(tx, otherId));
+
+    await auditedTransaction(otherId, (tx) => restoreDeactivatedAccount(tx, otherId));
+    const back = await prisma.user.findUnique({ where: { id: otherId } });
+    expect(back?.deactivatedAt).toBeNull();
+    expect(back?.isPublic).toBe(true);
+    expect((await prisma.comment.findUnique({ where: { id: published.id } }))?.status).toBe(CommentStatus.PUBLISHED);
+    expect((await prisma.comment.findUnique({ where: { id: pending.id } }))?.status).toBe(CommentStatus.PENDING_REVIEW);
+    // A comment the user deleted themself before stays deleted.
+    expect((await prisma.comment.findUnique({ where: { id: ownDeleted.id } }))?.status).toBe(CommentStatus.DELETED_BY_USER);
+    expect((await prisma.userReview.findUnique({ where: { id: review.id } }))?.status).toBe(CommentStatus.PUBLISHED);
+
+    // Restoring an active account is a no-op.
+    expect(await auditedTransaction(otherId, (tx) => restoreDeactivatedAccount(tx, otherId))).toBeNull();
+
+    await prisma.comment.deleteMany({ where: { id: { in: [published.id, pending.id, ownDeleted.id] } } });
+    await prisma.userReview.deleteMany({ where: { id: review.id } });
+  });
 });
 
 describe("account: display name + delete (live DB)", () => {

@@ -54,6 +54,8 @@ export async function listNotifications(
       ...(opts.unreadOnly ? { readAt: null } : {}),
       ...(opts.cursorId ? { id: { lt: opts.cursorId } } : {}),
       ...(hidden.size > 0 ? { NOT: { actorId: { in: [...hidden] } } } : {}),
+      // An actor who deactivated their account drops out of everyone's list.
+      OR: [{ actorId: null }, { actor: { deactivatedAt: null } }],
     },
     orderBy: { id: "desc" },
     take: limit + 1,
@@ -84,5 +86,7 @@ export async function markAllNotificationsRead(userId: number): Promise<number> 
 }
 
 export async function getUnreadCount(userId: number): Promise<number> {
-  return prisma.notification.count({ where: { userId, readAt: null } });
+  return prisma.notification.count({
+    where: { userId, readAt: null, OR: [{ actorId: null }, { actor: { deactivatedAt: null } }] },
+  });
 }

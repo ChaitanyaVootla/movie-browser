@@ -42,9 +42,9 @@ export function DeleteAccountSection() {
       <div className="space-y-1">
         <p className="text-sm font-medium">Delete account</p>
         <p className="text-xs font-medium text-muted-foreground">
-          Permanently removes your account, profile, diary, ratings, reviews, lists and
-          follows. Your comments are removed and replies to them show &ldquo;former
-          member&rdquo;. This can&rsquo;t be undone. Export your data first if you want a copy.
+          Removes your profile, reviews, comments, lists and follows from the site and signs
+          you out. Signing in again with the same Google account brings everything back.
+          Export your data first if you want a copy.
         </p>
       </div>
       <Button variant="destructive" className="h-10 gap-1.5" onClick={() => setOpen(true)}>
@@ -100,7 +100,7 @@ function DeleteAccountConfirm({
 
   const heading = "Delete your account?";
   const description =
-    "Everything tied to your account is deleted right away and can't be recovered.";
+    "Your profile and everything you've posted disappear from the site right away. Sign in again with Google to restore it.";
 
   const body = (
     <div className="space-y-2 px-4 md:px-0">
@@ -146,7 +146,7 @@ function DeleteAccountConfirm({
         onClick={() => void handleDelete()}
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-        Delete permanently
+        Delete account
       </Button>
     </>
   );

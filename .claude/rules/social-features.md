@@ -224,14 +224,31 @@ widget-dashboard spec `docs/superpowers/specs/2026-06-13-profile-widget-dashboar
     read `users.name` on sign-in and on `trigger === "update"`. **`useSession().update()`
     with NO argument only GETs** and never fires the update trigger; call
     `update({ refresh: "name" })`. Sign-in never writes `name` on an existing row.
-  - Delete = hard delete inside `auditedTransaction(userId)`: every user table cascades;
-    comments are scrubbed to `DELETED_BY_USER` first (reply trees survive, userId goes
-    NULL), likes they gave are decremented, and the audit rows holding their data
-    (actor = them, their users row, their comments/reviews) are purged. A
-    `deleted_accounts` tombstone (SHA-256 of the Google sub) stops `user-id.ts`'s
-    self-heal from re-creating the row from a JWT still alive on another device; an
-    explicit Google sign-in lifts it. NOT covered yet: ClickHouse rows
-    (`ai_usage.user_name` + prompt text, `user_actions`, `page_views`) and PM2 logs.
+  - **"Delete my account" DEACTIVATES (product decision, Dec 4 2026): the data is kept,
+    signing in again restores it.** `deactivateAccount` (`social/account.ts`) sets
+    `users.deactivated_at`, sets `is_public = false`, flips the user's PUBLISHED /
+    PENDING_REVIEW / FLAGGED comments and reviews to `DELETED_BY_USER` (comments render
+    "Deleted by author", reviews drop out of every PUBLISHED read; bodies are KEPT), makes
+    their public lists private, and records exactly what it changed in `users.deactivation`
+    (JSON). `restoreDeactivatedAccount` puts back only those rows, and only while they are
+    still `DELETED_BY_USER`; auth.ts calls it on every explicit Google sign-in (OAuth and
+    One Tap). While deactivated: `user-id.ts` resolves the account to null (a JWT on
+    another device acts signed out), and the profile, follower lists and counts,
+    notifications from them, @mention search and mention notifications all skip
+    `deactivated_at IS NOT NULL`. Taste twins/compare already require `is_public`. Admin
+    Users tab shows a "Deleted" badge. **Any NEW surface that lists users must filter
+    `deactivatedAt: null`.** ISR-cached title pages keep showing their comments until the
+    page revalidates (up to 1h + CDN).
+  - The Settings copy says what really happens ("signing in again brings everything
+    back"). Never describe deactivation to users as permanent.
+  - `deleteAccount` is the real erase (no UI; use it for a data-erasure request): every
+    user table cascades; comments are scrubbed to `DELETED_BY_USER` first (reply trees
+    survive, userId goes NULL), likes they gave are decremented, and the audit rows
+    holding their data (actor = them, their users row, their comments/reviews) are
+    purged. A `deleted_accounts` tombstone (SHA-256 of the Google sub) stops
+    `user-id.ts`'s self-heal from re-creating the row from a JWT still alive on another
+    device; an explicit Google sign-in lifts it. Neither path touches ClickHouse rows
+    (`ai_usage.user_name` + prompt text, `user_actions`, `page_views`) or PM2 logs.
   - Live-DB test: `social/account.test.ts` (refuses any DB but :5436).
 - **Audit backbone** — generic trigger-based `audit_log` over an opt-in set of
   low-churn tables. Detailed in **`.claude/rules/audit-log.md`** — read it before

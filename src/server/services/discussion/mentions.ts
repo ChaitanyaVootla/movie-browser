@@ -128,7 +128,7 @@ export async function resolveMentions(
 ): Promise<MentionedUser[]> {
   if (usernames.length === 0) return [];
   const users = await prisma.user.findMany({
-    where: { username: { in: usernames, mode: "insensitive" } },
+    where: { username: { in: usernames, mode: "insensitive" }, deactivatedAt: null },
     select: { id: true, username: true },
   });
   const candidates = users.filter(

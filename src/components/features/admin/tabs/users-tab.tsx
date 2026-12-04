@@ -89,6 +89,8 @@ interface UserActivity {
   image?: string;
   createdAt?: string;
   lastVisited?: string;
+  /** Set when the user deleted their account from Settings (data kept). */
+  deactivatedAt?: string | null;
   location?: UserLocation;
   ContinueWatching: number;
   MoviesWatchList: number;
@@ -630,6 +632,15 @@ function UserRow({ user, aiStats, isExpanded, onToggle }: UserRowProps) {
         <div className="min-w-[180px]">
           <div className="flex items-center gap-1.5">
             <p className="font-medium truncate max-w-[170px]">{user.name || "Unknown"}</p>
+            {user.deactivatedAt && (
+              <Badge
+                variant="outline"
+                className="h-5 shrink-0 border-destructive/40 text-[10px] text-destructive"
+                title={`Deleted their account ${new Date(user.deactivatedAt).toLocaleString()}. The data is kept; signing in again restores it.`}
+              >
+                Deleted
+              </Badge>
+            )}
             {user.username && (
               <Link
                 href={`/u/${user.username}`}

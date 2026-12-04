@@ -34,7 +34,7 @@ export async function searchMentionEntities(
     const [people, movies, series, persons] = await Promise.all([
       handle.length >= 2
         ? prisma.user.findMany({
-            where: { username: { startsWith: handle, mode: "insensitive" } },
+            where: { username: { startsWith: handle, mode: "insensitive" }, deactivatedAt: null },
             select: { username: true, name: true, image: true },
             take: 5,
           })

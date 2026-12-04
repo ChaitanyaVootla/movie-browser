@@ -15,6 +15,9 @@ import type { ProfileAccent } from "@/types/social";
 /** Global client or an interactive-tx client (the latter carries audit actor). */
 type Db = typeof prisma | Prisma.TransactionClient;
 
+/** A deactivated account ("deleted" from Settings) leaves follower lists and counts. */
+const ACTIVE_USER = { deactivatedAt: null } as const;
+
 export async function followUser(
   followerId: number,
   followingId: number,
@@ -50,8 +53,8 @@ export async function getFollowCounts(
   userId: number
 ): Promise<{ followers: number; following: number }> {
   const [followers, following] = await Promise.all([
-    prisma.follow.count({ where: { followingId: userId } }),
-    prisma.follow.count({ where: { followerId: userId } }),
+    prisma.follow.count({ where: { followingId: userId, follower: ACTIVE_USER } }),
+    prisma.follow.count({ where: { followerId: userId, following: ACTIVE_USER } }),
   ]);
   return { followers, following };
 }
@@ -102,7 +105,9 @@ async function listFollowEdge(
   const userSelect = { select: { id: true, username: true, name: true, image: true, metadata: true } };
   const rows = await prisma.follow.findMany({
     where: {
-      ...(direction === "followers" ? { followingId: userId } : { followerId: userId }),
+      ...(direction === "followers"
+        ? { followingId: userId, follower: ACTIVE_USER }
+        : { followerId: userId, following: ACTIVE_USER }),
       ...(opts.cursorId ? { id: { lt: opts.cursorId } } : {}),
     },
     orderBy: { id: "desc" },

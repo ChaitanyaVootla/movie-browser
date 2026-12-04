@@ -84,8 +84,13 @@ async function getPostgresUserId(sessionUser: Session["user"]): Promise<number |
   const { prisma } = await import("@/server/db/postgres");
   const user = await prisma.user.findUnique({
     where: { googleId },
-    select: { id: true },
+    select: { id: true, deactivatedAt: true },
   });
+
+  // A deactivated account acts signed out (a JWT can outlive the deactivation
+  // on another device). Signing in again restores it (auth.ts). Not cached, so
+  // the restore takes effect at once.
+  if (user?.deactivatedAt) return null;
 
   if (user) {
     userIdCache.set(googleId, user.id);

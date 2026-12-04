@@ -70,6 +70,41 @@ async function liftDeletedAccountTombstone(googleId: string): Promise<void> {
   }
 }
 
+/**
+ * Signing in again restores an account its owner "deleted" (deactivated) from
+ * Settings. Never lets a failure here block the login.
+ */
+async function restoreDeactivatedAccountOnSignIn(googleId: string): Promise<void> {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { googleId },
+      select: { id: true, deactivatedAt: true },
+    });
+    if (!user?.deactivatedAt) return;
+    const [{ auditedTransaction }, { restoreDeactivatedAccount }] = await Promise.all([
+      import("@/server/db/audit"),
+      import("@/server/db/postgres/social/account"),
+    ]);
+    const restored = await auditedTransaction(user.id, (tx) => restoreDeactivatedAccount(tx, user.id), {
+      timeout: 60_000,
+    });
+    console.info("account restored on sign-in", { userId: user.id });
+    if (restored?.username) {
+      const { revalidatePath } = await import("next/cache");
+      try {
+        revalidatePath(`/u/${restored.username}`);
+      } catch {
+        // Outside a request scope: the 5-minute ISR window catches up.
+      }
+    }
+  } catch (error: unknown) {
+    console.error(
+      "Error restoring deactivated account:",
+      error instanceof Error ? error.message : String(error)
+    );
+  }
+}
+
 // =============================================================================
 // MongoDB Connection
 // =============================================================================
@@ -137,6 +172,7 @@ async function getOrCreateGoogleUser(tokenInfo: GoogleTokenInfo) {
   if (usePostgres) {
     const location = await resolveLoginLocation();
     await liftDeletedAccountTombstone(tokenInfo.sub);
+    await restoreDeactivatedAccountOnSignIn(tokenInfo.sub);
     let user = await prisma.user.findUnique({ where: { email: tokenInfo.email } });
     if (!user) {
       user = await prisma.user.create({
@@ -446,6 +482,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // PostgreSQL path: upsert user on sign-in
         if (usePostgres && account?.provider === "google" && account.providerAccountId) {
           await liftDeletedAccountTombstone(account.providerAccountId);
+          await restoreDeactivatedAccountOnSignIn(account.providerAccountId);
           try {
             const location = await resolveLoginLocation();
             let metadata: Prisma.InputJsonValue | undefined;

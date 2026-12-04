@@ -1007,6 +1007,12 @@ model User {
   updatedAt    DateTime  @updatedAt @map("updated_at")
   lastActiveAt DateTime? @map("last_active_at")
 
+  // Set when the user deletes their account from Settings. The data stays;
+  // everything they made is hidden, and signing in again restores it.
+  // `deactivation` records what was hidden so restore puts back exactly that.
+  deactivatedAt DateTime? @map("deactivated_at")
+  deactivation  Json?
+
   accounts         Account[]
   sessions         Session[]
   watchlistItems   WatchlistItem[]

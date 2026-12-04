@@ -782,6 +782,7 @@ export async function getAdminUsersWithActivity() {
       role: true,
       createdAt: true,
       lastActiveAt: true,
+      deactivatedAt: true,
       preferredCountry: true,
       metadata: true,
       _count: {
@@ -806,6 +807,7 @@ export async function getAdminUsersWithActivity() {
     image: u.image,
     createdAt: u.createdAt.toISOString(),
     lastVisited: u.lastActiveAt?.toISOString() ?? null,
+    deactivatedAt: u.deactivatedAt?.toISOString() ?? null,
     preferredCountry: u.preferredCountry,
     role: u.role,
     WatchedMovies: watchedByUser.get(u.id) ?? 0,

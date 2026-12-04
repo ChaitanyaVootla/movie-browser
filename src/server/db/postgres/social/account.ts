@@ -1,8 +1,14 @@
 /**
  * Account-level writes the user makes about themself: their display name, and
- * deleting the whole account.
+ * deleting the account.
  *
- * Deletion is a hard delete. Every user-owned table FKs `users` with
+ * "Delete my account" in Settings DEACTIVATES (deactivateAccount): the data
+ * stays, everything the user made disappears from the site, and signing in
+ * again with the same Google account restores it (reactivateAccount, called
+ * from auth.ts). Admins see deactivated accounts in the Users tab.
+ *
+ * deleteAccount is the real erase, for a request to remove the data itself
+ * (not wired to any UI). Every user-owned table FKs `users` with
  * `onDelete: Cascade` (watch history, ratings, reviews, lists, follows,
  * notifications, imports, push subscriptions, sessions, ...). The exceptions
  * are SetNull on purpose and are handled here:
@@ -16,6 +22,7 @@
  * tombstone stops a still-live JWT on another device from re-creating the row.
  */
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import { Prisma, CommentStatus, ReactionType } from "@prisma/client";
 import { prisma } from "@/server/db/postgres";
 import type { AuditTx } from "@/server/db/audit";
@@ -147,4 +154,131 @@ export async function isAccountTombstoned(googleId: string): Promise<boolean> {
 /** An explicit sign-in is a new sign-up: lift the tombstone. */
 export async function clearAccountTombstone(googleId: string): Promise<void> {
   await prisma.deletedAccount.deleteMany({ where: { googleIdHash: hashGoogleId(googleId) } });
+}
+
+// ---------------------------------------------------------------------------
+// Deactivation (what "Delete my account" does)
+// ---------------------------------------------------------------------------
+
+/** Statuses another person could see, or that moderation could publish later. */
+const HIDEABLE_STATUSES = [CommentStatus.PUBLISHED, CommentStatus.PENDING_REVIEW, CommentStatus.FLAGGED];
+
+const HiddenRowSchema = z.object({ id: z.number().int(), status: z.nativeEnum(CommentStatus) });
+
+/** Stored in users.deactivation: exactly what deactivation changed. */
+const DeactivationSnapshotSchema = z.object({
+  isPublic: z.boolean(),
+  comments: z.array(HiddenRowSchema),
+  reviews: z.array(HiddenRowSchema),
+  listIds: z.array(z.number().int()),
+});
+export type DeactivationSnapshot = z.infer<typeof DeactivationSnapshotSchema>;
+
+export interface AccountRef {
+  userId: number;
+  username: string | null;
+  googleId: string;
+}
+
+/**
+ * Hide the account and everything it made, keeping the data. Comments and
+ * reviews become DELETED_BY_USER (comments render "Deleted by author" in
+ * threads, reviews drop out of every public read), public lists go private,
+ * the profile 404s, and the user leaves follower lists, notifications, mention
+ * search and taste matching. Idempotent. Run inside auditedTransaction(userId).
+ */
+export async function deactivateAccount(tx: AuditTx, userId: number): Promise<AccountRef | null> {
+  const user = await tx.user.findUnique({
+    where: { id: userId },
+    select: { username: true, googleId: true, isPublic: true, deactivatedAt: true },
+  });
+  if (!user) return null;
+  const ref = { userId, username: user.username, googleId: user.googleId };
+  if (user.deactivatedAt) return ref;
+
+  const [comments, reviews, lists] = await Promise.all([
+    tx.comment.findMany({
+      where: { userId, status: { in: HIDEABLE_STATUSES } },
+      select: { id: true, status: true },
+    }),
+    tx.userReview.findMany({
+      where: { userId, status: { in: HIDEABLE_STATUSES } },
+      select: { id: true, status: true },
+    }),
+    tx.list.findMany({ where: { ownerId: userId, isPublic: true }, select: { id: true } }),
+  ]);
+
+  if (comments.length > 0) {
+    await tx.comment.updateMany({
+      where: { id: { in: comments.map((c) => c.id) } },
+      data: { status: CommentStatus.DELETED_BY_USER },
+    });
+  }
+  if (reviews.length > 0) {
+    await tx.userReview.updateMany({
+      where: { id: { in: reviews.map((r) => r.id) } },
+      data: { status: CommentStatus.DELETED_BY_USER },
+    });
+  }
+  if (lists.length > 0) {
+    await tx.list.updateMany({ where: { id: { in: lists.map((l) => l.id) } }, data: { isPublic: false } });
+  }
+
+  const snapshot: DeactivationSnapshot = {
+    isPublic: user.isPublic,
+    comments,
+    reviews,
+    listIds: lists.map((l) => l.id),
+  };
+  await tx.user.update({
+    where: { id: userId },
+    data: { deactivatedAt: new Date(), isPublic: false, deactivation: snapshot },
+  });
+  return ref;
+}
+
+/** Restore what deactivateAccount hid. No-op for an active account. */
+export async function restoreDeactivatedAccount(tx: AuditTx, userId: number): Promise<AccountRef | null> {
+  const user = await tx.user.findUnique({
+    where: { id: userId },
+    select: { username: true, googleId: true, deactivatedAt: true, deactivation: true },
+  });
+  if (!user?.deactivatedAt) return null;
+
+  const parsed = DeactivationSnapshotSchema.safeParse(user.deactivation);
+  // A missing or unreadable snapshot still reactivates the account; only the
+  // hidden content stays hidden (and the profile goes public, the default).
+  const snapshot: DeactivationSnapshot = parsed.success
+    ? parsed.data
+    : { isPublic: true, comments: [], reviews: [], listIds: [] };
+
+  // Put each row back to the status it had, unless something else changed it
+  // since (only rows deactivation left as DELETED_BY_USER are touched).
+  for (const status of HIDEABLE_STATUSES) {
+    const commentIds = snapshot.comments.filter((c) => c.status === status).map((c) => c.id);
+    if (commentIds.length > 0) {
+      await tx.comment.updateMany({
+        where: { id: { in: commentIds }, userId, status: CommentStatus.DELETED_BY_USER },
+        data: { status },
+      });
+    }
+    const reviewIds = snapshot.reviews.filter((r) => r.status === status).map((r) => r.id);
+    if (reviewIds.length > 0) {
+      await tx.userReview.updateMany({
+        where: { id: { in: reviewIds }, userId, status: CommentStatus.DELETED_BY_USER },
+        data: { status },
+      });
+    }
+  }
+  if (snapshot.listIds.length > 0) {
+    await tx.list.updateMany({
+      where: { id: { in: snapshot.listIds }, ownerId: userId },
+      data: { isPublic: true },
+    });
+  }
+  await tx.user.update({
+    where: { id: userId },
+    data: { deactivatedAt: null, deactivation: Prisma.DbNull, isPublic: snapshot.isPublic },
+  });
+  return { userId, username: user.username, googleId: user.googleId };
 }
