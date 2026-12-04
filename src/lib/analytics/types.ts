@@ -17,6 +17,12 @@ export type PageType =
   | "browse"
   | "topics"
   | "topic_detail"
+  // Spotlight (feature pages), since Dec 4 2026. Earlier rows say "other".
+  | "spotlight"
+  | "universe"
+  | "year"
+  | "country"
+  | "language"
   | "library"
   | "watchlist"
   | "ratings"

@@ -61,6 +61,15 @@ const { trackAction, trackWatchlistAdd, trackWatchlistRemove, trackRating,
 | `trackPageView()` | `page_views` | Page views — fired from `src/proxy.ts` (NOT a layout component: layout `headers()` killed ISR, and cached serves never re-render the layout anyway). Document GETs only (`rsc`/`next-router-prefetch` excluded). Blocked scrapers (429 in proxy) are still tracked with `is_bot=1`. |
 | `trackError()` | `errors` | Application errors |
 
+**`page_type` comes from ONE function**: `getPageTypeFromPath` in
+`src/lib/analytics/page-type.ts` (dependency-free; the proxy re-exports it through
+`context-core.ts`, the client trackers import it directly). Until Dec 4 2026 there were
+three hand-kept copies and they had drifted (only the client ones knew `library`). New
+page families get a branch there plus a `PageType` member; ClickHouse stores the value as
+`LowCardinality(String)` and ingest validates a plain string, so no schema change. Old rows
+keep their old value (Spotlight before Dec 4 2026 = `other`), so a historical query
+selects by path.
+
 **Critical rule**: All tracking calls must be fire-and-forget -- no `await`, wrapped in try-catch. Analytics must never break the application.
 
 ## The Traffic tab is a THREE-way audience split (Jul 30 2026) — read this first

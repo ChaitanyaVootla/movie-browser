@@ -358,6 +358,26 @@ Measured with Search Console + Cloudflare GraphQL + ClickHouse:
 - SERP titles were 67-90 chars; now budgeted to 60 (`watchTitle`,
   `src/lib/seo/meta-title.ts`).
 
+## Dec 4 2026 — Spotlight pages: live, in the sitemap, unknown to Google
+
+- All Spotlight surfaces serve 200 + `index, follow` + self-canonical, and
+  `sitemap_static.xml` lists 231 of them (`/spotlight`, 3 universe, 24 year, 120
+  country, 83 language). But Google had last read that file on Nov 28, when it held
+  67 URLs, so URL Inspection said **"URL is unknown to Google"** for every one.
+  Resubmitted with `node scripts/gsc.mjs submit-sitemap <url>` (added that day; 204 =
+  accepted) and Google re-read it within seconds (298 URLs). **After adding a new
+  family of URLs to a sitemap, resubmit it.** Google polls rarely for this domain.
+- **The `landings` table's `google` bucket is 100% fleet.** Every one of 2,004
+  `ref_kind='google'` landings over 9 days carried the same `Chrome/158` desktop UA
+  (a Chrome major that does not exist yet). Same UA on the `page_views` rows with a
+  google.com referer. Real Google-referred humans ≈ 0, which matches GSC. Group by
+  UA before reading any referrer count, landings included.
+- Spotlight views have their own page types since Dec 4 2026: `spotlight`, `universe`,
+  `year`, `country`, `language` (`SPOTLIGHT_PAGE_TYPES` in
+  `src/lib/analytics/page-type.ts`). Rows written before that deploy say
+  `page_type='other'`; for those, select by path (`/spotlight%`, `/universe/%`,
+  `/year/%`, `/country/%`, `/language/%`).
+
 ## Monitoring recipe (do this when asked about SEO health)
 
 1. `node scripts/gsc.mjs sitemaps` (or `scripts/gsc.sh`) — all fetched?

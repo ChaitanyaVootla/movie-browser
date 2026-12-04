@@ -19,33 +19,12 @@ import { onLCP, onCLS, onFCP, onTTFB, onINP } from "web-vitals";
 import type { Metric } from "web-vitals";
 // Import only from client-safe modules (avoid context.ts which imports server-only auth)
 import type { PageType } from "@/lib/analytics/types";
+import { getPageTypeFromPath } from "@/lib/analytics/page-type";
 import {
   classifyReferrer,
   referrerHost,
   LANDING_SESSION_KEY,
 } from "@/lib/analytics/landing";
-
-/**
- * Detect page type from URL path (duplicated to avoid server-only imports)
- */
-function getPageTypeFromPath(path: string): PageType {
-  const normalized = path.toLowerCase().split("?")[0];
-
-  if (normalized === "/" || normalized === "") return "home";
-  if (normalized.startsWith("/movie/")) return "movie";
-  if (normalized.startsWith("/series/")) return "series";
-  if (normalized.startsWith("/person/")) return "person";
-  if (normalized.startsWith("/browse")) return "browse";
-  if (normalized.startsWith("/topics/") && normalized !== "/topics/") return "topic_detail";
-  if (normalized === "/topics") return "topics";
-  if (normalized.startsWith("/library")) return "library";
-  if (normalized.startsWith("/watchlist")) return "watchlist";
-  if (normalized.startsWith("/ratings")) return "ratings";
-  if (normalized.startsWith("/watched")) return "watched";
-  if (normalized.startsWith("/search")) return "search";
-  if (normalized.startsWith("/admin")) return "admin";
-  return "other";
-}
 
 // =============================================================================
 // Types

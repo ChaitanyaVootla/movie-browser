@@ -18,32 +18,7 @@ import { useEffect, useRef, useCallback } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 // Import only from client-safe modules (avoid context.ts which imports server-only auth)
 import type { PageType } from "@/lib/analytics/types";
-
-// =============================================================================
-// Page Type Detection (duplicated from context.ts to avoid server-only imports)
-// =============================================================================
-
-/**
- * Detect page type from URL path
- */
-function getPageTypeFromPath(path: string): PageType {
-  const normalized = path.toLowerCase().split("?")[0];
-
-  if (normalized === "/" || normalized === "") return "home";
-  if (normalized.startsWith("/movie/")) return "movie";
-  if (normalized.startsWith("/series/")) return "series";
-  if (normalized.startsWith("/person/")) return "person";
-  if (normalized.startsWith("/browse")) return "browse";
-  if (normalized.startsWith("/topics/") && normalized !== "/topics/") return "topic_detail";
-  if (normalized === "/topics") return "topics";
-  if (normalized.startsWith("/library")) return "library";
-  if (normalized.startsWith("/watchlist")) return "watchlist";
-  if (normalized.startsWith("/ratings")) return "ratings";
-  if (normalized.startsWith("/watched")) return "watched";
-  if (normalized.startsWith("/search")) return "search";
-  if (normalized.startsWith("/admin")) return "admin";
-  return "other";
-}
+import { getPageTypeFromPath } from "@/lib/analytics/page-type";
 
 /**
  * Extract item information from URL path

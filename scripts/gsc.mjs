@@ -1,5 +1,5 @@
 // Search Console helper in Node (no python3/openssl needed — scripts/gsc.sh needs both).
-// Usage: node scripts/gsc.mjs sitemaps | query '<searchanalytics-json>' | inspect <url>...
+// Usage: node scripts/gsc.mjs sitemaps | submit-sitemap <url>... | query '<searchanalytics-json>' | inspect <url>...
 // Key: gcp_service.json at the repo root (gitignored, local-only). See .claude/rules/seo-search-console.md.
 import fs from 'node:fs'; import crypto from 'node:crypto';
 const key = JSON.parse(fs.readFileSync(new URL('../gcp_service.json', import.meta.url),'utf8'));
@@ -15,4 +15,6 @@ export async function inspect(url){return (await fetch('https://searchconsole.go
 const cmd=process.argv[2];
 if(cmd==='sitemaps'){const d=await api('/sitemaps');for(const s of d.sitemap??[])console.log(s.path.split('/').pop(),s.isPending?'PENDING':'','dl',(s.lastDownloaded??'').slice(0,10),'err',s.errors,'sub',s.contents?.[0]?.submitted);}
 if(cmd==='query'){const d=await api('/searchAnalytics/query',JSON.parse(process.argv[3]));for(const r of d.rows??[])console.log(r.keys.join(' | '),r.clicks,r.impressions,r.position.toFixed(1)); if(d.error)console.log(JSON.stringify(d.error));}
+// Sitemaps API submit is a PUT with no body; 204 = accepted.
+if(cmd==='submit-sitemap'){for(const u of process.argv.slice(3)){const r=await fetch(`https://www.googleapis.com/webmasters/v3/sites/${E}/sitemaps/${encodeURIComponent(u)}`,{method:'PUT',headers:H});console.log(r.status,u,r.ok?'':await r.text());}}
 if(cmd==='inspect'){for(const u of process.argv.slice(3)){const d=await inspect(u);const i=d.inspectionResult?.indexStatusResult;console.log(u.replace('https://themoviebrowser.com',''),'|',i?.coverageState,'|',i?.verdict,'| crawled',(i?.lastCrawlTime??'').slice(0,10),'| canon',i?.googleCanonical===u?'self':i?.googleCanonical, d.error?JSON.stringify(d.error):'');}}
