@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { discoverMovies, discoverTV } from "@/server/services/tmdb";
 import { MOVIE_GENRES, TV_GENRES } from "@/lib/constants";
-import type { DiscoverParams } from "@/lib/discover";
+import { RATING_SORT_VOTE_FLOOR, type DiscoverParams } from "@/lib/discover";
 import type { MovieListItem, SeriesListItem, MediaItem } from "@/types";
 
 // ============================================
@@ -27,6 +27,7 @@ const DiscoverParamsSchema = z.object({
   with_genres: z
     .union([z.number().int().positive(), z.array(z.number().int().positive()).max(20)])
     .optional(),
+  genre_mode: z.literal("any").optional(),
   without_genres: z
     .union([z.number().int().positive(), z.array(z.number().int().positive()).max(20)])
     .optional(),
@@ -37,7 +38,14 @@ const DiscoverParamsSchema = z.object({
   with_origin_country: z.string().max(10).optional(),
   with_watch_providers: z.array(z.number().int().positive()).max(20).optional(),
   watch_region: z.string().max(10).optional(),
-  with_watch_monetization_types: z.enum(["flatrate", "free", "ads", "rent", "buy"]).optional(),
+  with_watch_monetization_types: z
+    .string()
+    .regex(/^(flatrate|free|ads|rent|buy)(\|(flatrate|free|ads|rent|buy)){0,4}$/)
+    .optional(),
+  with_companies: z.array(z.number().int().positive()).max(20).optional(),
+  with_networks: z.array(z.number().int().positive()).max(20).optional(),
+  with_status: z.string().regex(/^[0-5](\|[0-5]){0,5}$/).optional(),
+  with_type: z.string().regex(/^[0-6](\|[0-6]){0,6}$/).optional(),
   with_cast: z
     .union([
       z.array(z.number().int().positive()).max(20),
@@ -53,6 +61,7 @@ const DiscoverParamsSchema = z.object({
   "vote_average.gte": z.number().min(0).max(10).optional(),
   "vote_average.lte": z.number().min(0).max(10).optional(),
   "vote_count.gte": z.number().int().min(0).optional(),
+  "vote_count.lte": z.number().int().min(0).optional(),
   "with_runtime.gte": z.number().int().min(0).optional(),
   "with_runtime.lte": z.number().int().min(0).max(1000).optional(),
   "primary_release_date.gte": z
@@ -72,7 +81,7 @@ const DiscoverParamsSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
   include_adult: z.boolean().optional(),
-  certification: z.string().max(20).optional(),
+  certification: z.string().max(40).regex(/^[A-Za-z0-9|+-]*$/).optional(),
   certification_country: z.string().max(10).optional(),
   year: z.number().int().min(1800).max(2100).optional(),
   year_gte: z.number().int().min(1800).max(2100).optional(),
@@ -177,13 +186,22 @@ function toTMDBParams(params: Partial<DiscoverParams>): Record<string, string> {
   if (params.sort_by) tmdbParams.sort_by = params.sort_by;
   if (params.page) tmdbParams.page = String(params.page);
 
-  // Genres (TMDB uses comma-separated for OR, pipe for AND)
+  // Genres: TMDB reads `,` as AND (every genre) and `|` as OR (any of them).
   if (params.with_genres) {
     const genres = Array.isArray(params.with_genres) ? params.with_genres : [params.with_genres];
     if (genres.length > 0) {
-      tmdbParams.with_genres = genres.join(",");
+      tmdbParams.with_genres = genres.join(params.genre_mode === "any" ? "|" : ",");
     }
   }
+
+  if (params.with_companies && params.with_companies.length > 0) {
+    tmdbParams.with_companies = params.with_companies.join("|");
+  }
+  if (params.with_networks && params.with_networks.length > 0) {
+    tmdbParams.with_networks = params.with_networks.join("|");
+  }
+  if (params.with_status) tmdbParams.with_status = params.with_status;
+  if (params.with_type) tmdbParams.with_type = params.with_type;
 
   if (params.without_genres) {
     const genres = Array.isArray(params.without_genres)
@@ -242,6 +260,14 @@ function toTMDBParams(params: Partial<DiscoverParams>): Record<string, string> {
   }
   if (params["vote_count.gte"] !== undefined) {
     tmdbParams["vote_count.gte"] = String(params["vote_count.gte"]);
+  } else if (params.sort_by?.startsWith("vote_average")) {
+    // Without a floor a score sort is led by titles with a single 10/10 vote.
+    tmdbParams["vote_count.gte"] = String(
+      RATING_SORT_VOTE_FLOOR[params.media_type === "tv" ? "tv" : "movie"]
+    );
+  }
+  if (params["vote_count.lte"] !== undefined) {
+    tmdbParams["vote_count.lte"] = String(params["vote_count.lte"]);
   }
 
   // Runtime filters
@@ -255,6 +281,8 @@ function toTMDBParams(params: Partial<DiscoverParams>): Record<string, string> {
   // Watch monetization type
   if (params.with_watch_monetization_types) {
     tmdbParams.with_watch_monetization_types = params.with_watch_monetization_types;
+    // TMDB ignores availability without a region.
+    tmdbParams.watch_region = params.watch_region || "US";
   }
 
   // Date ranges (for movies)

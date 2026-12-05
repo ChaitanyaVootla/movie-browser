@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { POSTER_GRID, WIDE_GRID } from "@/components/features/media/poster-grid";
@@ -11,7 +11,11 @@ import { useScrollRestorationGate } from "@/components/features/layout/scroll-re
 import { usePreferencesStore, selectCardDisplayMode } from "@/stores/preferences";
 import { useUserStore } from "@/stores/user";
 import type { MediaItem } from "@/types";
-import { discoverParamsKey, useDiscoverPages, type DiscoverQueryParams } from "./use-discover-pages";
+import {
+  discoverParamsKey,
+  useDiscoverPages,
+  type DiscoverQueryParams,
+} from "./use-discover-pages";
 
 interface DiscoverGridProps {
   /** Initial (page 1) results, server-rendered for `initialParams` (or `params`). */
@@ -48,6 +52,8 @@ interface DiscoverGridProps {
    * grid sits below the fold (the topic page puts it under six scrollers).
    */
   eagerCount?: number;
+  /** Shown under the empty-state message, e.g. a "Clear all filters" button. */
+  emptyAction?: ReactNode;
 }
 
 /**
@@ -68,12 +74,17 @@ export function DiscoverGrid({
   infiniteScroll = false,
   restoreReady = true,
   eagerCount = 7,
+  emptyAction,
 }: DiscoverGridProps) {
   const initial =
     initialResults !== undefined &&
     initialResults.length > 0 &&
     discoverParamsKey(initialParams ?? params) === discoverParamsKey(params)
-      ? { results: initialResults, totalPages: initialTotalPages, totalResults: initialTotalResults }
+      ? {
+          results: initialResults,
+          totalPages: initialTotalPages,
+          totalResults: initialTotalResults,
+        }
       : undefined;
   const {
     results,
@@ -144,10 +155,8 @@ export function DiscoverGrid({
   };
 
   // Grid classes based on display mode
-  const posterGridClass =
-    POSTER_GRID;
-  const wideGridClass =
-    WIDE_GRID;
+  const posterGridClass = POSTER_GRID;
+  const wideGridClass = WIDE_GRID;
 
   // Infinite scroll observer
   useEffect(() => {
@@ -195,13 +204,16 @@ export function DiscoverGrid({
         </div>
       ) : filteredResults.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <p className="text-lg font-medium text-muted-foreground">No results found</p>
+          <p className="text-lg font-medium text-muted-foreground">
+            No titles match all of these filters
+          </p>
           <p className="text-sm text-muted-foreground/70 mt-1">
             {results.length > 0 &&
             (params.hideWatched || params.hideWatchlist || params.hideDisliked)
-              ? `${results.length} results hidden by your library filters`
-              : "Try adjusting your filters"}
+              ? `${results.length} titles on this page are hidden by your library filters.`
+              : "Remove a filter or two to see more."}
           </p>
+          {emptyAction && <div className="mt-4">{emptyAction}</div>}
         </div>
       ) : (
         <div
@@ -213,7 +225,11 @@ export function DiscoverGrid({
           aria-busy={isPlaceholder || undefined}
         >
           {filteredResults.map((item, index) => (
-            <MediaCard key={`${item.media_type}-${item.id}`} item={item} priority={index < eagerCount} />
+            <MediaCard
+              key={`${item.media_type}-${item.id}`}
+              item={item}
+              priority={index < eagerCount}
+            />
           ))}
         </div>
       )}
@@ -270,10 +286,8 @@ export function DiscoverGridServer({
   const displayMode = usePreferencesStore(selectCardDisplayMode);
 
   // Grid classes based on display mode
-  const posterGridClass =
-    POSTER_GRID;
-  const wideGridClass =
-    WIDE_GRID;
+  const posterGridClass = POSTER_GRID;
+  const wideGridClass = WIDE_GRID;
 
   const formatNumber = (num: number) => {
     if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;

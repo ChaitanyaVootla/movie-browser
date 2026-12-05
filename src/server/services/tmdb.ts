@@ -511,6 +511,51 @@ export async function searchKeyword(
   });
 }
 
+export interface CompanySearchResult {
+  id: number;
+  name: string;
+  logo_path: string | null;
+  origin_country?: string;
+}
+
+export async function searchCompany(query: string): Promise<{ results: CompanySearchResult[] }> {
+  return fetchFromTMDB("/search/company", {
+    params: { query, page: "1" },
+    cacheNamespace: "search",
+    cacheTTL: CACHE_DURATIONS.search,
+  });
+}
+
+/** A keyword, company or network by id (names for /browse pills, logos for its pickers). */
+export async function getCatalogEntity(
+  kind: "keyword" | "company" | "network",
+  id: number
+): Promise<{ id: number; name: string; logo_path?: string | null }> {
+  return fetchFromTMDB(`/${kind}/${id}`, {
+    cacheNamespace: "discover",
+    cacheTTL: 7 * 86400,
+  });
+}
+
+export interface WatchProviderEntry {
+  provider_id: number;
+  provider_name: string;
+  logo_path: string | null;
+  display_priorities?: Record<string, number>;
+}
+
+/** Every streaming service TMDB knows in one region, for one media type. */
+export async function getWatchProviderCatalog(
+  mediaType: "movie" | "tv",
+  region: string
+): Promise<{ results: WatchProviderEntry[] }> {
+  return fetchFromTMDB(`/watch/providers/${mediaType}`, {
+    params: { watch_region: region },
+    cacheNamespace: "discover",
+    cacheTTL: CACHE_DURATIONS.watchProviders,
+  });
+}
+
 // ============================================
 // Discover Endpoints
 // ============================================

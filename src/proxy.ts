@@ -523,8 +523,8 @@ function maybeTrackPageView(
 
     const path = req.nextUrl.pathname;
     if (path.startsWith("/api/") || path.startsWith("/_next/")) return;
-    // JSON data fetch behind the /browse grid, not a page view.
-    if (path === "/browse/results") return;
+    // JSON data fetches behind the /browse grid and its filters, not page views.
+    if (path === "/browse/results" || path === "/browse/options") return;
 
     const context = buildTrackingContext(req.headers, req.auth?.user ?? null, forcedBotType);
     const { mediaType, itemId } = getItemFromPath(path);

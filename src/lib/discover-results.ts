@@ -30,6 +30,16 @@ const ID_LIST_KEYS = [
   "with_cast",
   "with_crew",
   "with_watch_providers",
+  "with_companies",
+  "with_networks",
+] as const;
+
+/** Pipe-joined code lists: sorted + de-duplicated so equivalent picks share one edge key. */
+const CODE_LIST_KEYS = [
+  "with_watch_monetization_types",
+  "with_status",
+  "with_type",
+  "certification",
 ] as const;
 
 type BrowseParams = Partial<DiscoverParams> & { media_type: "movie" | "tv" };
@@ -61,6 +71,15 @@ export function discoverResultsQuery(params: Partial<DiscoverParams>, page: numb
     if (ids) norm[key] = ids;
     else delete norm[key];
   }
+  for (const key of CODE_LIST_KEYS) {
+    const raw = norm[key];
+    if (!raw) continue;
+    const codes = [...new Set(raw.split("|").filter(Boolean))].sort();
+    if (codes.length > 0) norm[key] = codes.join("|");
+    else delete norm[key];
+  }
+  // genre_mode only means something with genres to combine.
+  if (norm.genre_mode && !norm.with_genres) delete norm.genre_mode;
   const qs = new URLSearchParams(serializeDiscoverParams(norm));
   qs.delete("page");
   qs.set("page", String(page));

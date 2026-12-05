@@ -1358,6 +1358,43 @@ lead when the best match is a person. Headings only when both kinds show.
   `lg`; the taste breakdown in three columns; actors and directors side by side
   from `lg`, as `PersonTile`s with "N titles".
 
+## Browse page
+
+<!-- Rebuilt Dec 6 2026. Code: src/app/browse/, components/features/browse/, src/lib/browse/. -->
+
+`/browse` is one filter page for movies and series. The filters must not all look
+alike: each kind of choice gets the control that fits it.
+
+- **Layout.** Desktop: a filter column (`md:w-72 lg:w-80`, sticky at `top-16`,
+  `h-[calc(100dvh-4rem)]`, own scroll) beside the results. Phones: a sticky bar
+  with the Movies/Series toggle and a Filters button (count badge); sort sits
+  right of the title count, because the bar has no room for it at 375px.
+- **The heading says what is shown.** The h1 is written from the filters
+  ("Top-rated horror movies from the 1980s on HBO Max", "Popular drama series
+  still airing on HBO"); a quick pick uses its own title. Count under it:
+  `20,000+ titles` at TMDB's cap, never "20,001".
+- **Quick picks** under the heading: pill buttons with an icon (Popular, Top
+  rated, Hidden gems, New releases, Coming soon, Classics, Under 90 minutes; for
+  series Still airing and Miniseries). Selected = the brand chip recipe.
+- **Active filters** are removable chips (`bg-card ring-1 ring-border`, X icon)
+  under the quick picks, plus "Clear all".
+- **Filter sections** are collapsible, with the current choice summarised in
+  brand next to the heading and a "Clear" button. Controls by kind:
+  - genres: tri-state chips (tap = include with a check, again = exclude with a
+    minus and strike-through, again = off); "Every / Any" match once 2+ are in;
+  - services, studios, networks: logo tiles. Services are square TMDB logos;
+    studio and network wordmarks sit on a `bg-white/90` plate (`aspect-[3/2]`,
+    `object-contain`) because most are dark-on-transparent. Selected tile =
+    `ring-2 ring-brand` + check; the others dim to 50% while any is picked;
+  - scores, vote counts, runtimes: one segmented scale (radio group);
+  - decades: chips, plus From/To year inputs;
+  - language and country: quick chips for the common ones, a searchable list for
+    the rest; keywords, studios and people: search-and-add with removable chips.
+- **Phones edit a draft.** The filters drawer (Vaul) does not apply on each tap;
+  its footer button shows the draft's live count ("Show 3,266 titles", disabled
+  with "Nothing matches these filters") and applies everything at once.
+- Touch targets: chips and tiles `min-h-10 md:min-h-8`; the toggle is 40px tall.
+
 ## Components
 
 - **Buttons** — shadcn `Button` only. Primary actions use the default (inverted

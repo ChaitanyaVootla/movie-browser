@@ -13,18 +13,30 @@ export interface DiscoverParams {
   sort_by?: string;
   page?: number;
   with_genres?: number | number[];
+  /** How several `with_genres` combine. Absent = every genre (TMDB `,`); "any" = at least one (`|`). */
+  genre_mode?: "any";
   without_genres?: number | number[];
   with_keywords?: number | number[];
   with_original_language?: string;
   with_origin_country?: string;
   with_watch_providers?: number[];
   watch_region?: string;
-  with_watch_monetization_types?: "flatrate" | "free" | "ads" | "rent" | "buy";
+  /** One or more of flatrate|free|ads|rent|buy, pipe-joined (TMDB ORs them). */
+  with_watch_monetization_types?: string;
+  /** Production companies (movies), ORed. */
+  with_companies?: number[];
+  /** TV networks (series), ORed. */
+  with_networks?: number[];
+  /** TV status codes 0-5, pipe-joined (Returning, Planned, In production, Ended, Canceled, Pilot). */
+  with_status?: string;
+  /** TV type codes 0-6, pipe-joined (Documentary, News, Miniseries, Reality, Scripted, Talk show, Video). */
+  with_type?: string;
   with_cast?: number[];
   with_crew?: number[];
   "vote_average.gte"?: number;
   "vote_average.lte"?: number;
   "vote_count.gte"?: number;
+  "vote_count.lte"?: number;
   "with_runtime.gte"?: number;
   "with_runtime.lte"?: number;
   "primary_release_date.gte"?: string;
@@ -63,119 +75,32 @@ export const DEFAULT_DISCOVER_PARAMS: Partial<DiscoverParams> = {
 };
 
 export const SORT_OPTIONS = [
-  { value: "popularity.desc", label: "Most Popular" },
-  { value: "popularity.asc", label: "Least Popular" },
-  { value: "vote_average.desc", label: "Highest Rated" },
-  { value: "vote_average.asc", label: "Lowest Rated" },
-  { value: "primary_release_date.desc", label: "Newest First" },
-  { value: "primary_release_date.asc", label: "Oldest First" },
-  { value: "revenue.desc", label: "Highest Revenue" },
-  { value: "vote_count.desc", label: "Most Votes" },
+  { value: "popularity.desc", label: "Most popular" },
+  { value: "vote_average.desc", label: "Highest rated" },
+  { value: "primary_release_date.desc", label: "Newest first" },
+  { value: "primary_release_date.asc", label: "Oldest first" },
+  { value: "vote_count.desc", label: "Most voted" },
+  { value: "revenue.desc", label: "Highest grossing" },
+  { value: "vote_average.asc", label: "Lowest rated" },
+  { value: "popularity.asc", label: "Least popular" },
 ] as const;
 
 export const TV_SORT_OPTIONS = [
-  { value: "popularity.desc", label: "Most Popular" },
-  { value: "popularity.asc", label: "Least Popular" },
-  { value: "vote_average.desc", label: "Highest Rated" },
-  { value: "vote_average.asc", label: "Lowest Rated" },
-  { value: "first_air_date.desc", label: "Newest First" },
-  { value: "first_air_date.asc", label: "Oldest First" },
-  { value: "vote_count.desc", label: "Most Votes" },
+  { value: "popularity.desc", label: "Most popular" },
+  { value: "vote_average.desc", label: "Highest rated" },
+  { value: "first_air_date.desc", label: "Newest first" },
+  { value: "first_air_date.asc", label: "Oldest first" },
+  { value: "vote_count.desc", label: "Most voted" },
+  { value: "vote_average.asc", label: "Lowest rated" },
+  { value: "popularity.asc", label: "Least popular" },
 ] as const;
 
-export const RATING_OPTIONS = [
-  { value: 9, label: "9+" },
-  { value: 8, label: "8+" },
-  { value: 7, label: "7+" },
-  { value: 6, label: "6+" },
-  { value: 5, label: "5+" },
-  { value: 4, label: "4+" },
-] as const;
-
-export const MIN_VOTES_OPTIONS = [
-  { value: 0, label: "Any" },
-  { value: 50, label: "50+" },
-  { value: 100, label: "100+" },
-  { value: 500, label: "500+" },
-  { value: 1000, label: "1000+" },
-  { value: 5000, label: "5000+" },
-] as const;
-
-// Runtime filter options (in minutes)
-export const RUNTIME_OPTIONS = [
-  { value: "any", label: "Any length" },
-  { min: 0, max: 90, value: "0-90", label: "Under 90 min" },
-  { min: 90, max: 120, value: "90-120", label: "90-120 min" },
-  { min: 120, max: 150, value: "120-150", label: "2-2.5 hours" },
-  { min: 150, max: 999, value: "150-999", label: "Over 2.5 hours" },
-] as const;
-
-// Popular streaming providers (TMDB provider IDs)
-// These are globally popular - actual availability varies by region
-export const STREAMING_PROVIDERS = [
-  { id: 8, name: "Netflix", logo: "/t2yyOv40HZeVlLjYsCsPHnWLk4W.jpg" },
-  { id: 119, name: "Amazon Prime Video", logo: "/emthp39XA2YScoYL1p0sdbAH2WA.jpg" },
-  { id: 337, name: "Disney+", logo: "/7rwgEs15tFwyR9NPQ5vpzxTj19Q.jpg" },
-  { id: 350, name: "Apple TV+", logo: "/6uhKBfmtzFqOcLousHwZuzcrScK.jpg" },
-  { id: 1899, name: "Max", logo: "/fksCUZ9QDWZMUwL2LgMtLckROUN.jpg" },
-  { id: 531, name: "Paramount+", logo: "/xbhHHa1YgtpwhC8lb1NQ3ACVcLd.jpg" },
-  { id: 15, name: "Hulu", logo: "/zxrVdFjIjLqkfnwyghnfywTn3Lh.jpg" },
-  { id: 387, name: "Peacock", logo: "/8VCV78prwd9QzZnEm0ReO6bERDa.jpg" },
-  { id: 122, name: "Hotstar", logo: "/7Fl8ylPDclt3ZYgNbW2t7rbZE9I.jpg" },
-  { id: 237, name: "SonyLIV", logo: "/vBkRi1QSVS1F5l65CYJxNPFPltX.jpg" },
-  { id: 220, name: "JioCinema", logo: "/tUNoSHNEgPGRlWfJo98UjBoNKlN.jpg" },
-  { id: 232, name: "Zee5", logo: "/7p0GHrJP5xKsLmNZX8mLhZcmBvB.jpg" },
-] as const;
-
-// Watch monetization types
-export const MONETIZATION_OPTIONS = [
-  { value: "any", label: "Any availability" },
-  { value: "flatrate", label: "Streaming (subscription)" },
-  { value: "free", label: "Free" },
-  { value: "ads", label: "Free with ads" },
-  { value: "rent", label: "Rent" },
-  { value: "buy", label: "Buy" },
-] as const;
-
-// Year/decade filter options
-const currentYear = new Date().getFullYear();
-export const YEAR_OPTIONS = [
-  { value: "any", label: "Any year" },
-  { value: `${currentYear}`, label: `${currentYear}` },
-  { value: `${currentYear - 1}`, label: `${currentYear - 1}` },
-  { value: `${currentYear - 2}`, label: `${currentYear - 2}` },
-] as const;
-
-export const DECADE_OPTIONS = [
-  { value: "any", label: "Any decade" },
-  { value: "2020s", label: "2020s", gte: 2020, lte: 2029 },
-  { value: "2010s", label: "2010s", gte: 2010, lte: 2019 },
-  { value: "2000s", label: "2000s", gte: 2000, lte: 2009 },
-  { value: "1990s", label: "1990s", gte: 1990, lte: 1999 },
-  { value: "1980s", label: "1980s", gte: 1980, lte: 1989 },
-  { value: "1970s", label: "1970s", gte: 1970, lte: 1979 },
-  { value: "classic", label: "Classic (pre-1970)", gte: 1900, lte: 1969 },
-] as const;
-
-// Certification (age rating) options - US ratings
-export const MOVIE_CERTIFICATION_OPTIONS = [
-  { value: "any", label: "Any rating" },
-  { value: "G", label: "G - General Audiences" },
-  { value: "PG", label: "PG - Parental Guidance" },
-  { value: "PG-13", label: "PG-13 - Parents Cautioned" },
-  { value: "R", label: "R - Restricted" },
-  { value: "NC-17", label: "NC-17 - Adults Only" },
-] as const;
-
-export const TV_CERTIFICATION_OPTIONS = [
-  { value: "any", label: "Any rating" },
-  { value: "TV-Y", label: "TV-Y - All Children" },
-  { value: "TV-Y7", label: "TV-Y7 - Older Children" },
-  { value: "TV-G", label: "TV-G - General Audience" },
-  { value: "TV-PG", label: "TV-PG - Parental Guidance" },
-  { value: "TV-14", label: "TV-14 - Parents Cautioned" },
-  { value: "TV-MA", label: "TV-MA - Mature Audience" },
-] as const;
+/**
+ * Sorting by score without a vote floor surfaces titles with one 10/10 vote.
+ * When the viewer sorts by score and has not set their own minimum, the server
+ * applies this one (`toTMDBParams`). Not in the URL, so the floor can change.
+ */
+export const RATING_SORT_VOTE_FLOOR = { movie: 300, tv: 150 } as const;
 
 // ============================================
 // Genre Helpers
@@ -259,6 +184,7 @@ export function serializeDiscoverParams(params: Partial<DiscoverParams>): string
   }
   const genres = serializeIds(params.with_genres);
   if (genres) searchParams.set("genres", genres);
+  if (params.genre_mode === "any" && genres) searchParams.set("genre_match", "any");
 
   const excludeGenres = serializeIds(params.without_genres);
   if (excludeGenres) searchParams.set("exclude_genres", excludeGenres);
@@ -271,17 +197,28 @@ export function serializeDiscoverParams(params: Partial<DiscoverParams>): string
 
   const crew = serializeIds(params.with_crew);
   if (crew) searchParams.set("crew", crew);
+
+  const companies = serializeIds(params.with_companies);
+  if (companies) searchParams.set("companies", companies);
+
+  const networks = serializeIds(params.with_networks);
+  if (networks) searchParams.set("networks", networks);
   if (params.with_original_language) {
     searchParams.set("language", params.with_original_language);
   }
   if (params.with_origin_country) {
     searchParams.set("country", params.with_origin_country);
   }
+  if (params.with_status) searchParams.set("status", params.with_status);
+  if (params.with_type) searchParams.set("tv_type", params.with_type);
   if (params["vote_average.gte"]) {
     searchParams.set("min_rating", String(params["vote_average.gte"]));
   }
   if (params["vote_count.gte"]) {
     searchParams.set("min_votes", String(params["vote_count.gte"]));
+  }
+  if (params["vote_count.lte"]) {
+    searchParams.set("max_votes", String(params["vote_count.lte"]));
   }
 
   // Runtime filters
@@ -351,6 +288,26 @@ export function serializeDiscoverParams(params: Partial<DiscoverParams>): string
   return searchParams.toString();
 }
 
+export const MONETIZATION_CODES = ["flatrate", "free", "ads", "rent", "buy"] as const;
+export const TV_STATUS_CODES = ["0", "1", "2", "3", "4", "5"] as const;
+export const TV_TYPE_CODES = ["0", "1", "2", "3", "4", "5", "6"] as const;
+
+function parseIdList(raw: string | null): number[] | undefined {
+  if (!raw) return undefined;
+  const ids = raw
+    .split(/[,|]/)
+    .map((n) => parseInt(n, 10))
+    .filter((n) => Number.isInteger(n) && n > 0);
+  return ids.length > 0 ? ids : undefined;
+}
+
+/** A pipe (or comma) list restricted to known codes, returned pipe-joined in the given order. */
+function parseCodeList(raw: string | null, allowed: readonly string[]): string | undefined {
+  if (!raw) return undefined;
+  const codes = raw.split(/[,|]/).filter((c) => allowed.includes(c));
+  return codes.length > 0 ? [...new Set(codes)].join("|") : undefined;
+}
+
 /**
  * Parse URL search params to discover params
  */
@@ -376,6 +333,8 @@ export function parseDiscoverParams(searchParams: URLSearchParams): Partial<Disc
       .map((n) => parseInt(n, 10))
       .filter(Boolean);
   }
+
+  if (searchParams.get("genre_match") === "any") params.genre_mode = "any";
 
   const withoutGenres = searchParams.get("exclude_genres") || searchParams.get("without_genres");
   if (withoutGenres) {
@@ -409,6 +368,18 @@ export function parseDiscoverParams(searchParams: URLSearchParams): Partial<Disc
       .filter(Boolean);
   }
 
+  const companies = parseIdList(searchParams.get("companies") || searchParams.get("with_companies"));
+  if (companies) params.with_companies = companies;
+
+  const networks = parseIdList(searchParams.get("networks") || searchParams.get("with_networks"));
+  if (networks) params.with_networks = networks;
+
+  const status = parseCodeList(searchParams.get("status"), TV_STATUS_CODES);
+  if (status) params.with_status = status;
+
+  const tvType = parseCodeList(searchParams.get("tv_type"), TV_TYPE_CODES);
+  if (tvType) params.with_type = tvType;
+
   const language = searchParams.get("language") || searchParams.get("with_original_language");
   if (language) params.with_original_language = language;
 
@@ -420,6 +391,9 @@ export function parseDiscoverParams(searchParams: URLSearchParams): Partial<Disc
 
   const voteCountGte = searchParams.get("min_votes") || searchParams.get("vote_count.gte");
   if (voteCountGte) params["vote_count.gte"] = parseInt(voteCountGte, 10);
+
+  const voteCountLte = searchParams.get("max_votes");
+  if (voteCountLte && /^\d+$/.test(voteCountLte)) params["vote_count.lte"] = parseInt(voteCountLte, 10);
 
   // Runtime filter
   const runtime = searchParams.get("runtime");
@@ -439,10 +413,8 @@ export function parseDiscoverParams(searchParams: URLSearchParams): Partial<Disc
 
   const monetization =
     searchParams.get("availability") || searchParams.get("with_watch_monetization_types");
-  if (monetization && ["flatrate", "free", "ads", "rent", "buy"].includes(monetization)) {
-    params.with_watch_monetization_types =
-      monetization as DiscoverParams["with_watch_monetization_types"];
-  }
+  const availability = parseCodeList(monetization, MONETIZATION_CODES);
+  if (availability) params.with_watch_monetization_types = availability;
 
   // Date range filters
   const releaseFrom =
@@ -470,7 +442,9 @@ export function parseDiscoverParams(searchParams: URLSearchParams): Partial<Disc
 
   // Certification
   const certification = searchParams.get("cert");
-  if (certification) params.certification = certification;
+  if (certification && /^[A-Za-z0-9|+\-]{1,40}$/.test(certification)) {
+    params.certification = certification;
+  }
 
   // User library filters
   if (searchParams.get("hide_watched") === "1") params.hideWatched = true;
@@ -503,13 +477,4 @@ export function browseParamsFromSearch(
 export function buildBrowseUrl(params: Partial<DiscoverParams>): string {
   const queryString = serializeDiscoverParams(params);
   return queryString ? `/browse?${queryString}` : "/browse";
-}
-
-/**
- * Metadata for filters - used for displaying filter pills with names
- */
-export interface FilterMeta {
-  cast?: { id: number; name: string }[];
-  crew?: { id: number; name: string }[];
-  keywords?: { id: number; name: string }[];
 }

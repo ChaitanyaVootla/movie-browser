@@ -4,6 +4,7 @@ import { discover } from "@/server/actions/discover";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { browseParamsFromSearch } from "@/lib/discover";
 import { breadcrumbList } from "@/lib/seo/jsonld";
+import { todayString } from "@/lib/release-state";
 
 export const metadata: Metadata = {
   // Layout template appends "- Movie Browser" — no brand suffix here
@@ -63,6 +64,7 @@ export default async function BrowsePage() {
         initialResults={initialResult.results}
         totalPages={initialResult.totalPages}
         totalResults={initialResult.totalResults}
+        ssrDay={todayString()}
       />
     </>
   );
