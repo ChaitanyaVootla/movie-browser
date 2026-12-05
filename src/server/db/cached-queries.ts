@@ -289,6 +289,19 @@ export async function getSeriesRatingsDirect(id: number): Promise<EnrichmentDoc 
   return querySeriesEnrichment(id);
 }
 
+/**
+ * Batch reads with NO Next data cache, for callers whose id lists vary per
+ * request (the /browse detailed list): every distinct list would otherwise
+ * become its own cache entry. Those callers cache at the edge instead.
+ */
+export async function getMovieRatingsBatchDirect(ids: number[]): Promise<EnrichmentDoc[]> {
+  return queryMovieEnrichmentBatch(ids);
+}
+
+export async function getSeriesRatingsBatchDirect(ids: number[]): Promise<EnrichmentDoc[]> {
+  return querySeriesEnrichmentBatch(ids);
+}
+
 // =============================================================================
 // Cached Queries (Next.js runtime only)
 // =============================================================================

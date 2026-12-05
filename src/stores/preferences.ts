@@ -7,6 +7,9 @@ import { persist } from "zustand/middleware";
 
 export type CardDisplayMode = "poster" | "wide";
 
+/** /browse only: card grid (poster or wide, per `cardDisplayMode`) or the detailed list. */
+export type BrowseLayout = "cards" | "details";
+
 /** Background style - controls the overall aesthetic/vibe */
 export type BackgroundStyle =
   | "default" // Pure black (OLED) for dark, pure white for light
@@ -31,6 +34,8 @@ export type AccentColor =
 interface PreferencesState {
   /** Card display mode: poster (default) or wide (OTT-style) */
   cardDisplayMode: CardDisplayMode;
+  /** /browse: card grid or detailed list */
+  browseLayout: BrowseLayout;
   /** Background style: controls overall aesthetic */
   backgroundStyle: BackgroundStyle;
   /** Accent color: controls brand/highlight color */
@@ -39,6 +44,7 @@ interface PreferencesState {
 
 interface PreferencesActions {
   setCardDisplayMode: (mode: CardDisplayMode) => void;
+  setBrowseLayout: (layout: BrowseLayout) => void;
   setBackgroundStyle: (style: BackgroundStyle) => void;
   setAccentColor: (color: AccentColor) => void;
 }
@@ -51,6 +57,7 @@ type PreferencesStore = PreferencesState & PreferencesActions;
 
 const initialState: PreferencesState = {
   cardDisplayMode: "poster",
+  browseLayout: "cards",
   backgroundStyle: "default",
   accentColor: "default",
 };
@@ -62,6 +69,10 @@ export const usePreferencesStore = create<PreferencesStore>()(
 
       setCardDisplayMode: (mode) => {
         set({ cardDisplayMode: mode });
+      },
+
+      setBrowseLayout: (layout) => {
+        set({ browseLayout: layout });
       },
 
       setBackgroundStyle: (style) => {
@@ -78,6 +89,7 @@ export const usePreferencesStore = create<PreferencesStore>()(
       name: "movie-browser-preferences",
       partialize: (state) => ({
         cardDisplayMode: state.cardDisplayMode,
+        browseLayout: state.browseLayout,
         backgroundStyle: state.backgroundStyle,
         accentColor: state.accentColor,
       }),
@@ -144,5 +156,6 @@ function applyThemeClasses(style?: BackgroundStyle, accent?: AccentColor) {
 // =============================================================================
 
 export const selectCardDisplayMode = (state: PreferencesStore) => state.cardDisplayMode;
+export const selectBrowseLayout = (state: PreferencesStore) => state.browseLayout;
 export const selectBackgroundStyle = (state: PreferencesStore) => state.backgroundStyle;
 export const selectAccentColor = (state: PreferencesStore) => state.accentColor;

@@ -32,6 +32,9 @@ interface CountrySelectorProps {
   compact?: boolean;
 }
 
+/** The country shown, and used for watch options, until one is detected or picked. */
+export const FALLBACK_COUNTRY = "IN";
+
 export function CountrySelector({ className, compact = false }: CountrySelectorProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -40,7 +43,7 @@ export function CountrySelector({ className, compact = false }: CountrySelectorP
   const setCountryOverride = useUserStore((s) => s.setCountryOverride);
 
   // Default to India if no override
-  const selectedCode = countryOverride || "IN";
+  const selectedCode = countryOverride || FALLBACK_COUNTRY;
   const selectedCountryName = getName(selectedCode) || "India";
 
   // Filter and sort countries - priority countries first, then alphabetical

@@ -16,6 +16,7 @@ import {
 import { MediaTypeToggle } from "@/components/features/discover/media-type-toggle";
 import { SortSelect } from "@/components/features/discover/sort-select";
 import { cn } from "@/lib/utils";
+import { ViewMenu, ViewSwitch } from "./view-switch";
 import type { FilterChip as Chip } from "@/lib/browse/describe";
 import { applyLens, type Lens } from "@/lib/browse/lenses";
 import { DEFAULT_SORT, clean, type BrowseParams } from "@/lib/browse/state";
@@ -71,16 +72,20 @@ export function BrowseHeader({
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {counting ? "Counting…" : totalResults > 0 ? formatTitleCount(totalResults) : " "}
             </p>
-            {/* Phones: sort sits with the count; the sticky bar holds type + filters. */}
-            <SortSelect
-              value={params.sort_by || DEFAULT_SORT}
-              onChange={(sort_by) => onChange(clean({ ...params, sort_by }))}
-              mediaType={params.media_type}
-              className="md:hidden data-[size=default]:h-10 w-auto gap-1 border-0 bg-transparent px-2 text-sm font-medium dark:bg-transparent"
-            />
+            {/* Phones: sort and view sit with the count; the sticky bar holds type + filters. */}
+            <div className="flex items-center md:hidden">
+              <SortSelect
+                value={params.sort_by || DEFAULT_SORT}
+                onChange={(sort_by) => onChange(clean({ ...params, sort_by }))}
+                mediaType={params.media_type}
+                className="data-[size=default]:h-10 w-auto gap-1 border-0 bg-transparent px-2 text-sm font-medium dark:bg-transparent"
+              />
+              <ViewMenu />
+            </div>
           </div>
         </div>
         <div className="hidden md:flex items-center gap-2">
+          <ViewSwitch />
           <MediaTypeToggle value={params.media_type} onChange={onMediaChange} />
           <SortSelect
             value={params.sort_by || DEFAULT_SORT}

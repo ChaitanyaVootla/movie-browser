@@ -7,6 +7,8 @@ import {
   cycleGenre,
   decadeKey,
   setRuntime,
+  setRuntimeRange,
+  setScore,
   setYears,
   switchMediaType,
   withRegion,
@@ -225,5 +227,29 @@ describe("browseTitle for series", () => {
     expect(browseTitle({ media_type: "tv", with_type: "2" }, EMPTY_NAMES, null)).toBe(
       "Popular miniseries"
     );
+  });
+});
+
+describe("score and length ranges (sliders)", () => {
+  it("treats the ends of the score scale as no limit", () => {
+    expect(setScore(movie(), 0, 10)["vote_average.gte"]).toBeUndefined();
+    expect(setScore(movie(), 0, 10)["vote_average.lte"]).toBeUndefined();
+    const ranged = setScore(movie(), 6.5, 8);
+    expect([ranged["vote_average.gte"], ranged["vote_average.lte"]]).toEqual([6.5, 8]);
+    expect(activeFilterCount(setScore(movie(), undefined, 8))).toBe(1);
+  });
+
+  it("round-trips a score cap through the URL as max_rating", () => {
+    const url = buildBrowseUrl(setScore(movie(), 6.5, 8));
+    expect(url).toContain("max_rating=8");
+    const back = browseParamsFromSearch(new URLSearchParams(url.split("?")[1]));
+    expect([back["vote_average.gte"], back["vote_average.lte"]]).toEqual([6.5, 8]);
+    expect(browseParamsFromSearch(new URLSearchParams("max_rating=12"))["vote_average.lte"]).toBeUndefined();
+  });
+
+  it("sets a custom length range and drops a zero floor", () => {
+    const p = setRuntimeRange(movie(), 0, 95);
+    expect(p["with_runtime.gte"]).toBeUndefined();
+    expect(p["with_runtime.lte"]).toBe(95);
   });
 });

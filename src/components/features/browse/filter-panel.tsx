@@ -8,7 +8,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import { getCode, getNames } from "country-list";
 import { useSession } from "next-auth/react";
 import { Eye, List, ThumbsDown } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -19,44 +18,32 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/features/discover/multi-select-combobox";
-import {
-  PersonSearchCombobox,
-  type PersonOption,
-} from "@/components/features/discover/person-search-combobox";
 import { MOVIE_GENRE_LIST, TV_GENRE_LIST } from "@/lib/discover";
 import { ALL_LANGUAGES, POPULAR_COUNTRIES } from "@/lib/topics";
 import {
   AVAILABILITY_CHOICES,
-  DECADE_CHOICES,
   QUICK_LANGUAGES,
-  SCORE_CHOICES,
   SERVICES_SHOWN,
   TV_STATUS_CHOICES,
   TV_TYPE_CHOICES,
-  VOTE_CHOICES,
   certChoices,
-  runtimeChoices,
 } from "@/lib/browse/options";
 import {
   clean,
   cycleGenre,
-  dateWindow,
-  decadeKey,
   genreState,
-  runtimeKey,
-  setRuntime,
-  setYears,
   toCodes,
   toIds,
   toggleCode,
   toggleId,
   withRegion,
-  yearRange,
   type BrowseParams,
 } from "@/lib/browse/state";
-import { countryName, languageName, yearsPhrase, type BrowseNames } from "@/lib/browse/describe";
+import { countryName, languageName, type BrowseNames } from "@/lib/browse/describe";
 import type { BrowseOptions } from "@/server/services/browse-options";
 import { EntitySearch } from "./entity-search";
+import { LengthSection, RatingSection, YearsSection } from "./range-sections";
+import { MakersSection, PeopleSection, joinNames } from "./entity-sections";
 import {
   FilterChip,
   FilterSection,
@@ -77,6 +64,8 @@ export interface FilterPanelProps {
   names: BrowseNames;
   /** Names learnt from a pick (so chips and the title need no lookup). */
   onNames: (patch: Partial<BrowseNames>) => void;
+  /** The last year the year slider reaches (from the render day, never the clock). */
+  maxYear: number;
 }
 
 const LANGUAGE_OPTIONS = ALL_LANGUAGES.map((l) => ({ value: l.iso_639_1, label: l.english_name }));
@@ -93,13 +82,6 @@ const COUNTRY_OPTIONS = (() => {
   }));
 })();
 
-function joinNames(ids: number[], names: Record<number, string>, noun: string): string | null {
-  if (ids.length === 0) return null;
-  const known = ids.map((id) => names[id]).filter(Boolean);
-  if (known.length === ids.length && ids.length <= 2) return known.join(", ");
-  return `${ids.length} ${noun}${ids.length === 1 ? "" : "s"}`;
-}
-
 export function FilterPanel(props: FilterPanelProps) {
   const { params, onChange } = props;
   const { status } = useSession();
@@ -110,67 +92,10 @@ export function FilterPanel(props: FilterPanelProps) {
     <div className="pb-6">
       <ServicesSection {...props} />
       <GenresSection params={params} onChange={onChange} />
-      <YearsSection params={params} onChange={onChange} />
+      <YearsSection params={params} onChange={onChange} maxYear={props.maxYear} />
 
-      <FilterSection
-        title="Rating"
-        summary={
-          [
-            params["vote_average.gte"] ? `Score ${params["vote_average.gte"]}+` : null,
-            params["vote_count.gte"]
-              ? `${params["vote_count.gte"].toLocaleString("en-US")}+ votes`
-              : null,
-            params["vote_count.lte"]
-              ? `under ${params["vote_count.lte"].toLocaleString("en-US")} votes`
-              : null,
-          ]
-            .filter(Boolean)
-            .join(", ") || null
-        }
-        onClear={() =>
-          set({
-            "vote_average.gte": undefined,
-            "vote_count.gte": undefined,
-            "vote_count.lte": undefined,
-          })
-        }
-        defaultOpen
-      >
-        <SubLabel>Average score on TMDB</SubLabel>
-        <ScaleSelect
-          label="Minimum score"
-          value={params["vote_average.gte"] ?? null}
-          options={SCORE_CHOICES}
-          onChange={(v) => set({ "vote_average.gte": v ?? undefined })}
-        />
-        <SubLabel>How many people rated it</SubLabel>
-        <ScaleSelect
-          label="Minimum votes"
-          value={params["vote_count.gte"] ?? null}
-          options={VOTE_CHOICES}
-          onChange={(v) => set({ "vote_count.gte": v ?? undefined })}
-        />
-      </FilterSection>
-
-      <FilterSection
-        title={media === "tv" ? "Episode length" : "Length"}
-        summary={runtimeChoices(media).find((c) => c.key === runtimeKey(params))?.label ?? null}
-        onClear={() => onChange(setRuntime(params, null))}
-      >
-        <div className="flex flex-wrap gap-2">
-          {runtimeChoices(media).map((c) => (
-            <FilterChip
-              key={c.key}
-              selected={runtimeKey(params) === c.key}
-              onClick={() =>
-                onChange(setRuntime(params, runtimeKey(params) === c.key ? null : c.key))
-              }
-            >
-              {c.label}
-            </FilterChip>
-          ))}
-        </div>
-      </FilterSection>
+      <RatingSection params={params} onChange={onChange} />
+      <LengthSection params={params} onChange={onChange} />
 
       <FilterSection
         title="Language and country"
@@ -568,215 +493,6 @@ function GenresSection({
           }
         />
       )}
-    </FilterSection>
-  );
-}
-
-// ------------------------------------------------------------ years
-
-function YearsSection({
-  params,
-  onChange,
-}: {
-  params: BrowseParams;
-  onChange: (p: BrowseParams) => void;
-}) {
-  const { gte, lte } = yearRange(params);
-  const window = dateWindow(params);
-  const decade = decadeKey(params);
-  // A fixed bound: the panel renders under ISR, so no clock here.
-  const maxYear = 2100;
-
-  const commit = (which: "gte" | "lte", raw: string) => {
-    const n = raw.trim() === "" ? undefined : Number(raw);
-    if (n !== undefined && (!Number.isInteger(n) || n < 1870 || n > maxYear)) return;
-    const next = which === "gte" ? { gte: n, lte } : { gte, lte: n };
-    if (next.gte === gte && next.lte === lte) return;
-    onChange(setYears(params, next.gte, next.lte));
-  };
-
-  return (
-    <FilterSection
-      title="Release year"
-      summary={yearsPhrase(params, null)}
-      onClear={() => onChange(setYears(params))}
-      defaultOpen
-    >
-      <div className="flex flex-wrap gap-2">
-        {DECADE_CHOICES.map((d) => (
-          <FilterChip
-            key={d.key}
-            selected={decade === d.key}
-            onClick={() =>
-              onChange(decade === d.key ? setYears(params) : setYears(params, d.gte, d.lte))
-            }
-          >
-            {d.label}
-          </FilterChip>
-        ))}
-      </div>
-      {(window.from || window.to) && (
-        <p className="text-xs text-muted-foreground">
-          Showing a set window of dates. Pick a decade or type years to replace it.
-        </p>
-      )}
-      <div className="flex items-center gap-2">
-        <YearInput
-          key={`gte-${gte ?? ""}`}
-          label="From year"
-          placeholder="From"
-          defaultValue={gte}
-          max={maxYear}
-          onCommit={(v) => commit("gte", v)}
-        />
-        <span className="text-muted-foreground" aria-hidden>
-          to
-        </span>
-        <YearInput
-          key={`lte-${lte ?? ""}`}
-          label="To year"
-          placeholder="To"
-          defaultValue={lte}
-          max={maxYear}
-          onCommit={(v) => commit("lte", v)}
-        />
-      </div>
-    </FilterSection>
-  );
-}
-
-function YearInput({
-  label,
-  placeholder,
-  defaultValue,
-  max,
-  onCommit,
-}: {
-  label: string;
-  placeholder: string;
-  defaultValue?: number;
-  max: number;
-  onCommit: (value: string) => void;
-}) {
-  return (
-    <Input
-      type="number"
-      inputMode="numeric"
-      aria-label={label}
-      placeholder={placeholder}
-      min={1870}
-      max={max}
-      defaultValue={defaultValue ?? ""}
-      onBlur={(e) => onCommit(e.currentTarget.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") onCommit(e.currentTarget.value);
-      }}
-      className="h-10 md:h-8 w-full text-sm"
-    />
-  );
-}
-
-// ------------------------------------------------------------ studios / networks
-
-function MakersSection({ params, onChange, options, names, onNames }: FilterPanelProps) {
-  const isTv = params.media_type === "tv";
-  const key = isTv ? "with_networks" : "with_companies";
-  const map = isTv ? names.networks : names.companies;
-  const picked = params[key] ?? [];
-  const makers = options?.makers ?? [];
-  // Studios found by search, shown after the curated logos.
-  const extra = picked.filter((id) => !makers.some((m) => m.id === id));
-
-  const setPicked = (ids: number[]) => onChange(clean({ ...params, [key]: ids }));
-  const remember = (item: { id: number; name: string }) =>
-    onNames(
-      isTv
-        ? { networks: { ...map, [item.id]: item.name } }
-        : { companies: { ...map, [item.id]: item.name } }
-    );
-
-  return (
-    <FilterSection
-      title={isTv ? "Networks" : "Studios"}
-      summary={joinNames(picked, map, isTv ? "network" : "studio")}
-      onClear={() => setPicked([])}
-    >
-      {makers.length > 0 && (
-        <LogoGrid
-          wide
-          items={makers}
-          selected={picked}
-          onToggle={(item) => {
-            remember(item);
-            setPicked(toggleId(picked, item.id));
-          }}
-        />
-      )}
-      {!isTv && (
-        <EntitySearch
-          kind="company"
-          selected={extra}
-          names={map}
-          buttonLabel="Find another studio"
-          placeholder="Search studios"
-          onAdd={(c) => {
-            remember(c);
-            setPicked([...picked, c.id]);
-          }}
-          onRemove={(id) => setPicked(picked.filter((x) => x !== id))}
-        />
-      )}
-    </FilterSection>
-  );
-}
-
-// ------------------------------------------------------------ people
-
-function PeopleSection({ params, onChange, names, onNames }: FilterPanelProps) {
-  const cast = useMemo<PersonOption[]>(
-    () => (params.with_cast ?? []).map((id) => ({ id, name: names.cast[id] ?? "…" })),
-    [params.with_cast, names.cast]
-  );
-  const crew = useMemo<PersonOption[]>(
-    () => (params.with_crew ?? []).map((id) => ({ id, name: names.crew[id] ?? "…" })),
-    [params.with_crew, names.crew]
-  );
-  const summary = [
-    joinNames(params.with_cast ?? [], names.cast, "actor"),
-    joinNames(params.with_crew ?? [], names.crew, "filmmaker"),
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-  return (
-    <FilterSection
-      title="People"
-      summary={summary || null}
-      onClear={() => onChange(clean({ ...params, with_cast: undefined, with_crew: undefined }))}
-    >
-      <SubLabel>Starring</SubLabel>
-      <PersonSearchCombobox
-        selected={cast}
-        onChange={(people) => {
-          onNames({
-            cast: { ...names.cast, ...Object.fromEntries(people.map((p) => [p.id, p.name])) },
-          });
-          onChange(clean({ ...params, with_cast: people.map((p) => p.id) }));
-        }}
-        placeholder="Search actors"
-        filterDepartment="Acting"
-      />
-      <SubLabel>Directed or written by</SubLabel>
-      <PersonSearchCombobox
-        selected={crew}
-        onChange={(people) => {
-          onNames({
-            crew: { ...names.crew, ...Object.fromEntries(people.map((p) => [p.id, p.name])) },
-          });
-          onChange(clean({ ...params, with_crew: people.map((p) => p.id) }));
-        }}
-        placeholder="Search directors, writers"
-      />
     </FilterSection>
   );
 }

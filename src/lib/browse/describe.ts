@@ -242,12 +242,18 @@ export function filterChips(
     });
   }
   const score = params["vote_average.gte"];
-  if (score) {
-    const label = SCORE_CHOICES.find((c) => c.value === score)?.label ?? `${score}+`;
+  const scoreMax = params["vote_average.lte"];
+  if (score || scoreMax !== undefined) {
+    const label =
+      score && scoreMax !== undefined
+        ? `${score} to ${scoreMax}`
+        : scoreMax !== undefined
+          ? `up to ${scoreMax}`
+          : (SCORE_CHOICES.find((c) => c.value === score)?.label ?? `${score}+`);
     chips.push({
       key: "score",
       label: `Score ${label}`,
-      remove: drop({ "vote_average.gte": undefined }),
+      remove: drop({ "vote_average.gte": undefined, "vote_average.lte": undefined }),
     });
   }
   const minVotes = params["vote_count.gte"];

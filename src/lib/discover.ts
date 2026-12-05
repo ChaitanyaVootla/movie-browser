@@ -214,6 +214,9 @@ export function serializeDiscoverParams(params: Partial<DiscoverParams>): string
   if (params["vote_average.gte"]) {
     searchParams.set("min_rating", String(params["vote_average.gte"]));
   }
+  if (params["vote_average.lte"] !== undefined && params["vote_average.lte"] < 10) {
+    searchParams.set("max_rating", String(params["vote_average.lte"]));
+  }
   if (params["vote_count.gte"]) {
     searchParams.set("min_votes", String(params["vote_count.gte"]));
   }
@@ -388,6 +391,12 @@ export function parseDiscoverParams(searchParams: URLSearchParams): Partial<Disc
 
   const voteAvgGte = searchParams.get("min_rating") || searchParams.get("vote_average.gte");
   if (voteAvgGte) params["vote_average.gte"] = parseFloat(voteAvgGte);
+
+  const voteAvgLte = searchParams.get("max_rating");
+  if (voteAvgLte && /^\d+(\.\d+)?$/.test(voteAvgLte)) {
+    const v = parseFloat(voteAvgLte);
+    if (v >= 0 && v < 10) params["vote_average.lte"] = v;
+  }
 
   const voteCountGte = searchParams.get("min_votes") || searchParams.get("vote_count.gte");
   if (voteCountGte) params["vote_count.gte"] = parseInt(voteCountGte, 10);

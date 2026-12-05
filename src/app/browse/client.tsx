@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,8 @@ import { BrowseHeader } from "@/components/features/browse/browse-header";
 import { FilterPanel } from "@/components/features/browse/filter-panel";
 import { MobileFilters } from "@/components/features/browse/mobile-filters";
 import { useBrowseOptions } from "@/components/features/browse/use-browse-options";
+import { useBrowseView } from "@/components/features/browse/view-switch";
+import { DetailsListSkeleton } from "@/components/features/browse/details-skeleton";
 import { browseParamsFromSearch, buildBrowseUrl } from "@/lib/discover";
 import { browseTitle, filterChips, EMPTY_NAMES, type BrowseNames } from "@/lib/browse/describe";
 import { activeLens, lensesFor } from "@/lib/browse/lenses";
@@ -29,6 +32,7 @@ import { STICKY_BAR, STICKY_BAR_SAFE_AREA } from "@/lib/design";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useToday } from "@/hooks/use-today";
 import { useUserStore, selectCountryOverride } from "@/stores/user";
+import { FALLBACK_COUNTRY } from "@/components/features/layout/country-selector";
 import { cn } from "@/lib/utils";
 import type { MediaItem } from "@/types";
 import { getBrowseNames } from "@/server/actions/browse";
@@ -98,6 +102,12 @@ function missingNames(params: BrowseParams, names: BrowseNames) {
   };
 }
 
+/** The detailed list is lazy: only viewers who pick it download it. */
+const DetailsList = dynamic(
+  () => import("@/components/features/browse/details-list").then((m) => m.DetailsList),
+  { ssr: false, loading: () => <DetailsListSkeleton /> }
+);
+
 export function BrowseClient({
   initialParams,
   initialResults,
@@ -128,8 +138,9 @@ export function BrowseClient({
   // navbar), unless the URL pins one.
   const countryOverride = useUserStore(selectCountryOverride);
   const [regionPick, setRegionPick] = useState<string | null>(null);
-  const region = params.watch_region ?? regionPick ?? countryOverride ?? "US";
+  const region = params.watch_region ?? regionPick ?? countryOverride ?? FALLBACK_COUNTRY;
   const { data: options } = useBrowseOptions(params.media_type, region);
+  const [view] = useBrowseView();
 
   // Names learnt from searches and lookups, plus the ones that come with the
   // logos (services, studios, networks).
@@ -208,6 +219,8 @@ export function BrowseClient({
     options,
     names,
     onNames: addNames,
+    // Upcoming titles are listed a couple of years ahead.
+    maxYear: Number(today.slice(0, 4)) + 2,
   };
 
   return (
@@ -272,6 +285,14 @@ export function BrowseClient({
             params={params}
             showCount={false}
             infiniteScroll
+            {...(view === "details"
+              ? {
+                  renderResults: (items: MediaItem[]) => (
+                    <DetailsList items={items} region={region} ssrDay={ssrDay} />
+                  ),
+                  loadingSkeleton: <DetailsListSkeleton />,
+                }
+              : {})}
             emptyAction={
               activeFilterCount(params) > 0 ? (
                 <Button variant="outline" onClick={clearAll}>

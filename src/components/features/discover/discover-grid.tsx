@@ -54,6 +54,13 @@ interface DiscoverGridProps {
   eagerCount?: number;
   /** Shown under the empty-state message, e.g. a "Clear all filters" button. */
   emptyAction?: ReactNode;
+  /**
+   * Draws the results instead of the card grid (the /browse details list).
+   * Gets the library-filtered items; paging, empty state and Back-restore stay here.
+   */
+  renderResults?: (items: MediaItem[]) => ReactNode;
+  /** The loading state that matches `renderResults`. */
+  loadingSkeleton?: ReactNode;
 }
 
 /**
@@ -75,6 +82,8 @@ export function DiscoverGrid({
   restoreReady = true,
   eagerCount = 7,
   emptyAction,
+  renderResults,
+  loadingSkeleton,
 }: DiscoverGridProps) {
   const initial =
     initialResults !== undefined &&
@@ -196,7 +205,9 @@ export function DiscoverGrid({
       )}
 
       {/* Grid */}
-      {isInitialLoading ? (
+      {isInitialLoading && loadingSkeleton ? (
+        loadingSkeleton
+      ) : isInitialLoading ? (
         <div className={displayMode === "wide" ? wideGridClass : posterGridClass}>
           {Array.from({ length: displayMode === "wide" ? 15 : 21 }).map((_, i) => (
             <MediaCardSkeleton key={i} />
@@ -214,6 +225,13 @@ export function DiscoverGrid({
               : "Remove a filter or two to see more."}
           </p>
           {emptyAction && <div className="mt-4">{emptyAction}</div>}
+        </div>
+      ) : renderResults ? (
+        <div
+          className={cn("transition-opacity", isPlaceholder && "opacity-60")}
+          aria-busy={isPlaceholder || undefined}
+        >
+          {renderResults(filteredResults)}
         </div>
       ) : (
         <div

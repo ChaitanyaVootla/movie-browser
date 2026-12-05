@@ -1386,14 +1386,38 @@ alike: each kind of choice gets the control that fits it.
     studio and network wordmarks sit on a `bg-white/90` plate (`aspect-[3/2]`,
     `object-contain`) because most are dark-on-transparent. Selected tile =
     `ring-2 ring-brand` + check; the others dim to 50% while any is picked;
-  - scores, vote counts, runtimes: one segmented scale (radio group);
-  - decades: chips, plus From/To year inputs;
+  - scores, vote counts: one segmented scale (radio group) for the quick pick;
+  - ranges (release year, score, length) get three controls that write the same
+    params, so they always agree: quick chips (decades, "7+", "Under 90 min"), a
+    two-handle slider, and exact number inputs (commit on Enter or blur). The
+    slider (`browse/range-slider.tsx`) is two native range inputs: a 40px thumb
+    to touch (36px from `md`) drawn as a 20px `bg-brand` dot, track `h-1.5
+    bg-muted-foreground/25` with the chosen span in `bg-brand/70`, the values
+    above it (muted when open). The ends of the scale mean no limit. A drag
+    commits 450ms after the last move or on release: one results fetch, not one
+    per step;
   - language and country: quick chips for the common ones, a searchable list for
     the rest; keywords, studios and people: search-and-add with removable chips.
 - **Phones edit a draft.** The filters drawer (Vaul) does not apply on each tap;
   its footer button shows the draft's live count ("Show 3,266 titles", disabled
   with "Nothing matches these filters") and applies everything at once.
 - Touch targets: chips and tiles `min-h-10 md:min-h-8`; the toggle is 40px tall.
+- **Three views**, chosen beside the sort (desktop: three icon buttons in a
+  `bg-muted` pill; phones: one 40px icon button opening a menu): Posters and Wide
+  cards are the site-wide card preference (`cardDisplayMode`, so they carry to
+  every grid); Details is browse-only (`browseLayout`). The HTML and hydration
+  render posters; the stored choice applies after mount.
+- **Details view** (`browse/details-list.tsx`, loaded only when chosen): one row
+  per title, `rounded-xl bg-card ring-1 ring-border/60 p-3 md:p-4`, one column
+  (two from `min-[100rem]`). Art on the left: the poster at 88px on phones, the
+  backdrop at 260px / 300px (`lg`) from `md`, with `ViewerMarks` as a chip. Then
+  the title (h3, the row's one stretched link, `line-clamp-2`), a meta line
+  (year, runtime or seasons, ended/canceled, up to three genres, joined with
+  commas), our one-liner (else the overview, `line-clamp-3 md:line-clamp-2`),
+  and a bottom row: `RatingsBar` (TMDB, IMDb, Rotten Tomatoes…), the service
+  logos for the viewer's country (or "Rent or buy", or the release chip), and
+  the compact `TitleActions`, mounted near the screen. Same click model as the
+  home page's large cards.
 
 ## Components
 

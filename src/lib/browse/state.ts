@@ -118,6 +118,30 @@ export function setRuntime(params: BrowseParams, key: string | null): BrowsePara
   return clean({ ...params, "with_runtime.gte": choice?.gte, "with_runtime.lte": choice?.lte });
 }
 
+/** A free runtime range from the slider or the minute inputs (minutes; undefined = open end). */
+export function setRuntimeRange(params: BrowseParams, gte?: number, lte?: number): BrowseParams {
+  return clean({
+    ...params,
+    "with_runtime.gte": gte && gte > 0 ? gte : undefined,
+    "with_runtime.lte": lte,
+  });
+}
+
+// ---------------------------------------------------------------- score
+
+export function scoreRange(params: BrowseParams): { gte?: number; lte?: number } {
+  return { gte: params["vote_average.gte"], lte: params["vote_average.lte"] };
+}
+
+/** TMDB average score, 0 to 10. The ends of the scale mean "no limit". */
+export function setScore(params: BrowseParams, gte?: number, lte?: number): BrowseParams {
+  return clean({
+    ...params,
+    "vote_average.gte": gte && gte > 0 ? gte : undefined,
+    "vote_average.lte": lte !== undefined && lte < 10 ? lte : undefined,
+  });
+}
+
 // ---------------------------------------------------------------- services
 
 /** Services and availability need a region; pin the viewer's when one is first picked. */
@@ -194,7 +218,7 @@ export function activeFilterCount(params: BrowseParams): number {
   n += toCodes(params.certification).length;
   const { from, to } = dateWindow(params);
   if (params.year || params.year_gte || params.year_lte || from || to) n++;
-  if (params["vote_average.gte"]) n++;
+  if (params["vote_average.gte"] || params["vote_average.lte"] !== undefined) n++;
   if (params["vote_count.gte"]) n++;
   if (params["vote_count.lte"]) n++;
   if (params["with_runtime.gte"] || params["with_runtime.lte"]) n++;
