@@ -49,6 +49,14 @@ beforeEach(() => {
     { movieId: 1, seriesId: null, type: "RENT", provider: provider("Apple TV Store", 1) },
     { movieId: 1, seriesId: null, type: "FLATRATE", provider: provider("Netflix", 5) },
     { movieId: 1, seriesId: null, type: "ADS", provider: provider("Tubi", 9) },
+    { movieId: 1, seriesId: null, type: "ADS", provider: provider("Netflix Standard with Ads", 2) },
+    {
+      movieId: 1,
+      seriesId: null,
+      type: "FLATRATE",
+      provider: provider("HBO Max Amazon Channel", 1),
+    },
+    { movieId: 1, seriesId: null, type: "FLATRATE", provider: provider("HBO Max", 7) },
     { movieId: 1, seriesId: null, type: "FLATRATE", provider: provider("Netflix", 5) },
     { movieId: 2, seriesId: null, type: "BUY", provider: provider("Google Play", 2) },
   ]);
@@ -64,7 +72,8 @@ describe("getBrowseExtras", () => {
 
   it("lists streaming services by priority, once each, and flags rent-only titles", async () => {
     const out = await getBrowseExtras("movie", "US", [1, 2]);
-    expect(out[1].services.map((s) => s.name)).toEqual(["Netflix", "Tubi"]);
+    // Channels and ad tiers fold into their service; plain services first.
+    expect(out[1].services.map((s) => s.name)).toEqual(["Netflix", "HBO Max", "Tubi"]);
     expect(out[1].rentOrBuy).toBe(false);
     expect(out[2].services).toEqual([]);
     expect(out[2].rentOrBuy).toBe(true);

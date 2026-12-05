@@ -18,6 +18,7 @@ import {
   getSeriesRatingsBatchDirect,
 } from "@/server/db/cached-queries";
 import { getTitleHooks } from "@/server/services/title-hooks";
+import { canonicalService } from "@/lib/browse/services";
 import { hookFor } from "@/lib/features/title-hooks";
 import { combineRatings } from "@/lib/ratings";
 import { dataLogger } from "@/lib/logger";
@@ -150,13 +151,21 @@ export async function getBrowseExtras(
     }
     for (const [id, rows] of byTitle) {
       const e = entry(id);
+      // One logo per service: the plain service before its channels and tiers,
+      // then TMDB's display priority.
+      const streams = rows
+        .filter((o) => STREAM_TYPES.has(o.type))
+        .map((o) => ({ ...canonicalService(o.provider.name), o }))
+        .sort(
+          (a, b) =>
+            Number(a.variant) - Number(b.variant) || a.o.provider.priority - b.o.provider.priority
+        );
       const seen = new Set<string>();
-      for (const o of [...rows].sort((a, b) => a.provider.priority - b.provider.priority)) {
-        if (!STREAM_TYPES.has(o.type) || seen.has(o.provider.name)) continue;
-        seen.add(o.provider.name);
-        if (e.services.length < MAX_SERVICES) {
-          e.services.push({ name: o.provider.name, logo: o.provider.logoPath });
-        }
+      for (const s of streams) {
+        if (seen.has(s.key)) continue;
+        seen.add(s.key);
+        if (e.services.length < MAX_SERVICES)
+          e.services.push({ name: s.name, logo: s.o.provider.logoPath });
       }
       e.rentOrBuy = e.services.length === 0 && rows.some((o) => !STREAM_TYPES.has(o.type));
     }

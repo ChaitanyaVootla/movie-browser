@@ -12,6 +12,7 @@ item 18 — unchanged by the rebuild; do not add `searchParams` to the page.
 | `src/lib/discover-results.ts` | the ONE canonical query for `/browse/results` (sorted id lists, sorted+deduped code lists); anything else is a cacheable 400 |
 | `src/server/actions/discover.ts` | Zod schema + `toTMDBParams` (genre AND/OR, pipe lists, vote floor on rating sorts, `watch_region` default) |
 | `src/lib/browse/{options,state,lenses,describe}.ts` | choice tables, pure state transforms, quick picks, auto title + chips (tested in `browse.test.ts`) |
+| `src/lib/browse/services.ts` | provider-name folding (channels, ad tiers, Premium/Essential, Plus vs +), shared by the filter list and the details rows |
 | `src/server/services/browse-options.ts` + `src/app/browse/options/route.ts` | services for a region + curated studio/network logos, GET, edge-cached a day |
 | `src/server/actions/browse.ts` | keyword/studio search, id → name lookup for shared URLs |
 | `src/components/features/browse/*` | panel, header, mobile draft drawer, primitives, `range-slider.tsx` + `range-sections.tsx` (year / score / length), `view-switch.tsx` (Posters / Wide / Details), `details-list.tsx` (lazy) |

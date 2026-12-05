@@ -3,6 +3,7 @@
  * for one region, plus the curated studios (movies) or networks (series) with
  * their names and logos. Served by GET /browse/options (edge-cached a day).
  */
+import { CHANNEL, canonicalService, isListedProvider, serviceName } from "@/lib/browse/services";
 import {
   getCatalogEntity,
   getWatchProviderCatalog,
@@ -26,29 +27,6 @@ export interface BrowseOptions {
 
 /** TMDB lists ~90 services for a big region; the long tail is mostly channels nobody filters by. */
 const MAX_PROVIDERS = 48;
-
-/**
- * Entries that read as duplicates in a logo grid. TMDB lists every add-on
- * channel ("HBO Max Amazon Channel"), JustWatch's own aggregator tiers, ad
- * tiers ("Netflix Standard with Ads"), and the stores that share a
- * subscription's logo (Amazon Video next to Prime Video, Apple TV Store next to
- * Apple TV). Filtering by the main service already covers what people want.
- */
-const NOISE =
-  /(amazon|apple tv|roku premium|youtube tv)\s+channel|^justwatch|with\s+ads$|^amazon video$|^apple tv store$/i;
-
-const CHANNEL = /\s+(amazon|apple tv|roku premium|youtube tv)\s+channel$/i;
-
-/** "Paramount Plus Premium" and "Paramount Plus Essential" are one service here. */
-const TIER = /\s+(premium|essential|basic|standard|ad-free)$/i;
-
-export function isListedProvider(name: string): boolean {
-  return !NOISE.test(name.replace(/\s+/g, " ").trim());
-}
-
-export function serviceName(name: string): string {
-  return name.replace(/\s+/g, " ").trim().replace(TIER, "");
-}
 
 /**
  * Highest-priority first; one tile per service. A filtered-out tier is not
