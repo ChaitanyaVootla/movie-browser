@@ -45,7 +45,7 @@ export function canonicalService(raw: string): {
     .replace(TIER, "");
   const key = name
     .toLowerCase()
-    .replace(/\s+plus/g, "+")
+    .replace(/\s+plus\b/g, "+")
     .replace(/[^a-z0-9+]/g, "");
   return { key, name, variant: name !== clean };
 }
