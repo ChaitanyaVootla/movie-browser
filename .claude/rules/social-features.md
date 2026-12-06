@@ -215,6 +215,16 @@ widget-dashboard spec `docs/superpowers/specs/2026-06-13-profile-widget-dashboar
   { scope })` defaults to `"public"`; the profile score histogram drops scores whose
   title has only private watches. **Any new profile/public read of watch data must
   filter `is_private = false`.**
+- **Stats v2 (Dec 6 2026).** `user_stats` snapshots carry `v: 2` (`STATS_SNAPSHOT_VERSION`);
+  a stored row of another version fails the zod schema and is recomputed on the next
+  read, so a shape change needs only a version bump, no backfill. People aggregate by
+  `persons.tmdb_id` (portrait + link; adult persons dropped) and count DISTINCT
+  titles; taste breakdowns count each title once; dated activity counts every watch.
+  The PUBLIC projection also drops ratings whose title has only private watches and
+  counts a finished series only if every watch of it is public. `/u/<name>/stats`
+  (ISR 300s, `noindex, follow`, the owner's accent) renders the public snapshot; the
+  owner sees a client-resolved note linking `/stats`. The profile shows a teaser card
+  (`statsPreview` on the profile DTO, tiny by design: it rides in the cached HTML).
 - **Display name + account deletion (Dec 4 2026, after a user complained their full
   Google name went public with no way to change it or leave).** Settings → Account has
   `DisplayNameForm` (1-50 chars, `lib/display-name.ts`; required, never blank, because
@@ -479,7 +489,7 @@ show `fetch_retry … "This operation was aborted"`.
 |------|------------------|--------------------|------------|
 | Watch tracking | `tracking.ts`, `diary.ts` | `social/{watch-events,progress,progress-derive}.ts` | `features/tracking/*` |
 | Ratings | `user-ratings.ts` | `social/ratings.ts` | (in media action bar) |
-| Stats | (page) | `social/{stats,stats-compute,stats-dirty}.ts` | `features/stats/*` |
+| Stats | `tracking.ts` (`getUserStats`), `profile.ts` (`getPublicStats`) | `social/{stats,stats-compute,stats-dirty,public-stats}.ts`, view model `src/lib/stats/report.ts` | `features/stats/*`, `features/profile/profile-stats-preview.tsx` |
 | Profiles | `profile.ts`, `social.ts` | `social/{public-profile,follows}.ts` | `features/profile/*`, `features/settings/*` |
 | Profile dashboard | `profile.ts` (`updateProfileLayoutAction`, `searchTitlesForBackdrop`, `getTitleImages`) | `social/public-profile.ts` (dailyActivity/recentWatches/topCountries) | `features/profile/{profile-dashboard,profile-dashboard-switch,profile-dashboard-editor,profile-viewer-context,owner-actions}.tsx`, `app/settings/page.tsx`, `features/profile/widgets/*` |
 | Reviews | `reviews.ts`, `reviews-helpers.ts`, `review-reactions.ts` | `social/reviews.ts` (incl. `getVisibleReviews`), `social/ratings.ts` (`liked`, `getRatingHistogram`) | `features/reviews/*` (composer, card, like button, histogram, section, client, own-slot, star-rating-input) |
@@ -496,7 +506,7 @@ show `fetch_retry … "This operation was aborted"`.
 | Up Next (home) | (uses `social/progress.ts`) | — | `features/home/up-next-section.tsx` |
 | Audit | (`auditedTransaction` wrapper) | `src/server/db/audit.ts` | — |
 
-Routes: `/u/[username]`, `/diary`, `/stats`, `/settings` (+ `/settings/import`),
+Routes: `/u/[username]`, `/u/[username]/stats`, `/diary`, `/stats`, `/settings` (+ `/settings/import`),
 `/notifications`, `series/[...params]/discuss-page.tsx`.
 
 ---

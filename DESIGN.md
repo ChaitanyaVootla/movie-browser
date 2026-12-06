@@ -1354,9 +1354,36 @@ lead when the best match is a person. Headings only when both kinds show.
   (episode, the viewing's stars, note / rewatch / private glyphs). Three per row
   on a phone, then as many ~144px posters as fit. No viewer marks: every entry is
   a viewing.
-- **Stats**: full width. The year's bars beside Streaks and Rewatch champions from
-  `lg`; the taste breakdown in three columns; actors and directors side by side
-  from `lg`, as `PersonTile`s with "N titles".
+- **Stats** (`/stats` for the owner, private entries included; `/u/<name>/stats` for
+  everyone, the public projection in the owner's accent). ONE view,
+  `StatsReportView` (`components/features/stats/`), zero JS of its own, read from a
+  pure view model (`src/lib/stats/report.ts`, "today" = the snapshot's day, never
+  the clock). Order:
+  - **Hero**: `bg-hero-base rounded-xl`, a rotated poster contact sheet (the
+    recently watched posters, `opacity-70`, fades from the text side) behind the
+    hours at display size, "about N days end to end. Logging since …", and up to
+    four figures (films, episodes, shows, finished; a zero figure is left out).
+    Actions top right on the on-image outline pill.
+  - **Activity**: 12 months as columns (counts printed, the busiest solid) beside
+    the year so far (compared with the same months last year); a year of days
+    (53 week columns, Monday on top, `rounded-[2px]` cells in five brand steps,
+    phones scroll it and open at the newest week); four facts (current and longest
+    streak, busiest day, favourite weekday); weekday columns beside hours by kind.
+  - **Ratings**: the average in stars, rated / loved, the TMDB comparison only from
+    three titles, the half-star spread, then "Rated highest" as poster tiles.
+  - **Taste**: genres, decades, countries, languages, four `Panel`s (one series each
+    in the brand, value printed, nothing colour-alone). Each title counts once.
+  - **Most watched shows**, **Films** (average length, longest, oldest as record
+    cards), **Watched again**, then actors and directors side by side from `xl` as
+    `PersonTile`s with portrait and link ("N titles": distinct titles, by TMDB id).
+  - Poster rows are `PosterTile` with `marks="none" dim={false}` (all are the owner's
+    own viewings).
+- **Profile stats teaser** (`ProfileStatsPreview`): the first card under the profile
+  hero, outside the widget grid, one link to `/u/<name>/stats`. Hours at
+  `text-3xl sm:text-4xl`, "watched, mostly <top three genres>", up to four non-zero
+  figures, 12 month bars with initials, a fan of up to four `w92` posters and "See
+  all stats". Hidden when nothing public is logged. The four `stat.*` tiles left the
+  default widget layout because the teaser shows them (owners can still add them).
 
 ## Browse page
 

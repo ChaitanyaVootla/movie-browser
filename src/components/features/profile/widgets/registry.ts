@@ -46,11 +46,9 @@ export const WIDGET_META: Record<WidgetType, WidgetMeta> = {
 export const ALL_WIDGET_TYPES = Object.keys(WIDGET_META) as WidgetType[];
 
 /** Priority order widgets appear in the auto-generated default layout. */
+// The stat.* tiles are left out: the stats teaser above the grid shows those
+// figures and links the full page. Owners can still add them in Edit layout.
 const DEFAULT_ORDER: WidgetType[] = [
-  "stat.films",
-  "stat.episodes",
-  "stat.hours",
-  "stat.streak",
   "showcase.favorites",
   "showcase.watching",
   "chart.ratings",

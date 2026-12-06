@@ -133,36 +133,9 @@ export interface BreakdownSliceDTO {
   count: number;
 }
 
-export interface PersonSliceDTO {
-  /** null in v1 — stats aggregate by name; render unlinked with initials fallback. */
-  personId: number | null;
-  name: string;
-  profilePath: string | null;
-  count: number;
-}
-
 export interface RewatchChampionDTO {
   title: string;
   count: number;
-}
-
-export interface UserStatsDTO {
-  totalHours: number;
-  moviesWatched: number;
-  episodesWatched: number;
-  seriesCompleted: number;
-  /** Last 12 months, oldest first. month = "2026-06". Combined movie+episode count. */
-  monthlyCounts: { month: string; count: number }[];
-  genres: BreakdownSliceDTO[];
-  decades: BreakdownSliceDTO[];
-  /** May be empty in v1 (no country dimension in the snapshot) — hide section when []. */
-  countries: BreakdownSliceDTO[];
-  topActors: PersonSliceDTO[];
-  topDirectors: PersonSliceDTO[];
-  currentStreakDays: number;
-  longestStreakDays: number;
-  rewatchChampions: RewatchChampionDTO[];
-  computedAt: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -304,6 +277,21 @@ export interface ProfileCommentDTO {
   href: string;
 }
 
+/** What the profile's stats teaser card shows. Small on purpose: it rides in the cached profile HTML. */
+export interface ProfileStatsPreviewDTO {
+  hours: number;
+  films: number;
+  episodes: number;
+  showsFinished: number;
+  longestStreakDays: number;
+  /** The 12 months up to the snapshot's day, oldest first, gaps filled. */
+  months: { month: string; count: number }[];
+  /** Up to 6 recent poster paths (TMDB). */
+  posters: string[];
+  /** Top genre names, most watched first (max 3). */
+  genres: string[];
+}
+
 export interface PublicProfileDTO {
   username: string;
   displayName: string;
@@ -352,6 +340,8 @@ export interface PublicProfileDTO {
   currentStreakDays: number;
   rewatchCount: number;
   rewatchChampions: RewatchChampionDTO[];
+  /** The profile's stats teaser (links to /u/<name>/stats). PUBLIC projection. */
+  statsPreview: ProfileStatsPreviewDTO;
   /** Saved widget-dashboard layout (metadata.profile.layout) or null → default. Validated by resolveLayout. */
   layout: unknown;
   /**

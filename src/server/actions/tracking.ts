@@ -26,7 +26,7 @@ import { getUserStatsSnapshot } from "@/server/db/postgres/social/stats";
 import { setUserRating } from "@/server/db/postgres/social/ratings";
 import { auditedTransaction } from "@/server/db/audit";
 import { ensureSeriesEpisodes } from "@/server/services/hydration/episode-backfill";
-import { getName as countryName } from "country-list";
+import { buildStatsReport, type StatsReport } from "@/lib/stats/report";
 import type {
   ActionResult,
   DiaryEntryDTO,
@@ -34,7 +34,6 @@ import type {
   LogWatchInput,
   SeriesTrackingDTO,
   UpNextItemDTO,
-  UserStatsDTO,
   WatchStatus,
 } from "@/types/social";
 
@@ -602,32 +601,25 @@ export async function getTitleDiary(
   }
 }
 
-export async function getUserStats(): Promise<UserStatsDTO> {
+/**
+ * The owner's own /stats: the FULL projection (their private watches included)
+ * as the stats report, plus their handle so the page can link the public view.
+ */
+export async function getUserStats(): Promise<{
+  report: StatsReport;
+  username: string | null;
+  isPublic: boolean;
+  displayName: string;
+}> {
   const userId = await requirePgUserId();
-  const [s, seriesCompleted] = await Promise.all([
-    // The owner's own /stats: FULL projection (includes their private watches).
+  const [snapshot, user] = await Promise.all([
     getUserStatsSnapshot(userId, { scope: "full" }),
-    prisma.seriesProgress.count({ where: { userId, status: "COMPLETED" } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { username: true, isPublic: true, name: true } }),
   ]);
-  const months = Object.keys(s.byMonth).sort().slice(-12);
   return {
-    totalHours: Math.round(s.hoursWatched),
-    moviesWatched: s.moviesWatched,
-    episodesWatched: s.episodesWatched,
-    seriesCompleted,
-    monthlyCounts: months.map((month) => ({ month, count: s.byMonth[month] ?? 0 })),
-    genres: s.topGenres.map((g) => ({ label: g.name, count: g.count })),
-    decades: s.topDecades.map((d) => ({ label: d.decade, count: d.count })),
-    countries: s.topCountries.map((c) => ({ label: countryName(c.code) ?? c.code, count: c.count })),
-    topActors: s.topActors.map((a) => ({
-      personId: null, name: a.name, profilePath: null, count: a.count,
-    })),
-    topDirectors: s.topDirectors.map((d) => ({
-      personId: null, name: d.name, profilePath: null, count: d.count,
-    })),
-    currentStreakDays: s.currentStreakDays,
-    longestStreakDays: s.longestStreakDays,
-    rewatchChampions: s.rewatches.champions,
-    computedAt: new Date().toISOString(),
+    report: buildStatsReport(snapshot),
+    username: user?.username ?? null,
+    isPublic: user?.isPublic ?? false,
+    displayName: user?.name ?? user?.username ?? "",
   };
 }

@@ -4,6 +4,7 @@ import { ProfileDashboard } from "./profile-dashboard";
 import { ProfileDashboardSwitch } from "./profile-dashboard-switch";
 import { ProfileSetupCard } from "./profile-setup-card";
 import { ProfileVisitorEmpty } from "./profile-visitor-empty";
+import { ProfileStatsPreview } from "./profile-stats-preview";
 import { TasteMatchSlot, TasteOwnerHintSlot } from "./taste-viewer-slots";
 import { PAGE_PADDING_X, OVERLINE } from "@/lib/design";
 import type { PublicProfileDTO, TasteHintState } from "@/types/social";
@@ -55,6 +56,11 @@ export function ProfileBodyContent({ profile }: { profile: PublicProfileDTO }) {
             }}
           />
           <ProfileVisitorEmpty displayName={profile.displayName} isEmpty={isEmptyProfile} />
+          <ProfileStatsPreview
+            username={profile.username}
+            displayName={profile.displayName}
+            preview={profile.statsPreview}
+          />
           <ProfileDashboardSwitch>
             <ProfileDashboard profile={profile} />
           </ProfileDashboardSwitch>

@@ -4,13 +4,14 @@
  * Reads ONLY public, PUBLISHED, progress-independent data + the stats snapshot.
  */
 import { prisma } from "@/server/db/postgres";
-import { getUserStatsSnapshot } from "./stats";
+import { emptyStatsSnapshot, getUserStatsSnapshot } from "./stats";
 import { getFourFavorites } from "./lists";
 import { getFollowCounts } from "./follows";
 import { getUserReviews } from "./reviews";
 import { getUserComments } from "../comments";
 import { getPublicProgressShelf } from "./progress";
-import { computeStats, type StatsSnapshot } from "./stats-compute";
+import type { StatsSnapshot } from "./stats-compute";
+import { lastTwelveMonths } from "@/lib/stats/report";
 import { dataLogger } from "@/lib/logger";
 import { getProfileTaste } from "@/server/services/taste";
 import { resolveAvatarUrl, resolveAvatarCrop, resolveAccent } from "@/lib/resolve-avatar";
@@ -150,7 +151,7 @@ async function getPublicStatsSafe(userId: number): Promise<StatsSnapshot> {
       userId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return computeStats([], []);
+    return emptyStatsSnapshot();
   }
 }
 
@@ -315,10 +316,10 @@ export async function getPublicProfileByUsername(
     topGenres: toSlices(snapshot.topGenres),
     topDecades: toSlices(snapshot.topDecades),
     topCountries: snapshot.topCountries,
-    monthlyActivity: Object.keys(snapshot.byMonth)
-      .sort()
-      .slice(-12)
-      .map((month) => ({ month, count: snapshot.byMonth[month] ?? 0 })),
+    monthlyActivity: lastTwelveMonths(snapshot.computedAt.slice(0, 10)).map((month) => ({
+      month,
+      count: snapshot.byMonth[month] ?? 0,
+    })),
     dailyActivity: dailyRows.map((r) => ({ day: r.day, count: Number(r.count) })),
     recentWatches: recentRows
       .map((r) => ({
@@ -337,6 +338,19 @@ export async function getPublicProfileByUsername(
       episodeNumber: w.lastEpisodeNumber,
     })),
     longestStreakDays: snapshot.longestStreakDays,
+    statsPreview: {
+      hours: Math.round(snapshot.hoursWatched),
+      films: snapshot.moviesWatched,
+      episodes: snapshot.episodesWatched,
+      showsFinished: snapshot.seriesCompleted,
+      longestStreakDays: snapshot.longestStreakDays,
+      months: lastTwelveMonths(snapshot.computedAt.slice(0, 10)).map((month) => ({
+        month,
+        count: snapshot.byMonth[month] ?? 0,
+      })),
+      posters: snapshot.posterWall.slice(0, 6).map((p) => p.posterPath),
+      genres: snapshot.topGenres.slice(0, 3).map((g) => g.name),
+    },
     currentStreakDays: snapshot.currentStreakDays,
     rewatchCount: snapshot.rewatches.count,
     rewatchChampions: snapshot.rewatches.champions,

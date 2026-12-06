@@ -85,6 +85,7 @@ export async function getMyProfile() {
 
 import { revalidatePath } from "next/cache";
 import { getPublicProfileByUsername, parseEnvelope } from "@/server/db/postgres/social/public-profile";
+import { getPublicStatsByUsername, type PublicStatsPage } from "@/server/db/postgres/social/public-stats";
 import { getFourFavorites, setFourFavorites } from "@/server/db/postgres/social/lists";
 import { followUser, unfollowUser, isFollowing } from "@/server/db/postgres/social/follows";
 import { assertNotBlocked } from "@/server/db/postgres/social/blocks";
@@ -549,4 +550,9 @@ export async function getTitleImages(input: {
     }
   }
   return { backdrops, posters };
+}
+
+/** `/u/<username>/stats` data (PUBLIC projection, viewer-agnostic: ISR-safe). */
+export async function getPublicStats(username: string): Promise<PublicStatsPage | null> {
+  return getPublicStatsByUsername(z.string().min(1).max(30).parse(username));
 }

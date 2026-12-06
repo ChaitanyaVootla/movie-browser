@@ -6,43 +6,6 @@ import { cn } from "@/lib/utils";
  * heavy; these stay RSC.
  */
 
-interface MonthlyDatum {
-  month: string; // "2026-06"
-  /** Combined movie+episode watch count (relaxed DTO — see Task 1 note). */
-  count: number;
-}
-
-export function MonthlyBarChart({ data }: { data: MonthlyDatum[] }) {
-  const max = Math.max(1, ...data.map((d) => d.count));
-  return (
-    <div>
-      <div className="flex h-32 items-end gap-1.5">
-        {data.map((d) => (
-          <div
-            key={d.month}
-            // h-full: a % bar height needs a sized parent. Without it every bar
-            // resolved to 0px and the chart drew nothing (seen Dec 2026).
-            className="flex h-full flex-1 flex-col justify-end"
-            title={`${d.month}: ${d.count} watches`}
-          >
-            <div
-              className="rounded-t-sm bg-brand"
-              style={{ height: `${(d.count / max) * 100}%` }}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="mt-1.5 flex gap-1.5">
-        {data.map((d) => (
-          <span key={d.month} className="flex-1 text-center text-[10px] font-medium text-muted-foreground">
-            {new Date(`${d.month}-15T12:00:00Z`).toLocaleDateString("en-US", { month: "narrow" })}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 interface BreakdownDatum {
   label: string;
   count: number;
