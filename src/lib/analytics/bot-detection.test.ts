@@ -186,6 +186,40 @@ describe("isForgedBrowserPersona", () => {
     get: (name: string) => h[name.toLowerCase()] ?? null,
   });
 
+  describe("forged_client_hints (Dec 6 2026)", () => {
+    const MAC_UA =
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36";
+    const FLEET = {
+      ...NAV,
+      "user-agent": MAC_UA,
+      accept: REAL_CHROME_ACCEPT,
+      priority: "u=0, i",
+      "upgrade-insecure-requests": "1",
+      "accept-language": "zh-CN,zh;q=0.9",
+      "sec-ch-ua": '"Google Chrome";v="146", "Chromium";v="146", "Not/A)Brand";v="99.0.0.0"',
+    };
+
+    it("sheds a dotted version in Sec-CH-UA even with SXG + Priority (captured Dec 6 2026)", () => {
+      expect(isForgedBrowserPersona(headers(FLEET))).toBe("forged_client_hints");
+    });
+
+    it("serves real Chrome/Edge/Brave brand lists, including a dot in the GREASE brand NAME", () => {
+      for (const ua of [
+        '"Chromium";v="146", "Not-A.Brand";v="24", "Google Chrome";v="146"',
+        '"Microsoft Edge";v="148", "Not.A/Brand";v="99", "Chromium";v="148"',
+        '"Brave";v="146", "Chromium";v="146", "Not/A)Brand";v="8"',
+      ]) {
+        expect(isForgedBrowserPersona(headers({ ...FLEET, "sec-ch-ua": ua }))).toBeNull();
+      }
+    });
+
+    it("only judges document navigations", () => {
+      expect(
+        isForgedBrowserPersona(headers({ ...FLEET, "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" }))
+      ).toBeNull();
+    });
+  });
+
   it("sheds the CN fleet's Chrome persona: modern Chrome UA with the pre-SXG Accept (captured Sep 15 2026)", () => {
     expect(
       isForgedBrowserPersona(

@@ -277,6 +277,11 @@ export function isForgedOriginReferer(referer: string | null): boolean {
  *    "Firefox 151" persona (~7k req/hr) sends the 2018 Accept
  *    (`text/html,application/xhtml+xml,application/xml;q=0.9` + the bare
  *    wildcard at q=0.8 — no image/* types) and no UIR. BOTH must be missing.
+ *  - "forged_client_hints" (Dec 6 2026): `Sec-CH-UA` is the low-entropy brand
+ *    list and carries only each brand's MAJOR version (`"Google Chrome";v="146"`).
+ *    Dotted versions exist only in `Sec-CH-UA-Full-Version-List`. The Dec 6
+ *    fleet (Mac "Chrome/142|145|146", zh-CN, ~44k cold renders/hr) sends
+ *    `"Not/A)Brand";v="99.0.0.0"` while passing both checks above. Any UA.
  *
  * Document navigations only (`Sec-Fetch-Mode: navigate` + `Sec-Fetch-Dest:
  * document`): RSC/prefetch/API fetches are `cors`, and crawlers that send no
@@ -285,12 +290,15 @@ export function isForgedOriginReferer(referer: string | null): boolean {
  * Fails OPEN on anything unexpected — a false positive blocks a person, a miss
  * costs one render.
  *
- * TWIN of the `@forgedchromium` / `@forgedfirefox` matchers in the Caddyfile,
+ * TWIN of the `@forgedchromium` / `@forgedfirefox` / `@forgedclienthints` matchers in the Caddyfile,
  * which shed first (a Caddy 429 never reaches Next, so it never becomes a
  * page_view row — Caddy's /metrics is where those show up). Keep the two in
  * sync. Tests: bot-detection.test.ts ("isForgedBrowserPersona").
  */
-export type ForgedPersona = "forged_chromium" | "forged_firefox";
+export type ForgedPersona = "forged_chromium" | "forged_firefox" | "forged_client_hints";
+
+/** A dotted version inside a `Sec-CH-UA` brand entry, e.g. `v="99.0.0.0"`. */
+const DOTTED_SEC_CH_UA_VERSION_RE = /v="\d+\.\d/;
 
 const CHROMIUM_DESKTOP_UA_RE = /\bChrome\/[1-9]\d\d\.\d+\.\d+\.\d+\s+Safari\/537\.36/i;
 const CHROMIUM_PERSONA_EXCLUDE_RE =
@@ -307,6 +315,8 @@ export function isForgedBrowserPersona(headers: {
     if ((headers.get("sec-fetch-mode") ?? "").trim().toLowerCase() !== "navigate") return null;
     if ((headers.get("sec-fetch-dest") ?? "").trim().toLowerCase() !== "document") return null;
     const accept = headers.get("accept") ?? "";
+
+    if (DOTTED_SEC_CH_UA_VERSION_RE.test(headers.get("sec-ch-ua") ?? "")) return "forged_client_hints";
 
     if (CHROMIUM_DESKTOP_UA_RE.test(ua) && !CHROMIUM_PERSONA_EXCLUDE_RE.test(ua)) {
       if (/brave/i.test(headers.get("sec-ch-ua") ?? "")) return null;

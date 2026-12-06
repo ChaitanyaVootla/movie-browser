@@ -214,6 +214,27 @@ themoviebrowser.com {
 		close
 	}
 
+	# @forgedclienthints (Dec 6 2026) — `Sec-CH-UA` is the LOW-entropy brand
+	# list: each brand carries only its significant (major) version, e.g.
+	# `"Google Chrome";v="146"`. Full dotted versions exist only in
+	# `Sec-CH-UA-Full-Version-List`. A dotted version in `Sec-CH-UA` cannot
+	# come from a conforming browser. The Dec 6 fleet (Mac "Chrome/142|145|146",
+	# zh-CN, no cookie, no referer, ~44k cold renders/hr from one-request
+	# "sessions", 69 countries) sends `"Not/A)Brand";v="99.0.0.0"` and passes
+	# both shapes above (it has SXG, Priority and full client hints). It put
+	# next-server over its 3 GB cap twice in 15 min. Same guards as above.
+	@forgedclienthints {
+		header_regexp Sec-CH-UA `v="\d+\.\d`
+		header Sec-Fetch-Mode navigate
+		header Sec-Fetch-Dest document
+		not header_regexp Cookie (authjs\.session-token|__Secure-authjs\.session-token)
+		not header X-Verified-Bot true
+	}
+	header @forgedclienthints Cache-Control "private, no-store"
+	respond @forgedclienthints 429 {
+		close
+	}
+
 	reverse_proxy localhost:3002 {
 		header_up X-Real-IP {remote_host}
 		header_up X-Forwarded-For {remote_host}

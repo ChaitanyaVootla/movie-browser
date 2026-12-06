@@ -416,6 +416,21 @@ against the ORIGIN — never the edge (UA/Accept are not in the cache key). Resu
 0 restarts since, RSS flat ~2GB, load 0.7, 46k sheds in the first 4h, Firefox-151
 persona reaching the origin: 0.
 
+**Third shed, Dec 6 2026: `@forgedclienthints` (label `forged_client_hints`).** A new
+residential-proxy fleet (Mac "Chrome/142|145|146", `zh-CN`, `Cache-Control: no-cache`, no
+cookie/referer, ~37k one-request "sessions" from 69 countries, ~44k cold renders/hr from
+16:15 UTC) carried SXG, `Priority` and full high-entropy client hints, so it passed both
+sheds above. next-server hit its 3 GB `max_memory_restart` three times in 40 min, render p50
+215 ms → 2.3 s, uncached pages 7-22 s, some 503s. The tell (same tcpdump recipe): **a dotted
+version inside `Sec-CH-UA`** (`"Not/A)Brand";v="99.0.0.0"`, 92 of 93 fleet navigations).
+`Sec-CH-UA` is the low-entropy list and carries only MAJOR versions; dotted versions live only
+in `Sec-CH-UA-Full-Version-List`. Matcher `header_regexp Sec-CH-UA \`v="\d+\.\d\``, any UA,
+same guards. A dot in the GREASE brand NAME (`"Not.A/Brand";v="99"`, Edge) does not match.
+13-case throwaway-Caddy battery, then live: fleet reaching Next ~450/min → 2/min within a
+minute of the reload, load 3.9 → 0.7, in-flight 50 → 3. The fleet also sent
+`x-browser-validation` / `x-browser-channel` / `x-browser-copyright` / `x-browser-year`,
+which Chrome sends only to Google's own domains; unused so far, a second tell if it adapts.
+
 **Admission control — the structural fix, independent of any fingerprint.** Next has
 no concurrency limit, so memory scales with in-flight renders: at the crash there
 were 450–520 ESTAB connections on `:3002` (351 in CLOSE-WAIT = rendering for

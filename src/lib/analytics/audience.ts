@@ -80,6 +80,8 @@ export const SHED_BOT_TYPES: readonly string[] = [
   // Sep 15 2026 — UA-vs-Accept consistency sheds (isForgedBrowserPersona).
   "forged_chromium",
   "forged_firefox",
+  // Dec 6 2026 — dotted version in Sec-CH-UA (isForgedBrowserPersona).
+  "forged_client_hints",
   "webdriver",
   "headless_hint",
   "missing_client_hints",
@@ -186,6 +188,7 @@ export const SHED_REASON_LABELS: Record<string, string> = {
   forged_referer: "Forged referer (origin, no path)",
   forged_chromium: "Forged Chromium persona (Accept lacks signed-exchange)",
   forged_firefox: "Forged Firefox persona (Accept lacks image/webp, no UIR)",
+  forged_client_hints: "Forged client hints (dotted version in Sec-CH-UA)",
   webdriver: "navigator.webdriver",
   headless_hint: "Headless client hint",
   missing_client_hints: "Chrome UA, no client hints",

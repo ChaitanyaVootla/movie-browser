@@ -464,7 +464,8 @@ function scraperShedReason(req: NextRequest): string | null {
     // header does not match the browser it claims (see isForgedBrowserPersona:
     // desktop Chromium always advertises signed-exchange; Firefox always lists
     // image/webp and sends Upgrade-Insecure-Requests). The Caddyfile twin
-    // (@forgedchromium / @forgedfirefox) sheds first; this is the origin-side
+    // (@forgedchromium / @forgedfirefox / @forgedclienthints, the last one a
+    // dotted version inside Sec-CH-UA, Dec 6 2026) sheds first; this is the origin-side
     // mirror so a request that reaches Next is still classified and labelled.
     // Navigations only, signed-in humans exempt, verified bots exempted above.
     if (!hasSessionCookie(req)) {
