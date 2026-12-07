@@ -4,6 +4,8 @@ import { lookImages, paletteFromLook, resolveLook, skinTraits } from "./resolve"
 import { strictTitleLookSchema } from "./schema";
 import type { TitleLook } from "./types";
 import { layerZone } from "./zone";
+import { COST_CAP, lookCost } from "./cost";
+import { SPECS } from "./specs";
 import { tmdbFallbackArt } from "./fallback-art";
 import { ATMOSPHERE_ZONE } from "@/lib/title-fx/catalog";
 
@@ -153,5 +155,35 @@ describe("tmdbFallbackArt", () => {
   it("fails open: a throwing or empty loader gives no fallback", async () => {
     expect(await tmdbFallbackArt(async () => { throw new Error("tmdb down"); })).toEqual({});
     expect(await tmdbFallbackArt(async () => null)).toEqual({});
+  });
+});
+
+describe("cost budget", () => {
+  const noAuto = { palette: null, combo: {}, skin: null };
+
+  it("every authored spec stays within COST_CAP", () => {
+    for (const s of SPECS) {
+      const look = resolveLook({ look: s, auto: noAuto });
+      expect(lookCost(look), s.key).toBeLessThanOrEqual(COST_CAP);
+    }
+  });
+
+  it("a sand + rain + police + vhs look exceeds the cap", () => {
+    const spec = mk({
+      air: [{ kind: "sand" }, { kind: "rain" }],
+      light: { kind: "police" },
+      film: { kind: "vhs" },
+      skin: null,
+    });
+    expect(lookCost(resolveLook({ look: spec, auto: noAuto }))).toBeGreaterThan(COST_CAP);
+  });
+
+  it("particle cost scales with density, flat kinds do not", () => {
+    const dense = resolveLook({ look: mk({ ...full, air: [{ kind: "rain", density: 2 }] }), auto: noAuto });
+    const plain = resolveLook({ look: mk({ ...full, air: [{ kind: "rain" }] }), auto: noAuto });
+    expect(lookCost(dense)).toBeGreaterThan(lookCost(plain));
+    const a = resolveLook({ look: mk({ ...full, film: { kind: "vhs", density: 2 } }), auto: noAuto });
+    const b = resolveLook({ look: mk({ ...full, film: { kind: "vhs" } }), auto: noAuto });
+    expect(lookCost(a)).toBe(lookCost(b));
   });
 });
