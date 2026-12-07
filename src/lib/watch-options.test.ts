@@ -6,6 +6,8 @@ import {
   mergeDeepLinks,
   normalizeTMDBWatchProviders,
   providerKey,
+  providerLabel,
+  OTT_PROVIDER_MAP,
 } from "./watch-options";
 import type { WatchProviderData } from "@/types";
 
@@ -128,5 +130,23 @@ describe("mapWatchProvider word-start matching", () => {
     expect(mapWatchProvider("Plex", "https://watch.plex.tv/x")?.key).toBe("plex");
     expect(mapWatchProvider("", "https://www.netflix.com/title/1")?.key).toBe("netflix");
     expect(mapWatchProvider("Apple TV Store", "https://tv.apple.com/x")?.key).toBe("apple");
+  });
+});
+
+describe("providerLabel", () => {
+  it("names a known service from its stored key", () => {
+    expect(providerLabel("netflix")).toBe("Netflix");
+    expect(providerLabel("hotstar")).toBe(OTT_PROVIDER_MAP.hotstar?.name);
+  });
+
+  it("gives no name for a TMDB provider id or nothing stored", () => {
+    // Continue watching stores the option's key; TMDB fallbacks key by numeric id ("8").
+    expect(providerLabel("8")).toBeNull();
+    expect(providerLabel(undefined)).toBeNull();
+    expect(providerLabel("")).toBeNull();
+  });
+
+  it("keeps a stored readable name as it is", () => {
+    expect(providerLabel("Mubi")).toBe("Mubi");
   });
 });

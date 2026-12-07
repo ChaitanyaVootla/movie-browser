@@ -85,6 +85,18 @@ function getBaseUrl(url: string): string {
 }
 
 /**
+ * The service's name for a stored provider key (Continue watching keeps the
+ * watch option's `key`: "netflix" for a known service, TMDB's numeric id like
+ * "8" for a fallback link). Null when there is no readable name to show.
+ */
+export function providerLabel(stored: string | null | undefined): string | null {
+  if (!stored) return null;
+  const known = OTT_PROVIDER_MAP[stored];
+  if (known) return known.name;
+  return /^\d+$/.test(stored) ? null : stored;
+}
+
+/**
  * Map a watch provider name/link to our known OTT providers
  */
 export function mapWatchProvider(

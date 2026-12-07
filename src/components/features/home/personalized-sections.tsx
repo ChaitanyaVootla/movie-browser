@@ -14,7 +14,7 @@ import { BackdropTile, PERSONAL_TILE, PosterTile } from "./rows/cards";
 import type { TileTitle } from "./rows/art";
 import { upNextTile, useUpNext } from "./up-next-section";
 import { continueItems } from "./continue-selection";
-import { useViewerHistory } from "@/components/features/media/viewer-state";
+import { providerLabel } from "@/lib/watch-options";
 
 /*
  * The signed-in viewer's own rows at the top of the home page (DESIGN.md ->
@@ -73,9 +73,8 @@ export function useWatchingItems(): {
   const isHydrated = useUserStore(selectIsHydrated);
   const continueWatching = useUserStore(selectContinueWatching);
   const upNext = useUpNext(status === "authenticated");
-  const history = useViewerHistory();
   if (status !== "authenticated" || !isHydrated || upNext === null) return null;
-  const rest = continueItems(upNext, continueWatching, history);
+  const rest = continueItems(upNext, continueWatching);
   return { upNext, rest, count: upNext.length + rest.length };
 }
 
@@ -85,8 +84,8 @@ const WATCHING_GRID = "grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-c
 /**
  * "Continue watching": the next episode of every show the viewer is watching
  * (Up Next, `getUpNext`) and then the titles they last opened a service for
- * (the store's continue-watching list), one card per title, never a title they
- * have since finished (`continueItems`). Episodes resume the series page at that
+ * (the store's continue-watching list), one card per title, including titles
+ * already marked watched: a rewatch (`continueItems`). Episodes resume the series page at that
  * episode; the others open the service, as before. No grey and no chip: every
  * card in this row is something to continue.
  *
@@ -147,6 +146,8 @@ export function ContinueWatchingSection({
       {rest.map((item) => {
         const tile = tileOf(item);
         const external = !!item.watchLink;
+        // Stored as the option's key ("netflix", or TMDB's id "8"): show the service's name.
+        const service = providerLabel(item.watchProviderName);
         return (
           <BackdropTile
             key={`cw-${item.itemId}-${item.isMovie}`}
@@ -154,10 +155,10 @@ export function ContinueWatchingSection({
             size="lg"
             heading="none"
             caption
-            sub={item.watchProviderName ? `On ${item.watchProviderName}` : "Continue watching"}
+            sub={service ? `On ${service}` : "Continue watching"}
             href={external ? item.watchLink : tile.href}
             external={external}
-            label={item.watchProviderName ? `${tile.title}, watch on ${item.watchProviderName}` : tile.title}
+            label={service ? `${tile.title}, watch on ${service}` : tile.title}
             className={width}
             marks="none"
             dim={false}
