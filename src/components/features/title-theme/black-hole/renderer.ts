@@ -1,0 +1,329 @@
+/**
+ * WebGL2 runner for the black-hole shader: builds the geodesic + noise
+ * textures once, ray-traces the scene into an 8-bit texture, then composites
+ * it with a mip-chain bloom onto the canvas. The React wrapper
+ * (black-hole-canvas.tsx) owns the lifecycle and the CSS fallback.
+ *
+ * Shaders compile in the background where KHR_parallel_shader_compile exists
+ * (ANGLE/D3D can take 100ms+ for the loop-heavy scene shader): `ready()` polls
+ * without blocking, and every status query that would block waits until then.
+ */
+
+import { buildGeodesicTables, type TableSpec } from "./geodesic-table";
+import { buildNoiseTexture } from "./noise";
+import { COMPOSITE_SHADER, FRAGMENT_SHADER, VERTEX_SHADER } from "./shader";
+
+export interface BlackHoleParams {
+  /** Camera elevation above the disk plane, degrees. */
+  elevationDeg: number;
+  /** Image roll, degrees (positive = counter-clockwise). */
+  rollDeg: number;
+  /** Disk inner / outer radius, in Schwarzschild radii. */
+  rIn: number;
+  rOut: number;
+  /** +1 or -1: which side of the disk comes toward the camera. */
+  spin: number;
+  exposure: number;
+  stars: number;
+  /** Darkening of the backdrop around the hole, 0..1. */
+  space: number;
+  /** Doppler beaming power (physical value is 3-4; the film's render used far less). */
+  beam: number;
+  bloom: number;
+}
+
+export const DEFAULT_PARAMS: BlackHoleParams = {
+  elevationDeg: 5,
+  rollDeg: -4,
+  rIn: 2.6,
+  rOut: 10.5,
+  spin: -1,
+  exposure: 1.85,
+  stars: 0.55,
+  space: 0.35,
+  beam: 1.3,
+  bloom: 1.0,
+};
+
+const R0 = 50;
+export const TABLE_SPEC: TableSpec = {
+  r0: R0,
+  bMax: 24,
+  nPhi: 1024,
+  nB: 512,
+  phiMax: 4.2 * Math.PI,
+};
+
+/** Apparent shadow radius in rs (b_crit · sqrt(1 - 1/r0) ≈ 2.57). */
+export const SHADOW_RADIUS_RS = 2.6;
+
+export interface FrameInput {
+  time: number;
+  /** Canvas size in device pixels. */
+  width: number;
+  height: number;
+  /** Schwarzschild radii per device pixel. */
+  rsPerPx: number;
+  /** Brand colour, sRGB 0..255. */
+  brand: readonly [number, number, number];
+  /**
+   * Title letter band to keep dark: centre x, y (device px, y up from the
+   * bottom) and half width, half height. Half height 0 = no scrim.
+   */
+  band: readonly [number, number, number, number];
+}
+
+export interface BlackHoleRenderer {
+  /** True once the shaders are linked; throws if they failed. Never blocks. */
+  ready(): boolean;
+  draw(frame: FrameInput): void;
+  dispose(): void;
+}
+
+const SCENE_UNIFORMS = [
+  "uTable",
+  "uEsc",
+  "uNoise",
+  "uRes",
+  "uCenter",
+  "uRsPerPx",
+  "uTime",
+  "uBrand",
+  "uCamPos",
+  "uRight",
+  "uUp",
+  "uFwd",
+  "uR0",
+  "uLapse",
+  "uBMax",
+  "uPhiMax",
+  "uTableSize",
+  "uRIn",
+  "uROut",
+  "uSpin",
+  "uExposure",
+  "uStars",
+  "uSpace",
+  "uBeam",
+  "uBand",
+] as const;
+const COMPOSITE_UNIFORMS = ["uScene", "uRes", "uTime", "uBloom", "uBand"] as const;
+
+type Vec3 = [number, number, number];
+type Locations<N extends string> = Record<N, WebGLUniformLocation | null>;
+
+interface PendingProgram {
+  prog: WebGLProgram;
+  vs: WebGLShader;
+  fs: WebGLShader;
+}
+
+function startProgram(gl: WebGL2RenderingContext, vsSrc: string, fsSrc: string): PendingProgram {
+  const vs = gl.createShader(gl.VERTEX_SHADER);
+  const fs = gl.createShader(gl.FRAGMENT_SHADER);
+  const prog = gl.createProgram();
+  if (!vs || !fs || !prog) throw new Error("webgl object creation failed");
+  gl.shaderSource(vs, vsSrc);
+  gl.shaderSource(fs, fsSrc);
+  gl.compileShader(vs);
+  gl.compileShader(fs);
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.bindAttribLocation(prog, 0, "aPos");
+  gl.linkProgram(prog);
+  return { prog, vs, fs };
+}
+
+function verifyProgram(gl: WebGL2RenderingContext, p: PendingProgram): void {
+  if (gl.getProgramParameter(p.prog, gl.LINK_STATUS)) return;
+  const log =
+    gl.getShaderInfoLog(p.fs) || gl.getShaderInfoLog(p.vs) || gl.getProgramInfoLog(p.prog) || "unknown";
+  throw new Error(`black-hole shader failed: ${log}`);
+}
+
+function locations<N extends string>(gl: WebGL2RenderingContext, prog: WebGLProgram, names: readonly N[]) {
+  const loc = {} as Locations<N>;
+  for (const name of names) loc[name] = gl.getUniformLocation(prog, name);
+  return loc;
+}
+
+function camera(p: BlackHoleParams): { cam: Vec3; fwd: Vec3; right: Vec3; up: Vec3 } {
+  const el = (p.elevationDeg * Math.PI) / 180;
+  const roll = (p.rollDeg * Math.PI) / 180;
+  const cam: Vec3 = [0, R0 * Math.sin(el), R0 * Math.cos(el)];
+  const fwd: Vec3 = [0, -Math.sin(el), -Math.cos(el)];
+  const right0: Vec3 = [1, 0, 0];
+  const up0: Vec3 = [0, Math.cos(el), -Math.sin(el)]; // right × fwd
+  const c = Math.cos(roll);
+  const s = Math.sin(roll);
+  const right: Vec3 = [right0[0] * c + up0[0] * s, right0[1] * c + up0[1] * s, right0[2] * c + up0[2] * s];
+  const up: Vec3 = [up0[0] * c - right0[0] * s, up0[1] * c - right0[1] * s, up0[2] * c - right0[2] * s];
+  return { cam, fwd, right, up };
+}
+
+/** Throws when WebGL2 is unavailable; the caller keeps the CSS art. */
+export function createBlackHoleRenderer(
+  canvas: HTMLCanvasElement,
+  params: BlackHoleParams = DEFAULT_PARAMS
+): BlackHoleRenderer {
+  const maybeGl = canvas.getContext("webgl2", {
+    alpha: true,
+    premultipliedAlpha: true,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    powerPreference: "low-power",
+    preserveDrawingBuffer: false,
+  });
+  if (!maybeGl) throw new Error("webgl2 unavailable");
+  const gl: WebGL2RenderingContext = maybeGl;
+
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  const scene = startProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER);
+  const comp = startProgram(gl, VERTEX_SHADER, COMPOSITE_SHADER);
+
+  // Full-screen triangle, shared by both passes.
+  const vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  const tables = buildGeodesicTables(TABLE_SPEC);
+  const { nPhi, nB } = TABLE_SPEC;
+
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  const makeTex = (unit: number, wrap: number, minFilter: number): WebGLTexture | null => {
+    const tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, minFilter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    return tex;
+  };
+  // R16F is filterable in core WebGL2; uploaded from float32.
+  const tTable = makeTex(0, gl.CLAMP_TO_EDGE, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, nPhi, nB, 0, gl.RED, gl.FLOAT, tables.u);
+  const tEsc = makeTex(1, gl.CLAMP_TO_EDGE, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, nB, 1, 0, gl.RED, gl.FLOAT, tables.deflection);
+  const NOISE = 256;
+  const tNoise = makeTex(2, gl.REPEAT, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, NOISE, NOISE, 0, gl.RED, gl.UNSIGNED_BYTE, buildNoiseTexture(NOISE));
+  // Scene target (mipmapped for the bloom), sized in draw().
+  const tScene = makeTex(3, gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR);
+  const fbo = gl.createFramebuffer();
+  let sceneW = 0;
+  let sceneH = 0;
+
+  gl.disable(gl.BLEND);
+  gl.disable(gl.DEPTH_TEST);
+
+  let L: Locations<(typeof SCENE_UNIFORMS)[number]> | null = null;
+  let C: Locations<(typeof COMPOSITE_UNIFORMS)[number]> | null = null;
+
+  /** Runs once, after linking finished: status checks and constant uniforms. */
+  function finalize(): void {
+    verifyProgram(gl, scene);
+    verifyProgram(gl, comp);
+    const sl = locations(gl, scene.prog, SCENE_UNIFORMS);
+    const cl = locations(gl, comp.prog, COMPOSITE_UNIFORMS);
+    gl.useProgram(scene.prog);
+    gl.uniform1i(sl.uTable, 0);
+    gl.uniform1i(sl.uEsc, 1);
+    gl.uniform1i(sl.uNoise, 2);
+    const { cam, fwd, right, up } = camera(params);
+    gl.uniform3fv(sl.uCamPos, cam);
+    gl.uniform3fv(sl.uFwd, fwd);
+    gl.uniform3fv(sl.uRight, right);
+    gl.uniform3fv(sl.uUp, up);
+    gl.uniform1f(sl.uR0, R0);
+    gl.uniform1f(sl.uLapse, 1 / Math.sqrt(1 - 1 / R0));
+    gl.uniform1f(sl.uBMax, TABLE_SPEC.bMax);
+    gl.uniform1f(sl.uPhiMax, TABLE_SPEC.phiMax);
+    gl.uniform2f(sl.uTableSize, nPhi, nB);
+    gl.uniform1f(sl.uRIn, params.rIn);
+    gl.uniform1f(sl.uROut, params.rOut);
+    gl.uniform1f(sl.uSpin, params.spin);
+    gl.uniform1f(sl.uExposure, params.exposure);
+    gl.uniform1f(sl.uStars, params.stars);
+    gl.uniform1f(sl.uSpace, params.space);
+    gl.uniform1f(sl.uBeam, params.beam);
+    gl.useProgram(comp.prog);
+    gl.uniform1i(cl.uScene, 3);
+    gl.uniform1f(cl.uBloom, params.bloom);
+    L = sl;
+    C = cl;
+  }
+
+  const lin = (v: number) => Math.pow(Math.min(255, Math.max(0, v)) / 255, 2.2);
+
+  return {
+    ready() {
+      if (L && C) return true;
+      if (gl.isContextLost()) return false;
+      if (
+        parallel &&
+        !(
+          gl.getProgramParameter(scene.prog, parallel.COMPLETION_STATUS_KHR) &&
+          gl.getProgramParameter(comp.prog, parallel.COMPLETION_STATUS_KHR)
+        )
+      ) {
+        return false;
+      }
+      finalize();
+      return true;
+    },
+    draw(frame) {
+      if (gl.isContextLost() || !L || !C) return;
+      const { width, height } = frame;
+      if (width !== sceneW || height !== sceneH) {
+        sceneW = width;
+        sceneH = height;
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, tScene);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tScene, 0);
+      }
+
+      // Pass 1: ray-trace into the scene texture.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.viewport(0, 0, width, height);
+      gl.useProgram(scene.prog);
+      gl.uniform2f(L.uRes, width, height);
+      gl.uniform2f(L.uCenter, width / 2, height / 2);
+      gl.uniform1f(L.uRsPerPx, frame.rsPerPx);
+      gl.uniform1f(L.uTime, frame.time);
+      gl.uniform3f(L.uBrand, lin(frame.brand[0]), lin(frame.brand[1]), lin(frame.brand[2]));
+      gl.uniform4f(L.uBand, frame.band[0], frame.band[1], frame.band[2], frame.band[3]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // Pass 2: bloom from the mip chain, onto the canvas.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, tScene);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.useProgram(comp.prog);
+      gl.uniform2f(C.uRes, width, height);
+      gl.uniform1f(C.uTime, frame.time);
+      gl.uniform4f(C.uBand, frame.band[0], frame.band[1], frame.band[2], frame.band[3]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+    dispose() {
+      if (!gl.isContextLost()) {
+        for (const t of [tTable, tEsc, tNoise, tScene]) gl.deleteTexture(t);
+        gl.deleteFramebuffer(fbo);
+        gl.deleteBuffer(vbo);
+        for (const p of [scene, comp]) {
+          gl.deleteProgram(p.prog);
+          gl.deleteShader(p.vs);
+          gl.deleteShader(p.fs);
+        }
+      }
+      // Free the context now instead of waiting for GC (browsers cap live contexts).
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    },
+  };
+}

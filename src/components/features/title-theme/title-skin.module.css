@@ -1,0 +1,248 @@
+/* Hand-made hero art for skinned titles; off-motion under reduced motion. */
+
+/* ---------- black hole (Interstellar) ---------- */
+.blackHole {
+  position: absolute;
+  pointer-events: none;
+  /* Inside the hero's content layer (its own stacking context): -1 paints
+     over that layer's background and under the logo and text. */
+  z-index: -1;
+  width: min(86vw, 340px);
+  aspect-ratio: 1;
+  left: 50%;
+  top: 2.5rem;
+  transform: translate(-50%, -50%);
+  opacity: 0.9;
+}
+@media (min-width: 768px) {
+  .blackHole {
+    width: min(40vw, 520px);
+    left: 2%;
+    top: 44%;
+    transform: translateY(-50%);
+    opacity: 0.95;
+  }
+}
+
+/* The CSS drawing: first paint and the no-WebGL fallback. */
+.cssArt {
+  position: absolute;
+  inset: 0;
+  transition: opacity 900ms ease;
+}
+
+/* The ray-traced render (black-hole/). Wider than the hole box so the disk and
+   its glow have room; the shader fades its own edges to transparent. Centred on
+   the box: the shader puts the hole at the canvas centre. */
+.glCanvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100vw;
+  height: 110%;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+@media (min-width: 768px) {
+  .glCanvas {
+    width: 200%;
+  }
+}
+.glCanvas[data-ready="true"] {
+  opacity: 1;
+}
+.blackHole:has(.glCanvas[data-ready="true"]) .cssArt {
+  opacity: 0;
+}
+
+.halo,
+.diskTilt,
+.photonRing {
+  mix-blend-mode: screen;
+}
+
+.halo {
+  position: absolute;
+  inset: -18%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--brand-rgb) / 0.22) 30%, rgb(var(--brand-rgb) / 0.06) 52%, transparent 68%);
+  animation: breathe 9s ease-in-out infinite alternate;
+}
+
+/* The disk: a conic ring, squashed into a tilted ellipse, spinning. */
+.diskTilt {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-8deg) scaleY(0.2);
+}
+.disk {
+  position: absolute;
+  inset: -40%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 26%, black 27%, transparent 60%),
+    conic-gradient(
+      from 0deg,
+      rgb(255 236 200 / 0.95),
+      rgb(var(--brand-rgb) / 0.85) 18%,
+      rgb(140 70 20 / 0.5) 34%,
+      rgb(255 214 150 / 0.9) 50%,
+      rgb(var(--brand-rgb) / 0.75) 68%,
+      rgb(120 60 20 / 0.45) 84%,
+      rgb(255 236 200 / 0.95)
+    );
+  -webkit-mask-image: radial-gradient(circle, transparent 24%, black 27%, black 52%, transparent 70%);
+  mask-image: radial-gradient(circle, transparent 24%, black 27%, black 52%, transparent 70%);
+  filter: blur(3px);
+  animation: spin 40s linear infinite;
+}
+
+/* The event horizon: pure black, so it reads as a hole in the backdrop. */
+.horizon {
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  background: black;
+  mix-blend-mode: normal;
+  box-shadow: 0 0 40px 10px black;
+}
+
+/* The bright ring of bent light around the horizon. */
+.photonRing {
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 58%,
+    rgb(255 240 210 / 0.95) 63%,
+    rgb(var(--brand-rgb) / 0.6) 68%,
+    transparent 76%
+  );
+  filter: blur(1.5px);
+  animation: breathe 6s ease-in-out infinite alternate;
+}
+
+/* ---------- sand logo and sandworm (Dune) ---------- */
+/* Covers the hero content layer: the whole hero on desktop, the block under the
+   picture on phones. Under the logo and text; the hero element reads the pointer. */
+.dune {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+/* Phones: reach up over the 16:9 picture (the block is pulled up 2rem into
+   it), so sand the wind lifts is not cut off at the picture's edge. */
+@media (max-width: 767px) {
+  .dune {
+    top: calc(-56.25vw + 2rem);
+  }
+}
+.duneCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ---------- string lights (Stranger Things) ---------- */
+.lights {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 90px;
+  pointer-events: none;
+  z-index: 2;
+  /* iOS standalone draws under the status bar; 0 on Android and in browsers. */
+  top: env(safe-area-inset-top, 0px);
+}
+/* Phones: every other bulb, or the string reads as a solid band. */
+@media (max-width: 767px) {
+  .bulb:nth-of-type(even) {
+    display: none;
+  }
+}
+@media (min-width: 768px) {
+  .lights {
+    top: 64px; /* clear the desktop navbar (DESIGN.md: navbar h-16) */
+  }
+}
+
+.wire {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: 60px;
+  overflow: visible;
+}
+.wire path {
+  fill: none;
+  stroke: rgb(30 30 30 / 0.9);
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+}
+
+.bulb {
+  position: absolute;
+  width: 9px;
+  height: 14px;
+  margin-left: -4.5px;
+  border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%;
+  background: var(--bulb);
+  transform: rotate(var(--tilt));
+  transform-origin: 50% 0;
+  box-shadow:
+    0 0 6px 2px var(--bulb),
+    0 0 22px 6px color-mix(in srgb, var(--bulb) 55%, transparent);
+  animation: blink var(--dur) steps(1, end) var(--delay) infinite;
+}
+/* the little socket */
+.bulb::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: -4px;
+  height: 5px;
+  border-radius: 1px;
+  background: rgb(40 40 40);
+}
+
+@keyframes blink {
+  0%,
+  55% {
+    opacity: 1;
+    filter: brightness(1.15);
+  }
+  56%,
+  100% {
+    opacity: 0.25;
+    filter: brightness(0.6);
+    box-shadow: none;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes breathe {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disk,
+  .halo,
+  .photonRing,
+  .bulb {
+    animation: none;
+  }
+}

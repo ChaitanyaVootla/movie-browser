@@ -1,0 +1,56 @@
+/*
+ * The stage layer (behind the title text, over the backdrop).
+ * Phones: the content container sits below the 16:9 image (pulled up 2rem), so
+ * the stage reaches up over the image; desktop: the container covers the hero.
+ */
+.stage {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: calc(-56.25vw + 2rem);
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .stage {
+    top: 0;
+  }
+}
+
+.stage > div {
+  position: absolute;
+  inset: 0;
+}
+
+/* Around the title, fading out over the picture. Phones: the space below the
+   image, fading up into it. Desktop: the left half, fading out across the
+   picture. The desktop navbar strip stays clear. */
+.zoneStage {
+  -webkit-mask-image: linear-gradient(to top, #000 0, #000 calc(100% - 56.25vw + 2rem), rgb(0 0 0 / 0.18) 100%);
+  mask-image: linear-gradient(to top, #000 0, #000 calc(100% - 56.25vw + 2rem), rgb(0 0 0 / 0.18) 100%);
+}
+
+.zoneFull {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+@media (min-width: 768px) {
+  .zoneStage {
+    -webkit-mask-image:
+      linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px),
+      linear-gradient(to right, #000 0%, #000 40%, rgb(0 0 0 / 0.3) 62%, rgb(0 0 0 / 0.12) 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px),
+      linear-gradient(to right, #000 0%, #000 40%, rgb(0 0 0 / 0.3) 62%, rgb(0 0 0 / 0.12) 100%);
+    mask-composite: intersect;
+  }
+  .zoneFull {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px);
+    mask-image: linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px);
+  }
+}

@@ -171,6 +171,7 @@ export function WatchOptions({
       data-testid="watch-options"
     >
       <div
+        data-title-cta="watch"
         className={cn(
           "flex items-center gap-2",
           "bg-black/30 backdrop-blur-sm border border-white/10",
@@ -179,7 +180,7 @@ export function WatchOptions({
       >
         {/* Header label */}
         <div className="flex items-center gap-1.5 text-white/80 pr-1.5 border-r border-white/10">
-          <Play className="h-3 w-3 fill-current" />
+          <Play className="h-3 w-3 fill-current" data-title-cta-icon="" />
           <span className="text-[11px] font-medium">Watch</span>
           {isFromFallback && sourceCountry && (
             <span className="text-white/50 text-[10px]">({sourceCountry})</span>

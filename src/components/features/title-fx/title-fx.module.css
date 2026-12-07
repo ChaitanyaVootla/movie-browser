@@ -1,0 +1,53 @@
+/*
+ * Title effects: the LIGHT and TEXTURE layers (CSS only), plus the box the
+ * ATMOSPHERE canvas sits in. Colors come from the title's palette:
+ * --brand-rgb (accent) and --title-secondary-rgb.
+ * Everything stops under reduced motion.
+ */
+
+.box {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+  /* Protected zone: effects run at about a fifth of their strength over the
+     logo and text (below the 16:9 image on phones, the left column on
+     desktop), and never under the desktop navbar. One mask for every layer
+     in the box, so no effect has to know the layout. */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc(56.25vw - 28px),
+    rgb(0 0 0 / 0.2) calc(56.25vw + 28px)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc(56.25vw - 28px),
+    rgb(0 0 0 / 0.2) calc(56.25vw + 28px)
+  );
+}
+
+@media (min-width: 768px) {
+  .box {
+    -webkit-mask-image:
+      linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px),
+      linear-gradient(to right, rgb(0 0 0 / 0.2) 0%, rgb(0 0 0 / 0.2) 40%, #000 60%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px),
+      linear-gradient(to right, rgb(0 0 0 / 0.2) 0%, rgb(0 0 0 / 0.2) 40%, #000 60%);
+    mask-composite: intersect;
+  }
+}
+
+.box > * {
+  position: absolute;
+  inset: 0;
+}
+
+.canvas {
+  width: 100%;
+  height: 100%;
+}

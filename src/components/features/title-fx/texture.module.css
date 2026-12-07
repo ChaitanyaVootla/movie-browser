@@ -1,0 +1,264 @@
+/* Title effects, FILM (texture) layer. See title-fx.tsx for routing and
+   texture/film-filters.tsx for the image-processing filters.
+
+   The effects box is a stacking context, i.e. an isolated group: mix-blend-mode
+   in here blends with nothing but the box's own layers. Anything that must
+   touch the picture uses backdrop-filter. Never put opacity < 1, filter, mask,
+   clip-path or will-change on .fx / .live: that makes a backdrop root, and the
+   filters inside would see an empty backdrop. Opacity and masks go on the
+   filtering element itself.
+
+   Strength: every effect is meant to be felt before it is noticed. */
+
+.fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fx::before,
+.fx::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Rendered outside the effects box (see texture-layer.tsx), stacked like it. */
+.portal {
+  z-index: 1;
+  overflow: hidden;
+}
+
+.live {
+  position: absolute;
+  inset: 0;
+}
+.live > div {
+  position: absolute;
+  inset: 0;
+}
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* The filtered layers ease in after the chunk loads (opacity on the filtering
+   element itself, never on a wrapper). */
+.on > .grainLayer,
+.on > .vhsMain,
+.on > .crtMain,
+.on > .halftoneMain,
+.on > .paperMain {
+  animation: film-in 900ms ease-out backwards;
+}
+
+/* ============================ GRAIN ============================ */
+/* Chromium: soft-light noise tile (filter); strength is in the filter. */
+
+.fallback > .grainLayer {
+  inset: -50%;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  1 0 0 0 0'/><feComponentTransfer><feFuncR type='discrete' tableValues='0 1'/><feFuncG type='discrete' tableValues='0 1'/><feFuncB type='discrete' tableValues='0 1'/><feFuncA type='table' tableValues='0.9 0 0.9'/></feComponentTransfer></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  opacity: 0.055;
+  animation: grain-jump 0.6s steps(1) infinite;
+}
+
+/* ============================= VHS ============================= */
+
+.vhsMain {
+  opacity: 1;
+}
+
+/* Lighter over the copy (desktop: the left column; mobile: below the picture),
+   so body text and buttons keep their contrast and colour. */
+.vhsMain,
+.crtMain {
+  -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / 0.45) 0, rgb(0 0 0 / 0.45) 30%, #000 54%);
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.45) 0, rgb(0 0 0 / 0.45) 30%, #000 54%);
+}
+@media (max-width: 767px) {
+  .vhsMain,
+  .crtMain {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(56.25vw - 48px), rgb(0 0 0 / 0.45) 56.25vw);
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(56.25vw - 48px), rgb(0 0 0 / 0.45) 56.25vw);
+  }
+}
+.fallback > .vhsMain {
+  backdrop-filter: saturate(0.8) contrast(0.94) brightness(1.04);
+  -webkit-backdrop-filter: saturate(0.8) contrast(0.94) brightness(1.04);
+}
+
+/* Now and then a tracking error drifts down through the middle of the picture. */
+.live > .vhsTrack {
+  inset: 0 0 auto 0;
+  height: 9%;
+  opacity: 0;
+  transform: translateY(330%);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='80' preserveAspectRatio='none'><filter id='s'><feTurbulence type='fractalNoise' baseFrequency='0.03 0.45' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  7 0 0 0 -4.3'/><feGaussianBlur stdDeviation='0.8 0.2'/></filter><rect width='100%' height='100%' filter='url(%23s)'/></svg>");
+  background-size: 100% 100%;
+  /* Soft top and bottom edges; faint over the copy column so the title stays whole. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent), linear-gradient(to right, rgb(0 0 0 / 0.25) 0, rgb(0 0 0 / 0.25) 30%, #000 54%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent), linear-gradient(to right, rgb(0 0 0 / 0.25) 0, rgb(0 0 0 / 0.25) 30%, #000 54%);
+  mask-composite: intersect;
+  animation: vhs-track 15s linear 3s infinite;
+}
+
+/* ============================= CRT ============================= */
+
+.crtMain {
+  opacity: 0.72;
+}
+.fallback > .crtMain {
+  background: repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / 0.14) 2px 3px);
+}
+/* Tube edge: corners fall off like curved glass. */
+.crt::before {
+  content: "";
+  background: radial-gradient(ellipse 75% 85% at 50% 50%, transparent 70%, rgb(0 0 0 / 0.32) 100%);
+}
+/* A slow refresh bar, now and then. */
+.crt::after {
+  content: "";
+  inset: -35% 0 auto 0;
+  height: 35%;
+  background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.018) 70%, rgb(255 255 255 / 0.035) 96%, transparent);
+  transform: translateY(0);
+  animation: crt-roll 13s linear 2s infinite;
+}
+
+/* =========================== HALFTONE =========================== */
+/* Shadows and the fade into the base only (the filter weights by luma); the
+   copy column stays clean. */
+
+.halftoneMain {
+  opacity: 0.9;
+  -webkit-mask-image: linear-gradient(to right, transparent 24%, #000 42%), linear-gradient(to top, transparent 4%, #000 24%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 24%, #000 42%), linear-gradient(to top, transparent 4%, #000 24%);
+  mask-composite: intersect;
+}
+.fallback > .halftoneMain {
+  backdrop-filter: saturate(1.2) contrast(1.05);
+  -webkit-backdrop-filter: saturate(1.2) contrast(1.05);
+}
+@media (max-width: 767px) {
+  /* Mobile: the picture is the full-width 16:9 block on top. */
+  .halftoneMain {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(56.25vw - 64px), transparent 56.25vw);
+    -webkit-mask-composite: source-over;
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(56.25vw - 64px), transparent 56.25vw);
+    mask-composite: add;
+  }
+}
+
+/* ============================ PAPER ============================ */
+
+.paperMain {
+  opacity: 0.9;
+}
+.fallback > .paperMain {
+  backdrop-filter: sepia(0.08) contrast(0.97) brightness(1.02);
+  -webkit-backdrop-filter: sepia(0.08) contrast(0.97) brightness(1.02);
+}
+
+/* ========================== CHROMATIC ========================== */
+/* Lens fringe, breathing very slowly (stepped, so it repaints rarely). */
+
+.chromaMain {
+  animation: chroma-breathe 18s steps(36) infinite alternate;
+  /* Fringe lives at the picture's edges; the copy column stays clean. */
+  -webkit-mask-image: linear-gradient(to right, transparent 24%, #000 52%);
+  mask-image: linear-gradient(to right, transparent 24%, #000 52%);
+}
+@media (max-width: 767px) {
+  .chromaMain {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(56.25vw - 48px), transparent 56.25vw);
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(56.25vw - 48px), transparent 56.25vw);
+  }
+}
+
+/* ============================ VIGNETTE ============================ */
+
+.vignette::before {
+  content: "";
+  inset: -8%;
+  background: radial-gradient(ellipse 62% 66% at 50% 48%, transparent 50%, rgb(0 0 0 / 0.14) 74%, rgb(0 0 0 / 0.42) 100%);
+  animation:
+    film-in 900ms ease-out backwards,
+    vignette-close 16s ease-in-out infinite alternate;
+}
+
+/* ============================= SEPIA ============================= */
+/* A grade, not a wash: partial sepia, softened contrast, lifted blacks. */
+
+.sepia::before,
+.sepia::after {
+  animation: film-in 900ms ease-out backwards;
+}
+.sepia::before {
+  content: "";
+  backdrop-filter: sepia(0.4) saturate(0.8) contrast(0.94) brightness(1.04);
+  -webkit-backdrop-filter: sepia(0.4) saturate(0.8) contrast(0.94) brightness(1.04);
+  /* Lighter over the copy column, so the buttons keep most of their colour. */
+  -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / 0.5) 0, rgb(0 0 0 / 0.5) 28%, #000 52%);
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.5) 0, rgb(0 0 0 / 0.5) 28%, #000 52%);
+}
+@media (max-width: 767px) {
+  .sepia::before {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(56.25vw - 48px), rgb(0 0 0 / 0.5) 56.25vw);
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(56.25vw - 48px), rgb(0 0 0 / 0.5) 56.25vw);
+  }
+}
+.sepia::after {
+  content: "";
+  background: radial-gradient(ellipse 80% 90% at 55% 50%, transparent 60%, rgb(48 30 12 / 0.2) 100%);
+}
+
+/* ========================= KEYFRAMES ========================= */
+
+@keyframes film-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes grain-jump {
+  0% { transform: translate(0, 0); }
+  17% { transform: translate(-7%, 3%); }
+  33% { transform: translate(5%, -6%); }
+  50% { transform: translate(-3%, -2%); }
+  67% { transform: translate(8%, 5%); }
+  83% { transform: translate(-5%, 7%); }
+}
+@keyframes vhs-track {
+  0%,
+  78% { transform: translateY(330%); opacity: 0; }
+  81% { opacity: 0.5; }
+  96% { opacity: 0.45; }
+  100% { transform: translateY(640%); opacity: 0; }
+}
+@keyframes crt-roll {
+  0%,
+  72% { transform: translateY(0); }
+  100% { transform: translateY(400%); }
+}
+@keyframes chroma-breathe {
+  from { opacity: 0.62; }
+  to { opacity: 1; }
+}
+@keyframes vignette-close {
+  from { transform: scale(1.04); opacity: 0.85; }
+  to { transform: scale(0.97); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx::before,
+  .fx::after,
+  .live > div {
+    animation: none !important;
+  }
+  .live > .vhsTrack,
+  .crt::after {
+    display: none;
+  }
+}

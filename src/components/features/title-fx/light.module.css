@@ -1,0 +1,67 @@
+/* Title effects, LIGHT layer. Every light except caustics is drawn on one canvas
+   by src/lib/title-fx/light/engine.ts (lazy-loaded); this file only places it.
+   Colors: --brand-rgb (accent), --title-secondary-rgb, --hero-base-rgb. */
+
+.fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fx::before,
+.fx::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* The light canvas renders below css size and is stretched: the upscale is
+   the blur. It eases in so a light arrives instead of switching on. */
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: light-in 1.6s ease-out both;
+}
+
+@keyframes light-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Water light: a ridged noise turned into thin bright lines (alpha only
+   where the noise is near zero), two copies crossing at different speeds,
+   so the network of lines shimmers like light through moving water. */
+.caustics {
+  mix-blend-mode: screen;
+}
+.caustics::before,
+.caustics::after {
+  inset: -20%;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><filter id='c' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='turbulence' baseFrequency='0.011' numOctaves='1' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.85  0 0 0 0 0.97  0 0 0 0 1  -14 0 0 0 1.25'/><feGaussianBlur stdDeviation='0.7'/></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>");
+  background-size: 360px 360px;
+  opacity: 0.16;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 60% 0%, black 20%, transparent 80%);
+  mask-image: radial-gradient(ellipse 80% 70% at 60% 0%, black 20%, transparent 80%);
+  animation: caustic-a 16s linear infinite;
+}
+.caustics::after {
+  background-size: 460px 460px;
+  opacity: 0.1;
+  animation: caustic-b 23s linear infinite;
+}
+
+@keyframes caustic-a {
+  to { background-position: 360px 180px; }
+}
+@keyframes caustic-b {
+  to { background-position: -460px 230px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx::before,
+  .fx::after,
+  .canvas {
+    animation: none !important;
+  }
+}

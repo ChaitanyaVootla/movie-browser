@@ -80,6 +80,8 @@ import {
   MovieDiscussionsView,
 } from "./discussions-page";
 import { FeatureLinks } from "@/components/features/features/feature-links";
+import { TitleStage, TitleTheme, titleThemeScope } from "@/components/features/title-theme/title-theme";
+import { TitleSkinSlot } from "@/components/features/title-theme/title-skin";
 import { InTheatersPill, UnreleasedPill } from "@/components/features/media/release-pills";
 import { CollectionAsync } from "./collection-async";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -731,11 +733,20 @@ export default async function MoviePage({ params, searchParams }: MoviePageProps
 
       <HeroMediaProvider>
         <EnrichmentProvider mediaType="movie" mediaId={id}>
-          <article className="pb-12">
+          <article className="pb-12" data-title-theme={titleThemeScope("movie", id)}>
             {/* Hero section - backdrop & logo render IMMEDIATELY with just ID
                 Mobile: Image with aspect ratio, content below (centered)
                 Desktop: Image fills container, content overlays at bottom */}
             <section className="relative">
+              {/* Per-title colors + hero ambience (experiment; title data only, ISR-safe) */}
+              <Suspense fallback={null}>
+                <TitleTheme
+                  mediaType="movie"
+                  id={id}
+                  title={getMovie(id)}
+                  ai={getAIDataCached(id, "movie")}
+                />
+              </Suspense>
               <div className="hero-container relative w-full overflow-hidden">
                 {/* viewTransitionName opts this hero into the detail↔discussions
                     shared-element morph (matched on the discussions page's hero
@@ -752,6 +763,10 @@ export default async function MoviePage({ params, searchParams }: MoviePageProps
                       md:h-full (not md:absolute): when the shell collapses to its
                       compact no-backdrop layout, this must flow at natural height. */}
                   <div className="flex flex-col items-center text-center md:items-start md:text-left md:h-full md:flex md:flex-col md:justify-end md:px-8 lg:px-12">
+                    <TitleSkinSlot mediaType="movie" id={id} />
+                    <Suspense fallback={null}>
+                      <TitleStage mediaType="movie" id={id} title={getMovie(id)} ai={getAIDataCached(id, "movie")} />
+                    </Suspense>
                     {/* Logo renders immediately with just ID */}
                     <div className="mb-3 md:mb-6 lg:mb-8">
                       <HeroLogoShell

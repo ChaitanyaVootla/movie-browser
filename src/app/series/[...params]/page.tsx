@@ -71,6 +71,8 @@ import NextLink from "next/link";
 // route, so the barrels shipped unused editors/dialogs to every detail page.
 import { ReviewsSection } from "@/components/features/reviews/reviews-section";
 import { FeatureLinks } from "@/components/features/features/feature-links";
+import { TitleStage, TitleTheme, titleThemeScope } from "@/components/features/title-theme/title-theme";
+import { TitleSkinSlot } from "@/components/features/title-theme/title-skin";
 import { UnreleasedPill } from "@/components/features/media/release-pills";
 import { SeriesSchema } from "./series-schema";
 import { ReviewsRatingsEntry } from "@/components/features/reviews/reviews-ratings-entry";
@@ -725,11 +727,20 @@ export default async function SeriesPage({ params, searchParams }: SeriesPagePro
 
       <HeroMediaProvider>
         <EnrichmentProvider mediaType="series" mediaId={id}>
-          <article className="pb-12">
+          <article className="pb-12" data-title-theme={titleThemeScope("series", id)}>
             {/* Hero section - backdrop & logo render IMMEDIATELY with just ID
                 Mobile: Image with aspect ratio, content below (centered)
                 Desktop: Image fills container, content overlays at bottom */}
             <section className="relative">
+              {/* Per-title colors + hero ambience (experiment; title data only, ISR-safe) */}
+              <Suspense fallback={null}>
+                <TitleTheme
+                  mediaType="series"
+                  id={id}
+                  title={getSeries(id)}
+                  ai={getAIDataCached(id, "series")}
+                />
+              </Suspense>
               <div className="hero-container relative w-full overflow-hidden">
                 {/* viewTransitionName opts this hero into the detail↔discussions
                     shared-element morph (matched on the discussions page's hero
@@ -746,6 +757,10 @@ export default async function SeriesPage({ params, searchParams }: SeriesPagePro
                       md:h-full (not md:absolute): when the shell collapses to its
                       compact no-backdrop layout, this must flow at natural height. */}
                   <div className="flex flex-col items-center text-center md:items-start md:text-left md:h-full md:flex md:flex-col md:justify-end md:px-8 lg:px-12">
+                    <TitleSkinSlot mediaType="series" id={id} />
+                    <Suspense fallback={null}>
+                      <TitleStage mediaType="series" id={id} title={getSeries(id)} ai={getAIDataCached(id, "series")} />
+                    </Suspense>
                     {/* Logo renders immediately with just ID */}
                     <div className="mb-3 md:mb-6 lg:mb-8">
                       <HeroLogoShell

@@ -150,6 +150,7 @@ export function HeroBackdropShell({
               ref={mobileImgRef}
               src={currentSrc}
               alt="backdrop"
+              data-hero-backdrop=""
               className="w-full h-full object-cover object-[center_20%]"
               onError={handleError}
             />
@@ -180,6 +181,7 @@ export function HeroBackdropShell({
                 ref={desktopImgRef}
                 src={currentSrc}
                 alt="backdrop"
+                data-hero-backdrop=""
                 className="h-full w-auto max-w-none"
                 onError={handleError}
               />

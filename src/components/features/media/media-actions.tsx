@@ -74,6 +74,7 @@ export function MediaActions({
           <Button
             size="sm"
             className="gap-1.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white font-medium border border-white/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+            data-title-cta="trailer"
             onClick={onPlayTrailer}
           >
             <Play className="h-3.5 w-3.5 fill-current" />
