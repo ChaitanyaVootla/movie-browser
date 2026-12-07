@@ -152,3 +152,9 @@ export const ATMOSPHERE_ZONE: Record<Atmosphere, AtmosphereZone> = {
   smoke: "stage",
   fog: "stage",
 };
+
+/**
+ * Lights drawn on the STAGE layer (behind the title, fading out over the
+ * picture) instead of over the whole hero. The aurora covered the picture.
+ */
+export const STAGE_LIGHTS: readonly Light[] = ["aurora"];

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import { ATMOSPHERE_ZONE, type Atmosphere, type FxCombo } from "@/lib/title-fx/catalog";
+import { ATMOSPHERE_ZONE, STAGE_LIGHTS, type Atmosphere, type FxCombo, type Light } from "@/lib/title-fx/catalog";
+import { LightLayer } from "./light/light-layer";
 import { LazyAtmosphere } from "./lazy-atmosphere";
 import styles from "./title-fx-stage.module.css";
 
@@ -15,13 +16,28 @@ import styles from "./title-fx-stage.module.css";
  * Rain on glass is not here: it refracts the picture, so it stays in the front
  * box (title-fx.tsx).
  */
-export function TitleFxStage({ combo, style }: { combo: FxCombo; style?: CSSProperties }) {
+export function TitleFxStage({
+  combo,
+  style,
+  backdropSrc,
+}: {
+  combo: FxCombo;
+  style?: CSSProperties;
+  backdropSrc?: string | null;
+}) {
   const kinds = [combo.atmosphere, combo.atmosphere2].filter(
     (k): k is Atmosphere => !!k && k !== "rain-glass"
   );
-  if (kinds.length === 0) return null;
+  const light: Exclude<Light, "caustics"> | null =
+    combo.light && combo.light !== "caustics" && STAGE_LIGHTS.includes(combo.light) ? combo.light : null;
+  if (kinds.length === 0 && !light) return null;
   return (
     <div aria-hidden="true" className={styles.stage} style={style} data-title-stage={kinds.join(" ")}>
+      {light ? (
+        <div className={styles.zoneStage} data-stage-light={light}>
+          <LightLayer kind={light} backdropSrc={backdropSrc} />
+        </div>
+      ) : null}
       {kinds.map((kind, i) => {
         const zone = ATMOSPHERE_ZONE[kind];
         return (

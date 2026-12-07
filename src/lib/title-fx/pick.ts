@@ -19,7 +19,7 @@ export const CURATED: Record<string, FxCombo> = {
   "movie:76341": { atmosphere: "ash", light: "sunset", texture: "grain" }, // Mad Max: Fury Road
   "movie:76600": { atmosphere: "bubbles", light: "caustics", texture: null }, // Avatar: The Way of Water
   "movie:129": { atmosphere: "dust", light: "god-rays", texture: "paper" }, // Spirited Away: window light on the train
-  "series:66732": { atmosphere: "spores", atmosphere2: "fog", light: "lightning", texture: "vhs" }, // Stranger Things
+  "series:66732": { atmosphere: "fog", atmosphere2: null, light: "lightning", texture: null }, // Stranger Things
   "movie:475557": { atmosphere: "smoke", light: "police", texture: "grain" }, // Joker
   "movie:313369": { atmosphere: "orbs", light: "spotlight", texture: "grain" }, // La La Land
   "movie:109445": { atmosphere: "snow", atmosphere2: "fog", light: "aurora", texture: null }, // Frozen
@@ -97,7 +97,8 @@ const LIGHT_RULES: Rule<Light>[] = [
 ];
 
 const TEXTURE_RULES: Rule<Texture>[] = [
-  { id: "vhs", bonus: (i) => (i.year && i.year >= 1980 && i.year < 2000 ? 2 : 0), words: /\b(1980s|80s|1990s|found footage|vhs|retro)/ },
+  // "vhs" is never auto-picked: the owner found it ugly on Stranger Things
+  // (Dec 7 2026). It stays in the catalog for the lab only.
   { id: "halftone", words: /\b(comic|superhero|graphic novel|marvel|dc comics|pop art)/ },
   { id: "glitch", words: /\b(simulation|artificial intelligence|hacker|virtual reality|cyber|matrix|algorithm)/ },
   { id: "crt", words: /\b(video game|television|tv show|hacker|arcade|broadcast)/ },

@@ -7,6 +7,7 @@ import { getTitlePalette } from "@/server/services/title-theme";
 import type { AIDataResponse } from "@/server/services/ai-data-service";
 import { TitleFx } from "@/components/features/title-fx/title-fx";
 import { TitleFxStage } from "@/components/features/title-fx/title-fx-stage";
+import { FxGovernor } from "@/components/features/title-fx/fx-governor";
 import { TitleSkin } from "./title-skin";
 import styles from "./title-ambience.module.css";
 
@@ -81,7 +82,12 @@ export async function TitleStage({ mediaType, id, title, ai }: TitleThemeProps) 
   if (!item) return null;
   const { skin, palette, combo } = await resolveTitleLook(mediaType, id, item, aiData);
   if (!palette || skin?.hideAmbience) return null;
-  return <TitleFxStage combo={combo} />;
+  return (
+    <TitleFxStage
+      combo={combo}
+      backdropSrc={item.backdrop_path ? `${TMDB_IMAGE_BASE}/w1280${item.backdrop_path}` : null}
+    />
+  );
 }
 
 export async function TitleTheme({ mediaType, id, title, ai }: TitleThemeProps) {
@@ -103,6 +109,7 @@ export async function TitleTheme({ mediaType, id, title, ai }: TitleThemeProps) 
         />
       ) : null}
       {palette ? <div aria-hidden="true" className={styles.afterglow} /> : null}
+      {palette && !skin?.hideAmbience ? <FxGovernor /> : null}
       {skin?.slot === "overlay" ? <TitleSkin skin={skin.id} /> : null}
     </>
   );
@@ -168,5 +175,10 @@ function paletteCss(scope: string, p: TitlePalette): string {
     `@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:scroll()){` +
         `${sel} [data-title-fx]{animation:tt-fx-out linear both;animation-timeline:scroll(root block);animation-range:0px 640px}` +
     `}}@keyframes tt-fx-out{to{opacity:.15}}`;
-  return `${sel}{${vars(p.accentLight)};${shared}}.dark ${sel}{${vars(p.accentDark)}}${hero}${cta}${scroll}`;
+  // Quality levels set by FxGovernor when frames keep missing.
+  const quality =
+    `${sel}[data-fx-quality] [data-fx-texture]{display:none}` +
+    `${sel}[data-fx-quality="2"] [data-fx-light],${sel}[data-fx-quality="3"] [data-fx-light]{display:none}` +
+    `${sel}[data-fx-quality="3"] [data-title-stage]{display:none}`;
+  return `${sel}{${vars(p.accentLight)};${shared}}.dark ${sel}{${vars(p.accentDark)}}${hero}${cta}${scroll}${quality}`;
 }

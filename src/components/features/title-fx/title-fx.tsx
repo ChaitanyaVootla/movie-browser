@@ -1,4 +1,4 @@
-import type { FxCombo } from "@/lib/title-fx/catalog";
+import { STAGE_LIGHTS, type FxCombo } from "@/lib/title-fx/catalog";
 import { LightLayer } from "./light/light-layer";
 import { TextureLayer } from "./texture/texture-layer";
 import { LazyCaustics, LazyRainGlass } from "./water/lazy-water";
@@ -27,16 +27,17 @@ export function TitleFx({
   /** CORS-enabled backdrop URL, for effects that refract or sample the art. */
   backdropSrc?: string | null;
 }) {
-  const front = combo.light || combo.texture || combo.atmosphere === "rain-glass" || combo.atmosphere2 === "rain-glass";
+  const light = combo.light && !STAGE_LIGHTS.includes(combo.light) ? combo.light : null;
+  const front = light || combo.texture || combo.atmosphere === "rain-glass" || combo.atmosphere2 === "rain-glass";
   if (!front) return null;
   return (
     <div
       aria-hidden="true"
       className={className ? `${styles.box} ${className}` : styles.box}
-      data-title-fx={[combo.light, combo.texture].filter(Boolean).join(" ")}
+      data-title-fx={[light, combo.texture].filter(Boolean).join(" ")}
       data-debug={debug}
     >
-      {combo.light === "caustics" ? <LazyCaustics backdropSrc={backdropSrc} /> : combo.light ? <LightLayer kind={combo.light} backdropSrc={backdropSrc} /> : null}
+      {light === "caustics" ? <LazyCaustics backdropSrc={backdropSrc} /> : light ? <LightLayer kind={light} backdropSrc={backdropSrc} /> : null}
       {combo.atmosphere === "rain-glass" || combo.atmosphere2 === "rain-glass" ? (
         <LazyRainGlass backdropSrc={backdropSrc} />
       ) : null}

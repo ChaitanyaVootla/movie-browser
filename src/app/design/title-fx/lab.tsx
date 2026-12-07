@@ -49,7 +49,7 @@ function Hero({ t, combo, tall }: { t: LabTitle; combo: FxCombo; tall?: boolean 
       {/* Stage: behind the logo, over the picture (on the page it sits in the
           hero's content layer; here a z-0 isolate box plays that role). */}
       <div className="absolute inset-0 isolate z-0">
-        <TitleFxStage combo={combo} style={{ top: 0 }} />
+        <TitleFxStage combo={combo} style={{ top: 0 }} backdropSrc={t.backdrop} />
       </div>
       <TitleFx combo={combo} backdropSrc={t.backdrop} />
       {t.logo ? (
