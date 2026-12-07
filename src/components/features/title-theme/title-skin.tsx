@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { getTitleSkin, type SkinId } from "@/lib/title-theme/skins";
+import { getTitleLook } from "@/lib/title-looks/registry";
 import { LazyBlackHoleCanvas } from "./black-hole/lazy-black-hole";
 import { LazyDuneSand } from "./dune/lazy-dune-sand";
 import styles from "./title-skin.module.css";
@@ -10,9 +11,15 @@ import styles from "./title-skin.module.css";
  * with the hero itself.
  */
 export function TitleSkinSlot({ mediaType, id }: { mediaType: "movie" | "series"; id: number }) {
-  const skin = getTitleSkin(mediaType, id);
-  if (skin?.slot !== "behind-title") return null;
-  return <TitleSkin skin={skin.id} />;
+  const auto = getTitleSkin(mediaType, id);
+  const authored = getTitleLook(mediaType, id)?.layers?.skin;
+  // An authored skin (or authored "none") comes first; the registry entry says where it sits.
+  if (authored === null) return null;
+  const skinId = authored?.id ?? auto?.id;
+  if (!skinId) return null;
+  const slot = auto?.id === skinId ? auto.slot : "behind-title";
+  if (slot !== "behind-title") return null;
+  return <TitleSkin skin={skinId} />;
 }
 
 /** Hero art for a hand-made skin, positioned over the hero section. */

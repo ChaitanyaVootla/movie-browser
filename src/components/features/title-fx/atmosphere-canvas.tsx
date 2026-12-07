@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { LayerSettings } from "@/lib/title-looks/types";
 import { ATMOSPHERES, type Atmosphere, type AtmosphereZone } from "@/lib/title-fx/catalog";
 import { atmosphereBlend, readFxColors, startAtmosphere } from "@/lib/title-fx/particles";
 import styles from "./title-fx.module.css";
@@ -18,7 +19,15 @@ function companionOf(el: Element, kind: Atmosphere): Atmosphere | null {
   return ATMOSPHERES.find((a) => a === other) ?? null;
 }
 
-export default function AtmosphereCanvas({ kind, zone = "full" }: { kind: Atmosphere; zone?: AtmosphereZone }) {
+// `settings` is accepted here and not yet passed on: the engine honours it in Task 4a.
+export default function AtmosphereCanvas({
+  kind,
+  zone = "full",
+}: {
+  kind: Atmosphere;
+  zone?: AtmosphereZone;
+  settings?: LayerSettings;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = ref.current;

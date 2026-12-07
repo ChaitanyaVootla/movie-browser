@@ -3,6 +3,8 @@ import { allTitleLooks, getTitleLook } from "./registry";
 import { paletteFromLook, resolveLook } from "./resolve";
 import { strictTitleLookSchema } from "./schema";
 import type { TitleLook } from "./types";
+import { layerZone } from "./zone";
+import { ATMOSPHERE_ZONE } from "@/lib/title-fx/catalog";
 
 const base = {
   version: 1,
@@ -87,5 +89,24 @@ describe("strict schema", () => {
   });
   it("rejects a spec missing fields", () => {
     expect(strictTitleLookSchema.safeParse(mk({ air: [] })).success).toBe(false);
+  });
+});
+
+describe("Task 2: pages consume the resolved look", () => {
+  const auto = { palette: null, combo: { atmosphere: "snow", light: null, texture: null } as const, skin: null };
+  it("Interstellar resolves authored, with the spec's accent and first air settings", () => {
+    const look = getTitleLook("movie", 157336)!;
+    const r = resolveLook({ look, auto });
+    const { kind: _k, ...airSettings } = look.layers!.air![0];
+    void _k;
+    expect(r.authored).toBe(true);
+    expect(r.palette?.accentDark).toEqual(look.palette!.accent);
+    expect(r.settings.air?.[0]).toEqual(airSettings);
+  });
+  it("layerZone: settings zone overrides the catalog zone; picture maps to full", () => {
+    expect(layerZone("snow", undefined)).toBe(ATMOSPHERE_ZONE.snow);
+    expect(layerZone("snow", { zone: "stage" })).toBe("stage");
+    expect(layerZone("dust", { zone: "full" })).toBe("full");
+    expect(layerZone("dust", { zone: "picture" })).toBe("full");
   });
 });

@@ -3,6 +3,8 @@ import { baseFrom, foregroundFor, type TitlePalette } from "@/lib/title-theme/pa
 import { pickCombo } from "@/lib/title-fx/pick";
 import { TMDB_IMAGE_BASE } from "@/lib/constants";
 import { getTitleSkin } from "@/lib/title-theme/skins";
+import { getTitleLook } from "@/lib/title-looks/registry";
+import { paletteFromLook, resolveLook } from "@/lib/title-looks/resolve";
 import { getTitlePalette } from "@/server/services/title-theme";
 import type { AIDataResponse } from "@/server/services/ai-data-service";
 import { TitleFx } from "@/components/features/title-fx/title-fx";
@@ -52,7 +54,11 @@ async function resolveTitleLook(
   const skin = getTitleSkin(mediaType, id);
   const logos = item.images?.logos ?? [];
   const logoPath = (logos.find((l) => l.iso_639_1 === "en") ?? logos[0])?.file_path;
+  const look = getTitleLook(mediaType, id);
+  // An authored accent needs no art fetch at all.
+  const authoredPalette = look?.palette?.accent ? paletteFromLook(look.palette) : null;
   const palette =
+    authoredPalette ??
     skin?.palette ??
     (await getTitlePalette(mediaType, id, { posterPath: item.poster_path, backdropPath: item.backdrop_path, logoPath }));
   const date = item.release_date ?? item.first_air_date ?? null;
@@ -70,7 +76,8 @@ async function resolveTitleLook(
       item.overview ?? "",
     ],
   });
-  return { skin, palette, combo };
+  const resolved = resolveLook({ look, auto: { palette, combo, skin } });
+  return { skin, palette: resolved.palette, combo: resolved.combo, settings: resolved.settings };
 }
 
 /**
@@ -80,11 +87,12 @@ async function resolveTitleLook(
 export async function TitleStage({ mediaType, id, title, ai }: TitleThemeProps) {
   const [item, aiData] = await Promise.all([title, ai]);
   if (!item) return null;
-  const { skin, palette, combo } = await resolveTitleLook(mediaType, id, item, aiData);
+  const { skin, palette, combo, settings } = await resolveTitleLook(mediaType, id, item, aiData);
   if (!palette || skin?.hideAmbience) return null;
   return (
     <TitleFxStage
       combo={combo}
+      settings={settings}
       backdropSrc={item.backdrop_path ? `${TMDB_IMAGE_BASE}/w1280${item.backdrop_path}` : null}
     />
   );
@@ -93,7 +101,7 @@ export async function TitleStage({ mediaType, id, title, ai }: TitleThemeProps) 
 export async function TitleTheme({ mediaType, id, title, ai }: TitleThemeProps) {
   const [item, aiData] = await Promise.all([title, ai]);
   if (!item) return null;
-  const { skin, palette, combo } = await resolveTitleLook(mediaType, id, item, aiData);
+  const { skin, palette, combo, settings } = await resolveTitleLook(mediaType, id, item, aiData);
 
   const scope = titleThemeScope(mediaType, id);
   const css = palette ? paletteCss(scope, palette) : "";
@@ -104,6 +112,7 @@ export async function TitleTheme({ mediaType, id, title, ai }: TitleThemeProps) 
       {palette && !skin?.hideAmbience ? (
         <TitleFx
           combo={combo}
+          settings={settings}
           backdropSrc={item.backdrop_path ? `${TMDB_IMAGE_BASE}/w1280${item.backdrop_path}` : null}
           debug={process.env.NODE_ENV !== "production" ? `palette:${palette.source}` : undefined}
         />

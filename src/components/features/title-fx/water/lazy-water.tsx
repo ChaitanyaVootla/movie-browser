@@ -7,6 +7,7 @@
  */
 
 import dynamic from "next/dynamic";
+import type { LayerSettings } from "@/lib/title-looks/types";
 
 const CausticsCanvas = dynamic(() => import("./caustics-canvas"), { ssr: false });
 const RainGlassCanvas = dynamic(() => import("./rain-glass-canvas"), { ssr: false });
@@ -16,12 +17,13 @@ const RainGlassCanvas = dynamic(() => import("./rain-glass-canvas"), { ssr: fals
  * `backdropSrc` (optional, CORS-enabled) lets the light follow the picture's
  * brightness; without it the hero's own backdrop <img> URL is tried.
  */
-export function LazyCaustics({ backdropSrc }: { backdropSrc?: string | null } = {}) {
+// `settings` is accepted on both; the water engines honour it in Task 4.
+export function LazyCaustics({ backdropSrc }: { backdropSrc?: string | null; settings?: LayerSettings } = {}) {
   return <CausticsCanvas backdropSrc={backdropSrc ?? null} />;
 }
 
 /** `backdropSrc`: a CORS-enabled URL of the hero backdrop (image.tmdb.org), for refraction. */
-export function LazyRainGlass({ backdropSrc }: { backdropSrc?: string | null }) {
+export function LazyRainGlass({ backdropSrc }: { backdropSrc?: string | null; settings?: LayerSettings }) {
   if (!backdropSrc) return null;
   return <RainGlassCanvas src={backdropSrc} />;
 }

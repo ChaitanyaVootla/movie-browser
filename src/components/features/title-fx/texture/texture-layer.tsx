@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { Texture } from "@/lib/title-fx/catalog";
+import type { LayerSettings } from "@/lib/title-looks/types";
 import styles from "../texture.module.css";
 
 // The treatments and their drivers load after the page, only where a title has
@@ -22,7 +23,8 @@ const CSS_ONLY: ReadonlySet<Texture> = new Set<Texture>(["vignette"]);
  * time anything under it animates (measured: the single biggest cost on the
  * title page). `data-fx-texture` is what the frame-time governor hides.
  */
-export function TextureLayer({ kind }: { kind: Texture }) {
+// `settings` is accepted; the film engine honours it in Task 4.
+export function TextureLayer({ kind }: { kind: Texture; settings?: LayerSettings }) {
   return (
     <div className={`${styles.fx} ${styles[kind]}`} data-fx-texture={kind} aria-hidden="true">
       {CSS_ONLY.has(kind) ? null : <FilmLive kind={kind} />}

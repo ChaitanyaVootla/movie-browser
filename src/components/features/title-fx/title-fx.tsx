@@ -1,4 +1,5 @@
 import { STAGE_LIGHTS, type FxCombo } from "@/lib/title-fx/catalog";
+import type { FxSettings } from "@/lib/title-looks/types";
 import { LightLayer } from "./light/light-layer";
 import { TextureLayer } from "./texture/texture-layer";
 import { LazyCaustics, LazyRainGlass } from "./water/lazy-water";
@@ -17,11 +18,13 @@ import styles from "./title-fx.module.css";
  */
 export function TitleFx({
   combo,
+  settings,
   className,
   debug,
   backdropSrc,
 }: {
   combo: FxCombo;
+  settings?: FxSettings;
   className?: string;
   debug?: string;
   /** CORS-enabled backdrop URL, for effects that refract or sample the art. */
@@ -37,11 +40,14 @@ export function TitleFx({
       data-title-fx={[light, combo.texture].filter(Boolean).join(" ")}
       data-debug={debug}
     >
-      {light === "caustics" ? <LazyCaustics backdropSrc={backdropSrc} /> : light ? <LightLayer kind={light} backdropSrc={backdropSrc} /> : null}
+      {light === "caustics" ? <LazyCaustics backdropSrc={backdropSrc} settings={settings?.light} /> : light ? <LightLayer kind={light} backdropSrc={backdropSrc} /> : null}
       {combo.atmosphere === "rain-glass" || combo.atmosphere2 === "rain-glass" ? (
-        <LazyRainGlass backdropSrc={backdropSrc} />
+        <LazyRainGlass
+          backdropSrc={backdropSrc}
+          settings={combo.atmosphere === "rain-glass" ? settings?.air?.[0] : settings?.air?.[1]}
+        />
       ) : null}
-      {combo.texture ? <TextureLayer kind={combo.texture} /> : null}
+      {combo.texture ? <TextureLayer kind={combo.texture} settings={settings?.film} /> : null}
     </div>
   );
 }
