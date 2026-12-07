@@ -39,11 +39,13 @@ import {
 } from "@/lib/seo/jsonld";
 import { getReleaseInfo, todayString } from "@/lib/release-state";
 import { getAIData, aiDataResponseToSummary } from "@/server/services/ai-data-service";
+// Direct file imports, not the media barrel (performance.md item 15).
+import { MediaGallery } from "@/components/features/media/gallery/media-gallery";
+import { gallerySetFromDetail } from "@/components/features/media/gallery/gallery-set";
 import {
   MediaActionBar,
   MediaOverview,
   VideoGallery,
-  ImageGallery,
   SimilarSection,
   SimilarSectionSkeleton,
   RecentTracker,
@@ -88,7 +90,6 @@ import {
   extractWatchOptionsItem,
   extractTrailerData,
   extractLightVideos,
-  extractLightGalleryImages,
   extractOverviewAISummary,
   extractOverviewAIInsights,
 } from "@/types/client-props";
@@ -548,14 +549,17 @@ async function MovieContentAsync({ movieId }: { movieId: number }) {
         />
       )}
 
-      {/* Image Gallery - light images (drops iso_639_1/vote_average) */}
-      {movie.images?.backdrops && movie.images.backdrops.length > 0 && (
-        <ImageGallery
-          images={extractLightGalleryImages(movie.images.backdrops, 20)}
-          title="Gallery"
-          className="mt-8 md:mt-12"
-        />
-      )}
+      {/* Gallery: stills, posters and logos on a film strip; Save offers downloads and wallpapers */}
+      <MediaGallery
+        className="mt-8 md:mt-12"
+        set={gallerySetFromDetail({
+          id: movie.id,
+          mediaType: "movie",
+          title: movie.title,
+          date: movie.release_date,
+          images: movie.images,
+        })}
+      />
 
       {/* User reviews (published+public only in cached HTML; own review hydrates client-side) */}
       <ReviewsSection

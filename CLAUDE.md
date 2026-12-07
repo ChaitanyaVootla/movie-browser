@@ -130,7 +130,7 @@ src/
 - **Core actions**: `media-actions.tsx` (watchlist, rating, watched, share), `watch-options.tsx` (OTT clicks), `title-actions/*` via `TitleActions` (watched/watchlist/rate/log, shared by hover preview, quick-info drawer and detail bar), `hover-card/preview-parts.tsx` (preview OTT clicks), `wide-card.tsx` (continue watching)
 - **Search & filters**: `search-command.tsx` (search submit, result clicks, topic/mood select), `filter-sidebar.tsx` (filter apply with 1s debounce), `video-gallery.tsx` (trailer play)
 - **AI chat**: `idle-circle.tsx` (chat open), `expanded-chat.tsx` + `minimal-view.tsx` (chat submit), `trailer-carousel.tsx` (trailer play)
-- **Discovery & nav**: `topic-pills.tsx`, `mood-cards.tsx`, `media-scroller.tsx` (carousel nav), `image-gallery.tsx` (gallery open/nav), `settings-menu.tsx` (settings change), `person-hero.tsx` (external links)
+- **Discovery & nav**: `topic-pills.tsx`, `mood-cards.tsx`, `media-scroller.tsx` (carousel nav), `image-gallery.tsx` (person-page gallery open/nav), `media/gallery/*` (title-page gallery: open, nav, tab, download, wallpaper, share), `settings-menu.tsx` (settings change), `person-hero.tsx` (external links)
 
 **Server-Side Tracking**:
 - **Embedding calls**: `cohere-generator.ts` tracks all Cohere Embed v4 calls via `trackEmbeddingCall()` → ClickHouse `api_calls` table with `service='embedding'` and token counts. Batch operations send one aggregate event.

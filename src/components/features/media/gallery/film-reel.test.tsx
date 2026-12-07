@@ -1,0 +1,86 @@
+/**
+ * The title-page gallery strip: tabs only for kinds the title has, the edge
+ * print (quality + pixel size) under every frame, a Save button per frame, and
+ * the viewer opened with the right kind and index.
+ */
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const trackAction = vi.fn();
+vi.mock("@/hooks/use-analytics", () => ({ useAnalytics: () => ({ trackAction }) }));
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+
+import { FilmReel } from "./film-reel";
+import type { GallerySet, Shot } from "./types";
+
+afterEach(() => {
+  cleanup();
+  trackAction.mockClear();
+});
+
+const shot = (kind: Shot["kind"], i: number, width: number, height: number, lang: string | null = null): Shot => ({
+  path: `/${kind}${i}.jpg`,
+  width,
+  height,
+  ratio: width / height,
+  lang,
+  kind,
+});
+
+const SET: GallerySet = {
+  id: 693134,
+  mediaType: "movie",
+  title: "Dune: Part Two",
+  year: "2024",
+  stills: [shot("still", 1, 3840, 2160), shot("still", 2, 1920, 1080, "en")],
+  posters: [shot("poster", 1, 2000, 3000)],
+  logos: [],
+};
+
+describe("FilmReel", () => {
+  it("offers a tab per kind the title has, with counts", () => {
+    render(<FilmReel set={SET} onOpen={vi.fn()} />);
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Stills2", "Posters1"]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(tabs[0].getAttribute("aria-controls")).toBe(screen.getByRole("tabpanel").id);
+  });
+
+  it("prints each frame's quality, size and textless state", () => {
+    render(<FilmReel set={SET} onOpen={vi.fn()} />);
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByText("4K")).toBeInTheDocument();
+    expect(within(panel).getByText("3840×2160")).toBeInTheDocument();
+    expect(within(panel).getByText("Full HD")).toBeInTheDocument();
+    // Only the first still has no text on it.
+    expect(within(panel).getAllByText("Textless")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Save still/ })).toHaveLength(2);
+  });
+
+  it("switches to posters and records the tab", () => {
+    render(<FilmReel set={SET} onOpen={vi.fn()} />);
+    fireEvent.click(screen.getByRole("tab", { name: /Posters/ }));
+    expect(screen.getByRole("button", { name: "Save poster 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save still/ })).toBeNull();
+    expect(trackAction).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "gallery_tab", itemId: 693134, metadata: { kind: "poster" } })
+    );
+  });
+
+  it("opens the viewer at the clicked frame, from that frame", () => {
+    const onOpen = vi.fn();
+    render(<FilmReel set={SET} onOpen={onOpen} />);
+    const frame = screen.getByRole("button", { name: /^Open still 2,/ });
+    fireEvent.click(frame);
+    expect(onOpen).toHaveBeenCalledWith({ kind: "still", index: 1, from: frame });
+    fireEvent.click(screen.getByRole("button", { name: "View all" }));
+    expect(onOpen).toHaveBeenLastCalledWith({ kind: "still", index: 0, from: null });
+  });
+
+  it("loads every frame lazily, with a smaller file for phones", () => {
+    render(<FilmReel set={SET} onOpen={vi.fn()} />);
+    const img = screen.getByRole("img", { name: "Dune: Part Two, still 1" });
+    expect(img).toHaveAttribute("loading", "lazy");
+    expect(img.getAttribute("srcset")).toContain("/w780/still1.jpg 780w");
+  });
+});

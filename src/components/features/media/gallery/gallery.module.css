@@ -1,0 +1,104 @@
+/* Gallery: keyframes and the film-strip surface. */
+
+.fadeIn {
+  animation: fade-in 700ms ease-out both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The slideshow's progress line: one run per image; onAnimationEnd advances. */
+.progress {
+  transform-origin: left center;
+  animation: progress var(--slide-ms, 5000ms) linear both;
+}
+
+.paused {
+  animation-play-state: paused;
+}
+
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* 35mm strip: perforations top and bottom, drawn, not images. */
+.filmStrip {
+  --perf-gap: 22px;
+  position: relative;
+  background-color: oklch(0.17 0.005 60);
+  padding-top: 28px;
+  padding-bottom: 26px;
+}
+
+.filmStrip::before,
+.filmStrip::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 10px;
+  /* Rounded-rectangle perforations (KS pitch), punched through to black. */
+  background-image: linear-gradient(oklch(0 0 0), oklch(0 0 0));
+  background-size: 12px 10px;
+  -webkit-mask-image: linear-gradient(90deg, #000 12px, transparent 12px);
+  mask-image: linear-gradient(90deg, #000 12px, transparent 12px);
+  -webkit-mask-size: var(--perf-gap) 10px;
+  mask-size: var(--perf-gap) 10px;
+  border-radius: 2px;
+  background-repeat: repeat-x;
+  background-position: 6px 0;
+}
+
+.filmStrip::before {
+  top: 8px;
+}
+
+.filmStrip::after {
+  bottom: 8px;
+}
+
+.noScrollbar {
+  scrollbar-width: none;
+}
+
+.noScrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Logos are often dark artwork on transparency: a quiet checkerboard plate. */
+.checker {
+  background-color: oklch(0.86 0 0);
+  background-image:
+    linear-gradient(45deg, oklch(0.8 0 0) 25%, transparent 25%),
+    linear-gradient(-45deg, oklch(0.8 0 0) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, oklch(0.8 0 0) 75%),
+    linear-gradient(-45deg, transparent 75%, oklch(0.8 0 0) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fadeIn {
+    animation-duration: 1ms;
+  }
+}
+
+/* Film reel: the strip's base colour behind the scroller, so the film never ends in black. */
+.filmBase {
+  background-color: oklch(0.17 0.005 60);
+}
+
+/* Logos sit on a quiet mid-grey plate: legible for both light and dark artwork. */
+.logoPlate {
+  background-color: oklch(0.32 0 0);
+}

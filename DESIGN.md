@@ -1281,8 +1281,45 @@ A real image (a portrait, a logo, a still) is always fine.
   below 5.5 by 20 or more voters are left out for everyone (`SIMILAR_FLOOR`,
   `@/lib/picks/quality`), and after the store hydrates, what the viewer watched
   or disliked (`media/similar-filter.ts`, `useViewerHistory`). A plain heading.
-- **Photo rows** (`ImageGallery`): stills 160px tall, portraits 240px; thumbnails
-  load `w780` stills and `h632` portraits.
+- **Gallery** (movie and series; `MediaGallery`, `components/features/media/gallery/`,
+  Dec 2026; chosen from six prototypes): ONE strip of 35mm film, padded with
+  `PAGE_PADDING_X`. Header: `SectionHeading` "Gallery" + the total, a segmented
+  control Stills / Posters / Logos with counts (only kinds the title has; full
+  width under the heading on phones, `h-9 md:h-8`), round prev/next from `md`,
+  "View all". The film is a fixed dark base (`oklch(0.17 0.005 60)`, like
+  imagery, so it ignores the theme) with sprocket holes drawn in CSS that scroll
+  WITH the frames. Frames: 300px tall from `md`; on phones stills 176px (the next
+  frame must peek in) and posters/logos 220px; still ratio clamped 1.5 to 2.4,
+  posters 2:3, logos 16:9 on a mid-grey plate (`oklch(0.32 0 0)`, legible for
+  dark and light logos), corners 2px (film, not cards). Under each frame the
+  **edge print**, `text-[11px] font-semibold` white over the film: number,
+  quality (`4K` / `QHD` / `Full HD` / `HD`, brighter), pixel size, "Textless"
+  (dropped on phone posters, never truncated to a letter). Each frame has a round
+  Save button over its corner (`size-10`, `bg-black/65`; on hover/focus from `md`,
+  always on touch). Hovering the strip dims the other frames to 45%. Mouse drag
+  with inertia; touch scrolls natively. The ONE motion: the first time the strip
+  is a third in view, the film slides in from the right (1.3s,
+  `cubic-bezier(0.16,1,0.3,1)`) and the first frames brighten in turn; a tab
+  switch slides the new frames in (0.5s); none of it with reduced motion.
+  Textless images come first in each kind. Frames are lazy, `w780`/`w1280` stills
+  and `w342`/`w500` posters by `srcSet`.
+- **Gallery viewer** (opened from a frame or "View all"; a separate chunk,
+  preloaded when the pointer or focus reaches the strip): always black, grows out
+  of the clicked frame, blurred copy of the image behind it, directional wipe
+  between images, full resolution loading in over the preview, zoom to full size
+  with pan, slideshow with a brand progress line, filmstrip along the bottom,
+  logos on a dark/light plate. Keys: arrows, Space, Z, D (download the original),
+  Esc. Phones: swipe, swipe down to close, double-tap zoom, Back closes it.
+- **Save image** (from a frame: Drawer on phones, Dialog elsewhere; from the
+  viewer: its own panel, since the viewer sits above dialogs): what the file is
+  (kind, pixel size, quality, format, file size from a HEAD request), then
+  Download original, Fit to this phone / screen (a crop to the device's physical
+  pixels with a draggable window, a switch to the other format, never upscaled,
+  and it says so when the image is smaller), Share image where the browser can
+  share files (with the iPhone / Android wallpaper step), Copy image link. A web
+  page cannot set a wallpaper itself; share is the shortest route.
+- **Photo rows** (`ImageGallery`, person pages): stills 160px tall, portraits
+  240px; thumbnails load `w780` stills and `h632` portraits.
 
 **People** — ONE person card, `PersonTile` (`components/features/person/person-tile.tsx`):
 a round portrait (TMDB `w185`, lazy, framed `object-[50%_18%]`, initials on

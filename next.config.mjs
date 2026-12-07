@@ -43,6 +43,9 @@ function buildCsp() {
     // Web Analytics beacon Cloudflare injects at the edge.
     "https://accounts.google.com/gsi/",
     "https://cloudflareinsights.com",
+    // The image viewer's "Download original" fetches the TMDB file as a blob
+    // (TMDB sends Access-Control-Allow-Origin: *) so it saves under a real name.
+    "https://image.tmdb.org",
   ];
   if (process.env.NODE_ENV !== "production") {
     // Dev only: Turbopack's HMR socket (ws://localhost) + dev asset fetches.

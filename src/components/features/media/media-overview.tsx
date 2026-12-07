@@ -520,7 +520,8 @@ export function MediaOverview({
                 )}
 
                 {/* Runtime (movies only) */}
-                {isMovie(item) && item.runtime && (
+                {/* `!!`: an unreleased film has runtime 0, and `0 && …` renders "0". */}
+                {isMovie(item) && !!item.runtime && (
                   <InfoItem label="Runtime" value={formatRuntime(item.runtime)} />
                 )}
 
@@ -542,7 +543,7 @@ export function MediaOverview({
                 {aiSummary?.mood && <MoodIndicators mood={aiSummary.mood} />}
 
                 {/* Budget & Revenue - Combined on one row */}
-                {isMovie(item) && (item.budget || item.revenue) && (
+                {isMovie(item) && !!(item.budget || item.revenue) && (
                   <div className="flex items-baseline gap-2 flex-wrap">
                     {item.budget ? (
                       <>
@@ -563,7 +564,7 @@ export function MediaOverview({
                 )}
 
                 {/* Seasons & Episodes - Combined on one row */}
-                {!isMovie(item) && (item.number_of_seasons || item.number_of_episodes) && (
+                {!isMovie(item) && !!(item.number_of_seasons || item.number_of_episodes) && (
                   <div className="flex items-baseline gap-2 flex-wrap">
                     {item.number_of_seasons ? (
                       <>

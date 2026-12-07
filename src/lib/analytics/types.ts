@@ -59,6 +59,11 @@ export type ActionType =
   | "carousel_nav"
   | "gallery_open"
   | "gallery_nav"
+  // Title-page gallery (Dec 2026): tab switch, and saves that succeeded
+  | "gallery_tab"
+  | "gallery_download"
+  | "gallery_wallpaper"
+  | "gallery_share"
   | "settings_change"
   | "continue_watching_click"
   | "home_card_click"

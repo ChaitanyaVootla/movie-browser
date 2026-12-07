@@ -33,11 +33,13 @@ import { getAIData, aiDataResponseToSummary } from "@/server/services/ai-data-se
 // Same dedup for AI data — generateMetadata uses the hook/themes (unique SEO
 // content) and both async sections render from it; one PG read per request.
 const getAIDataCached = cache(getAIData);
+// Direct file imports, not the media barrel (performance.md item 15).
+import { MediaGallery } from "@/components/features/media/gallery/media-gallery";
+import { gallerySetFromDetail } from "@/components/features/media/gallery/gallery-set";
 import {
   MediaActionBar,
   MediaOverview,
   VideoGallery,
-  ImageGallery,
   SimilarSection,
   SimilarSectionSkeleton,
   RecentTracker,
@@ -92,7 +94,6 @@ import {
   extractWatchOptionsItem,
   extractTrailerData,
   extractLightVideos,
-  extractLightGalleryImages,
   extractSeasonSelectorSeasons,
   extractLightEpisode,
   extractOverviewAISummary,
@@ -582,14 +583,17 @@ async function SeriesContentAsync({ seriesId }: { seriesId: number }) {
         />
       )}
 
-      {/* Image Gallery - light images (drops iso_639_1/vote_average) */}
-      {series.images?.backdrops && series.images.backdrops.length > 0 && (
-        <ImageGallery
-          images={extractLightGalleryImages(series.images.backdrops, 20)}
-          title="Gallery"
-          className="mt-8 md:mt-12"
-        />
-      )}
+      {/* Gallery: stills, posters and logos on a film strip; Save offers downloads and wallpapers */}
+      <MediaGallery
+        className="mt-8 md:mt-12"
+        set={gallerySetFromDetail({
+          id: series.id,
+          mediaType: "series",
+          title: series.name,
+          date: series.first_air_date,
+          images: series.images,
+        })}
+      />
 
       {/* User reviews (published+public only in cached HTML; own review hydrates client-side) */}
       <ReviewsSection
