@@ -56,7 +56,8 @@ export interface RainSim {
   readonly map: HTMLCanvasElement;
   readonly wipe: HTMLCanvasElement;
   readonly maxR: number;
-  resize(cssW: number, cssH: number, mapScale: number, region: RainRegion, size: number): void;
+  /** `size` multiplies drop sizes; `amount` (default 1) multiplies drop and bead counts. */
+  resize(cssW: number, cssH: number, mapScale: number, region: RainRegion, size: number, amount?: number): void;
   step(dt: number): void;
   render(): void;
 }
@@ -290,7 +291,7 @@ export function createRainSim(seed: number): RainSim {
     map,
     wipe,
     maxR,
-    resize(cssW, cssH, mapScale, reg, size) {
+    resize(cssW, cssH, mapScale, reg, size, amount = 1) {
       const first = w === 1 && h === 1;
       w = cssW;
       h = cssH;
@@ -312,9 +313,10 @@ export function createRainSim(seed: number): RainSim {
       }
       const area = Math.max(0, (reg.x1 - reg.x0) * (reg.y1 - reg.y0));
       const unit = (area / (900 * 540)) / (k * k);
-      maxDrops = Math.round(Math.min(230, Math.max(24, 190 * unit)));
-      beadRate = 80 * unit;
-      dropRate = 2.2 * unit;
+      const more = Number.isFinite(amount) && amount > 0 ? amount : 1;
+      maxDrops = Math.round(Math.min(230, Math.max(24, 190 * unit)) * more);
+      beadRate = 80 * unit * more;
+      dropRate = 2.2 * unit * more;
       if (first || drops.length === 0) {
         bg.clearRect(0, 0, mw, mh);
         wg.fillStyle = "#000";
@@ -336,7 +338,7 @@ export function createRainSim(seed: number): RainSim {
         }
         fg.globalCompositeOperation = "source-over";
         wg.drawImage(fog, 0, 0);
-        for (let i = 0, n = Math.round(1700 * unit); i < n; i++) addBead();
+        for (let i = 0, n = Math.round(1700 * unit * more); i < n; i++) addBead();
         for (let i = 0, n = Math.round(maxDrops * 0.8); i < n; i++) addDrop(true);
         // Some old trails, so the first (or only) frame already reads as rain.
         for (let i = 0; i < Math.max(2, Math.round(5 * unit)); i++) {

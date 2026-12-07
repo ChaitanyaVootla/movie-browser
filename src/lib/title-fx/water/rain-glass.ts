@@ -26,7 +26,9 @@ import {
   type Rgb3,
 } from "./gl";
 import { HERO_SCENE_GLSL, loadImageTexture, measureHero, samePlacement, type HeroPlacement } from "./placement";
+import type { LayerSettings } from "@/lib/title-looks/types";
 import { createRainSim, type RainRegion } from "./rain-sim";
+import { rainTuning, waterActive } from "./settings";
 
 const FS = `#version 300 es
 precision highp float;
@@ -38,6 +40,7 @@ uniform vec2 uRes;       // css px
 uniform float uMaxR;
 uniform float uLens;
 uniform float uHaze;
+uniform float uOpacity;  // look setting "intensity" up to 1
 out vec4 outColor;
 
 float glassMask(vec2 px) {
@@ -83,13 +86,15 @@ void main() {
     float cover = smoothstep(0.25, 0.7, w.a);
     col = mix(col, vec4(drop, 1.0), cover);
   }
-  outColor = col * m;
+  outColor = col * (m * uOpacity);
 }`;
 
 export interface RainGlassOptions {
   seed?: number;
   /** Called once the first frame with the backdrop is on the canvas. */
   onReady?: () => void;
+  /** A look's layer settings (intensity, speed, scale, seed); undefined = today's tuning. */
+  settings?: LayerSettings;
 }
 
 /**
@@ -97,7 +102,9 @@ export interface RainGlassOptions {
  * function, or null when WebGL2 is unavailable.
  */
 export function startRainGlass(canvas: HTMLCanvasElement, src: string, options: RainGlassOptions = {}): (() => void) | null {
-  if (!src) return null;
+  // No picture to refract, or intensity 0: draw nothing, take no GL context.
+  if (!src || !waterActive(options.settings)) return null;
+  const tune = rainTuning(options.settings);
   const gl = getGl2(canvas);
   if (!gl) return null;
   let prog: WebGLProgram;
@@ -109,10 +116,10 @@ export function startRainGlass(canvas: HTMLCanvasElement, src: string, options: 
     return null;
   }
   const u = uniforms(gl, prog, [
-    "uImg", "uWater", "uWipe", "uRes", "uContent", "uClip", "uBase", "uMobile", "uMaxR", "uLens", "uHaze",
+    "uImg", "uWater", "uWipe", "uRes", "uContent", "uClip", "uBase", "uMobile", "uMaxR", "uLens", "uHaze", "uOpacity",
   ] as const);
   const tri = fullscreenTriangle(gl);
-  const sim = createRainSim(options.seed ?? 1);
+  const sim = createRainSim(tune.seed ?? options.seed ?? 1);
 
   const mkTex = () => {
     const t = gl.createTexture();
@@ -168,12 +175,12 @@ export function startRainGlass(canvas: HTMLCanvasElement, src: string, options: 
     canvas.width = Math.max(2, Math.round(place.w * scale));
     canvas.height = Math.max(2, Math.round(place.h * scale));
     // Drops are sized for a ~540px hero; smaller heroes (phones, cards) get smaller water.
-    sim.resize(place.w, place.h, scale, region(), Math.max(0.6, Math.min(1, Math.sqrt(place.clip.h / 540))));
+    sim.resize(place.w, place.h, scale, region(), Math.max(0.6, Math.min(1, Math.sqrt(place.clip.h / 540))) * tune.size, tune.amount);
   };
 
   const draw = (dt: number) => {
     if (gl.isContextLost() || !imgW) return;
-    if (dt > 0) sim.step(dt);
+    if (dt > 0) sim.step(dt * tune.timeScale);
     sim.render();
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.activeTexture(gl.TEXTURE1);
@@ -198,8 +205,9 @@ export function startRainGlass(canvas: HTMLCanvasElement, src: string, options: 
     gl.uniform3f(u.uBase, base[0], base[1], base[2]);
     gl.uniform1f(u.uMobile, place.mobile ? 1 : 0);
     gl.uniform1f(u.uMaxR, sim.maxR);
-    gl.uniform1f(u.uLens, 1.7);
-    gl.uniform1f(u.uHaze, 0.07);
+    gl.uniform1f(u.uLens, tune.lens);
+    gl.uniform1f(u.uHaze, tune.haze);
+    gl.uniform1f(u.uOpacity, tune.opacity);
     gl.bindVertexArray(tri.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);

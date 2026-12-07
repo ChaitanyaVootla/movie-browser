@@ -32,7 +32,9 @@ import {
   uniforms,
   type Rgb3,
 } from "./gl";
+import type { LayerSettings } from "@/lib/title-looks/types";
 import { HERO_SCENE_GLSL, findHeroImage, loadImageTexture, measureHero, type HeroPlacement } from "./placement";
+import { causticsTuning, waterActive } from "./settings";
 
 const WAVES = 6;
 
@@ -49,6 +51,7 @@ uniform vec3 uTint;
 uniform vec4 uWave[${WAVES}]; // kx, ky (rad / css px), amplitude (css px), omega
 uniform float uPhase[${WAVES}];
 uniform vec3 uRay;            // shaft phases
+uniform float uWaveScale;     // look setting "scale": wider shafts
 out vec4 outColor;
 
 // The water surface's slope (refraction offset) and its divergence (focus).
@@ -91,7 +94,7 @@ void main() {
   float y = clamp((px.y - top) / span, 0.0, 1.0);
 
   // 2. Light shafts, slanting down-right, wavering, fading with depth.
-  float sx = px.x + px.y * 0.38;
+  float sx = (px.x + px.y * 0.38) / uWaveScale;
   float shafts = band(sx, 0.0092, 0.11, uRay.x, 5.0) * 0.55
     + band(sx, 0.0167, -0.08, uRay.y, 8.0) * 0.35
     + band(sx, 0.0049, 0.05, uRay.z, 4.0) * 0.5;
@@ -133,6 +136,8 @@ export interface CausticsOptions {
    * <img> URL is tried (CORS permitting); failing both, only the light shows.
    */
   backdropSrc?: string | null;
+  /** A look's layer settings (intensity, speed, scale, seed); undefined = today's tuning. */
+  settings?: LayerSettings;
 }
 
 /**
@@ -140,6 +145,8 @@ export interface CausticsOptions {
  * over the hero). Returns a stop function, or null when WebGL2 is unavailable.
  */
 export function startCaustics(canvas: HTMLCanvasElement, options: CausticsOptions = {}): (() => void) | null {
+  // Intensity 0: draw nothing, take no GL context.
+  if (!waterActive(options.settings)) return null;
   const gl = getGl2(canvas);
   if (!gl) return null;
   let prog: WebGLProgram;
@@ -152,19 +159,20 @@ export function startCaustics(canvas: HTMLCanvasElement, options: CausticsOption
   }
   const u = uniforms(gl, prog, [
     "uImg", "uContent", "uClip", "uBase", "uMobile", "uRes", "uTime", "uHasImg", "uAmp", "uOpacity", "uTint",
-    "uWave", "uPhase", "uRay",
+    "uWave", "uPhase", "uRay", "uWaveScale",
   ] as const);
   const tri = fullscreenTriangle(gl);
 
   // --- the water surface: long, slow deep-water waves; a few px of slope ---
-  const rand = rng(options.seed ?? 7);
+  const tune = causticsTuning(options.settings);
+  const rand = rng(tune.seed ?? options.seed ?? 7);
   const waveData = new Float32Array(WAVES * 4);
   const phases = new Float32Array(WAVES);
   const prevailing = rand() * Math.PI * 2;
   for (let i = 0; i < WAVES; i++) {
     const long = i < 4;
     const dir = prevailing + (rand() - 0.5) * (long ? 1.6 : 3.2);
-    const lambda = long ? 380 + rand() * 520 : 170 + rand() * 90; // css px
+    const lambda = (long ? 380 + rand() * 520 : 170 + rand() * 90) * tune.waveScale; // css px
     const k = (Math.PI * 2) / lambda;
     const amp = long ? 1.1 + rand() * 0.9 : 0.35 + rand() * 0.3; // css px of offset
     const period = long ? 7 + rand() * 7 : 4 + rand() * 3; // seconds
@@ -203,7 +211,7 @@ export function startCaustics(canvas: HTMLCanvasElement, options: CausticsOption
     readColors();
   };
 
-  const opacity = options.opacity ?? 1;
+  const opacity = (options.opacity ?? 1) * tune.light;
   let hasImg = false;
 
   const draw = (t: number) => {
@@ -220,15 +228,16 @@ export function startCaustics(canvas: HTMLCanvasElement, options: CausticsOption
     gl.uniform3f(u.uBase, base[0], base[1], base[2]);
     gl.uniform1f(u.uMobile, place.mobile ? 1 : 0);
     gl.uniform2f(u.uRes, place.w, place.h);
-    gl.uniform1f(u.uTime, t);
+    gl.uniform1f(u.uTime, t * tune.timeScale);
     gl.uniform1f(u.uHasImg, hasImg ? 1 : 0);
     // Smaller heroes (phones) move proportionally less.
-    gl.uniform1f(u.uAmp, Math.max(0.5, Math.min(1, place.clip.h / 540)));
+    gl.uniform1f(u.uAmp, Math.max(0.5, Math.min(1, place.clip.h / 540)) * tune.displace);
     gl.uniform1f(u.uOpacity, opacity);
     gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
     gl.uniform4fv(u.uWave, waveData);
     gl.uniform1fv(u.uPhase, phases);
     gl.uniform3f(u.uRay, rayPhases[0], rayPhases[1], rayPhases[2]);
+    gl.uniform1f(u.uWaveScale, tune.waveScale);
     gl.bindVertexArray(tri.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
