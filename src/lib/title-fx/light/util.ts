@@ -216,12 +216,17 @@ export class Plate {
   }
 }
 
-/** Rebuilds a set of plates only when the scene's size or layout changes. */
-export function plateCache<T extends { dispose(): void }>(build: (s: SceneLike) => T): (s: SceneLike) => T {
+/**
+ * Rebuilds a set of plates only when the scene's size or layout changes.
+ * `usesHot`: also rebuild when the backdrop's bright spot arrives (only for
+ * lights whose plates are placed by it), so others never rebuild mid-scroll.
+ */
+export function plateCache<T extends { dispose(): void }>(build: (s: SceneLike) => T, usesHot = false): (s: SceneLike) => T {
   let key = "";
   let cur: T | null = null;
   return (s) => {
-    const k = `${s.w}x${s.h}:${s.mobile ? 1 : 0}:${s.hot ? `${Math.round(s.hot.x)},${Math.round(s.hot.y)}` : "-"}`;
+    const hot = usesHot && s.hot ? `${Math.round(s.hot.x)},${Math.round(s.hot.y)}` : "-";
+    const k = `${s.w}x${s.h}:${s.mobile ? 1 : 0}:${hot}`;
     if (!cur || k !== key) {
       cur?.dispose();
       cur = build(s);

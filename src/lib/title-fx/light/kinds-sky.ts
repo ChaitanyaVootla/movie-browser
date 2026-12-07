@@ -137,7 +137,7 @@ function buildRays(s: Scene): RayPlates {
 
 export const godRays = (): Renderer => {
   const ms = motes(46);
-  const plates = plateCache((s) => buildRays(s as Scene));
+  const plates = plateCache((s) => buildRays(s as Scene), true);
   return (g, s, t, dt) => {
     const { w, px } = s;
     const P = plates(s);
@@ -465,7 +465,7 @@ export const sunset = (): Renderer => {
   const plates = plateCache((s) => {
     const p = buildSun(s as Scene);
     return { p, dispose: () => p.dispose() };
-  });
+  }, true);
   return (g, s, t) => {
     const { p } = plates(s);
     g.globalAlpha = 0.9 + 0.06 * Math.sin(t * 0.45) + 0.04 * (fbm(t * 0.7, 4, 2) - 0.5);
