@@ -6,6 +6,7 @@ import {
   resolveSettings,
   sceneAlpha,
   settingsColors,
+  simulateScene,
   spawnScene,
   windVector,
 } from "./settings";
@@ -118,5 +119,33 @@ describe("seed", () => {
 
   it("density 0 spawns nothing and does not throw", () => {
     expect(spawnScene("fog", { density: 0, seed: 1 }, colors, env())).toEqual([]);
+  });
+});
+
+describe("wind never empties a scene", () => {
+  // A strong wind against a kind's own motion (rising kinds blown down,
+  // falling kinds blown up) must not push every particle out for good.
+  const inside = (ps: { x: number; y: number }[], e: Env) => ps.filter((p) => p.x >= 0 && p.x <= e.w && p.y >= 0 && p.y <= e.h).length;
+
+  it.each([
+    ["lanterns", 90],
+    ["orbs", 90],
+    ["spores", 90],
+    ["bubbles", 90],
+    ["smoke", 90],
+    ["snow", 270],
+    ["ash", 270],
+    ["petals", 270],
+  ] as const)("%s with wind %i keeps particles on the canvas after 240 s", (kind, wind) => {
+    const e = env({ zone: "stage" });
+    const ps = simulateScene(kind, { wind, seed: 3 }, colors, e, 240);
+    expect(ps.length).toBeGreaterThan(0);
+    expect(inside(ps, e)).toBeGreaterThan(0);
+  });
+
+  it("without wind the simulation is unchanged by the wind code path", () => {
+    const a = simulateScene("lanterns", { seed: 5 }, colors, env(), 10);
+    const b = simulateScene("lanterns", { seed: 5, wind: undefined }, colors, env(), 10);
+    expect(a).toEqual(b);
   });
 });

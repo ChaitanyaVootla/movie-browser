@@ -151,3 +151,60 @@ export function spawnScene(kind: Atmosphere, settings: LayerSettings | undefined
     return buildParticles(spec, rt, env).map((p) => ({ x: p.x, y: p.y, z: p.z, size: p.size }));
   });
 }
+
+/** Clears a particle for respawn, keeping its depth slot and exit seed. */
+export function resetKeepDepth(p: P) {
+  const seed = p.seed;
+  Object.assign(p, blankParticle(p.z));
+  p.seed = seed;
+}
+
+/** One simulation step for one particle: the kind's step, respawn, then the look's wind. */
+export function advanceParticle(r: Runtime, p: P, env: Env, gen: (() => number) | null) {
+  if (!r.step(p, env)) {
+    resetKeepDepth(p);
+    if (gen) withRandom(gen, () => r.spawn(p, env, false));
+    else r.spawn(p, env, false);
+  }
+  if (env.windX !== 0 || env.windY !== 0) {
+    const k = (0.4 + 0.8 * p.z) * env.dt;
+    p.x += env.windX * k;
+    p.y += env.windY * k;
+    // Kinds only test the edge they move toward (a lantern rises, so it
+    // never checks the bottom). A wind against their motion can carry a
+    // particle out the other side for good, so any edge counts here, and it
+    // comes back inside the scene (an initial spawn), not off screen where
+    // the same wind would push it straight back out.
+    const m = WIND_MARGIN;
+    if (p.y > env.h + m || p.y < -m || p.x > env.w + m || p.x < -m) {
+      resetKeepDepth(p);
+      if (gen) withRandom(gen, () => r.spawn(p, env, true));
+      else r.spawn(p, env, true);
+    }
+  }
+}
+
+/** How far past an edge the wind may carry a particle before it respawns (px). */
+export const WIND_MARGIN = 160;
+
+/**
+ * Runs a kind for `seconds` of simulated time at 30 steps a second (no
+ * drawing) and returns where its particles are. For tests.
+ */
+export function simulateScene(kind: Atmosphere, settings: LayerSettings | undefined, colors: FxColors, env: Env, seconds: number) {
+  const r = resolveSettings(settings);
+  const spec = applySettings(KINDS[kind], settings);
+  const gen = seededRandom(r.seed);
+  const wind = windVector(r.wind);
+  const e: Env = { ...env, windX: wind.x, windY: wind.y, dt: 1 / 30 };
+  const rt = withRandom(gen, () => spec.create(settingsColors(colors, r.color), e));
+  const ps = withRandom(gen, () => buildParticles(spec, rt, e));
+  withRandom(gen, () => {
+    for (let i = 0; i < seconds * 30; i++) {
+      e.t += e.dt;
+      rt.update?.(e);
+      for (const p of ps) advanceParticle(rt, p, e, null);
+    }
+  });
+  return ps.map((p) => ({ x: p.x, y: p.y }));
+}

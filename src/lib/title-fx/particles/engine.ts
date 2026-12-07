@@ -18,15 +18,9 @@
 import type { Atmosphere } from "../catalog";
 import { KINDS } from "./kinds";
 import { pumpLazy } from "./sprites";
-import { applySettings, blankParticle, buildParticles, resolveSettings, sceneAlpha, seededRandom, settingsColors, windVector } from "./settings";
+import { advanceParticle, applySettings, buildParticles, resolveSettings, sceneAlpha, seededRandom, settingsColors, windVector } from "./settings";
 import type { Env, ExitMode, FxColors, P, Rgb3, StartOptions } from "./types";
 import { clamp, master, withRandom } from "./util";
-
-function resetKeepDepth(p: P) {
-  const seed = p.seed;
-  Object.assign(p, blankParticle(p.z));
-  p.seed = seed;
-}
 
 /**
  * Where a particle is drawn while the hero scrolls out: a pure function of
@@ -186,7 +180,6 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
     r.update?.(env);
     if (draw) r.before?.(g, env);
     const doShift = shift !== 0 && scrollMode === "shift";
-    const hasWind = env.windX !== 0 || env.windY !== 0;
     const exiting = draw && env.exit > 0.002 && exitMode !== "lighten";
     for (const p of ps) {
       if (doShift) {
@@ -194,16 +187,7 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
         if (p.y < -140) p.y += h + 280;
         else if (p.y > h + 140) p.y -= h + 280;
       }
-      if (!r.step(p, env)) {
-        resetKeepDepth(p);
-        if (gen) withRandom(gen, () => r.spawn(p, env, false));
-        else r.spawn(p, env, false);
-      }
-      if (hasWind) {
-        const k = (0.4 + 0.8 * p.z) * env.dt;
-        p.x += env.windX * k;
-        p.y += env.windY * k;
-      }
+      advanceParticle(r, p, env, gen);
       if (exiting) {
         exitOffset(exitMode, p, env.exit, env);
         p.x += off.x;
