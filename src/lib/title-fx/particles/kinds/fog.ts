@@ -1,22 +1,21 @@
 /**
  * Fog: the hero of the stage. Big, layered banks roll through the blank
  * space around the title (on desktop the left ~70%, fading onto the picture
- * through the stage mask; on phones the band under the image), with wisps
- * that curl along their edges.
+ * through the stage mask; on phones the band under the image), kept LOW: a
+ * ground bank under the title, not a veil over it.
  *
  * Each bank is a lit, chunky noise cloud that slowly morphs by cross-fading
- * into a second shape, breathes and bobs; four planes from a faint high
- * veil to dense banks on the ground, nearer = lower, larger, faster. A
+ * into a second shape, breathes and bobs; four planes in the bottom half of
+ * the band, nearer = lower, larger, faster. A
  * smooth bed sits under them so it reads as volume. When the hero scrolls
- * out the fog parts around the title, drifts off sideways and thins (the
- * engine's "part" exit moves the wisps the same way); scrolling back closes
+ * out the fog parts around the title, drifts off sideways and thins;
+ * scrolling back closes
  * it again. With rain on the same stage it darkens into a storm.
  */
 
-import { createNoise, curl } from "../noise";
 import { cloudTexture, lazy, makeCanvas } from "../sprites";
 import type { Env, KindSpec } from "../types";
-import { drawRot, lifeFade, master, mix, rand, rgba, smooth, zoneX, zoneY } from "../util";
+import { drawRot, master, mix, rand, rgba, smooth } from "../util";
 
 interface Plane {
   count: number;
@@ -31,11 +30,14 @@ interface Plane {
   alpha: number;
 }
 
+// Low and flat (owner, Dec 7 2026: "shorten the height of the fog"): every
+// plane lives in the bottom half of the band, as a ground bank under the title
+// rather than a veil over it.
 const PLANES: Plane[] = [
-  { count: 2, y0: 0.1, y1: 0.3, width: 0.42, aspect: 0.36, speed: 4, alpha: 0.13 },
-  { count: 4, y0: 0.32, y1: 0.52, width: 0.42, aspect: 0.4, speed: 6, alpha: 0.2 },
-  { count: 4, y0: 0.52, y1: 0.74, width: 0.52, aspect: 0.42, speed: 10, alpha: 0.27 },
-  { count: 4, y0: 0.74, y1: 0.98, width: 0.64, aspect: 0.44, speed: 16, alpha: 0.34 },
+  { count: 2, y0: 0.52, y1: 0.62, width: 0.42, aspect: 0.26, speed: 4, alpha: 0.12 },
+  { count: 4, y0: 0.62, y1: 0.74, width: 0.46, aspect: 0.28, speed: 6, alpha: 0.2 },
+  { count: 4, y0: 0.72, y1: 0.86, width: 0.54, aspect: 0.3, speed: 10, alpha: 0.27 },
+  { count: 4, y0: 0.84, y1: 1.0, width: 0.64, aspect: 0.32, speed: 16, alpha: 0.34 },
 ];
 
 interface Bank {
@@ -57,9 +59,9 @@ export const fog: KindSpec = {
   blend: "normal",
   res: 0.5,
   fps: 30,
-  density: 2,
-  min: 8,
-  max: 16,
+  density: 0,
+  min: 0,
+  max: 0,
   scroll: "lag",
   exit: "part",
   pairDensity: 1,
@@ -72,9 +74,6 @@ export const fog: KindSpec = {
       lazy(() =>
         cloudTexture({ w: 208, h: 84, color: col, shade, seed, scale: 1.8, stretch: 1.4, threshold: 0.3, softness: 0.42, warp: 0.35, light: 0.65, bank: true, octaves: 4 })
       )
-    );
-    const wisps = [61, 67, 83].map((seed) =>
-      lazy(() => cloudTexture({ w: 144, h: 56, color: col, shade, seed, scale: 1.8, stretch: 1.8, threshold: 0.22, softness: 0.55, warp: 0.6, light: 0.45, octaves: 3 }))
     );
     const banks: Bank[] = [];
     PLANES.forEach((pl, plane) => {
@@ -98,7 +97,6 @@ export const fog: KindSpec = {
       g.fillStyle = grad;
       g.fillRect(0, 0, 4, 64);
     });
-    const n = createNoise(89);
     return {
       before(g, env) {
         const { w, h, t } = env;
@@ -107,7 +105,7 @@ export const fog: KindSpec = {
         const band = h - top;
         const titleX = env.zone === "stage" && env.desktop ? w * 0.28 : w * 0.5;
         g.globalAlpha = (0.85 + 0.15 * Math.sin(t * 0.08)) * master.alpha * (1 - 0.5 * e);
-        g.drawImage(bed, 0, top + band * 0.45 + env.lag * 0.3 + e * 40, w, band * 0.55 + 80);
+        g.drawImage(bed, 0, top + band * 0.62 + env.lag * 0.3 + e * 40, w, band * 0.38 + 80);
         for (const bk of banks) {
           const pl = PLANES[bk.plane];
           const bw = w * pl.width * (env.desktop ? 1 : 2.3);
@@ -134,30 +132,14 @@ export const fog: KindSpec = {
           drawRot(g, env.dpr, tex[bk.b].get(), cx, cy, bw / sx, bh, -tilt, base * m);
         }
       },
-      // Wisps: torn edges that curl on a slow flow, rolling with the banks.
-      spawn(p, env, initial) {
-        p.x = initial ? zoneX(env, 150, 0.7) : -rand(120, 260);
-        p.y = zoneY(env, 0.25, 0.98);
-        p.size = rand(160, 300) * (env.desktop ? 1 : 0.6);
-        p.vx = rand(8, 20) * (0.6 + 0.6 * p.z);
-        p.life = rand(12, 20);
-        p.age = initial ? rand(0, p.life * 0.7) : 0;
-        p.sprite = Math.floor(Math.random() * wisps.length);
-        p.rot = rand(-0.2, 0.2);
-        p.phase = rand(0, 100);
+      // No wisp particles: the owner saw them as small leaves spinning in the
+      // fog (Dec 7 2026). The banks alone carry the fog. The kind keeps an
+      // empty particle list (min/max 0).
+      spawn() {},
+      step() {
+        return false;
       },
-      step(p, env) {
-        const f = curl(n, p.x * 0.0028 + p.phase, p.y * 0.0028, env.t * 0.05);
-        p.age += env.dt;
-        p.x += (p.vx + f.x * 14) * env.dt;
-        p.y += f.y * 8 * env.dt;
-        p.rot += f.x * 0.22 * env.dt;
-        const right = env.zone === "stage" && env.desktop ? env.w * 0.8 : env.w + 300;
-        return p.age < p.life && p.x < right;
-      },
-      draw(g, p, env) {
-        drawRot(g, env.dpr, wisps[p.sprite].get(), p.x, p.y + env.lag * 0.6, p.size, p.size * 0.36, p.rot, 0.2 * lifeFade(p, 0.25));
-      },
+      draw() {},
     };
   },
 };
