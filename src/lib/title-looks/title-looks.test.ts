@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { allTitleLooks, getTitleLook } from "./registry";
+import { paletteFromLook, resolveLook } from "./resolve";
+import { strictTitleLookSchema } from "./schema";
+import type { TitleLook } from "./types";
+
+const base = {
+  version: 1,
+  frozenAt: "2026-12-07",
+  tier: "cream" as const,
+  notes: "x",
+  images: { backdrop: null, logo: null },
+  palette: { accent: { l: 0.7, c: 0.1, h: 20 }, secondary: null, base: null },
+};
+const mk = (layers: TitleLook["layers"], extra: Partial<TitleLook> = {}): TitleLook => ({
+  key: "movie:1",
+  ...base,
+  layers,
+  ...extra,
+});
+const full = { air: [], light: null, film: null, skin: null };
+
+describe("registry", () => {
+  it("looks up by exact key", () => {
+    expect(getTitleLook("movie", 157336)?.key).toBe("movie:157336");
+    expect(getTitleLook("series", 157336)).toBeNull();
+  });
+  it("every registered spec passes the strict schema", () => {
+    for (const s of allTitleLooks()) expect(strictTitleLookSchema.safeParse(s).success).toBe(true);
+  });
+});
+
+describe("resolveLook", () => {
+  const auto = {
+    palette: null,
+    combo: { atmosphere: "snow", light: "god-rays", texture: "vhs" } as const,
+    skin: null,
+  };
+  it("null light forces no light", () => {
+    const r = resolveLook({ look: mk({ ...full, light: null }), auto });
+    expect(r.combo.light).toBeNull();
+    expect(r.authored).toBe(true);
+  });
+  it("no spec returns the auto combo", () => {
+    const r = resolveLook({ look: null, auto });
+    expect(r.combo).toEqual(auto.combo);
+    expect(r.authored).toBe(false);
+  });
+  it("undefined layers fall back to auto", () => {
+    const r = resolveLook({ look: mk(undefined), auto });
+    expect(r.combo.light).toBe("god-rays");
+  });
+  it("Interstellar settings and palette come from the spec", () => {
+    const look = getTitleLook("movie", 157336)!;
+    const r = resolveLook({ look, auto });
+    expect(r.palette?.accentDark).toEqual(look.palette!.accent);
+    expect(r.combo.atmosphere).toBe("dust");
+    expect(r.skin?.id).toBe("black-hole");
+  });
+  it("resolves pinned image URLs", () => {
+    const look = mk(full, {
+      images: { backdrop: { tmdbPath: "/b.jpg", focal: { x: 0.3, y: 0.4 } }, logo: { tmdbPath: "/l.png" } },
+    });
+    const r = resolveLook({ look, auto });
+    expect(r.images.backdropSrc).toBe("https://image.tmdb.org/t/p/w1280/b.jpg");
+    expect(r.images.logoSrc).toBe("https://image.tmdb.org/t/p/w500/l.png");
+    expect(r.images.focal).toEqual({ x: 0.3, y: 0.4 });
+  });
+});
+
+describe("paletteFromLook", () => {
+  it("derives a light accent at L 0.5 with the same hue", () => {
+    const p = paletteFromLook({ accent: { l: 0.7, c: 0.2, h: 25 } });
+    expect(p.accentLight.l).toBe(0.5);
+    expect(p.accentLight.h).toBe(25);
+    expect(p.source).toBe("authored");
+  });
+});
+
+describe("strict schema", () => {
+  it("rejects 3 air layers, intensity 1.6, density -0.1", () => {
+    const air = (n: number) => Array.from({ length: n }, () => ({ kind: "dust" as const }));
+    expect(strictTitleLookSchema.safeParse(mk({ ...full, air: air(3) })).success).toBe(false);
+    expect(strictTitleLookSchema.safeParse(mk({ ...full, air: [{ kind: "dust", intensity: 1.6 }] })).success).toBe(false);
+    expect(strictTitleLookSchema.safeParse(mk({ ...full, air: [{ kind: "dust", density: -0.1 }] })).success).toBe(false);
+    expect(strictTitleLookSchema.safeParse(mk({ ...full, air: air(2) })).success).toBe(true);
+  });
+  it("rejects a spec missing fields", () => {
+    expect(strictTitleLookSchema.safeParse(mk({ air: [] })).success).toBe(false);
+  });
+});

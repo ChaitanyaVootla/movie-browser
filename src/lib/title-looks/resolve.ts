@@ -1,0 +1,90 @@
+import type { FxCombo } from "@/lib/title-fx/catalog";
+import type { Lch } from "@/lib/title-theme/color";
+import type { TitlePalette } from "@/lib/title-theme/palette";
+import type { TitleSkinDef } from "@/lib/title-theme/skins";
+import type { FxSettings, LayerSettings, ResolvedLook, TitleLook } from "./types";
+
+const TMDB = "https://image.tmdb.org/t/p";
+
+function settingsOf<K extends { kind: string }>(spec: K): LayerSettings {
+  const { kind: _kind, ...rest } = spec;
+  void _kind;
+  return rest as LayerSettings;
+}
+
+/** Dark accent as authored; light accent is the same hue at L 0.5, chroma capped at 0.2. */
+export function paletteFromLook(p: NonNullable<TitleLook["palette"]>): TitlePalette {
+  const accent: Lch = p.accent ?? p.secondary ?? p.base ?? { l: 0.8, c: 0.1, h: 0 };
+  const secondary: Lch = p.secondary ?? accent;
+  const tint: Lch = p.base ?? { l: 0.22, c: Math.min(accent.c, 0.04), h: accent.h };
+  return {
+    accentDark: accent,
+    accentLight: { l: 0.5, c: Math.min(accent.c, 0.2), h: accent.h },
+    secondary,
+    tint,
+    ...(p.base ? { base: p.base } : {}),
+    mono: false,
+    source: "authored",
+  };
+}
+
+export function resolveLook(args: {
+  look: TitleLook | null;
+  auto: { palette: TitlePalette | null; combo: FxCombo; skin: TitleSkinDef | null };
+}): ResolvedLook {
+  const { look, auto } = args;
+  const autoSkin = auto.skin ? { id: auto.skin.id, params: {} } : null;
+  if (!look) {
+    return {
+      palette: auto.palette,
+      combo: auto.combo,
+      settings: {},
+      skin: autoSkin,
+      images: { backdropSrc: null, logoSrc: null, focal: null },
+      authored: false,
+    };
+  }
+
+  const layers = look.layers ?? {};
+  const combo: FxCombo = { ...auto.combo };
+  const settings: FxSettings = {};
+
+  if (layers.air !== undefined) {
+    const [a, b] = layers.air;
+    combo.atmosphere = a?.kind ?? null;
+    combo.atmosphere2 = b?.kind ?? null;
+    settings.air = [a ? settingsOf(a) : undefined, b ? settingsOf(b) : undefined];
+  }
+  if (layers.light !== undefined) {
+    combo.light = layers.light?.kind ?? null;
+    if (layers.light) settings.light = settingsOf(layers.light);
+  }
+  if (layers.film !== undefined) {
+    combo.texture = layers.film?.kind ?? null;
+    if (layers.film) settings.film = settingsOf(layers.film);
+  }
+
+  const skin =
+    layers.skin === undefined
+      ? autoSkin
+      : layers.skin
+        ? { id: layers.skin.id, params: layers.skin.params ?? {} }
+        : null;
+
+  const palette = look.palette?.accent ? paletteFromLook(look.palette) : auto.palette;
+  const bd = look.images?.backdrop;
+  const lg = look.images?.logo;
+
+  return {
+    palette,
+    combo,
+    settings,
+    skin,
+    images: {
+      backdropSrc: bd ? `${TMDB}/w1280${bd.tmdbPath}` : null,
+      logoSrc: lg ? `${TMDB}/w500${lg.tmdbPath}` : null,
+      focal: bd?.focal ?? null,
+    },
+    authored: true,
+  };
+}

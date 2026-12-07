@@ -46,7 +46,7 @@ export interface TitlePalette {
   /** True when the art is black and white with no colored element at all. */
   mono: boolean;
   /** Where the accent came from (debugging and tests). */
-  source: "logo" | "art" | "island" | "mono" | "skin";
+  source: "logo" | "art" | "island" | "mono" | "skin" | "authored";
 }
 
 const BUCKETS = 24; // 15 degrees each
