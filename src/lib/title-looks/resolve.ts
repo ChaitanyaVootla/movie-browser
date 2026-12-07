@@ -1,7 +1,7 @@
 import type { FxCombo } from "@/lib/title-fx/catalog";
 import type { Lch } from "@/lib/title-theme/color";
 import type { TitlePalette } from "@/lib/title-theme/palette";
-import type { TitleSkinDef } from "@/lib/title-theme/skins";
+import { getTitleSkin, type TitleSkinDef } from "@/lib/title-theme/skins";
 import type { FxSettings, LayerSettings, ResolvedLook, TitleLook } from "./types";
 
 const TMDB = "https://image.tmdb.org/t/p";
@@ -28,6 +28,32 @@ export function paletteFromLook(p: NonNullable<TitleLook["palette"]>): TitlePale
   };
 }
 
+/** The pinned hero images of a look (all null when nothing is pinned). */
+export function lookImages(look: TitleLook | null): ResolvedLook["images"] {
+  const bd = look?.images?.backdrop;
+  const lg = look?.images?.logo;
+  return {
+    backdropSrc: bd ? `${TMDB}/w1280${bd.tmdbPath}` : null,
+    logoSrc: lg ? `${TMDB}/w500${lg.tmdbPath}` : null,
+    focal: bd?.focal ?? null,
+  };
+}
+
+/**
+ * Slot and ambience rule of the RESOLVED skin (authored `skin: null` = none,
+ * an authored id that differs from the registry's takes the default slot).
+ */
+export function skinTraits(
+  mediaType: "movie" | "series",
+  id: number,
+  resolved: ResolvedLook["skin"]
+): { slot: "behind-title" | "overlay" | null; hideAmbience: boolean } {
+  if (!resolved) return { slot: null, hideAmbience: false };
+  const auto = getTitleSkin(mediaType, id);
+  if (auto && auto.id === resolved.id) return { slot: auto.slot, hideAmbience: auto.hideAmbience ?? false };
+  return { slot: "behind-title", hideAmbience: false };
+}
+
 export function resolveLook(args: {
   look: TitleLook | null;
   auto: { palette: TitlePalette | null; combo: FxCombo; skin: TitleSkinDef | null };
@@ -40,7 +66,7 @@ export function resolveLook(args: {
       combo: auto.combo,
       settings: {},
       skin: autoSkin,
-      images: { backdropSrc: null, logoSrc: null, focal: null },
+      images: lookImages(null),
       authored: false,
     };
   }
@@ -72,19 +98,13 @@ export function resolveLook(args: {
         : null;
 
   const palette = look.palette?.accent ? paletteFromLook(look.palette) : auto.palette;
-  const bd = look.images?.backdrop;
-  const lg = look.images?.logo;
 
   return {
     palette,
     combo,
     settings,
     skin,
-    images: {
-      backdropSrc: bd ? `${TMDB}/w1280${bd.tmdbPath}` : null,
-      logoSrc: lg ? `${TMDB}/w500${lg.tmdbPath}` : null,
-      focal: bd?.focal ?? null,
-    },
+    images: lookImages(look),
     authored: true,
   };
 }

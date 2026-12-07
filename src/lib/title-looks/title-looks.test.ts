@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allTitleLooks, getTitleLook } from "./registry";
-import { paletteFromLook, resolveLook } from "./resolve";
+import { lookImages, paletteFromLook, resolveLook, skinTraits } from "./resolve";
 import { strictTitleLookSchema } from "./schema";
 import type { TitleLook } from "./types";
 import { layerZone } from "./zone";
@@ -108,5 +108,34 @@ describe("Task 2: pages consume the resolved look", () => {
     expect(layerZone("snow", { zone: "stage" })).toBe("stage");
     expect(layerZone("dust", { zone: "full" })).toBe("full");
     expect(layerZone("dust", { zone: "picture" })).toBe("full");
+  });
+});
+
+describe("skinTraits (resolved skin, not the auto one)", () => {
+  it("no resolved skin: no overlay, nothing hidden (even where the auto skin hides ambience)", () => {
+    expect(skinTraits("movie", 157336, null)).toEqual({ slot: null, hideAmbience: false });
+  });
+  it("the auto skin keeps its registry slot and hideAmbience", () => {
+    expect(skinTraits("series", 66732, { id: "christmas-lights", params: {} })).toMatchObject({ slot: "overlay" });
+  });
+  it("an authored skin that differs from the auto one sits behind the title and hides nothing", () => {
+    expect(skinTraits("series", 66732, { id: "black-hole", params: {} })).toEqual({
+      slot: "behind-title",
+      hideAmbience: false,
+    });
+  });
+});
+
+describe("lookImages", () => {
+  it("null look pins nothing", () => {
+    expect(lookImages(null)).toEqual({ backdropSrc: null, logoSrc: null, focal: null });
+  });
+  it("builds sized TMDB urls and the focal point", () => {
+    const l = mk(full, { images: { backdrop: { tmdbPath: "/b.jpg", focal: { x: 0.7, y: 0.4 } }, logo: { tmdbPath: "/l.png" } } });
+    expect(lookImages(l)).toEqual({
+      backdropSrc: "https://image.tmdb.org/t/p/w1280/b.jpg",
+      logoSrc: "https://image.tmdb.org/t/p/w500/l.png",
+      focal: { x: 0.7, y: 0.4 },
+    });
   });
 });

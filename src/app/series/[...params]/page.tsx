@@ -72,6 +72,8 @@ import NextLink from "next/link";
 import { ReviewsSection } from "@/components/features/reviews/reviews-section";
 import { FeatureLinks } from "@/components/features/features/feature-links";
 import { TitleStage, TitleTheme, titleThemeScope } from "@/components/features/title-theme/title-theme";
+import { getTitleLook } from "@/lib/title-looks/registry";
+import { lookImages } from "@/lib/title-looks/resolve";
 import { TitleSkinSlot } from "@/components/features/title-theme/title-skin";
 import { UnreleasedPill } from "@/components/features/media/release-pills";
 import { SeriesSchema } from "./series-schema";
@@ -242,14 +244,15 @@ export async function generateMetadata({ params }: SeriesPageProps): Promise<Met
 }
 
 // Preload CDN images for faster LCP
-function ImagePreloader({ seriesId }: { seriesId: number }) {
-  const backdropUrl = `${CDN_IMAGE_BASE}/series/${seriesId}/backdrop.webp`;
-  const logoUrl = `${CDN_IMAGE_BASE}/series/${seriesId}/logo.webp`;
+function ImagePreloader({ seriesId, pinned }: { seriesId: number; pinned: ReturnType<typeof lookImages> }) {
+  // A pinned title look preloads its pinned art; the CDN-by-id URLs otherwise.
+  const backdropUrl = pinned.backdropSrc ?? `${CDN_IMAGE_BASE}/series/${seriesId}/backdrop.webp`;
+  const logoUrl = pinned.logoSrc ?? `${CDN_IMAGE_BASE}/series/${seriesId}/logo.webp`;
 
   return (
     <>
-      <link rel="preload" as="image" href={backdropUrl} type="image/webp" fetchPriority="high" />
-      <link rel="preload" as="image" href={logoUrl} type="image/webp" fetchPriority="high" />
+      <link rel="preload" as="image" href={backdropUrl} fetchPriority="high" />
+      <link rel="preload" as="image" href={logoUrl} fetchPriority="high" />
     </>
   );
 }
@@ -717,13 +720,16 @@ export default async function SeriesPage({ params, searchParams }: SeriesPagePro
     }
   }
 
+  // Pinned hero art of an authored title look (sync registry lookup, title data only).
+  const pinned = lookImages(getTitleLook("series", id));
+
   // Hero images render IMMEDIATELY - just needs the ID
   // CDN URLs are deterministic: /series/{id}/backdrop.webp, /series/{id}/logo.webp
   // Content loads via Suspense while images are already loading/visible
   // HeroMediaProvider enables shells to receive TMDB fallback data from async content
   return (
     <>
-      <ImagePreloader seriesId={id} />
+      <ImagePreloader seriesId={id} pinned={pinned} />
 
       <HeroMediaProvider>
         <EnrichmentProvider mediaType="series" mediaId={id}>
@@ -748,6 +754,8 @@ export default async function SeriesPage({ params, searchParams }: SeriesPagePro
                 <HeroBackdropShell
                   mediaId={id}
                   mediaType="series"
+                  exactSrc={pinned.backdropSrc}
+                  focal={pinned.focal}
                   overlay="light"
                   viewTransitionName="hero-backdrop"
                 >
@@ -766,6 +774,7 @@ export default async function SeriesPage({ params, searchParams }: SeriesPagePro
                       <HeroLogoShell
                         mediaId={id}
                         mediaType="series"
+                        exactSrc={pinned.logoSrc}
                         viewTransitionName="hero-logo"
                         className="max-w-[260px] sm:max-w-[320px] md:max-w-[500px] lg:max-w-[600px] max-h-[80px] sm:max-h-[100px] md:max-h-[160px] lg:max-h-[180px]"
                       />

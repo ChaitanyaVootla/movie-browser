@@ -21,6 +21,8 @@ interface DiscussionPageHeaderProps {
   year?: number | null;
   /** TMDB logo path → HeroLogoShell fallback when the CDN logo 404s. */
   tmdbLogoPath?: string | null;
+  /** Pinned title-look art: must match the detail hero so the morph does not jump. */
+  pinned?: { backdropSrc: string | null; logoSrc: string | null; focal: { x: number; y: number } | null };
   /** Published (anon-visible) root+reply count. */
   publishedCount: number;
   /** People who have posted in the public tier (cheap COUNT(DISTINCT)). */
@@ -57,10 +59,11 @@ export function DiscussionPageHeader({
   title,
   year,
   tmdbLogoPath,
+  pinned,
   publishedCount,
   participantCount,
 }: DiscussionPageHeaderProps) {
-  const backdropUrl = `${CDN_IMAGE_BASE}/${mediaType}/${mediaId}/backdrop.webp`;
+  const backdropUrl = pinned?.backdropSrc ?? `${CDN_IMAGE_BASE}/${mediaType}/${mediaId}/backdrop.webp`;
   const countLabel = `${publishedCount.toLocaleString()} ${publishedCount === 1 ? "comment" : "comments"}`;
 
   return (
@@ -82,6 +85,11 @@ export function DiscussionPageHeader({
           alt=""
           aria-hidden
           className="h-full w-full object-cover object-[center_28%]"
+          style={
+            pinned?.focal
+              ? { objectPosition: `${Math.round(pinned.focal.x * 100)}% ${Math.round(pinned.focal.y * 100)}%` }
+              : undefined
+          }
         />
       </div>
       {/* Top scrim → blends into the system status bar on mobile (DESIGN.md → System bars). */}
@@ -139,6 +147,7 @@ export function DiscussionPageHeader({
             mediaType={mediaType}
             fallbackText={title}
             tmdbLogoPath={tmdbLogoPath}
+            exactSrc={pinned?.logoSrc}
             viewTransitionName="hero-logo"
             className="max-h-16 max-w-[260px] sm:max-h-20 sm:max-w-[340px] md:max-h-24 md:max-w-[420px]"
           />

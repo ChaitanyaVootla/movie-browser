@@ -1,3 +1,5 @@
+import { getTitleLook } from "@/lib/title-looks/registry";
+import { lookImages } from "@/lib/title-looks/resolve";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -111,6 +113,7 @@ export async function MovieDiscussionsView({ movieId }: { movieId: number }) {
         // tmdbLogoPath omitted — HeroLogoShell resolves the CDN logo by id (the
         // deterministic, already-cached URL the detail hero uses), which is what
         // the morph needs. The TMDB-path fallback is irrelevant for the morph.
+        pinned={lookImages(getTitleLook("movie", movieId))}
         publishedCount={publishedCount}
         participantCount={participantCount}
       />

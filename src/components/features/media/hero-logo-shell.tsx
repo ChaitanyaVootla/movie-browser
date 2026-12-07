@@ -17,6 +17,11 @@ interface HeroLogoShellProps {
   /** Responsive constraints via Tailwind classes (e.g., max-w-[280px] sm:max-w-[380px]) */
   className?: string;
   /**
+   * Exact logo URL as the PRIMARY source (a pinned title look). The CDN-by-id
+   * logo is skipped; `tmdbLogoPath` stays the error fallback, then the text.
+   */
+  exactSrc?: string | null;
+  /**
    * Opt-in `view-transition-name` for the logo's root element — used ONLY by
    * the detail-page hero so a detail→discussions View Transition morphs this
    * logo into the discussions hero band's logo (same name). Applied to whatever
@@ -50,6 +55,7 @@ export function HeroLogoShell({
   fallbackText: propText,
   tmdbLogoPath: propLogoPath,
   className,
+  exactSrc,
   viewTransitionName,
 }: HeroLogoShellProps) {
   const heroContext = useHeroMedia();
@@ -63,7 +69,7 @@ export function HeroLogoShell({
   const fallbackText = propText ?? heroContext?.data?.title;
 
   // CDN URL is deterministic - just needs ID
-  const cdnUrl = `${CDN_IMAGE_BASE}/${mediaType}/${mediaId}/logo.webp`;
+  const cdnUrl = exactSrc ?? `${CDN_IMAGE_BASE}/${mediaType}/${mediaId}/logo.webp`;
   // TMDB fallback needs the path
   const tmdbUrl = tmdbLogoPath ? `${TMDB_IMAGE_BASE}/w500${tmdbLogoPath}` : null;
 

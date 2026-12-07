@@ -8,7 +8,11 @@ export const SPECS: TitleLook[] = [
     tier: "cream",
     notes:
       "Interstellar: the accretion disk's gold, farmhouse dust in window light, a slow black hole behind the title.",
-    images: { backdrop: null, logo: null },
+    images: {
+      // Text-free 16:9 still: Cooper on the right, open ice on the left for the title.
+      backdrop: { tmdbPath: "/vgnoBSVzWAV9sNQUORaDGvDp7wx.jpg", focal: { x: 0.72, y: 0.3 } },
+      logo: { tmdbPath: "/4Hu4w5p0mwL2Wvyk3gqu2JRDGHl.png" },
+    },
     palette: {
       accent: { l: 0.82, c: 0.15, h: 72 },
       secondary: { l: 0.78, c: 0.09, h: 230 },

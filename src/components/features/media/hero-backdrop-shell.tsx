@@ -20,6 +20,8 @@ interface HeroBackdropShellProps {
    * error fallback.
    */
   exactSrc?: string | null;
+  /** Focal point (0-1) of a pinned image: `object-position` on both images. */
+  focal?: { x: number; y: number } | null;
   className?: string;
   children?: React.ReactNode;
   overlay?: "light" | "medium" | "heavy" | "none";
@@ -54,6 +56,7 @@ export function HeroBackdropShell({
   mediaType,
   tmdbBackdropPath: propPath,
   exactSrc,
+  focal,
   className,
   children,
   overlay = "light",
@@ -120,6 +123,9 @@ export function HeroBackdropShell({
   // hero: no image void, content flows at natural height. `.hero-container` height
   // collapses via the [data-backdrop-state="failed"] hook in globals.css.
   const backdropFailed = loadState === "failed";
+  const focalStyle = focal
+    ? { objectPosition: `${Math.round(focal.x * 100)}% ${Math.round(focal.y * 100)}%` }
+    : undefined;
 
   return (
     <div
@@ -152,6 +158,7 @@ export function HeroBackdropShell({
               alt="backdrop"
               data-hero-backdrop=""
               className="w-full h-full object-cover object-[center_20%]"
+              style={focalStyle}
               onError={handleError}
             />
             {/* Top scrim: blends the image into the system status bar (DESIGN.md → System bars) */}
@@ -183,6 +190,7 @@ export function HeroBackdropShell({
                 alt="backdrop"
                 data-hero-backdrop=""
                 className="h-full w-auto max-w-none"
+                style={focalStyle}
                 onError={handleError}
               />
               {/* Gradient overlay - positioned on the image, fades left edge smoothly */}

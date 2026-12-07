@@ -1,3 +1,5 @@
+import { getTitleLook } from "@/lib/title-looks/registry";
+import { lookImages } from "@/lib/title-looks/resolve";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -110,6 +112,7 @@ export async function SeriesDiscussionsView({ seriesId }: { seriesId: number }) 
         // tmdbLogoPath omitted — HeroLogoShell resolves the CDN logo by id (the
         // deterministic, already-cached URL the detail hero uses), which is what
         // the morph needs.
+        pinned={lookImages(getTitleLook("series", seriesId))}
         publishedCount={publishedCount}
         participantCount={participantCount}
       />

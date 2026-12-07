@@ -147,3 +147,78 @@ describe("MediaBackdrop missed pre-hydration error (home hero carousel)", () => 
     expect(container.querySelectorAll("img").length).toBe(0);
   });
 });
+
+describe("pinned images (title looks)", () => {
+  const PINNED_LOGO = `${TMDB_IMAGE_BASE}/w500/pinned.png`;
+  const PINNED_BD = `${TMDB_IMAGE_BASE}/w1280/pinned-bd.jpg`;
+
+  it("logo: exactSrc renders first, then the TMDB logo, then the text (error events)", () => {
+    render(
+      <HeroLogoShell
+        mediaId={157336}
+        mediaType="movie"
+        fallbackText="Interstellar"
+        tmdbLogoPath={TMDB_PATH}
+        exactSrc={PINNED_LOGO}
+      />
+    );
+    expect(screen.getByRole("img").getAttribute("src")).toBe(PINNED_LOGO);
+    fireEvent.error(screen.getByRole("img"));
+    expect(screen.getByRole("img").getAttribute("src")).toBe(TMDB_LOGO);
+    fireEvent.error(screen.getByRole("img"));
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.getByTestId("hero-logo").textContent).toBe("Interstellar");
+  });
+
+  it("logo: pinned image failed BEFORE mount (no error event) -> TMDB logo", () => {
+    stubAlreadyFailed((src) => src === PINNED_LOGO);
+    render(
+      <HeroLogoShell
+        mediaId={157336}
+        mediaType="movie"
+        fallbackText="Interstellar"
+        tmdbLogoPath={TMDB_PATH}
+        exactSrc={PINNED_LOGO}
+      />
+    );
+    expect(screen.getByRole("img").getAttribute("src")).toBe(TMDB_LOGO);
+  });
+
+  it("logo: pinned and TMDB both failed before mount -> text", () => {
+    stubAlreadyFailed(() => true);
+    render(
+      <HeroLogoShell
+        mediaId={157336}
+        mediaType="movie"
+        fallbackText="Interstellar"
+        tmdbLogoPath={TMDB_PATH}
+        exactSrc={PINNED_LOGO}
+      />
+    );
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.getByTestId("hero-logo").textContent).toBe("Interstellar");
+  });
+
+  it("backdrop: focal sets object-position on both images", async () => {
+    const { HeroBackdropShell } = await import("./hero-backdrop-shell");
+    const { container } = render(
+      <HeroBackdropShell mediaId={157336} mediaType="movie" exactSrc={PINNED_BD} focal={{ x: 0.3, y: 0.2 }} />
+    );
+    const imgs = [...container.querySelectorAll("img")];
+    expect(imgs.length).toBe(2);
+    for (const img of imgs) {
+      expect(img.getAttribute("src")).toBe(PINNED_BD);
+      expect((img as HTMLImageElement).style.objectPosition).toBe("30% 20%");
+    }
+  });
+
+  it("backdrop: pinned image failed before mount -> TMDB backdrop", async () => {
+    stubAlreadyFailed((src) => src === PINNED_BD);
+    const { HeroBackdropShell } = await import("./hero-backdrop-shell");
+    const { container } = render(
+      <HeroBackdropShell mediaId={157336} mediaType="movie" exactSrc={PINNED_BD} tmdbBackdropPath="/fallback.jpg" />
+    );
+    const srcs = [...container.querySelectorAll("img")].map((i) => i.getAttribute("src"));
+    expect(srcs.every((s) => s === `${TMDB_IMAGE_BASE}/w1280/fallback.jpg`)).toBe(true);
+  });
+});

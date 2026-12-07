@@ -4,7 +4,7 @@ import { pickCombo } from "@/lib/title-fx/pick";
 import { TMDB_IMAGE_BASE } from "@/lib/constants";
 import { getTitleSkin } from "@/lib/title-theme/skins";
 import { getTitleLook } from "@/lib/title-looks/registry";
-import { paletteFromLook, resolveLook } from "@/lib/title-looks/resolve";
+import { paletteFromLook, resolveLook, skinTraits } from "@/lib/title-looks/resolve";
 import { getTitlePalette } from "@/server/services/title-theme";
 import type { AIDataResponse } from "@/server/services/ai-data-service";
 import { TitleFx } from "@/components/features/title-fx/title-fx";
@@ -77,7 +77,20 @@ async function resolveTitleLook(
     ],
   });
   const resolved = resolveLook({ look, auto: { palette, combo, skin } });
-  return { skin, palette: resolved.palette, combo: resolved.combo, settings: resolved.settings };
+  // Slot and hideAmbience follow the RESOLVED skin (an authored one may differ
+  // from the auto registry entry, or be an authored "none").
+  const traits = skinTraits(mediaType, id, resolved.skin);
+  return {
+    skin: resolved.skin,
+    skinSlot: traits.slot,
+    hideAmbience: traits.hideAmbience,
+    palette: resolved.palette,
+    combo: resolved.combo,
+    settings: resolved.settings,
+    backdropSrc:
+      resolved.images.backdropSrc ??
+      (item.backdrop_path ? `${TMDB_IMAGE_BASE}/w1280${item.backdrop_path}` : null),
+  };
 }
 
 /**
@@ -87,13 +100,13 @@ async function resolveTitleLook(
 export async function TitleStage({ mediaType, id, title, ai }: TitleThemeProps) {
   const [item, aiData] = await Promise.all([title, ai]);
   if (!item) return null;
-  const { skin, palette, combo, settings } = await resolveTitleLook(mediaType, id, item, aiData);
-  if (!palette || skin?.hideAmbience) return null;
+  const { hideAmbience, palette, combo, settings, backdropSrc } = await resolveTitleLook(mediaType, id, item, aiData);
+  if (!palette || hideAmbience) return null;
   return (
     <TitleFxStage
       combo={combo}
       settings={settings}
-      backdropSrc={item.backdrop_path ? `${TMDB_IMAGE_BASE}/w1280${item.backdrop_path}` : null}
+      backdropSrc={backdropSrc}
     />
   );
 }
@@ -101,7 +114,12 @@ export async function TitleStage({ mediaType, id, title, ai }: TitleThemeProps) 
 export async function TitleTheme({ mediaType, id, title, ai }: TitleThemeProps) {
   const [item, aiData] = await Promise.all([title, ai]);
   if (!item) return null;
-  const { skin, palette, combo, settings } = await resolveTitleLook(mediaType, id, item, aiData);
+  const { skin, skinSlot, hideAmbience, palette, combo, settings, backdropSrc } = await resolveTitleLook(
+    mediaType,
+    id,
+    item,
+    aiData
+  );
 
   const scope = titleThemeScope(mediaType, id);
   const css = palette ? paletteCss(scope, palette) : "";
@@ -109,17 +127,17 @@ export async function TitleTheme({ mediaType, id, title, ai }: TitleThemeProps) 
   return (
     <>
       {css ? <style>{css}</style> : null}
-      {palette && !skin?.hideAmbience ? (
+      {palette && !hideAmbience ? (
         <TitleFx
           combo={combo}
           settings={settings}
-          backdropSrc={item.backdrop_path ? `${TMDB_IMAGE_BASE}/w1280${item.backdrop_path}` : null}
+          backdropSrc={backdropSrc}
           debug={process.env.NODE_ENV !== "production" ? `palette:${palette.source}` : undefined}
         />
       ) : null}
       {palette ? <div aria-hidden="true" className={styles.afterglow} /> : null}
-      {palette && !skin?.hideAmbience ? <FxGovernor /> : null}
-      {skin?.slot === "overlay" ? <TitleSkin skin={skin.id} /> : null}
+      {palette && !hideAmbience ? <FxGovernor /> : null}
+      {skin && skinSlot === "overlay" ? <TitleSkin skin={skin.id} /> : null}
     </>
   );
 }
