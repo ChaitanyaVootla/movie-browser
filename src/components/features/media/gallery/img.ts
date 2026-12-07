@@ -6,16 +6,13 @@ export function shotUrl(shot: Shot, size: string): string {
   return `${TMDB_IMAGE_BASE}/${size}${shot.path}`;
 }
 
-/** The size a tile of about `cssWidth` px needs at 2x, never above the source. */
-export function tileSize(shot: Shot, cssWidth: number): string {
-  if (shot.kind === "poster") return cssWidth > 200 ? "w780" : "w500";
-  if (shot.kind === "logo") return "w500";
-  return cssWidth > 390 ? "w1280" : "w780";
-}
-
-/** The first, small image the viewer shows (usually already cached by a tile). */
+/**
+ * The one file a strip frame loads, and the first image the viewer shows (so the
+ * viewer opens from cache, then loads the original over it). Lighter than the
+ * frame's 2x size on purpose: a 300px frame does not need the 1280 file.
+ */
 export function previewSize(shot: Shot): string {
-  if (shot.kind === "poster") return "w500";
+  if (shot.kind === "poster") return "w342";
   if (shot.kind === "logo") return "w500";
   return "w780";
 }
@@ -84,5 +81,16 @@ export function prefersReducedMotion(): boolean {
 export function shotLabel(shot: Shot): string {
   if (shot.kind === "logo") return "Logo";
   if (shot.kind === "poster") return shot.lang === null ? "Textless poster" : "Poster";
-  return shot.lang === null ? "Textless still" : "Still";
+  return shot.lang === null ? "Still" : "Still with title";
+}
+
+/**
+ * The text note for a shot, naming only the exception: most stills carry no
+ * text, most posters do. So a still with a title on it says "With title", a
+ * poster without one says "Textless", and everything else says nothing.
+ */
+export function textNote(shot: Shot): string | null {
+  if (shot.kind === "still") return shot.lang === null ? null : "With title";
+  if (shot.kind === "poster") return shot.lang === null ? "Textless" : null;
+  return null;
 }

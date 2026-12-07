@@ -46,14 +46,15 @@ describe("FilmReel", () => {
     expect(tabs[0].getAttribute("aria-controls")).toBe(screen.getByRole("tabpanel").id);
   });
 
-  it("prints each frame's quality, size and textless state", () => {
+  it("prints each frame's quality and size, and only the exceptional text state", () => {
     render(<FilmReel set={SET} onOpen={vi.fn()} />);
     const panel = screen.getByRole("tabpanel");
     expect(within(panel).getByText("4K")).toBeInTheDocument();
     expect(within(panel).getByText("3840×2160")).toBeInTheDocument();
     expect(within(panel).getByText("Full HD")).toBeInTheDocument();
-    // Only the first still has no text on it.
-    expect(within(panel).getAllByText("Textless")).toHaveLength(1);
+    // Stills are usually textless, so only the one with a title is marked.
+    expect(within(panel).queryByText("Textless")).toBeNull();
+    expect(within(panel).getAllByText("With title")).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: /^Save still/ })).toHaveLength(2);
   });
 
@@ -61,6 +62,8 @@ describe("FilmReel", () => {
     render(<FilmReel set={SET} onOpen={vi.fn()} />);
     fireEvent.click(screen.getByRole("tab", { name: /Posters/ }));
     expect(screen.getByRole("button", { name: "Save poster 1" })).toBeInTheDocument();
+    // Posters usually carry text, so a textless one is the one worth marking.
+    expect(within(screen.getByRole("tabpanel")).getByText("Textless")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save still/ })).toBeNull();
     expect(trackAction).toHaveBeenCalledWith(
       expect.objectContaining({ action: "gallery_tab", itemId: 693134, metadata: { kind: "poster" } })
@@ -77,10 +80,13 @@ describe("FilmReel", () => {
     expect(onOpen).toHaveBeenLastCalledWith({ kind: "still", index: 0, from: null });
   });
 
-  it("loads every frame lazily, with a smaller file for phones", () => {
+  it("loads every frame lazily from one light file, the viewer's preview size", () => {
     render(<FilmReel set={SET} onOpen={vi.fn()} />);
     const img = screen.getByRole("img", { name: "Dune: Part Two, still 1" });
     expect(img).toHaveAttribute("loading", "lazy");
-    expect(img.getAttribute("srcset")).toContain("/w780/still1.jpg 780w");
+    expect(img.getAttribute("src")).toContain("/w780/still1.jpg");
+    expect(img).not.toHaveAttribute("srcset");
+    fireEvent.click(screen.getByRole("tab", { name: /Posters/ }));
+    expect(screen.getByRole("img", { name: "Dune: Part Two, poster 1" }).getAttribute("src")).toContain("/w342/poster1.jpg");
   });
 });

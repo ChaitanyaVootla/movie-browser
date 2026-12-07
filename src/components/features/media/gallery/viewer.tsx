@@ -25,6 +25,7 @@ import {
   prefersReducedMotion,
   previewSize,
   shotLabel,
+  textNote,
   shotUrl,
 } from "./img";
 import type { GallerySet, OpenRequest, Shot, ShotKind } from "./types";
@@ -417,7 +418,7 @@ export function GalleryViewer({
         <div className="ml-auto flex items-center gap-0.5 md:gap-1">
           <p className="mr-2 hidden text-xs text-white/60 tabular-nums lg:block">
             {shot.width} × {shot.height}
-            {shot.lang === null && shot.kind !== "logo" && <span className="ml-2 text-white/80">Textless</span>}
+            {textNote(shot) && <span className="ml-2 text-white/80">{textNote(shot)}</span>}
           </p>
           <p className="mr-1 whitespace-nowrap text-sm font-semibold tabular-nums" aria-live="polite">
             {view.index + 1}

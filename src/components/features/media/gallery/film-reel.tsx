@@ -14,7 +14,7 @@ import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { cn } from "@/lib/utils";
-import { prefersReducedMotion, shotUrl } from "./img";
+import { prefersReducedMotion, previewSize, shotUrl, textNote } from "./img";
 import { galleryCount } from "./gallery-set";
 import type { GallerySet, OpenFn, Shot, ShotKind } from "./types";
 import { qualityLabel } from "./wallpaper";
@@ -35,25 +35,6 @@ function listFor(set: GallerySet, kind: ShotKind): Shot[] {
   return kind === "still" ? set.stills : kind === "poster" ? set.posters : set.logos;
 }
 
-/**
- * The frame's files: phones get the smaller size. Frames are 176/220px tall on
- * phones and 300px from md, so a still is ~313/533 CSS px wide, a poster ~147/200.
- */
-function frameSources(shot: Shot): { src: string; srcSet?: string; sizes?: string } {
-  if (shot.kind === "logo") return { src: shotUrl(shot, "w500") };
-  if (shot.kind === "poster") {
-    return {
-      src: shotUrl(shot, "w500"),
-      srcSet: `${shotUrl(shot, "w342")} 342w, ${shotUrl(shot, "w500")} 500w`,
-      sizes: "(min-width: 768px) 200px, 147px",
-    };
-  }
-  return {
-    src: shotUrl(shot, "w1280"),
-    srcSet: `${shotUrl(shot, "w780")} 780w, ${shotUrl(shot, "w1280")} 1280w`,
-    sizes: "(min-width: 768px) 533px, 313px",
-  };
-}
 
 /** The frame's shape on the strip. */
 function frameRatio(shot: Shot): number {
@@ -277,15 +258,18 @@ function Frame({
         >
           <img
             data-frame-img
-            {...frameSources(shot)}
+            src={shotUrl(shot, previewSize(shot))}
             alt={`${title}, ${name} ${index + 1}`}
             // Below the fold on every title page: never eager.
             loading="lazy"
             decoding="async"
             draggable={false}
             className={cn(
-              "transition-opacity duration-300 motion-reduce:transition-none",
-              "md:group-hover/strip:opacity-45 md:group-hover/frame:!opacity-100",
+              // Focus on the frame under the pointer (or keyboard focus): the
+              // image eases in a little, like a lens pulling focus. Neighbours stay as they are.
+              "transition-[transform,filter] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+              "[@media(hover:hover)]:group-hover/frame:scale-[1.045] [@media(hover:hover)]:group-hover/frame:brightness-110",
+              "group-has-[:focus-visible]/frame:scale-[1.045] motion-reduce:!scale-100",
               logo ? "absolute inset-[16%] size-[68%] object-contain" : "size-full object-cover"
             )}
           />
@@ -307,15 +291,13 @@ function Frame({
       </div>
 
       {/* Edge print: frame number, then what the original is. */}
-      <p className="flex w-full items-baseline gap-3 overflow-hidden whitespace-nowrap [contain:inline-size] px-0.5 text-[11px] font-semibold leading-none text-white/45 tabular-nums">
+      <p className="flex w-full items-baseline gap-3 overflow-hidden whitespace-nowrap [contain:inline-size] px-0.5 text-[11px] font-semibold leading-none text-white/45 tabular-nums transition-colors duration-500 [@media(hover:hover)]:group-hover/frame:text-white/70">
         <span>{index + 1}</span>
         {quality && <span className="text-white/85">{quality}</span>}
         <span>
           {shot.width}×{shot.height}
         </span>
-        {shot.lang === null && !logo && (
-          <span className={cn(shot.kind === "poster" && "max-md:hidden")}>Textless</span>
-        )}
+        {textNote(shot) && <span className={cn(shot.kind === "poster" && "max-md:hidden")}>{textNote(shot)}</span>}
       </p>
     </div>
   );

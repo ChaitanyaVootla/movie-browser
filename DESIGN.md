@@ -1293,16 +1293,24 @@ A real image (a portrait, a logo, a still) is always fine.
   posters 2:3, logos 16:9 on a mid-grey plate (`oklch(0.32 0 0)`, legible for
   dark and light logos), corners 2px (film, not cards). Under each frame the
   **edge print**, `text-[11px] font-semibold` white over the film: number,
-  quality (`4K` / `QHD` / `Full HD` / `HD`, brighter), pixel size, "Textless"
-  (dropped on phone posters, never truncated to a letter). Each frame has a round
+  quality (`4K` / `QHD` / `Full HD` / `HD`, brighter), pixel size, and a text
+  note only for the exception: a still WITH a title on it says "With title", a
+  poster without one says "Textless" (most stills are textless and most posters
+  are not, so marking the rule would repeat on every frame; dropped on phone
+  posters, never truncated to a letter). Each frame has a round
   Save button over its corner (`size-10`, `bg-black/65`; on hover/focus from `md`,
-  always on touch). Hovering the strip dims the other frames to 45%. Mouse drag
+  always on touch). The frame under the pointer (or with keyboard focus) pulls
+  focus: its image eases to 104.5% and 110% brightness over 0.7s
+  (`cubic-bezier(0.16,1,0.3,1)`) and its edge print brightens; the other frames
+  are never dimmed (that read as jarring). None of it on touch or with reduced motion. Mouse drag
   with inertia; touch scrolls natively. The ONE motion: the first time the strip
   is a third in view, the film slides in from the right (1.3s,
   `cubic-bezier(0.16,1,0.3,1)`) and the first frames brighten in turn; a tab
   switch slides the new frames in (0.5s); none of it with reduced motion.
-  Textless images come first in each kind. Frames are lazy, `w780`/`w1280` stills
-  and `w342`/`w500` posters by `srcSet`.
+  Textless images come first in each kind. Frames are lazy and load ONE light
+  file, the same one the viewer shows first (`previewSize`: `w780` stills,
+  `w342` posters, `w500` logos), so opening the viewer starts from cache and the
+  original loads over it there.
 - **Gallery viewer** (opened from a frame or "View all"; a separate chunk,
   preloaded when the pointer or focus reaches the strip): always black, grows out
   of the clicked frame, blurred copy of the image behind it, directional wipe
