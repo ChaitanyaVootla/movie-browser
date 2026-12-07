@@ -35,6 +35,7 @@ export function lookImages(look: TitleLook | null): ResolvedLook["images"] {
   return {
     backdropSrc: bd ? `${TMDB}/w1280${bd.tmdbPath}` : null,
     logoSrc: lg ? `${TMDB}/w500${lg.tmdbPath}` : null,
+    logoScale: lg?.scale ?? null,
     focal: bd?.focal ?? null,
   };
 }

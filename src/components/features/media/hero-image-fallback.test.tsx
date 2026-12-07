@@ -221,4 +221,58 @@ describe("pinned images (title looks)", () => {
     const srcs = [...container.querySelectorAll("img")].map((i) => i.getAttribute("src"));
     expect(srcs.every((s) => s === `${TMDB_IMAGE_BASE}/w1280/fallback.jpg`)).toBe(true);
   });
+
+  it("logo: scale sets --logo-scale and the img width (box, not transform)", () => {
+    render(
+      <HeroLogoShell mediaId={157336} mediaType="movie" fallbackText="Interstellar" exactSrc={PINNED_LOGO} scale={1.2} />
+    );
+    const img = screen.getByRole("img") as HTMLImageElement;
+    expect(img.style.getPropertyValue("--logo-scale")).toBe("1.2");
+    expect(img.style.width).toBe("600px");
+    expect(img.style.transform).toBe("");
+  });
+
+  it("logo: scale 1 or absent leaves the img unstyled", () => {
+    render(<HeroLogoShell mediaId={157336} mediaType="movie" exactSrc={PINNED_LOGO} scale={1} />);
+    expect((screen.getByRole("img") as HTMLImageElement).getAttribute("style")).toBeNull();
+  });
+});
+
+describe("DiscussionBackdropImg fallback chain", () => {
+  const CDN_BD = `${CDN_IMAGE_BASE}/movie/157336/backdrop.webp`;
+  const TMDB_BD = `${TMDB_IMAGE_BASE}/w1280/t.jpg`;
+  const PIN = `${TMDB_IMAGE_BASE}/w1280/pinned-bd.jpg`;
+
+  it("renders the pinned image with focal object-position", async () => {
+    const { DiscussionBackdropImg } = await import("../discussion/discussion-backdrop-img");
+    render(<DiscussionBackdropImg pinnedSrc={PIN} cdnSrc={CDN_BD} tmdbSrc={TMDB_BD} focal={{ x: 0.7, y: 0.3 }} />);
+    const img = document.querySelector("img") as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe(PIN);
+    expect(img.style.objectPosition).toBe("70% 30%");
+  });
+
+  it("error events: pinned -> CDN -> TMDB -> no image", async () => {
+    const { DiscussionBackdropImg } = await import("../discussion/discussion-backdrop-img");
+    render(<DiscussionBackdropImg pinnedSrc={PIN} cdnSrc={CDN_BD} tmdbSrc={TMDB_BD} />);
+    fireEvent.error(document.querySelector("img") as HTMLImageElement);
+    expect(document.querySelector("img")?.getAttribute("src")).toBe(CDN_BD);
+    fireEvent.error(document.querySelector("img") as HTMLImageElement);
+    expect(document.querySelector("img")?.getAttribute("src")).toBe(TMDB_BD);
+    fireEvent.error(document.querySelector("img") as HTMLImageElement);
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("pinned failed BEFORE mount (no error event) -> CDN backdrop", async () => {
+    stubAlreadyFailed((src) => src === PIN);
+    const { DiscussionBackdropImg } = await import("../discussion/discussion-backdrop-img");
+    render(<DiscussionBackdropImg pinnedSrc={PIN} cdnSrc={CDN_BD} tmdbSrc={TMDB_BD} />);
+    expect(document.querySelector("img")?.getAttribute("src")).toBe(CDN_BD);
+  });
+
+  it("pinned and CDN both failed before mount -> TMDB backdrop", async () => {
+    stubAlreadyFailed((src) => src === PIN || src === CDN_BD);
+    const { DiscussionBackdropImg } = await import("../discussion/discussion-backdrop-img");
+    render(<DiscussionBackdropImg pinnedSrc={PIN} cdnSrc={CDN_BD} tmdbSrc={TMDB_BD} />);
+    expect(document.querySelector("img")?.getAttribute("src")).toBe(TMDB_BD);
+  });
 });

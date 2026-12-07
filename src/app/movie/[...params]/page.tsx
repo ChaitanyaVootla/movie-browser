@@ -781,8 +781,9 @@ export default async function MoviePage({ params, searchParams }: MoviePageProps
                         mediaId={id}
                         mediaType="movie"
                         exactSrc={pinned.logoSrc}
+                        scale={pinned.logoScale}
                         viewTransitionName="hero-logo"
-                        className="max-w-[260px] sm:max-w-[320px] md:max-w-[500px] lg:max-w-[600px] max-h-[80px] sm:max-h-[100px] md:max-h-[160px] lg:max-h-[180px]"
+                        className="max-w-[calc(260px*var(--logo-scale,1))] sm:max-w-[calc(320px*var(--logo-scale,1))] md:max-w-[calc(500px*var(--logo-scale,1))] lg:max-w-[calc(600px*var(--logo-scale,1))] max-h-[calc(80px*var(--logo-scale,1))] sm:max-h-[calc(100px*var(--logo-scale,1))] md:max-h-[calc(160px*var(--logo-scale,1))] lg:max-h-[calc(180px*var(--logo-scale,1))]"
                       />
                     </div>
 

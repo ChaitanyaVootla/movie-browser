@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { CDN_IMAGE_BASE, TMDB_IMAGE_BASE } from "@/lib/constants";
 import { useHeroMedia } from "./hero-media-context";
@@ -21,6 +21,13 @@ interface HeroLogoShellProps {
    * logo is skipped; `tmdbLogoPath` stays the error fallback, then the text.
    */
   exactSrc?: string | null;
+  /**
+   * Pinned logo scale (0.6-1.4, 1 = today). Sets `--logo-scale` (which the
+   * call sites' max-w/max-h classes multiply by) and the img's width, so the
+   * img box itself is the scaled size (no transform: the Dune sand logo reads
+   * this box).
+   */
+  scale?: number | null;
   /**
    * Opt-in `view-transition-name` for the logo's root element — used ONLY by
    * the detail-page hero so a detail→discussions View Transition morphs this
@@ -56,6 +63,7 @@ export function HeroLogoShell({
   tmdbLogoPath: propLogoPath,
   className,
   exactSrc,
+  scale,
   viewTransitionName,
 }: HeroLogoShellProps) {
   const heroContext = useHeroMedia();
@@ -111,6 +119,12 @@ export function HeroLogoShell({
   // Determine current image source
   const currentSrc = loadState === "cdn" ? cdnUrl : loadState === "tmdb" ? tmdbUrl : null;
   const imgRef = useMissedImageError(currentSrc, handleError);
+
+  // The logo art is the w500 TMDB size, so its natural width is 500px.
+  const scaleStyle =
+    scale && scale !== 1
+      ? ({ "--logo-scale": scale, width: `${Math.round(500 * scale)}px` } as CSSProperties)
+      : undefined;
 
   // Loading/pending state - show skeleton while waiting for context data
   if (loadState === "pending") {
@@ -169,6 +183,7 @@ export function HeroLogoShell({
           // Responsive constraints passed via className (e.g., max-w-[280px] sm:max-w-[380px])
           className
         )}
+        style={scaleStyle}
         onError={handleError}
       />
     </div>

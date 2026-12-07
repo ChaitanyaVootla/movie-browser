@@ -1,5 +1,6 @@
 import { getTitleLook } from "@/lib/title-looks/registry";
 import { lookImages } from "@/lib/title-looks/resolve";
+import { tmdbFallbackArt } from "@/lib/title-looks/fallback-art";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -102,6 +103,12 @@ export async function MovieDiscussionsView({ movieId }: { movieId: number }) {
   const basePath = getMediaPath("movie", movie.id, movie.title);
   const year = movie.releaseDate ? movie.releaseDate.getUTCFullYear() : null;
 
+  // Pinned title-look art needs the same fallback chain as the detail hero
+  // (pinned -> TMDB), so authored titles (a handful) read their TMDB art paths
+  // from the same cached loader the detail page uses. Fail open.
+  const pinned = lookImages(getTitleLook("movie", movieId));
+  const fallbackArt = pinned.backdropSrc || pinned.logoSrc ? await tmdbFallbackArt(() => getMovie(movieId)) : {};
+
   return (
     <PageMain className="max-w-6xl mx-auto px-2.5 sm:px-4 md:px-6 lg:px-6 pt-0 md:pt-16">
       <DiscussionPageHeader
@@ -110,10 +117,11 @@ export async function MovieDiscussionsView({ movieId }: { movieId: number }) {
         mediaId={movie.id}
         title={movie.title}
         year={year}
-        // tmdbLogoPath omitted — HeroLogoShell resolves the CDN logo by id (the
-        // deterministic, already-cached URL the detail hero uses), which is what
-        // the morph needs. The TMDB-path fallback is irrelevant for the morph.
-        pinned={lookImages(getTitleLook("movie", movieId))}
+        // Only authored (pinned) titles pass TMDB art paths: the logo then falls back
+        // pinned -> TMDB -> text exactly like the detail hero. Others use the CDN-by-id logo.
+        tmdbLogoPath={fallbackArt.logoPath}
+        tmdbBackdropPath={fallbackArt.backdropPath}
+        pinned={pinned}
         publishedCount={publishedCount}
         participantCount={participantCount}
       />

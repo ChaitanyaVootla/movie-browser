@@ -5,7 +5,8 @@
 // client component, like next/link).
 import { Link } from "@/lib/view-transitions";
 import { ChevronLeft, MessagesSquare, Users } from "lucide-react";
-import { CDN_IMAGE_BASE } from "@/lib/constants";
+import { CDN_IMAGE_BASE, TMDB_IMAGE_BASE } from "@/lib/constants";
+import { DiscussionBackdropImg } from "./discussion-backdrop-img";
 import { PAGE_PADDING_X } from "@/lib/design";
 import { cn } from "@/lib/utils";
 import { HeroLogoShell } from "@/components/features/media/hero-logo-shell";
@@ -22,7 +23,14 @@ interface DiscussionPageHeaderProps {
   /** TMDB logo path → HeroLogoShell fallback when the CDN logo 404s. */
   tmdbLogoPath?: string | null;
   /** Pinned title-look art: must match the detail hero so the morph does not jump. */
-  pinned?: { backdropSrc: string | null; logoSrc: string | null; focal: { x: number; y: number } | null };
+  pinned?: {
+    backdropSrc: string | null;
+    logoSrc: string | null;
+    logoScale?: number | null;
+    focal: { x: number; y: number } | null;
+  };
+  /** TMDB backdrop path: fallback after the pinned and CDN backdrops. */
+  tmdbBackdropPath?: string | null;
   /** Published (anon-visible) root+reply count. */
   publishedCount: number;
   /** People who have posted in the public tier (cheap COUNT(DISTINCT)). */
@@ -60,6 +68,7 @@ export function DiscussionPageHeader({
   year,
   tmdbLogoPath,
   pinned,
+  tmdbBackdropPath,
   publishedCount,
   participantCount,
 }: DiscussionPageHeaderProps) {
@@ -79,17 +88,12 @@ export function DiscussionPageHeader({
         className="absolute inset-0"
         style={{ viewTransitionName: "hero-backdrop" }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={backdropUrl}
-          alt=""
-          aria-hidden
+        <DiscussionBackdropImg
+          pinnedSrc={pinned?.backdropSrc}
+          cdnSrc={backdropUrl}
+          tmdbSrc={tmdbBackdropPath ? `${TMDB_IMAGE_BASE}/w1280${tmdbBackdropPath}` : null}
+          focal={pinned?.focal}
           className="h-full w-full object-cover object-[center_28%]"
-          style={
-            pinned?.focal
-              ? { objectPosition: `${Math.round(pinned.focal.x * 100)}% ${Math.round(pinned.focal.y * 100)}%` }
-              : undefined
-          }
         />
       </div>
       {/* Top scrim → blends into the system status bar on mobile (DESIGN.md → System bars). */}
@@ -148,8 +152,9 @@ export function DiscussionPageHeader({
             fallbackText={title}
             tmdbLogoPath={tmdbLogoPath}
             exactSrc={pinned?.logoSrc}
+            scale={pinned?.logoScale}
             viewTransitionName="hero-logo"
-            className="max-h-16 max-w-[260px] sm:max-h-20 sm:max-w-[340px] md:max-h-24 md:max-w-[420px]"
+            className="max-h-[calc(4rem*var(--logo-scale,1))] max-w-[calc(260px*var(--logo-scale,1))] sm:max-h-[calc(5rem*var(--logo-scale,1))] sm:max-w-[calc(340px*var(--logo-scale,1))] md:max-h-[calc(6rem*var(--logo-scale,1))] md:max-w-[calc(420px*var(--logo-scale,1))]"
           />
           {year ? (
             <span className="pb-1 text-lg font-medium text-white/55 sm:text-xl">{year}</span>

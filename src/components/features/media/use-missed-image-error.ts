@@ -27,7 +27,15 @@ export function useMissedImageError(src: string | null, onError: () => void) {
   useEffect(() => {
     const img = ref.current;
     if (!img || !src) return;
-    if (img.complete && img.naturalWidth === 0) fire();
+    if (img.complete && img.naturalWidth === 0) {
+      fire();
+      return;
+    }
+    // Still loading: an error can land in the gap where React's own onError
+    // is not wired yet (hydration), and is then lost (seen flaky on the
+    // discussions hero). A native listener closes that gap.
+    img.addEventListener("error", fire);
+    return () => img.removeEventListener("error", fire);
   }, [src]);
 
   return ref;

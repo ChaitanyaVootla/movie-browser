@@ -70,6 +70,8 @@ export interface ResolvedLook {
   images: {
     backdropSrc: string | null;
     logoSrc: string | null;
+    /** Pinned logo scale (0.6-1.4); null = today's size. */
+    logoScale: number | null;
     focal: { x: number; y: number } | null;
   };
   authored: boolean;

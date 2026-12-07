@@ -4,6 +4,7 @@ import { lookImages, paletteFromLook, resolveLook, skinTraits } from "./resolve"
 import { strictTitleLookSchema } from "./schema";
 import type { TitleLook } from "./types";
 import { layerZone } from "./zone";
+import { tmdbFallbackArt } from "./fallback-art";
 import { ATMOSPHERE_ZONE } from "@/lib/title-fx/catalog";
 
 const base = {
@@ -128,14 +129,29 @@ describe("skinTraits (resolved skin, not the auto one)", () => {
 
 describe("lookImages", () => {
   it("null look pins nothing", () => {
-    expect(lookImages(null)).toEqual({ backdropSrc: null, logoSrc: null, focal: null });
+    expect(lookImages(null)).toEqual({ backdropSrc: null, logoSrc: null, logoScale: null, focal: null });
   });
   it("builds sized TMDB urls and the focal point", () => {
-    const l = mk(full, { images: { backdrop: { tmdbPath: "/b.jpg", focal: { x: 0.7, y: 0.4 } }, logo: { tmdbPath: "/l.png" } } });
+    const l = mk(full, { images: { backdrop: { tmdbPath: "/b.jpg", focal: { x: 0.7, y: 0.4 } }, logo: { tmdbPath: "/l.png", scale: 1.2 } } });
     expect(lookImages(l)).toEqual({
       backdropSrc: "https://image.tmdb.org/t/p/w1280/b.jpg",
       logoSrc: "https://image.tmdb.org/t/p/w500/l.png",
+      logoScale: 1.2,
       focal: { x: 0.7, y: 0.4 },
     });
+  });
+});
+
+describe("tmdbFallbackArt", () => {
+  it("prefers the English logo and returns the backdrop path", async () => {
+    const r = await tmdbFallbackArt(async () => ({
+      backdrop_path: "/b.jpg",
+      images: { logos: [{ file_path: "/fr.png", iso_639_1: "fr" }, { file_path: "/en.png", iso_639_1: "en" }] },
+    }));
+    expect(r).toEqual({ backdropPath: "/b.jpg", logoPath: "/en.png" });
+  });
+  it("fails open: a throwing or empty loader gives no fallback", async () => {
+    expect(await tmdbFallbackArt(async () => { throw new Error("tmdb down"); })).toEqual({});
+    expect(await tmdbFallbackArt(async () => null)).toEqual({});
   });
 });
