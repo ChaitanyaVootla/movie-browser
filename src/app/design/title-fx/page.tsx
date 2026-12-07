@@ -7,6 +7,7 @@ import { baseFrom } from "@/lib/title-theme/palette";
 import { formatRgbTriplet, oklchToRgb } from "@/lib/title-theme/color";
 import { TMDB_IMAGE_BASE } from "@/lib/constants";
 import { CURATED } from "@/lib/title-fx/pick";
+import { getMediaPath } from "@/lib/utils";
 import { FxLab, type LabTitle } from "./lab";
 
 /**
@@ -42,6 +43,7 @@ async function load(key: string): Promise<LabTitle | null> {
   return {
     key,
     name,
+    href: getMediaPath(mediaType, id, name),
     backdrop: item.backdrop_path ? `${TMDB_IMAGE_BASE}/w1280${item.backdrop_path}` : null,
     logo: logoPath ? `${TMDB_IMAGE_BASE}/w500${logoPath}` : null,
     vars: {

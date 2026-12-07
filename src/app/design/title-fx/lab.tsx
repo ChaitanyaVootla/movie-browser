@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties } from "react";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import {
   ATMOSPHERES,
   ATMOSPHERE_INFO,
@@ -18,6 +20,8 @@ import { SectionHeading } from "@/components/features/layout/section-heading";
 export interface LabTitle {
   key: string;
   name: string;
+  /** The title's real detail page, to check the effects full size. */
+  href: string;
   backdrop: string | null;
   logo: string | null;
   vars: Record<string, string>;
@@ -138,7 +142,14 @@ export function FxLab({ titles }: { titles: LabTitle[] }) {
               <div key={t.key} className="flex flex-col gap-3">
                 <Hero t={t} combo={c} tall />
                 <div className="flex items-center justify-between gap-3">
-                  <p className="font-medium">{t.name}</p>
+                  <Link
+                    href={t.href}
+                    target="_blank"
+                    className="inline-flex min-h-10 items-center gap-1 font-medium underline-offset-4 hover:underline"
+                  >
+                    {t.name}
+                    <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+                  </Link>
                   <div className="flex gap-2">
                     {(["fits", "no"] as const).map((k) => (
                       <button
@@ -200,7 +211,12 @@ export function FxLab({ titles }: { titles: LabTitle[] }) {
                     {entry.label} <span className="text-xs text-muted-foreground">({id})</span>
                   </p>
                   <p className="text-sm text-muted-foreground">Fits: {entry.fits}</p>
-                  <p className="text-xs text-muted-foreground">Shown on: {t.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Shown on:{" "}
+                    <Link href={t.href} target="_blank" className="underline underline-offset-4 hover:text-foreground">
+                      {t.name}
+                    </Link>
+                  </p>
                 </div>
               );
             })}
