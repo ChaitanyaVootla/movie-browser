@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import {
@@ -12,61 +12,13 @@ import {
   TEXTURE_INFO,
   type FxCombo,
 } from "@/lib/title-fx/catalog";
-import { TitleFx } from "@/components/features/title-fx/title-fx";
-import { TitleFxStage } from "@/components/features/title-fx/title-fx-stage";
+import { Hero, type LabTitle } from "./hero";
 import { PageMain } from "@/components/features/layout/page-main";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 
-export interface LabTitle {
-  key: string;
-  name: string;
-  /** The title's real detail page, to check the effects full size. */
-  href: string;
-  backdrop: string | null;
-  logo: string | null;
-  vars: Record<string, string>;
-  combo: FxCombo;
-}
+export type { LabTitle };
 
 type Verdict = "fits" | "no" | null;
-
-function Hero({ t, combo, tall }: { t: LabTitle; combo: FxCombo; tall?: boolean }) {
-  return (
-    <div
-      className="relative overflow-hidden rounded-xl"
-      style={{ ...(t.vars as CSSProperties), background: `rgb(${t.vars["--hero-base-rgb"]})`, aspectRatio: tall ? "16 / 8" : "16 / 9" }}
-    >
-      {t.backdrop ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={t.backdrop} alt="" className="absolute inset-y-0 right-0 h-full w-[78%] object-cover" />
-      ) : null}
-      <div
-        className="absolute inset-0"
-        style={{
-          background: `linear-gradient(to right, rgb(var(--hero-base-rgb)) 22%, rgb(var(--hero-base-rgb) / 0.6) 40%, transparent 62%), linear-gradient(to top, rgb(var(--hero-base-rgb)) 0%, transparent 35%)`,
-        }}
-      />
-      {/* Stage: behind the logo, over the picture (on the page it sits in the
-          hero's content layer; here a z-0 isolate box plays that role). */}
-      <div className="absolute inset-0 isolate z-0">
-        <TitleFxStage combo={combo} style={{ top: 0 }} backdropSrc={t.backdrop} />
-      </div>
-      <TitleFx combo={combo} backdropSrc={t.backdrop} />
-      {t.logo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={t.logo} alt={t.name} className="absolute left-[5%] top-1/2 z-10 max-h-[34%] max-w-[42%] -translate-y-1/2 object-contain" />
-      ) : (
-        <p className="absolute left-[5%] top-1/2 z-10 -translate-y-1/2 text-2xl font-semibold text-white">{t.name}</p>
-      )}
-      <span
-        className="absolute bottom-3 left-[5%] z-10 rounded-full px-3 py-1 text-xs font-medium"
-        style={{ background: `rgb(var(--brand-rgb))`, color: "#111" }}
-      >
-        Trailer
-      </span>
-    </div>
-  );
-}
 
 function LayerSelect<T extends string>({
   label,
@@ -98,7 +50,7 @@ function LayerSelect<T extends string>({
   );
 }
 
-export function FxLab({ titles }: { titles: LabTitle[] }) {
+export function FxLab({ titles, controlSet }: { titles: LabTitle[]; controlSet?: ReactNode }) {
   const [combos, setCombos] = useState<Record<string, FxCombo>>(() =>
     Object.fromEntries(titles.map((t) => [t.key, t.combo]))
   );
@@ -135,7 +87,9 @@ export function FxLab({ titles }: { titles: LabTitle[] }) {
         </Link>
       </p>
 
-      <section className="mt-8">
+      {controlSet}
+
+      <section className="mt-12">
         <SectionHeading>Combinations on real titles</SectionHeading>
         <div className="mt-4 grid gap-6 md:grid-cols-2">
           {titles.map((t) => {
