@@ -3,7 +3,7 @@
 import { createNoise, curl, signal } from "../noise";
 import { cloudTexture, glow, lazy, makeCanvas, puffTexture, softened, streak } from "../sprites";
 import type { KindSpec, Rgb3 } from "../types";
-import { WHITE, clamp, drawAt, drawRot, mix, rand, rgba, smooth, wrapX, zoneX } from "../util";
+import { clamp, drawAt, drawRot, mix, rand, random, rgba, smooth, WHITE, wrapX, zoneX } from "../util";
 import { hazeField } from "./haze";
 
 // ---------------------------------------------------------------- embers
@@ -46,7 +46,7 @@ export const embers: KindSpec = {
     let burstX = 0;
     return {
       spawn(p, env, initial) {
-        const spark = Math.random() < 0.6;
+        const spark = random() < 0.6;
         p.state = spark ? 1 : 0;
         if (!initial && burst > 0) {
           burst--;
@@ -54,7 +54,7 @@ export const embers: KindSpec = {
         } else {
           p.x = zoneX(env, 0, 0.6);
           burstX = p.x;
-          if (Math.random() < 0.05) burst = 3 + Math.floor(Math.random() * 4);
+          if (random() < 0.05) burst = 3 + Math.floor(random() * 4);
         }
         p.life = spark ? rand(1.4, 3.2) : rand(3.5, 7.5);
         p.age = initial ? rand(0, p.life * 0.8) : 0;
@@ -168,7 +168,7 @@ export const smoke: KindSpec = {
         if (!env.desktop) p.b *= 0.6;
         p.vx = rand(-4, 4);
         p.rot = rand(0, 6.3);
-        p.sprite = Math.floor(Math.random() * puffs.length);
+        p.sprite = Math.floor(random() * puffs.length);
         p.phase = rand(0, 100);
       },
       step(p, env) {
@@ -295,7 +295,7 @@ export const lanterns: KindSpec = {
         p.x = zoneX(env, 20, 0.6);
         p.y = initial ? rand(env.artH * 0.15, env.artH + 40) : env.artH + rand(40, 120);
         p.vy = -(5 + z * 13);
-        p.sprite = Math.random() < 0.7 ? 0 : 1;
+        p.sprite = random() < 0.7 ? 0 : 1;
         p.phase = rand(0, 100);
         p.vx = 0;
       },

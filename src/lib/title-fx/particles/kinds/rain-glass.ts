@@ -6,7 +6,7 @@
 
 import { makeCanvas } from "../sprites";
 import type { KindSpec } from "../types";
-import { drawRot, lifeFade, rand } from "../util";
+import { drawRot, lifeFade, rand, random } from "../util";
 
 function dropSprite(): HTMLCanvasElement {
   return makeCanvas(32, 32, (g) => {
@@ -40,7 +40,7 @@ export const rainGlass: KindSpec = {
       spawn(p, env) {
         p.x = rand(0, env.w);
         p.y = rand(-10, env.h);
-        p.size = Math.random() < 0.85 ? rand(3, 7) : rand(8, 14);
+        p.size = random() < 0.85 ? rand(3, 7) : rand(8, 14);
         p.vy = 0;
         p.state = 0; // 0 = beaded, 1 = sliding
         p.age = 0;
@@ -50,7 +50,7 @@ export const rainGlass: KindSpec = {
       },
       step(p, env) {
         p.age += env.dt;
-        if (p.state === 0 && p.size > 7 && Math.random() < env.dt * 0.08) p.state = 1;
+        if (p.state === 0 && p.size > 7 && random() < env.dt * 0.08) p.state = 1;
         if (p.state === 1) {
           p.vy = Math.min(220, p.vy + 140 * env.dt);
           p.y += p.vy * env.dt;

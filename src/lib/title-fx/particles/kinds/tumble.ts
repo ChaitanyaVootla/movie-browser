@@ -3,7 +3,7 @@
 import { createNoise, curl, signal } from "../noise";
 import { makeCanvas, softened } from "../sprites";
 import type { KindSpec, Rgb3 } from "../types";
-import { WHITE, drawRot, mix, rand, rgba, wrapX, zoneX } from "../util";
+import { drawRot, mix, rand, random, rgba, WHITE, wrapX, zoneX } from "../util";
 
 /** Turns cos(angle) into a horizontal scale that never collapses to a line. */
 const foreshorten = (c: number, min = 0.1) => (Math.abs(c) < min ? (c < 0 ? -min : min) : c);
@@ -85,8 +85,8 @@ export const petals: KindSpec = {
         p.rot = rand(0, 6.3);
         p.vr = rand(-0.9, 0.9);
         p.a = rand(0, 6.3);
-        p.b = rand(1.4, 3.6) * (Math.random() < 0.5 ? -1 : 1);
-        p.sprite = Math.floor(Math.random() * cols.length);
+        p.b = rand(1.4, 3.6) * (random() < 0.5 ? -1 : 1);
+        p.sprite = Math.floor(random() * cols.length);
         p.phase = rand(0, 100);
         p.alpha = z > 0.9 ? 0.42 : 0.45 + z * 0.5;
       },
@@ -247,8 +247,8 @@ export const leaves: KindSpec = {
         p.rot = rand(-0.6, 0.6);
         p.vr = rand(-0.25, 0.25);
         p.age = rand(0, 6.3); // roll angle (no life fade for leaves)
-        p.life = rand(0.4, 1.4) * (Math.random() < 0.5 ? -1 : 1); // roll speed
-        p.sprite = Math.floor(Math.random() * cols.length);
+        p.life = rand(0.4, 1.4) * (random() < 0.5 ? -1 : 1); // roll speed
+        p.sprite = Math.floor(random() * cols.length);
         p.alpha = z > 0.9 ? 0.75 : 0.62 + z * 0.36;
       },
       step(p, env) {
@@ -340,9 +340,9 @@ export const confetti: KindSpec = {
         p.rot = rand(0, 6.3);
         p.vr = rand(-3, 3);
         p.a = rand(0, 6.3);
-        p.b = rand(5, 10) * (Math.random() < 0.5 ? -1 : 1);
+        p.b = rand(5, 10) * (random() < 0.5 ? -1 : 1);
         p.phase = rand(0, 6.3);
-        p.sprite = Math.floor(Math.random() * cols.length);
+        p.sprite = Math.floor(random() * cols.length);
         p.alpha = 0.7 + z * 0.28;
       },
       step(p, env) {
@@ -451,8 +451,8 @@ export const bubbles: KindSpec = {
         const z = p.z;
         p.size = z > 0.9 ? 30 + (z - 0.9) * 200 : 3 + z * 22;
         sources = env.zone === "stage" && env.desktop ? [0.12, 0.3, 0.48] : [0.2, 0.5, 0.8];
-        const stream = Math.random() < 0.45 && p.size < 14;
-        const sx = sources[Math.floor(Math.random() * sources.length)];
+        const stream = random() < 0.45 && p.size < 14;
+        const sx = sources[Math.floor(random() * sources.length)];
         const drift = (signal(n, env.t * 0.03, sx * 10) - 0.5) * 0.12;
         p.x = stream ? (sx + drift) * env.w + rand(-6, 6) : zoneX(env, 10);
         p.y = initial ? rand(0, env.h) : env.h + rand(5, 40);

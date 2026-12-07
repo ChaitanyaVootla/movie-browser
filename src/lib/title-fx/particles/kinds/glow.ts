@@ -3,7 +3,7 @@
 import { createNoise, curl, signal } from "../noise";
 import { bokeh, glow, makeCanvas, softened } from "../sprites";
 import type { Env, KindSpec, Rgb3 } from "../types";
-import { WHITE, drawAt, drawRot, master, mix, rand, rgba, smooth, wrapX, zoneX, zoneY } from "../util";
+import { drawAt, drawRot, master, mix, rand, random, rgba, smooth, WHITE, wrapX, zoneX, zoneY } from "../util";
 
 // ---------------------------------------------------------------- dust
 
@@ -106,8 +106,8 @@ export const dust: KindSpec = {
       step(p, env) {
         const dt = env.dt;
         // Ornstein-Uhlenbeck walk: random kicks, gently damped.
-        p.vx += (-0.7 * p.vx + (Math.random() - 0.5) * 70) * dt;
-        p.vy += (-0.7 * p.vy + (Math.random() - 0.5) * 70) * dt;
+        p.vx += (-0.7 * p.vx + (random() - 0.5) * 70) * dt;
+        p.vy += (-0.7 * p.vy + (random() - 0.5) * 70) * dt;
         const f = curl(n, p.x * 0.002, p.y * 0.002, env.t * 0.03);
         const k = 0.45 + p.z;
         p.x += (p.vx + f.x * 5) * k * dt;
@@ -212,7 +212,7 @@ export const spores: KindSpec = {
         p.x = zoneX(env, 20);
         p.y = initial ? zoneY(env) : env.h + rand(5, 30);
         p.vy = -(3 + p.z * 9);
-        p.sprite = Math.random() < 0.6 ? 0 : Math.random() < 0.6 ? 1 : 2;
+        p.sprite = random() < 0.6 ? 0 : random() < 0.6 ? 1 : 2;
         p.phase = rand(0, 100);
         p.size = p.z > 0.92 ? 22 + (p.z - 0.92) * 300 : (1.8 + p.z * 3.4) * 2.6;
       },
@@ -292,7 +292,7 @@ export const stars: KindSpec = {
     const head = glow(WHITE, 24, 5, 0.9);
     const n = createNoise(59);
     const pickColor = () => {
-      let r = Math.random();
+      let r = random();
       for (let i = 0; i < weights.length; i++) {
         r -= weights[i];
         if (r <= 0) return i;
@@ -305,7 +305,7 @@ export const stars: KindSpec = {
       spawn(p, env) {
         p.x = zoneX(env, 6, 0.64);
         p.y = zoneY(env);
-        const b = Math.random() ** 5;
+        const b = random() ** 5;
         p.b = b;
         p.state = b > 0.72 ? 1 : 0;
         p.sprite = pickColor();
@@ -331,7 +331,7 @@ export const stars: KindSpec = {
           shot.on = true;
           shot.x = env.zone === "stage" && env.desktop ? rand(w * 0.15, w * 0.55) : rand(w * 0.1, w * 0.95);
           shot.y = env.bandTop + rand(0, (h - env.bandTop) * 0.35);
-          const dir = Math.random() < 0.7 ? -1 : 1;
+          const dir = random() < 0.7 ? -1 : 1;
           shot.vx = dir * rand(520, 820);
           shot.vy = rand(130, 260);
           shot.age = 0;
@@ -415,7 +415,7 @@ export const orbs: KindSpec = {
         p.state = z > 0.85 ? 2 : z > 0.4 ? 1 : 0;
         p.size = p.state === 2 ? 56 + (z - 0.85) * 260 : p.state === 1 ? 16 + (z - 0.4) * 64 : (2 + z * 6) * 3;
         p.vy = -(3 + z * 7);
-        p.sprite = Math.floor(Math.random() * cols.length);
+        p.sprite = Math.floor(random() * cols.length);
         p.phase = rand(0, 100);
         p.alpha = p.state === 2 ? rand(0.12, 0.2) : p.state === 1 ? 0.28 + z * 0.3 : 0.5 + z * 0.4;
       },

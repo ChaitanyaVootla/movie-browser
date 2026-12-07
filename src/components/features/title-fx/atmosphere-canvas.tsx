@@ -19,21 +19,56 @@ function companionOf(el: Element, kind: Atmosphere): Atmosphere | null {
   return ATMOSPHERES.find((a) => a === other) ?? null;
 }
 
-// `settings` is accepted here and not yet passed on: the engine honours it in Task 4a.
+const COLORS = ["accent", "secondary", "white", "warm", "cool"] as const;
+const ZONES = ["stage", "full", "picture"] as const;
+
+/** Rebuilds LayerSettings from its JSON key, keeping only well-typed fields. */
+function toLayerSettings(v: unknown): LayerSettings | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const o = v as Record<string, unknown>;
+  const n = (k: string) => {
+    const x = o[k];
+    return typeof x === "number" ? x : undefined;
+  };
+  return {
+    intensity: n("intensity"),
+    density: n("density"),
+    speed: n("speed"),
+    scale: n("scale"),
+    wind: n("wind"),
+    seed: n("seed"),
+    color: COLORS.find((c) => c === o.color),
+    zone: ZONES.find((z) => z === o.zone),
+  };
+}
+
+/**
+ * `settings` is a title look's settings for this layer (undefined = today's
+ * tuning). A look's `zone: "picture"` reaches the engine as such; "stage" and
+ * "full" arrive already resolved in `zone`.
+ */
 export default function AtmosphereCanvas({
   kind,
   zone = "full",
+  settings,
 }: {
   kind: Atmosphere;
   zone?: AtmosphereZone;
   settings?: LayerSettings;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // Restart only when the settings' values change, not on a new object identity.
+  const settingsKey = JSON.stringify(settings ?? null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const look = toLayerSettings(JSON.parse(settingsKey) as unknown);
     el.style.opacity = "0";
-    const stop = startAtmosphere(el, kind, readFxColors(el), { zone, companion: companionOf(el, kind) });
+    const stop = startAtmosphere(el, kind, readFxColors(el), {
+      zone: look?.zone === "picture" ? "picture" : zone,
+      companion: companionOf(el, kind),
+      settings: look,
+    });
     const raf = requestAnimationFrame(() => {
       el.style.opacity = "1";
     });
@@ -41,7 +76,7 @@ export default function AtmosphereCanvas({
       cancelAnimationFrame(raf);
       stop();
     };
-  }, [kind, zone]);
+  }, [kind, zone, settingsKey]);
   return (
     <canvas
       ref={ref}

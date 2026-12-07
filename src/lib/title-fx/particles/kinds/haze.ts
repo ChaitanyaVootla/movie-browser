@@ -8,7 +8,7 @@
 
 import type { Lazy } from "../sprites";
 import type { Env } from "../types";
-import { drawRot, rand, smooth } from "../util";
+import { drawRot, master, rand, smooth } from "../util";
 
 export interface HazeLayer {
   count: number;
@@ -65,7 +65,7 @@ export function hazeField(textures: Lazy[], layers: HazeLayer[]) {
         // fade at both ends of the wrap so no sheet pops
         const ends = smooth(-sw, 0, cx) * (1 - smooth(right, right + sw, cx));
         const breathe = 0.75 + 0.25 * Math.sin(t * 0.21 + s.phase);
-        const a = L.alpha * strength * breathe * ends;
+        const a = L.alpha * strength * breathe * ends * master.feature;
         drawRot(g, env.dpr, textures[s.tex].get(), cx, top + (env.artH - top) * s.y + dy, sw, sw * L.aspect, 0, a);
       }
     },

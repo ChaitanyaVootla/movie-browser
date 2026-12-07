@@ -18,32 +18,13 @@
 import type { Atmosphere } from "../catalog";
 import { KINDS } from "./kinds";
 import { pumpLazy } from "./sprites";
+import { applySettings, blankParticle, buildParticles, resolveSettings, sceneAlpha, seededRandom, settingsColors, windVector } from "./settings";
 import type { Env, ExitMode, FxColors, P, Rgb3, StartOptions } from "./types";
-import { clamp, master, smooth } from "./util";
-
-const blank = (z: number): P => ({
-  x: 0,
-  y: 0,
-  z,
-  vx: 0,
-  vy: 0,
-  size: 1,
-  rot: 0,
-  vr: 0,
-  phase: 0,
-  age: 0,
-  life: 1,
-  sprite: 0,
-  alpha: 1,
-  state: 0,
-  a: 0,
-  b: 0,
-  seed: 0,
-});
+import { clamp, master, withRandom } from "./util";
 
 function resetKeepDepth(p: P) {
   const seed = p.seed;
-  Object.assign(p, blank(p.z));
+  Object.assign(p, blankParticle(p.z));
   p.seed = seed;
 }
 
@@ -114,9 +95,16 @@ export function atmosphereBlend(kind: Atmosphere): "screen" | "normal" {
  * to its own CSS box (it should be absolutely positioned over the hero).
  */
 export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, colors: FxColors, opts: StartOptions = {}): () => void {
+  // A title look's settings (undefined = today's tuning).
+  const look = resolveSettings(opts.settings);
+  // A look that turns the layer off costs nothing: no context, no loop.
+  if (look.intensity <= 0 || look.density <= 0) return () => {};
   const g = cv.getContext("2d");
   if (!g) return () => {};
-  const spec = KINDS[kindName];
+  const spec = applySettings(KINDS[kindName], opts.settings);
+  const gen = seededRandom(look.seed);
+  const wind = windVector(look.wind);
+  const tint = settingsColors(colors, look.color);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Never above 1 backing pixel per CSS pixel (a 1.5x/2x/4K screen does not
   // need sharper weather), and soft kinds lower still.
@@ -136,9 +124,10 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
     bandTop: 0,
     exit: 0,
     companion: opts.companion ?? null,
+    windX: wind.x,
+    windY: wind.y,
   };
   const exitMode: ExitMode = spec.exit ?? "rise";
-  const zDist = spec.zDist ?? ((r: number) => r);
   // A 30 fps kind would step visibly if it moved against the scroll, so it
   // rides the page and leaves only through the (eased) exit.
   const scrollMode = fps < 60 ? "none" : (spec.scroll ?? "shift");
@@ -147,6 +136,8 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
   let ps: P[] = [];
   let lastScrollY = window.scrollY;
   let lagVel = 0;
+  // Wall-clock frame time (scroll easing) vs env.dt (simulation time, scaled by the look's speed).
+  let realDt = 0;
   // The canvas's top in page coordinates: the exit reads scrollY against it,
   // so no layout is read per frame (refreshed every couple of seconds).
   let docTop = 0;
@@ -168,22 +159,24 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
     const y = window.scrollY;
     const shift = y - lastScrollY;
     lastScrollY = y;
-    if (env.dt > 0) {
-      const k = 1 - Math.exp(-env.dt * 8);
-      env.scrollVel += (shift / env.dt - env.scrollVel) * k;
+    if (realDt > 0) {
+      const k = 1 - Math.exp(-realDt * 8);
+      env.scrollVel += (shift / realDt - env.scrollVel) * k;
       // How far the hero has scrolled out, eased so it never jumps.
       if (draw) {
         const target = clamp((y - docTop) / span, 0, 1);
-        env.exit += (target - env.exit) * (1 - Math.exp(-env.dt * 7));
+        env.exit += (target - env.exit) * (1 - Math.exp(-realDt * 7));
       }
       // Critically damped spring: the layer trails a scroll, then settles.
       if (scrollMode === "lag") {
-        lagVel += (-90 * env.lag - 19 * lagVel) * env.dt;
-        env.lag = clamp(env.lag + lagVel * env.dt + shift * 0.3, -70, 70);
+        lagVel += (-90 * env.lag - 19 * lagVel) * realDt;
+        env.lag = clamp(env.lag + lagVel * realDt + shift * 0.3, -70, 70);
       }
     }
     // By ~70% scrolled out the air is mostly gone; it comes back on the way up.
-    master.alpha = 1 - smooth(0.06, 0.8, env.exit);
+    master.alpha = sceneAlpha(env.exit, look.intensity);
+    master.scale = look.scale;
+    master.feature = look.density;
     if (draw) {
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.globalCompositeOperation = "source-over";
@@ -193,6 +186,7 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
     r.update?.(env);
     if (draw) r.before?.(g, env);
     const doShift = shift !== 0 && scrollMode === "shift";
+    const hasWind = env.windX !== 0 || env.windY !== 0;
     const exiting = draw && env.exit > 0.002 && exitMode !== "lighten";
     for (const p of ps) {
       if (doShift) {
@@ -202,7 +196,13 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
       }
       if (!r.step(p, env)) {
         resetKeepDepth(p);
-        r.spawn(p, env, false);
+        if (gen) withRandom(gen, () => r.spawn(p, env, false));
+        else r.spawn(p, env, false);
+      }
+      if (hasWind) {
+        const k = (0.4 + 0.8 * p.z) * env.dt;
+        p.x += env.windX * k;
+        p.y += env.windY * k;
       }
       if (exiting) {
         exitOffset(exitMode, p, env.exit, env);
@@ -224,26 +224,14 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
 
   const build = () => {
     if (!rt) return;
-    // Stage kinds live in part of the canvas: count by the area they use.
-    const share = env.zone === "stage" ? (env.desktop ? 0.6 : (env.h - env.bandTop) / env.h) : 1;
-    const area = (env.w * env.h * share) / 100000;
-    // Two kinds on one stage share the room: each thins out.
-    const pairK = env.companion ? (spec.pairDensity ?? 0.7) : 1;
-    const n = Math.round(clamp(area * spec.density, spec.min, spec.max) * pairK);
-    // Depth quantiles with jitter, sorted, so the draw order is far to near.
-    ps = [];
-    for (let i = 0; i < n; i++) {
-      const p = blank(clamp(zDist((i + Math.random()) / n), 0, 1));
-      p.seed = Math.random();
-      ps.push(p);
-    }
-    ps.sort((a, b) => a.z - b.z);
-    for (const p of ps) rt.spawn(p, env, true);
+    const runtime = rt;
+    ps = withRandom(gen, () => buildParticles(spec, runtime, env));
     // Emitter kinds start mid-flow instead of from an empty frame.
     const warm = spec.warm ?? 0;
     if (warm > 0) {
       // Coarse steps: this is slow drift, and it runs before the first paint.
       const saved = env.dt;
+      realDt = 0;
       env.dt = 1 / 12;
       for (let s = 0; s < warm * 12; s++) {
         env.t += env.dt;
@@ -273,7 +261,7 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
     env.artH = stacked && env.zone === "full" ? art : h;
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
-    if (!rt) rt = spec.create(colors, env);
+    if (!rt) rt = withRandom(gen, () => spec.create(tint, env));
     rt.resize?.(env);
     build();
     if (reduced) {
@@ -301,7 +289,8 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
     if (now - last < minGap) return;
-    env.dt = Math.min(0.05, (now - last) / 1000);
+    realDt = Math.min(0.05, (now - last) / 1000);
+    env.dt = realDt * look.speed;
     last = now;
     env.t += env.dt;
     if (now - measured > 2000) measure();

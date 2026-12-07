@@ -1,6 +1,24 @@
 import type { Env, P, Rgb3 } from "./types";
 
-export const rand = (a: number, b: number) => a + Math.random() * (b - a);
+/**
+ * The random source for spawns. Math.random by default; the engine swaps in
+ * a seeded generator (a look's `seed`) around create/spawn so a title gets
+ * the same scene on every visit.
+ */
+let source: () => number = Math.random;
+export const random = () => source();
+export function withRandom<T>(gen: (() => number) | null, fn: () => T): T {
+  if (!gen) return fn();
+  const prev = source;
+  source = gen;
+  try {
+    return fn();
+  } finally {
+    source = prev;
+  }
+}
+
+export const rand = (a: number, b: number) => a + random() * (b - a);
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const smooth = (e0: number, e1: number, x: number) => {
@@ -15,7 +33,7 @@ export const mix = (a: Rgb3, b: Rgb3, t: number): Rgb3 => [
 ];
 export const WHITE: Rgb3 = [255, 255, 255];
 export const BLACK: Rgb3 = [0, 0, 0];
-export const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
+export const pick = <T>(arr: readonly T[]): T => arr[Math.floor(random() * arr.length)];
 
 /** 0 at the ends of a life, 1 in the middle: fades particles in and out. */
 export function lifeFade(p: P, edgeIn: number, edgeOut = edgeIn): number {
@@ -30,6 +48,7 @@ export function lifeFade(p: P, edgeIn: number, edgeOut = edgeIn): number {
  */
 export function zoneX(env: Env, pad = 0, reach = 0.58): number {
   if (env.zone === "stage" && env.desktop) return rand(-pad, env.w * reach);
+  if (env.zone === "picture" && env.desktop) return rand(env.w * 0.42, env.w + pad);
   return rand(-pad, env.w + pad);
 }
 
@@ -40,11 +59,17 @@ export function zoneY(env: Env, from = 0, to = 1): number {
 }
 
 /**
- * Master opacity for the canvas being drawn (the scroll exit fades it). The
- * engine sets it before each frame; drawAt/drawRot and the kinds' direct
- * globalAlpha writes multiply by it.
+ * Master opacity and sprite scale for the canvas being drawn (the scroll
+ * exit and a look's intensity fade it; a look's scale sizes it). The engine
+ * sets them before each frame; drawAt/drawRot and the kinds' direct
+ * globalAlpha writes use them.
  */
-export const master = { alpha: 1 };
+export const master = {
+  alpha: 1,
+  scale: 1,
+  /** A look's density for features that are not particles (fog banks, haze sheets). */
+  feature: 1,
+};
 
 /** Wraps x around the canvas with a margin. */
 export function wrapX(p: P, w: number, pad: number) {
@@ -57,7 +82,8 @@ export function drawAt(g: CanvasRenderingContext2D, img: CanvasImageSource | nul
   const a = alpha * master.alpha;
   if (a <= 0.004 || !img) return;
   g.globalAlpha = a > 1 ? 1 : a;
-  g.drawImage(img, x - size / 2, y - size / 2, size, size);
+  const s = size * master.scale;
+  g.drawImage(img, x - s / 2, y - s / 2, s, s);
 }
 
 /**
@@ -83,6 +109,7 @@ export function drawRot(
   const s = Math.sin(rot) * dpr;
   g.globalAlpha = a > 1 ? 1 : a;
   g.setTransform(c * sx, s * sx, -s * sy, c * sy, x * dpr, y * dpr);
-  g.drawImage(img, -sw / 2, -sh / 2, sw, sh);
+  const k = master.scale;
+  g.drawImage(img, (-sw * k) / 2, (-sh * k) / 2, sw * k, sh * k);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
 }

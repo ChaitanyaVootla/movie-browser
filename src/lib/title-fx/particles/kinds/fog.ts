@@ -104,7 +104,7 @@ export const fog: KindSpec = {
         const top = env.bandTop;
         const band = h - top;
         const titleX = env.zone === "stage" && env.desktop ? w * 0.28 : w * 0.5;
-        g.globalAlpha = (0.85 + 0.15 * Math.sin(t * 0.08)) * master.alpha * (1 - 0.5 * e);
+        g.globalAlpha = Math.min(1, (0.85 + 0.15 * Math.sin(t * 0.08)) * master.alpha * master.feature * (1 - 0.5 * e));
         g.drawImage(bed, 0, top + band * 0.62 + env.lag * 0.3 + e * 40, w, band * 0.38 + 80);
         for (const bk of banks) {
           const pl = PLANES[bk.plane];
@@ -126,7 +126,7 @@ export const fog: KindSpec = {
           const m = 0.5 + 0.5 * Math.sin(t * 0.045 + bk.phase);
           const sx = 1 + 0.05 * Math.sin(t * 0.06 + bk.phase * 2);
           const tilt = 0.03 * Math.sin(t * 0.05 + bk.phase);
-          const base = pl.alpha * ends * (0.85 + 0.15 * Math.sin(t * 0.13 + bk.phase)) * (1 - 0.4 * e);
+          const base = pl.alpha * ends * (0.85 + 0.15 * Math.sin(t * 0.13 + bk.phase)) * (1 - 0.4 * e) * master.feature;
           const bh = bw * pl.aspect;
           drawRot(g, env.dpr, tex[bk.a].get(), cx, cy, bw * sx, bh, tilt, base * (1 - m));
           drawRot(g, env.dpr, tex[bk.b].get(), cx, cy, bw / sx, bh, -tilt, base * m);

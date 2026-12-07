@@ -3,7 +3,7 @@
 import { createNoise, curl, signal } from "../noise";
 import { bokeh, cloudTexture, glow, lazy, makeCanvas, softened, streak } from "../sprites";
 import type { Env, KindSpec, P, Rgb3 } from "../types";
-import { WHITE, clamp, drawAt, drawRot, master, mix, rand, rgba, smooth, wrapX, zoneX } from "../util";
+import { clamp, drawAt, drawRot, master, mix, rand, random, rgba, smooth, WHITE, wrapX, zoneX } from "../util";
 import { hazeField } from "./haze";
 
 // ---------------------------------------------------------------- snow
@@ -130,7 +130,7 @@ export const rain: KindSpec = {
       update(env) {
         gust = smooth(0.35, 0.85, signal(n, env.t * 0.11, 7.7));
         // gusts swing the angle; a fast scroll slants it further
-        ang = 0.1 + 0.2 * gust + clamp(env.scrollVel * 0.00025, -0.22, 0.22);
+        ang = 0.1 + 0.2 * gust + clamp(env.scrollVel * 0.00025, -0.22, 0.22) + Math.atan2(env.windX, 900);
         speedK = 1 + 0.25 * gust;
       },
       before(g, env) {
@@ -154,7 +154,7 @@ export const rain: KindSpec = {
         p.x = rand(-env.h * 0.45, env.w + 20);
         p.y = initial ? rand(-p.size, env.h) : rand(-160, -20);
         // A share of the near drops land on the "ground" and splash.
-        p.a = z > 0.45 && z < 0.9 && Math.random() < 0.45 ? rand(env.h * 0.72, env.h * 0.99) : env.h * 3;
+        p.a = z > 0.45 && z < 0.9 && random() < 0.45 ? rand(env.h * 0.72, env.h * 0.99) : env.h * 3;
       },
       step(p, env) {
         const sp = p.vy * speedK * env.dt;
@@ -281,14 +281,14 @@ export const ash: KindSpec = {
         p.x = zoneX(env, 30, 0.62);
         p.y = initial ? rand(-20, env.h) : rand(-50, -15);
         // Grey by default; a smouldering edge is rare (1 in 80) and faint.
-        p.state = Math.random() < 0.0125 && z < 0.9 ? 1 : 0;
-        p.sprite = Math.floor(Math.random() * (p.state ? 2 : 4));
+        p.state = random() < 0.0125 && z < 0.9 ? 1 : 0;
+        p.sprite = Math.floor(random() * (p.state ? 2 : 4));
         p.size = z > 0.9 ? 34 + (z - 0.9) * 260 : 6 + z * 16;
         p.vy = 8 + z * 24;
         p.rot = rand(0, 6.3);
         p.vr = rand(-0.8, 0.8);
         p.a = rand(0, 6.3);
-        p.b = rand(0.8, 2.4) * (Math.random() < 0.5 ? -1 : 1);
+        p.b = rand(0.8, 2.4) * (random() < 0.5 ? -1 : 1);
         p.phase = rand(0, 100);
         p.alpha = z > 0.9 ? 0.55 : 0.35 + z * 0.5;
       },
@@ -367,7 +367,7 @@ export const sand: KindSpec = {
       spawn(p, env, initial) {
         const z = p.z;
         p.x = initial ? rand(0, width) : rand(-80, -5);
-        p.y = env.h * (0.06 + 0.94 * Math.sqrt(Math.random()));
+        p.y = env.h * (0.06 + 0.94 * Math.sqrt(random()));
         p.vx = 140 + z * 520;
         p.size = (0.8 + z * 1.6) * 2.4;
         p.phase = rand(0, 100);

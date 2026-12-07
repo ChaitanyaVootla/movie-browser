@@ -1,3 +1,4 @@
+import type { LayerSettings } from "@/lib/title-looks/types";
 import type { Atmosphere, AtmosphereZone } from "../catalog";
 
 export type Rgb3 = [number, number, number];
@@ -46,22 +47,27 @@ export interface Env {
   desktop: boolean;
   /** The "ground" line: h, except a full-zone canvas on the stacked mobile hero (the 16:9 image's bottom). */
   artH: number;
-  /** "stage": gather around the title (behind it); "full": weather over the whole hero. */
-  zone: AtmosphereZone;
+  /** "stage": gather around the title (behind it); "full": weather over the whole hero; "picture": over the picture side. */
+  zone: AtmosphereZone | "picture";
   /** Top of the title band: below the image on the stacked mobile hero, else 0. */
   bandTop: number;
   /** How far the hero has scrolled out, smoothed, 0..1 (reversible). */
   exit: number;
   /** The other air kind running on the same stage, if any. */
   companion: Atmosphere | null;
+  /** A look's wind as a drift, px/s (0 when the look sets none). */
+  windX: number;
+  windY: number;
 }
 
 /** How a kind leaves when the hero scrolls out (applied as a reversible draw offset). */
 export type ExitMode = "part" | "rise" | "draft" | "sweep" | "lighten";
 
 export interface StartOptions {
-  zone?: AtmosphereZone;
+  zone?: AtmosphereZone | "picture";
   companion?: Atmosphere | null;
+  /** A title look's settings for this layer; undefined = today's tuning. */
+  settings?: LayerSettings;
 }
 
 /** The live part of a kind: made once per canvas, so closure state is never shared. */
