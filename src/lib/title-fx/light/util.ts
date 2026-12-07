@@ -173,21 +173,92 @@ function noiseMip(size: number): HTMLCanvasElement {
   return c;
 }
 
-let glintSprite: HTMLCanvasElement | null = null;
+/**
+ * A shape drawn ONCE into an offscreen canvas, then only composited
+ * (drawImage with a transform and an alpha) every frame. Once the browser
+ * has converted it, the source is an ImageBitmap, which stays on the GPU
+ * instead of being re-uploaded on every draw.
+ */
+export class Plate {
+  src: CanvasImageSource;
+  readonly w: number;
+  readonly h: number;
+  private bmp: ImageBitmap | null = null;
+  private dead = false;
+  constructor(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
+    this.w = Math.max(1, Math.ceil(w));
+    this.h = Math.max(1, Math.ceil(h));
+    const [c, g] = canvas(this.w, this.h);
+    if (g) draw(g, this.w, this.h);
+    this.src = c;
+    if (typeof createImageBitmap === "function") {
+      createImageBitmap(c)
+        .then((b) => {
+          if (this.dead) b.close();
+          else {
+            this.bmp = b;
+            this.src = b;
+          }
+        })
+        .catch((error: unknown) => {
+          void error; // keep drawing from the canvas
+        });
+    }
+  }
+  /** Draw centred on (x, y), scaled. */
+  draw(g: CanvasRenderingContext2D, x: number, y: number, sx = 1, sy = sx) {
+    g.drawImage(this.src, x - (this.w * sx) / 2, y - (this.h * sy) / 2, this.w * sx, this.h * sy);
+  }
+  dispose() {
+    this.dead = true;
+    this.bmp?.close();
+    this.bmp = null;
+  }
+}
+
+/** Rebuilds a set of plates only when the scene's size or layout changes. */
+export function plateCache<T extends { dispose(): void }>(build: (s: SceneLike) => T): (s: SceneLike) => T {
+  let key = "";
+  let cur: T | null = null;
+  return (s) => {
+    const k = `${s.w}x${s.h}:${s.mobile ? 1 : 0}:${s.hot ? `${Math.round(s.hot.x)},${Math.round(s.hot.y)}` : "-"}`;
+    if (!cur || k !== key) {
+      cur?.dispose();
+      cur = build(s);
+      key = k;
+    }
+    return cur;
+  };
+}
+
+/** The parts of a Scene the plate cache keys on (avoids a circular import). */
+export interface SceneLike {
+  w: number;
+  h: number;
+  mobile: boolean;
+  hot: { x: number; y: number } | null;
+}
+
+let glintPlate: Plate | null = null;
 
 /** A 32px soft white dot, for dust motes caught in a beam. */
-export function glint(): HTMLCanvasElement {
-  if (glintSprite) return glintSprite;
-  const [c, g] = canvas(32, 32);
-  glintSprite = c;
-  if (!g) return c;
-  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  grad.addColorStop(0, "rgba(255,255,255,1)");
-  grad.addColorStop(0.25, "rgba(255,255,255,0.55)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 32, 32);
-  return c;
+export function glint(): CanvasImageSource {
+  if (!glintPlate) {
+    glintPlate = new Plate(32, 32, (g) => {
+      const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.25, "rgba(255,255,255,0.55)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 32, 32);
+    });
+  }
+  return glintPlate.src;
+}
+
+/** A soft radial sprite (stops as in `radial`), for glows composited per frame. */
+export function glowPlate(size: number, stops: [number, Rgb3, number][]): Plate {
+  return new Plate(size, size, (g, w) => radial(g, w / 2, w / 2, w / 2, stops));
 }
 
 /** Fill a radial glow: `stops` are [offset, color, alpha]. */

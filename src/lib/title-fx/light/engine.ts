@@ -2,10 +2,11 @@
  * The light engine: runs one light on a canvas laid over a title hero.
  *
  * Cheap by construction: soft lights render at 40-50% of css size and are
- * upscaled by the browser (a free blur), frames are capped (15-30 fps by how
- * fast each light moves; 24 for the projector), the loop stops off screen
- * and in hidden tabs, and reduced motion draws one still frame. No per-frame
- * CSS or canvas blur filters.
+ * upscaled by the browser (a free blur; device pixel ratio is ignored), every
+ * shape is prebuilt into a plate and a frame only composites plates, frames
+ * are capped (12-30 fps by how fast each light moves) with a safety valve
+ * that halves the rate on slow devices, the loop stops off screen and in
+ * hidden tabs, and reduced motion draws one still frame.
  *
  * The effects box (title-fx.module.css) masks every layer down to ~20% over
  * the title block, so lights are tuned to read on the picture. `guard` is an
@@ -14,7 +15,8 @@
 
 import type { Light } from "../catalog";
 import { loadLumaGrid } from "./hotspot";
-import { aurora, godRays, lensFlare, lightning, sunset } from "./kinds-sky";
+import { aurora, godRays, lensFlare, sunset } from "./kinds-sky";
+import { lightning } from "./kinds-storm";
 import { candle, neon, police, projector, searchlight, spotlight } from "./kinds-stage";
 import { buildArt, pickHotspot, type LightColors, type LumaGrid, type Scene } from "./scene";
 import type { KindDef } from "./types";
@@ -25,16 +27,17 @@ export type { LightColors } from "./scene";
 
 const KINDS: Record<LightKind, KindDef> = {
   "god-rays": { scale: 0.5, blend: "screen", fps: 24, guard: 0, create: godRays, stillAt: 3 },
-  "lens-flare": { scale: 0.5, blend: "screen", fps: 30, guard: 0.2, create: lensFlare, stillAt: 4.5 },
-  projector: { scale: 1, blend: "normal", fps: 24, guard: 0, create: projector, stillAt: 1 },
+  "lens-flare": { scale: 0.5, blend: "screen", fps: 24, guard: 0.2, create: lensFlare, stillAt: 4.5 },
+  projector: { scale: 0.6, blend: "normal", fps: 24, guard: 0, create: projector, stillAt: 1 },
   neon: { scale: 0.45, blend: "screen", fps: 30, guard: 0.15, create: neon, stillAt: 1 },
-  police: { scale: 0.45, blend: "screen", fps: 30, guard: 0.2, create: police, stillAt: 0.15 },
-  lightning: { scale: 0.4, blend: "normal", fps: 30, guard: 0, create: lightning, stillAt: 0 },
-  candle: { scale: 0.4, blend: "screen", fps: 30, guard: 0, create: candle, stillAt: 1 },
-  aurora: { scale: 0.5, blend: "normal", fps: 24, guard: 0, create: aurora, stillAt: 20 },
-  sunset: { scale: 0.4, blend: "screen", fps: 15, guard: 0.3, create: sunset, stillAt: 1 },
-  searchlight: { scale: 0.5, blend: "screen", fps: 30, guard: 0, create: searchlight, stillAt: 4 },
-  spotlight: { scale: 0.5, blend: "normal", fps: 24, guard: 0, create: spotlight, stillAt: 2 },
+  police: { scale: 0.45, blend: "screen", fps: 30, guard: 0.2, create: police, stillAt: 0.05 },
+  lightning: { scale: 0.6, blend: "normal", fps: 30, guard: 0, create: lightning, stillAt: 0 },
+  candle: { scale: 0.4, blend: "screen", fps: 24, guard: 0, create: candle, stillAt: 1 },
+  // Drawn on the STAGE layer (behind the title), see title-fx-stage.tsx.
+  aurora: { scale: 0.5, blend: "screen", fps: 20, guard: 0, create: aurora, stillAt: 20 },
+  sunset: { scale: 0.4, blend: "screen", fps: 12, guard: 0.3, create: sunset, stillAt: 1 },
+  searchlight: { scale: 0.5, blend: "screen", fps: 24, guard: 0, create: searchlight, stillAt: 4 },
+  spotlight: { scale: 0.5, blend: "normal", fps: 20, guard: 0, create: spotlight, stillAt: 2 },
 };
 
 /** Largest canvas edge in px, whatever the hero size. */
@@ -156,7 +159,10 @@ export function startLight(cv: HTMLCanvasElement, kind: LightKind, opts: LightOp
     };
   }
 
-  const minStep = 1 / def.fps - 0.002;
+  // Frame cap, and a safety valve: if this light's own work averages over
+  // ~6 ms a frame on this device, it halves its frame rate (down to 10 fps).
+  let minStep = 1 / def.fps - 0.002;
+  let cost = 0;
   let visible = true;
   let raf = 0;
   let last = performance.now();
@@ -169,7 +175,13 @@ export function startLight(cv: HTMLCanvasElement, kind: LightKind, opts: LightOp
     const dt = Math.min(0.1, acc);
     acc = 0;
     t += dt;
+    const t0 = performance.now();
     draw(dt);
+    cost = cost * 0.9 + (performance.now() - t0) * 0.1;
+    if (cost > 6 && minStep < 0.1) {
+      minStep = Math.min(0.1, minStep * 2);
+      cost = 0;
+    }
   };
   const play = () => {
     if (raf || !visible || document.hidden) return;

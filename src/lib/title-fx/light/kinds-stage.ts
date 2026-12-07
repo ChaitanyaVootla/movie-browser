@@ -1,11 +1,15 @@
 /**
  * Lights from practical sources in or near the scene: the projector gate,
  * neon signs, a police light bar, candles, searchlights, a theatre follow-spot.
- * All written from scratch (canvas 2D, gradients only, no per-frame blur).
+ *
+ * Performance rule: every gradient, beam and cone is drawn ONCE into a plate
+ * when the scene's size changes; a frame only composites plates (with a
+ * transform and an alpha), a few dust motes, and the projector's specks.
  */
 
+import type { Scene } from "./scene";
 import type { Renderer } from "./types";
-import { carveHaze, driftMote, ellipse, fbm, glint, mix, motes, rand, radial, rgba, smooth, SoftLayer, vnoise, type Rgb3 } from "./util";
+import { carveHaze, driftMote, ellipse, fbm, glint, glowPlate, mix, motes, Plate, plateCache, rand, radial, rgba, smooth, SoftLayer, vnoise, type Rgb3 } from "./util";
 
 const WHITE: Rgb3 = [255, 255, 255];
 const BLACK: Rgb3 = [0, 0, 0];
@@ -21,7 +25,47 @@ interface Speck {
   pts: number[];
 }
 
+interface GatePlates {
+  gate: Plate;
+  gx: number;
+  gy: number;
+  dispose(): void;
+}
+
+/** The gate: a dark, slightly rounded edge around the picture, plus the lamp's hot centre. */
+function buildGate(s: Scene): GatePlates {
+  const { w, h, art } = s;
+  const ref = s.mobile ? art.h : h;
+  const gx = s.mobile ? w * 0.5 : art.x + art.w * 0.5;
+  const gy = ref * 0.5;
+  const gw = s.mobile ? w * 0.62 : art.w * 0.66;
+  const gh = ref * 0.68;
+  // Larger than the canvas so the weave never shows an edge.
+  const pw = Math.max(gw * 2, w) * 1.2;
+  const ph = Math.max(gh * 2, h) * 1.2;
+  const gate = new Plate(pw, ph, (g) => {
+    radial(g, pw / 2 - gw * 0.1, ph / 2 - gh * 0.04, Math.max(gw, gh) * 0.9, [
+      [0, [255, 240, 210], 0.035],
+      [1, [255, 240, 210], 0],
+    ]);
+    g.save();
+    g.translate(pw / 2, ph / 2);
+    g.scale(1, gh / gw);
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, gw);
+    grad.addColorStop(0, rgba(BLACK, 0));
+    grad.addColorStop(0.6, rgba(BLACK, 0));
+    grad.addColorStop(0.86, rgba(BLACK, 0.3));
+    grad.addColorStop(1, rgba(BLACK, 0.6));
+    g.fillStyle = grad;
+    const big = Math.max(pw, ph) * 2 * (gw / gh);
+    g.fillRect(-big, -big, big * 2, big * 2);
+    g.restore();
+  });
+  return { gate, gx, gy, dispose: () => gate.dispose() };
+}
+
 export const projector = (): Renderer => {
+  const plates = plateCache((s) => buildGate(s as Scene));
   let lastStep = -1;
   let flick = 0;
   let dip = false;
@@ -70,24 +114,9 @@ export const projector = (): Renderer => {
       g.fillStyle = "rgba(0,0,0,0.09)";
       g.fillRect(0, 0, w, h);
     }
-    // The projector's hot centre and the gate's soft dark edge, weaving.
-    const cx = (s.mobile ? w * 0.5 : art.x + art.w * 0.45) + wx;
-    const cy = (s.mobile ? art.h * 0.5 : h * 0.48) + wy;
-    radial(g, cx, cy, Math.max(w, h) * 0.5, [
-      [0, [255, 240, 210], 0.035],
-      [1, [255, 240, 210], 0],
-    ]);
-    // The gate: a dark, slightly rounded edge around the picture that weaves.
-    const gx = s.mobile ? w * 0.5 : art.x + art.w * 0.5;
-    const gy = (s.mobile ? art.h : h) * 0.5;
-    const gw = s.mobile ? w * 0.62 : art.w * 0.66;
-    const gh = (s.mobile ? art.h : h) * 0.68;
-    ellipse(g, gx + wx, gy + wy, gw, gh, [
-      [0, BLACK, 0],
-      [0.6, BLACK, 0],
-      [0.86, BLACK, 0.3],
-      [1, BLACK, 0.6],
-    ]);
+    // The lamp's hot centre and the gate's soft dark edge, weaving.
+    const P = plates(s);
+    P.gate.draw(g, P.gx + wx, P.gy + wy);
 
     // Dust on the print: mostly dark specks, a few light ones, one frame each.
     for (const sp of specks) {
@@ -204,82 +233,131 @@ function tubeLevel(tb: Tube, t: number, dt: number): number {
 export const neon = (): Renderer => {
   const a = tube(1, rand(2, 5));
   const b = tube(2, rand(5, 9));
-  return (g, s, t, dt) => {
+  const plates = plateCache((sl) => {
+    const s = sl as Scene;
     const { w, h, art } = s;
     const ref = s.mobile ? art.h : h;
-    const ia = tubeLevel(a, t, dt);
-    const ib = tubeLevel(b, t, dt);
     const ca = s.colors.accent;
     const cb = s.colors.secondary;
-    // Sign A, just off the right edge, high; sign B below frame.
+    // Sign A just off the right edge, high; sign B below the frame.
     const ax = w * 1.01;
     const ay = ref * 0.2;
     const bx = s.mobile ? w * 0.3 : art.x + art.w * 0.42;
-    const by = ref * 1.0;
-    ellipse(g, ax, ay, w * (s.mobile ? 0.75 : 0.46), ref * 0.9, [
-      [0, mix(ca, WHITE, 0.25), 0.46 * ia],
-      [0.22, ca, 0.28 * ia],
-      [0.6, ca, 0.09 * ia],
-      [1, ca, 0],
-    ]);
-    ellipse(g, ax, ay, w * 0.06, ref * 0.18, [
-      [0, mix(ca, WHITE, 0.45), 0.5 * ia],
-      [1, ca, 0],
-    ]);
-    ellipse(g, bx, by, w * (s.mobile ? 0.7 : 0.4), ref * 0.6, [
-      [0, mix(cb, WHITE, 0.25), 0.42 * ib],
-      [0.25, cb, 0.25 * ib],
-      [0.65, cb, 0.07 * ib],
-      [1, cb, 0],
-    ]);
-    // A wet-street sheen picking up sign B.
-    ellipse(g, bx, ref * 0.95, w * 0.32, ref * 0.06, [
-      [0, mix(cb, WHITE, 0.3), 0.07 * ib],
-      [1, cb, 0],
-    ]);
+    const by = ref;
+    const pa = new Plate(w, h, (g) => {
+      ellipse(g, ax, ay, w * (s.mobile ? 0.75 : 0.46), ref * 0.9, [
+        [0, mix(ca, WHITE, 0.25), 0.46],
+        [0.22, ca, 0.28],
+        [0.6, ca, 0.09],
+        [1, ca, 0],
+      ]);
+      ellipse(g, ax, ay, w * 0.06, ref * 0.18, [
+        [0, mix(ca, WHITE, 0.45), 0.5],
+        [1, ca, 0],
+      ]);
+    });
+    const pb = new Plate(w, h, (g) => {
+      ellipse(g, bx, by, w * (s.mobile ? 0.7 : 0.4), ref * 0.6, [
+        [0, mix(cb, WHITE, 0.25), 0.42],
+        [0.25, cb, 0.25],
+        [0.65, cb, 0.07],
+        [1, cb, 0],
+      ]);
+      // A wet-street sheen picking up sign B.
+      ellipse(g, bx, ref * 0.95, w * 0.32, ref * 0.06, [
+        [0, mix(cb, WHITE, 0.3), 0.07],
+        [1, cb, 0],
+      ]);
+    });
+    return { pa, pb, dispose: () => (pa.dispose(), pb.dispose()) };
+  });
+  return (g, s, t, dt) => {
+    const P = plates(s);
+    g.globalAlpha = Math.min(1, tubeLevel(a, t, dt));
+    g.drawImage(P.pa.src, 0, 0);
+    g.globalAlpha = Math.min(1, tubeLevel(b, t, dt));
+    g.drawImage(P.pb.src, 0, 0);
+    g.globalAlpha = 1;
   };
 };
 
 /* ------------------------------ police lights ------------------------------ */
 
+/**
+ * The classic wig-wag: red flashes twice, then blue flashes twice, about a
+ * second per cycle. Each flash rises in ~15 ms, holds, and falls over ~50 ms
+ * (a lamp, not a rendering glitch), and the bar never goes fully dark.
+ */
+function strobe(t: number, offset: number): number {
+  const P = 0.92;
+  const x = (((t + offset) % P) + P) % P;
+  const flash = (start: number) => {
+    const d = x - start;
+    if (d < 0 || d > 0.2) return 0;
+    if (d < 0.015) return d / 0.015;
+    if (d < 0.09) return 1;
+    return Math.exp(-(d - 0.09) / 0.035);
+  };
+  return Math.min(1, flash(0) + flash(0.15));
+}
+
+interface PolicePlates {
+  wash: [Plate, Plate];
+  bar: [Plate, Plate];
+  dispose(): void;
+}
+
+function buildPolice(s: Scene): PolicePlates {
+  const { w, h, art } = s;
+  const ref = s.mobile ? art.h : h;
+  const x0 = s.mobile ? 0 : art.x;
+  const aw = s.mobile ? w : art.w;
+  const red: Rgb3 = [255, 30, 45];
+  const blue: Rgb3 = [45, 100, 255];
+  const side = (col: Rgb3, fromX: number, toward: number, gain: number) => {
+    // Light from an off-frame car: up the walls from one side, across the ground.
+    const wash = new Plate(w, h, (g) => {
+      ellipse(g, x0 + aw * toward, ref * 0.6, aw * 0.58, ref * 0.95, [
+        [0, col, 0.5 * gain],
+        [0.5, col, 0.22 * gain],
+        [1, col, 0],
+      ]);
+      ellipse(g, x0 + aw * fromX, ref * 0.97, aw * 0.6, ref * 0.16, [
+        [0, mix(col, WHITE, 0.2), 0.5 * gain],
+        [0.6, col, 0.16 * gain],
+        [1, col, 0],
+      ]);
+    });
+    const bar = new Plate(w, h, (g) => {
+      ellipse(g, x0 + aw * (fromX < 0.5 ? 0.42 : 0.58), ref * 1.01, aw * 0.2, ref * 0.06, [
+        [0, mix(col, WHITE, 0.45), 0.85 * gain],
+        [0.4, col, 0.35 * gain],
+        [1, col, 0],
+      ]);
+    });
+    return [wash, bar] as const;
+  };
+  const [rw, rb] = side(red, 0.25, 0.3, 1);
+  const [bw, bb] = side(blue, 0.78, 0.72, 1.35);
+  const all = [rw, rb, bw, bb];
+  return { wash: [rw, bw], bar: [rb, bb], dispose: () => all.forEach((p) => p.dispose()) };
+}
+
 export const police = (): Renderer => {
+  const plates = plateCache((s) => buildPolice(s as Scene));
   return (g, s, t) => {
-    const { w, h, art } = s;
-    const ref = s.mobile ? art.h : h;
-    const red: Rgb3 = [255, 28, 40];
-    const blue: Rgb3 = [40, 95, 255];
-    const beacons: [Rgb3, number, number, number, number][] = s.mobile
-      ? [
-          [red, w * 0.35, 0.82, 0, 1],
-          [blue, w * 0.7, 0.88, Math.PI + 0.5, 1.3],
-        ]
-      : [
-          [red, art.x + art.w * 0.45, 0.82, 0, 1],
-          [blue, art.x + art.w * 0.75, 0.88, Math.PI + 0.5, 1.3],
-        ];
-    for (const [col, bx, rev, phase, gain] of beacons) {
-      const phi = t * rev * Math.PI * 2 + phase;
-      const f = Math.cos(phi);
-      // The beam sweeping across whatever is behind: a tall band of colored
-      // light moving sideways, brightest on the facing half of the turn.
-      const wash = smooth(-0.3, 0.8, f);
-      if (wash > 0.003) {
-        const x = bx + Math.sin(phi) * w * 0.55;
-        ellipse(g, x, ref * 0.5, w * 0.17, ref * 0.85, [
-          [0, col, 0.3 * wash * gain],
-          [0.5, col, 0.12 * wash * gain],
-          [1, col, 0],
-        ]);
+    const P = plates(s);
+    const levels = [strobe(t, 0), strobe(t, -0.46)];
+    for (let i = 0; i < 2; i++) {
+      const I = levels[i];
+      if (I > 0.003) {
+        g.globalAlpha = I;
+        g.drawImage(P.wash[i].src, 0, 0);
       }
-      // Facing the camera: the whole lower frame warms with that color (no hot spot).
-      const face = Math.pow(Math.max(0, -f), 3);
-      if (face > 0.003) {
-        ellipse(g, bx, ref * 1.05, w * 0.45, ref * 0.55, [
-          [0, col, 0.1 * face * gain],
-          [1, col, 0],
-        ]);
-      }
+      g.globalAlpha = 0.14 + 0.86 * I;
+      g.drawImage(P.bar[i].src, 0, 0);
     }
+    g.globalAlpha = 1;
   };
 };
 
@@ -289,9 +367,26 @@ export const candle = (): Renderer => {
   const seeds = [rand(0, 50), rand(50, 100)];
   let gust = -100;
   let nextGust = rand(6, 12);
+  const hot: Rgb3 = [255, 206, 135];
+  const warm: Rgb3 = [255, 148, 62];
+  const deep: Rgb3 = [215, 92, 40];
+  const plates = plateCache(() => {
+    const pool = glowPlate(256, [
+      [0, hot, 0.5],
+      [0.3, warm, 0.3],
+      [0.68, deep, 0.1],
+      [1, deep, 0],
+    ]);
+    const amb = glowPlate(128, [
+      [0, warm, 1],
+      [1, warm, 0],
+    ]);
+    return { pool, amb, dispose: () => (pool.dispose(), amb.dispose()) };
+  });
   return (g, s, t) => {
     const { w, h, art } = s;
     const ref = s.mobile ? art.h : h;
+    const P = plates(s);
     if (t >= nextGust) {
       gust = t;
       nextGust = t + rand(8, 18);
@@ -307,9 +402,6 @@ export const candle = (): Renderer => {
           [art.x + art.w * 0.3, h * 0.9, h * 0.8],
           [art.x + art.w * 0.82, h * 0.84, h * 0.66],
         ];
-    const hot: Rgb3 = [255, 206, 135];
-    const warm: Rgb3 = [255, 148, 62];
-    const deep: Rgb3 = [215, 92, 40];
     let ambient = 0;
     pools.forEach(([x0, y0, r0], i) => {
       const sd = seeds[i];
@@ -318,50 +410,55 @@ export const candle = (): Renderer => {
       const x = x0 + (fbm(t * 1.2, sd + 7, 2) - 0.5) * w * 0.012;
       const y = y0 + (fbm(t * 1.5, sd + 9, 2) - 0.5) * ref * 0.02;
       const r = r0 * (0.95 + 0.08 * I);
-      radial(g, x, y, r, [
-        [0, hot, 0.5 * I],
-        [0.3, warm, 0.3 * I],
-        [0.68, deep, 0.1 * I],
-        [1, deep, 0],
-      ]);
+      g.globalAlpha = Math.min(1, I);
+      P.pool.draw(g, x, y, (r * 2) / 256);
     });
     // The whole picture breathes with the flames, a little.
-    ellipse(g, s.mobile ? w * 0.5 : art.x + art.w * 0.55, ref * 0.85, s.mobile ? w * 0.8 : art.w * 0.75, ref * 0.9, [
-      [0, warm, 0.075 * ambient],
-      [1, warm, 0],
-    ]);
+    g.globalAlpha = Math.min(1, 0.075 * ambient);
+    const ax = s.mobile ? w * 0.5 : art.x + art.w * 0.55;
+    P.amb.draw(g, ax, ref * 0.85, ((s.mobile ? w * 0.8 : art.w * 0.75) * 2) / 128, (ref * 0.9 * 2) / 128);
+    g.globalAlpha = 1;
   };
 };
 
 /* ------------------------------- searchlight ------------------------------- */
 
-function beam(g: CanvasRenderingContext2D, ox: number, oy: number, ang: number, len: number, half: number, col: Rgb3, alpha: number) {
-  const dx = Math.sin(ang);
-  const dy = -Math.cos(ang);
-  const grad = g.createRadialGradient(ox, oy, 0, ox, oy, len);
-  grad.addColorStop(0, rgba(col, 1));
-  grad.addColorStop(0.4, rgba(col, 0.55));
-  grad.addColorStop(1, rgba(col, 0));
-  g.fillStyle = grad;
-  const layers: [number, number][] = [
-    [1, 0.45],
-    [1.8, 0.28],
-    [3, 0.15],
-    [4.8, 0.07],
-  ];
-  for (const [m, wgt] of layers) {
-    const a = half * m;
-    const w0 = len * 0.01 * m;
-    g.globalAlpha = alpha * wgt;
-    g.beginPath();
-    g.moveTo(ox - dy * w0, oy + dx * w0);
-    g.lineTo(ox + dy * w0, oy - dx * w0);
-    g.lineTo(ox + len * Math.sin(ang - a), oy - len * Math.cos(ang - a));
-    g.lineTo(ox + len * Math.sin(ang + a), oy - len * Math.cos(ang + a));
-    g.closePath();
-    g.fill();
-  }
-  g.globalAlpha = 1;
+/** One beam pointing straight up from the bottom centre of its plate, haze baked in. */
+function beamPlate(len: number, half: number, col: Rgb3): Plate {
+  const reach = len * Math.tan(half * 4.8) + len * 0.05;
+  const soft = new SoftLayer(0.5);
+  return new Plate(reach * 2, len, (g, pw, ph) => {
+    const sg = soft.begin(pw, ph);
+    if (!sg) return;
+    const ox = pw / 2;
+    const oy = ph;
+    const grad = sg.createRadialGradient(ox, oy, 0, ox, oy, len);
+    grad.addColorStop(0, rgba(col, 1));
+    grad.addColorStop(0.4, rgba(col, 0.55));
+    grad.addColorStop(1, rgba(col, 0));
+    sg.fillStyle = grad;
+    const layers: [number, number][] = [
+      [1, 0.45],
+      [1.8, 0.28],
+      [3, 0.15],
+      [4.8, 0.07],
+    ];
+    for (const [m, wgt] of layers) {
+      const a = half * m;
+      const w0 = len * 0.01 * m;
+      sg.globalAlpha = wgt;
+      sg.beginPath();
+      sg.moveTo(ox - w0, oy);
+      sg.lineTo(ox + w0, oy);
+      sg.lineTo(ox + len * Math.sin(a), oy - len * Math.cos(a));
+      sg.lineTo(ox - len * Math.sin(a), oy - len * Math.cos(a));
+      sg.closePath();
+      sg.fill();
+    }
+    sg.globalAlpha = 1;
+    soft.end(g);
+    carveHaze(g, pw, ph, 0, 0.5, len * 0.35, 0, 0);
+  });
 }
 
 /** A sweep that lingers at both ends, like a hand-cranked light. */
@@ -372,33 +469,43 @@ const sweep = (u: number) => {
 
 export const searchlight = (): Renderer => {
   const ms = motes(60);
-  const soft = new SoftLayer(0.32);
+  const half = 0.028;
+  const plates = plateCache((sl) => {
+    const s = sl as Scene;
+    const ref = s.mobile ? s.art.h : s.h;
+    const col: Rgb3 = mix([226, 236, 255], s.colors.secondary, 0.08);
+    const len = ref * 1.9;
+    const beam = beamPlate(len, half, col);
+    const foot = glowPlate(128, [
+      [0, col, 1],
+      [1, col, 0],
+    ]);
+    return { beam, foot, len, dispose: () => (beam.dispose(), foot.dispose()) };
+  });
+  const draw = (g: CanvasRenderingContext2D, p: Plate, ox: number, oy: number, a: number, k: number, alpha: number) => {
+    g.save();
+    g.translate(ox, oy);
+    g.rotate(a);
+    g.globalAlpha = alpha;
+    g.drawImage(p.src, (-p.w * k) / 2, -p.h * k, p.w * k, p.h * k);
+    g.restore();
+  };
   return (g, s, t, dt) => {
     const { w, h, art, px } = s;
     const ref = s.mobile ? art.h : h;
-    const col: Rgb3 = mix([226, 236, 255], s.colors.secondary, 0.08);
+    const P = plates(s);
     const o1x = s.mobile ? w * 0.66 : art.x + art.w * 0.62;
     const o1y = ref * 1.08;
     const a1 = -0.12 + 0.48 * sweep(t / 17);
     const o2x = w * 1.04;
     const o2y = ref * 1.12;
     const a2 = -0.62 + 0.3 * sweep(t / 23 + 0.3);
-    const len = ref * 1.9;
-    const half = 0.028;
-    const sg = soft.begin(w, h);
-    if (sg) {
-      beam(sg, o2x, o2y, a2, len * 0.95, half * 0.9, col, 0.18);
-      beam(sg, o1x, o1y, a1, len, half, col, 0.42);
-      // Where the beam leaves the ground.
-      radial(sg, o1x, ref, ref * 0.16, [
-        [0, col, 0.1],
-        [1, col, 0],
-      ]);
-      soft.end(g);
-    }
-    // Haze is carved at full layer resolution (an upscaled carve shows its texel grid).
-    carveHaze(g, w, h, t, 0.55, ref * 0.7, 6, -2);
+    draw(g, P.beam, o2x, o2y, a2, 0.95, 0.43);
+    draw(g, P.beam, o1x, o1y, a1, 1, 1);
+    g.globalAlpha = 0.1;
+    P.foot.draw(g, o1x, ref, (ref * 0.32) / 128);
     const sp = glint();
+    const len = P.len;
     const lit = (x: number, y: number, ox: number, oy: number, a: number) => {
       const vx = x - ox;
       const vy = y - oy;
@@ -424,81 +531,103 @@ export const searchlight = (): Renderer => {
 
 /* ------------------------------ stage spotlight ------------------------------ */
 
+interface SpotPlates {
+  plate: Plate;
+  pad: number;
+  cx: number;
+  floorY: number;
+  prx: number;
+  sx: number;
+  sy: number;
+  tw: number;
+  dispose(): void;
+}
+
+function buildSpot(s: Scene): SpotPlates {
+  const { w, h, art } = s;
+  const ref = s.mobile ? art.h : h;
+  const warm: Rgb3 = mix([255, 240, 214], s.colors.accent, 0.06);
+  const cx = s.mobile ? w * 0.52 : art.x + art.w * 0.42;
+  const floorY = ref * 0.9;
+  const prx = s.mobile ? w * 0.3 : art.w * 0.24;
+  const pry = ref * 0.07;
+  const sx = cx + w * 0.06;
+  const sy = -ref * 0.6;
+  const tw = w * 0.012;
+  const pad = Math.round(w * 0.05);
+  const soft = new SoftLayer(0.28);
+  const plate = new Plate(w + pad * 2, h, (g, pw, ph) => {
+    const sg = soft.begin(pw, ph);
+    if (!sg) return;
+    sg.translate(pad, 0);
+    const cone = () => {
+      sg.beginPath();
+      sg.moveTo(sx - tw, sy);
+      sg.lineTo(sx + tw, sy);
+      sg.lineTo(cx + prx, floorY);
+      sg.ellipse(cx, floorY, prx, pry, 0, 0, Math.PI);
+      sg.lineTo(cx - prx, floorY);
+      sg.closePath();
+    };
+    // Outside the beam the house is a touch darker; inside it is not.
+    sg.fillStyle = rgba(BLACK, s.mobile ? 0.14 : 0.2);
+    sg.fillRect(-pad, 0, pw, ph);
+    sg.save();
+    sg.globalCompositeOperation = "destination-out";
+    sg.globalAlpha = 0.9;
+    sg.fillStyle = "#000";
+    cone();
+    sg.fill();
+    sg.restore();
+    const cg = sg.createLinearGradient(0, 0, 0, floorY + pry);
+    cg.addColorStop(0, rgba(warm, 0.02));
+    cg.addColorStop(0.7, rgba(warm, 0.055));
+    cg.addColorStop(1, rgba(warm, 0.07));
+    sg.fillStyle = cg;
+    cone();
+    sg.fill();
+    sg.save();
+    sg.globalAlpha = 0.35;
+    sg.beginPath();
+    sg.moveTo(sx, sy);
+    sg.lineTo(cx + prx * 0.35, floorY);
+    sg.lineTo(cx - prx * 0.35, floorY);
+    sg.closePath();
+    sg.fill();
+    sg.restore();
+    ellipse(sg, cx, floorY, prx * 1.05, pry * 1.05, [
+      [0, warm, 0.13],
+      [0.75, warm, 0.11],
+      [0.95, warm, 0.03],
+      [1, warm, 0],
+    ]);
+    soft.end(g);
+    carveHaze(g, pw, ph, 0, 0.3, ref * 0.55, 0, 0);
+  });
+  return { plate, pad, cx, floorY, prx, sx, sy, tw, dispose: () => plate.dispose() };
+}
+
 export const spotlight = (): Renderer => {
   const ms = motes(40);
-  const soft = new SoftLayer(0.28);
+  const plates = plateCache((s) => buildSpot(s as Scene));
   return (g, s, t, dt) => {
-    const { w, h, art, px } = s;
-    const ref = s.mobile ? art.h : h;
-    const warm: Rgb3 = mix([255, 240, 214], s.colors.accent, 0.06);
+    const { w, px } = s;
+    const P = plates(s);
     // A follow-spot operator's hand: slow, small corrections.
     const fx = (fbm(t * 0.11, 1, 2) - 0.5) * w * 0.03;
-    const lamp = 0.94 + 0.06 * fbm(t * 0.5, 3, 2);
-    const cx = (s.mobile ? w * 0.52 : art.x + art.w * 0.42) + fx;
-    const floorY = ref * 0.9;
-    const prx = s.mobile ? w * 0.3 : art.w * 0.24;
-    const pry = ref * 0.07;
-    // The lamp hangs high above the frame; the cone opens down to the floor.
-    const sx = cx + w * 0.06;
-    const sy = -ref * 0.6;
-    const tw = w * 0.012;
-    const cone = (c: CanvasRenderingContext2D) => {
-      c.beginPath();
-      c.moveTo(sx - tw, sy);
-      c.lineTo(sx + tw, sy);
-      c.lineTo(cx + prx, floorY);
-      c.ellipse(cx, floorY, prx, pry, 0, 0, Math.PI);
-      c.lineTo(cx - prx, floorY);
-      c.closePath();
-    };
-    const sg = soft.begin(w, h);
-    if (sg) {
-      // Outside the beam the house is a touch darker; inside it is not.
-      sg.fillStyle = rgba(BLACK, s.mobile ? 0.14 : 0.2);
-      sg.fillRect(0, 0, w, h);
-      sg.save();
-      sg.globalCompositeOperation = "destination-out";
-      sg.globalAlpha = 0.9;
-      sg.fillStyle = "#000";
-      cone(sg);
-      sg.fill();
-      sg.restore();
-      // Haze in the cone: thicker lower down, where there is more air between us and the lamp.
-      const cg = sg.createLinearGradient(0, 0, 0, floorY + pry);
-      cg.addColorStop(0, rgba(warm, 0.02 * lamp));
-      cg.addColorStop(0.7, rgba(warm, 0.055 * lamp));
-      cg.addColorStop(1, rgba(warm, 0.07 * lamp));
-      sg.fillStyle = cg;
-      cone(sg);
-      sg.fill();
-      // A brighter core down the middle of the beam.
-      sg.save();
-      sg.globalAlpha = 0.35;
-      sg.beginPath();
-      sg.moveTo(sx, sy);
-      sg.lineTo(cx + prx * 0.35, floorY);
-      sg.lineTo(cx - prx * 0.35, floorY);
-      sg.closePath();
-      sg.fill();
-      sg.restore();
-      // The pool on the floor: soft but definite edge.
-      ellipse(sg, cx, floorY, prx * 1.05, pry * 1.05, [
-        [0, warm, 0.13 * lamp],
-        [0.75, warm, 0.11 * lamp],
-        [0.95, warm, 0.03 * lamp],
-        [1, warm, 0],
-      ]);
-      soft.end(g);
-    }
-    carveHaze(g, w, h, t, 0.3, ref * 0.55, 3, -1.5);
+    g.globalAlpha = 0.94 + 0.06 * fbm(t * 0.5, 3, 2);
+    g.drawImage(P.plate.src, fx - P.pad, 0);
+    g.globalAlpha = 1;
     const sp = glint();
+    const cx = P.cx + fx;
+    const sx = P.sx + fx;
     for (const m of ms) {
       if (dt > 0) driftMote(m, dt, t, 0.002, -0.006);
       const x = m.x * w;
-      const y = m.y * floorY;
-      const f = (y - sy) / (floorY - sy);
+      const y = m.y * P.floorY;
+      const f = (y - P.sy) / (P.floorY - P.sy);
       if (f < 0.25 || f > 1) continue;
-      const half = tw + (prx - tw) * f;
+      const half = P.tw + (P.prx - P.tw) * f;
       const lx = (x - (sx + (cx - sx) * f)) / half;
       const v = Math.exp(-lx * lx * 2.2) * smooth(0.25, 0.6, f);
       if (v < 0.04) continue;

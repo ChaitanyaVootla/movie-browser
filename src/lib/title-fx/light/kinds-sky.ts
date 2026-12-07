@@ -1,111 +1,173 @@
 /**
  * Lights that come from the sky or the lens: god rays, the anamorphic flare,
- * aurora, the low sun, lightning. Techniques, all written from scratch:
- *  - god rays: a fan of thin wedges from an off-frame sun, each wedge's
- *    brightness a slow 1D noise of its angle (so shafts form, part and drift),
- *    a radial falloff for depth, haze carved out with a drifting noise
- *    texture, and dust motes lit only where they cross a shaft;
- *  - flare: the streak is a radial gradient squashed ~60:1, ghosts sit on the
- *    line from the source through the frame centre (as real lens ghosts do);
- *  - aurora: per-column vertical gradient strips (soft foot, fading top)
- *    whose foot follows travelling sines (the folds) and whose brightness and
- *    height follow a noise across x (the rays); three feathered curtains, the
- *    whole then faded toward the edges of the sky region.
+ * aurora, the low sun. (Lightning is in kinds-storm.ts.)
+ *
+ * Performance rule for every renderer here: shapes are drawn ONCE into
+ * plates (offscreen canvases, see `Plate`) when the scene's size changes;
+ * a frame only composites plates with a transform and an alpha, plus a few
+ * dozen dust motes. No gradients, paths or pixel loops per frame.
+ *
+ * Techniques, all written from scratch:
+ *  - god rays: a 1D noise profile across a fan from an off-frame sun,
+ *    stretched band by band; two such fans cross-fade and drift, so shafts
+ *    form and part; dust motes light up only inside a shaft;
+ *  - flare: the streak is a radial gradient squashed ~60:1; iris ghosts sit
+ *    on the line from the source through the frame centre;
+ *  - aurora: per-column vertical gradient strips (soft foot, fading top) whose
+ *    foot follows sines (folds) and whose height and brightness follow a
+ *    noise across x (rays); each curtain has two ray variants that cross-fade.
  */
 
+import type { Scene } from "./scene";
 import type { Renderer } from "./types";
-import { carveHaze, driftMote, ellipse, fbm, glint, mix, motes, rand, radial, rgba, smooth, SoftLayer, vnoise, type Rgb3 } from "./util";
+import {
+  carveHaze,
+  driftMote,
+  ellipse,
+  fbm,
+  glint,
+  mix,
+  motes,
+  Plate,
+  plateCache,
+  rand,
+  radial,
+  rgba,
+  smooth,
+  SoftLayer,
+  vnoise,
+  type Rgb3,
+} from "./util";
 
 const WHITE: Rgb3 = [255, 255, 255];
 
 /* ------------------------------ god rays ------------------------------ */
 
+interface RayPlates {
+  a: Plate;
+  b: Plate;
+  profA: Float32Array;
+  profB: Float32Array;
+  sx: number;
+  sy: number;
+  reachY: number;
+  left: number;
+  right: number;
+  pad: number;
+  dispose(): void;
+}
+
+const RAY_N = 240;
+
+function rayProfile(seed: number): Float32Array {
+  const p = new Float32Array(RAY_N);
+  for (let i = 0; i < RAY_N; i++) {
+    const u = i / RAY_N;
+    const k = u * 70;
+    const n = fbm(k * 0.15 + seed, 3, 3);
+    const b = fbm(k * 0.07 - seed * 0.7, 7, 2);
+    p[i] = Math.pow(smooth(0.38, 0.78, n), 1.4) * (0.45 + 0.55 * b) * smooth(0, 0.14, u) * (1 - smooth(0.9, 1, u));
+  }
+  return p;
+}
+
+function buildRays(s: Scene): RayPlates {
+  const { w, h, art } = s;
+  const ref = s.mobile ? art.h : h;
+  const warm = mix([255, 234, 200], s.colors.accent, 0.1);
+  let sx = s.mobile ? w * 0.72 : art.x + art.w * 0.6;
+  if (s.hot && s.hot.y < ref * 0.45 && s.hot.lum > 0.55) sx = s.hot.x;
+  const sy = -ref * (s.mobile ? 1.1 : 0.85);
+  const reachY = Math.min(h, Math.round(s.mobile ? art.h * 1.15 : h));
+  const left = s.mobile ? -w * 0.1 : art.x - w * 0.12;
+  const right = w * 1.12;
+  const pad = Math.round(w * 0.04);
+  const strip = (prof: Float32Array) => {
+    const c = document.createElement("canvas");
+    c.width = RAY_N;
+    c.height = 1;
+    const g = c.getContext("2d");
+    if (g) {
+      const row = g.createImageData(RAY_N, 1);
+      for (let i = 0; i < RAY_N; i++) {
+        row.data[i * 4] = warm[0];
+        row.data[i * 4 + 1] = warm[1];
+        row.data[i * 4 + 2] = warm[2];
+        row.data[i * 4 + 3] = Math.round(prof[i] * 255);
+      }
+      g.putImageData(row, 0, 0);
+    }
+    return c;
+  };
+  const fan = (prof: Float32Array, hazeT: number) =>
+    new Plate(w + pad * 2, reachY, (g) => {
+      g.translate(pad, 0);
+      const st = strip(prof);
+      const span = reachY - sy;
+      g.globalAlpha = 0.85;
+      for (let y = 0; y < reachY; y += 2) {
+        const k = (y + 1 - sy) / span;
+        const xl = sx + (left - sx) * k;
+        const xr = sx + (right - sx) * k;
+        g.drawImage(st, 0, 0, RAY_N, 1, xl, y, xr - xl, Math.min(2, reachY - y));
+      }
+      g.globalAlpha = 1;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.save();
+      g.globalCompositeOperation = "destination-in";
+      const fall = g.createLinearGradient(0, 0, 0, reachY);
+      fall.addColorStop(0, "rgba(0,0,0,1)");
+      fall.addColorStop(0.55, "rgba(0,0,0,0.7)");
+      fall.addColorStop(1, "rgba(0,0,0,0.2)");
+      g.fillStyle = fall;
+      g.fillRect(0, 0, w + pad * 2, reachY);
+      g.restore();
+      ellipse(g, sx + pad, 0, w * 0.42, ref * 0.32, [
+        [0, warm, 0.2],
+        [1, warm, 0],
+      ]);
+      carveHaze(g, w + pad * 2, reachY, hazeT, 0.5, ref * 0.8, 3, -1.2);
+    });
+  const profA = rayProfile(0);
+  const profB = rayProfile(23.7);
+  const a = fan(profA, 0);
+  const b = fan(profB, 40);
+  return { a, b, profA, profB, sx, sy, reachY, left, right, pad, dispose: () => (a.dispose(), b.dispose()) };
+}
+
 export const godRays = (): Renderer => {
   const ms = motes(46);
-  const N = 240;
-  const strip = document.createElement("canvas");
-  strip.width = N;
-  strip.height = 1;
-  const sgx = strip.getContext("2d");
-  const row = sgx ? sgx.createImageData(N, 1) : null;
+  const plates = plateCache((s) => buildRays(s as Scene));
   return (g, s, t, dt) => {
-    const { w, h, art, px } = s;
-    const ref = s.mobile ? art.h : h;
-    const warm = mix([255, 234, 200], s.colors.accent, 0.1);
-    // The sun is well above the frame, so the shafts arrive nearly parallel,
-    // fanning a little with depth.
-    let sx = s.mobile ? w * 0.72 : art.x + art.w * 0.6;
-    if (s.hot && s.hot.y < ref * 0.45 && s.hot.lum > 0.55) sx = s.hot.x;
-    sx += Math.sin(t * 0.045) * w * 0.015;
-    const sy = -ref * (s.mobile ? 1.1 : 0.85);
-    const reachY = Math.min(h, Math.round(s.mobile ? art.h * 1.15 : h));
-    const leftAtBottom = s.mobile ? -w * 0.1 : art.x - w * 0.12;
-    const rightAtBottom = w * 1.12;
-    const drift = Math.sin(t * 0.031) * 0.04;
-    const shaft = (u: number) => {
-      const k = u * 70;
-      const n = fbm(k * 0.15 + t * 0.028, 3, 3);
-      const b = fbm(k * 0.07 - t * 0.05, 7, 2);
-      return Math.pow(smooth(0.38, 0.78, n), 1.4) * (0.45 + 0.55 * b);
-    };
-    if (!sgx || !row) return;
-    for (let i = 0; i < N; i++) {
-      const u = i / N;
-      const I = shaft(u) * smooth(0, 0.14, u) * (1 - smooth(0.9, 1, u));
-      row.data[i * 4] = warm[0];
-      row.data[i * 4 + 1] = warm[1];
-      row.data[i * 4 + 2] = warm[2];
-      row.data[i * 4 + 3] = Math.round(I * 255);
-    }
-    sgx.putImageData(row, 0, 0);
-
-    // The 1D profile, stretched along the fan one row band at a time
-    // (integer rows: no seams). Each band is wider the further it is from the sun.
-    const band = 2;
-    const span = reachY - sy;
-    g.globalAlpha = 0.85;
-    for (let y = 0; y < reachY; y += band) {
-      const k = (y + band / 2 - sy) / span;
-      const cx = sx + drift * w * k;
-      const xl = sx + (leftAtBottom - sx) * k + (cx - sx);
-      const xr = sx + (rightAtBottom - sx) * k + (cx - sx);
-      g.drawImage(strip, 0, 0, N, 1, xl, y, xr - xl, Math.min(band, reachY - y));
-    }
-    g.globalAlpha = 1;
-    // Depth: strongest where the light enters, fading down the frame.
-    g.save();
-    g.globalCompositeOperation = "destination-in";
-    const fall = g.createLinearGradient(0, 0, 0, reachY);
-    fall.addColorStop(0, "rgba(0,0,0,1)");
-    fall.addColorStop(0.55, "rgba(0,0,0,0.7)");
-    fall.addColorStop(1, "rgba(0,0,0,0.2)");
-    g.fillStyle = fall;
-    g.fillRect(0, 0, w, h);
-    g.restore();
-    // A soft bloom along the top edge, where the light enters.
-    ellipse(g, sx, 0, w * 0.42, ref * 0.32, [
-      [0, warm, 0.2],
-      [1, warm, 0],
-    ]);
-    carveHaze(g, w, h, t, 0.55, ref * 0.8, 3, -1.2);
+    const { w, px } = s;
+    const P = plates(s);
+    // Two fans cross-fade (shafts form and part) and drift a little.
+    const m = 0.5 + 0.5 * Math.sin(t * 0.05);
+    const breathe = 0.9 + 0.1 * Math.sin(t * 0.13);
+    const dxA = Math.sin(t * 0.045) * w * 0.015;
+    const dxB = -Math.sin(t * 0.038 + 1) * w * 0.015;
+    g.globalAlpha = (1 - m) * breathe;
+    g.drawImage(P.a.src, dxA - P.pad, 0);
+    g.globalAlpha = m * breathe;
+    g.drawImage(P.b.src, dxB - P.pad, 0);
 
     // Dust: only visible inside a shaft.
     const sp = glint();
-    for (const m of ms) {
-      if (dt > 0) driftMote(m, dt, t, 0.004, 0.007);
-      const x = m.x * w;
-      const y = m.y * reachY;
-      const k = (y - sy) / span;
-      const cx = sx + drift * w * k;
-      const xl = sx + (leftAtBottom - sx) * k + (cx - sx);
-      const xr = sx + (rightAtBottom - sx) * k + (cx - sx);
-      const u = (x - xl) / (xr - xl);
-      if (u < 0 || u > 1) continue;
-      const depth = 1 - 0.8 * (y / reachY);
-      const tw = 0.6 + 0.4 * vnoise(t * 0.8 + m.ph, 5);
-      const al = shaft(u) * depth * tw * (0.25 + 0.75 * m.z);
+    const span = P.reachY - P.sy;
+    for (const mo of ms) {
+      if (dt > 0) driftMote(mo, dt, t, 0.004, 0.007);
+      const x = mo.x * w;
+      const y = mo.y * P.reachY;
+      const k = (y - P.sy) / span;
+      const vA = (x - dxA - (P.sx + (P.left - P.sx) * k)) / ((P.right - P.left) * k);
+      const vB = (x - dxB - (P.sx + (P.left - P.sx) * k)) / ((P.right - P.left) * k);
+      const iA = vA >= 0 && vA < 1 ? P.profA[Math.floor(vA * RAY_N)] : 0;
+      const iB = vB >= 0 && vB < 1 ? P.profB[Math.floor(vB * RAY_N)] : 0;
+      const I = (1 - m) * iA + m * iB;
+      const depth = 1 - 0.8 * (y / P.reachY);
+      const al = I * depth * (0.6 + 0.4 * vnoise(t * 0.8 + mo.ph, 5)) * (0.25 + 0.75 * mo.z);
       if (al < 0.02) continue;
-      const r = (1.2 + 2.4 * m.z) * px;
+      const r = (1.2 + 2.4 * mo.z) * px;
       g.globalAlpha = al;
       g.drawImage(sp, x - r, y - r, r * 2, r * 2);
     }
@@ -129,12 +191,94 @@ function polygon(g: CanvasRenderingContext2D, x: number, y: number, r: number, s
   }
 }
 
+type Stops = [number, Rgb3, number][];
+
+function ellipsePlate(rx: number, ry: number, stops: Stops): Plate {
+  return new Plate(rx * 2, Math.max(2, ry * 2), (g, pw, ph) => ellipse(g, pw / 2, ph / 2, rx, Math.max(1, ry), stops));
+}
+
+interface FlarePlates {
+  veil: Plate;
+  streak: Plate;
+  thread: Plate;
+  halo: Plate;
+  core: Plate;
+  ghosts: { k: number; p: Plate }[];
+  dispose(): void;
+}
+
+function buildFlare(s: Scene): FlarePlates {
+  const { w, h, art, px } = s;
+  const ref = s.mobile ? art.h : h;
+  const blue = mix([90, 160, 255], s.colors.secondary, 0.2);
+  const cyan: Rgb3 = [150, 225, 255];
+  const core: Rgb3 = [236, 246, 255];
+  const amber: Rgb3 = [255, 190, 120];
+  const teal: Rgb3 = [90, 225, 215];
+  const vio = mix([170, 120, 255], s.colors.secondary, 0.4);
+  const veil = ellipsePlate(w * 0.95, h * 0.08, [
+    [0, blue, 0.08],
+    [1, blue, 0],
+  ]);
+  const streak = ellipsePlate(w * 0.8, Math.max(2 * px, h * 0.014), [
+    [0, core, 0.5],
+    [0.12, cyan, 0.26],
+    [0.5, blue, 0.08],
+    [1, blue, 0],
+  ]);
+  const thread = ellipsePlate(w * 0.45, Math.max(0.8 * px, h * 0.003), [
+    [0, WHITE, 0.75],
+    [0.35, cyan, 0.3],
+    [1, cyan, 0],
+  ]);
+  const halo = new Plate(h * 0.6, h * 0.6, (g, pw) =>
+    radial(g, pw / 2, pw / 2, pw / 2, [
+      [0, blue, 0.08],
+      [0.5, blue, 0.025],
+      [1, blue, 0],
+    ]),
+  );
+  const corePlate = new Plate(h * 0.12, h * 0.12, (g, pw) =>
+    radial(g, pw / 2, pw / 2, pw / 2, [
+      [0, WHITE, 0.7],
+      [0.3, core, 0.3],
+      [1, blue, 0],
+    ]),
+  );
+  const spec: [number, number, Rgb3, number, number][] = [
+    [0.42, 0.03, amber, 0.06, 6],
+    [0.78, 0.085, teal, 0.035, 6],
+    [1.2, 0.045, vio, 0.05, 6],
+    [1.55, 0.16, blue, 0.022, 0],
+    [1.9, 0.06, teal, 0.04, 6],
+    [-0.3, 0.05, amber, 0.035, 6],
+  ];
+  const ghosts = spec.map(([k, rr, col, a, sides]) => {
+    const r = Math.max(2, ref * rr);
+    const p = new Plate(r * 2 + 2, r * 2 + 2, (g, pw) => {
+      const c = pw / 2;
+      const grad = g.createRadialGradient(c, c, 0, c, c, r);
+      grad.addColorStop(0, rgba(col, a * 0.45));
+      grad.addColorStop(0.8, rgba(col, a));
+      grad.addColorStop(1, rgba(col, a * 0.2));
+      g.fillStyle = grad;
+      polygon(g, c, c, r, sides, 0.3);
+      g.fill();
+    });
+    return { k, p };
+  });
+  const all = [veil, streak, thread, halo, corePlate, ...ghosts.map((x) => x.p)];
+  return { veil, streak, thread, halo, core: corePlate, ghosts, dispose: () => all.forEach((p) => p.dispose()) };
+}
+
 export const lensFlare = (): Renderer => {
   let next = 1.6;
   let start = -100;
   let dur = 7;
+  const plates = plateCache((s) => buildFlare(s as Scene));
   return (g, s, t) => {
-    const { w, h, art, px } = s;
+    const { w, h, art } = s;
+    const P = plates(s);
     if (t >= next) {
       start = t;
       dur = rand(6, 8);
@@ -143,7 +287,6 @@ export const lensFlare = (): Renderer => {
     const p = (t - start) / dur;
     const e = p >= 0 && p <= 1 ? smooth(0, 0.32, p) * (1 - smooth(0.6, 1, p)) : 0;
     const lvl = 0.12 + 0.88 * e;
-
     let sx = s.mobile ? w * 0.8 : art.x + art.w * 0.74;
     let sy = s.mobile ? art.h * 0.26 : h * 0.3;
     if (s.hot && s.hot.lum > 0.6) {
@@ -152,77 +295,28 @@ export const lensFlare = (): Renderer => {
     }
     sx += Math.sin(t * 0.07) * w * 0.01 + w * 0.05 * (p - 0.5) * e;
     sy += Math.sin(t * 0.05) * h * 0.01;
-
-    const blue = mix([90, 160, 255], s.colors.secondary, 0.2);
-    const cyan: Rgb3 = [150, 225, 255];
-    const core: Rgb3 = [236, 246, 255];
-
-    // Wide anamorphic veil, the streak, its hot thread, the core.
-    ellipse(g, sx, sy, w * 0.95, h * 0.08, [
-      [0, blue, 0.08 * lvl],
-      [1, blue, 0],
-    ]);
-    ellipse(g, sx, sy, w * 0.8, Math.max(2 * px, h * 0.014), [
-      [0, core, 0.5 * lvl],
-      [0.12, cyan, 0.26 * lvl],
-      [0.5, blue, 0.08 * lvl],
-      [1, blue, 0],
-    ]);
-    ellipse(g, sx, sy, w * 0.45, Math.max(0.8 * px, h * 0.003), [
-      [0, WHITE, 0.75 * lvl],
-      [0.35, cyan, 0.3 * lvl],
-      [1, cyan, 0],
-    ]);
-    radial(g, sx, sy, h * 0.3, [
-      [0, blue, 0.08 * lvl],
-      [0.5, blue, 0.025 * lvl],
-      [1, blue, 0],
-    ]);
-    radial(g, sx, sy, h * 0.06, [
-      [0, WHITE, 0.7 * lvl],
-      [0.3, core, 0.3 * lvl],
-      [1, blue, 0],
-    ]);
-    if (e <= 0.001) return;
-
-    // Iris ghosts on the axis through the frame centre.
-    const cx = w * 0.5;
-    const cy = s.mobile ? art.h * 0.5 : h * 0.5;
-    const vx = cx - sx;
-    const vy = cy - sy;
-    const amber: Rgb3 = [255, 190, 120];
-    const teal: Rgb3 = [90, 225, 215];
-    const vio = mix([170, 120, 255], s.colors.secondary, 0.4);
-    const ghosts: [number, number, Rgb3, number, number][] = [
-      [0.42, 0.03, amber, 0.06, 6],
-      [0.78, 0.085, teal, 0.035, 6],
-      [1.2, 0.045, vio, 0.05, 6],
-      [1.55, 0.16, blue, 0.022, 0],
-      [1.9, 0.06, teal, 0.04, 6],
-      [-0.3, 0.05, amber, 0.035, 6],
-    ];
-    const ref = s.mobile ? art.h : h;
-    for (const [k, rr, col, a, sides] of ghosts) {
-      const gx = sx + vx * k;
-      const gy = sy + vy * k;
-      const r = ref * rr;
-      const grad = g.createRadialGradient(gx, gy, 0, gx, gy, r);
-      grad.addColorStop(0, rgba(col, a * 0.45 * e));
-      grad.addColorStop(0.8, rgba(col, a * e));
-      grad.addColorStop(1, rgba(col, a * 0.2 * e));
-      g.fillStyle = grad;
-      polygon(g, gx, gy, r, sides, 0.3);
-      g.fill();
+    g.globalAlpha = lvl;
+    P.veil.draw(g, sx, sy);
+    P.streak.draw(g, sx, sy);
+    P.thread.draw(g, sx, sy);
+    P.halo.draw(g, sx, sy);
+    P.core.draw(g, sx, sy);
+    if (e > 0.001) {
+      const cx = w * 0.5;
+      const cy = s.mobile ? art.h * 0.5 : h * 0.5;
+      g.globalAlpha = e;
+      for (const { k, p: gp } of P.ghosts) gp.draw(g, sx + (cx - sx) * k, sy + (cy - sy) * k);
     }
+    g.globalAlpha = 1;
   };
 };
 
 /* --------------------------------- aurora --------------------------------- */
 
 /**
- * One curtain column: transparent at the foot, a soft green lower fringe,
- * then fading up through teal to a little violet. No hard foot edge: the
- * column ramps in over its first tenth.
+ * The aurora lives on the STAGE layer (behind the logo and text, masked to
+ * fade out over the picture), so it hangs in the dark, empty sky around and
+ * above the title: the left of the hero on desktop, below the photo on phones.
  */
 function curtainSprite(top: Rgb3, mid: Rgb3, low: Rgb3): HTMLCanvasElement {
   const c = document.createElement("canvas");
@@ -232,10 +326,10 @@ function curtainSprite(top: Rgb3, mid: Rgb3, low: Rgb3): HTMLCanvasElement {
   if (!g) return c;
   const grad = g.createLinearGradient(0, 128, 0, 0);
   grad.addColorStop(0, rgba(low, 0));
-  grad.addColorStop(0.1, rgba(mix(low, WHITE, 0.15), 0.8));
-  grad.addColorStop(0.22, rgba(low, 0.62));
-  grad.addColorStop(0.5, rgba(mid, 0.3));
-  grad.addColorStop(0.78, rgba(top, 0.1));
+  grad.addColorStop(0.08, rgba(mix(low, WHITE, 0.25), 0.85));
+  grad.addColorStop(0.2, rgba(low, 0.6));
+  grad.addColorStop(0.5, rgba(mid, 0.28));
+  grad.addColorStop(0.8, rgba(top, 0.1));
   grad.addColorStop(1, rgba(top, 0));
   g.fillStyle = grad;
   g.fillRect(0, 0, 2, 128);
@@ -243,230 +337,139 @@ function curtainSprite(top: Rgb3, mid: Rgb3, low: Rgb3): HTMLCanvasElement {
 }
 
 interface Curtain {
-  /** Centre (fraction of the sky region width), span, foot (fraction of sky height), height, alpha, tilt of the foot. */
+  /** Centre and span (fractions of the sky width), foot (fraction of sky height), height, alpha, foot tilt. */
   cx: number;
-  tilt: number;
   span: number;
   foot: number;
   tall: number;
   alpha: number;
+  tilt: number;
   seed: number;
-  dir: number;
 }
 
 const CURTAINS: Curtain[] = [
-  { cx: 0.58, span: 0.8, foot: 0.66, tall: 0.95, alpha: 1, tilt: -0.3, seed: 1, dir: 1 },
-  { cx: 0.36, span: 0.55, foot: 0.5, tall: 0.8, alpha: 0.7, tilt: 0.25, seed: 2, dir: -1 },
-  { cx: 0.82, span: 0.45, foot: 0.42, tall: 0.75, alpha: 0.55, tilt: 0.35, seed: 3, dir: 1 },
+  { cx: 0.45, span: 0.8, foot: 0.62, tall: 0.85, alpha: 0.8, tilt: -0.2, seed: 1 },
+  { cx: 0.25, span: 0.5, foot: 0.48, tall: 0.7, alpha: 0.5, tilt: 0.25, seed: 2 },
+  { cx: 0.72, span: 0.55, foot: 0.4, tall: 0.65, alpha: 0.42, tilt: 0.3, seed: 3 },
 ];
 
+interface AuroraPlates {
+  /** Per curtain: two ray variants, and where the plate sits. */
+  c: { a: Plate; b: Plate; x: number; y: number }[];
+  sky: { x: number; y: number; w: number; h: number };
+  dispose(): void;
+}
+
+function buildAurora(s: Scene): AuroraPlates {
+  const { w, h, art } = s;
+  // The empty sky: left of the picture on desktop, the band below it on phones.
+  const sky = s.mobile ? { x: 0, y: art.h, w, h: Math.max(1, h - art.h) } : { x: 0, y: 0, w: Math.min(w, art.x + art.w * 0.2), h: h * 0.8 };
+  const green: Rgb3 = [80, 250, 165];
+  const teal: Rgb3 = [60, 210, 210];
+  const top = mix([165, 110, 255], s.colors.secondary, 0.3);
+  const sprites = [curtainSprite(top, teal, green), curtainSprite(top, mix(teal, top, 0.3), mix(green, teal, 0.45)), curtainSprite(top, top, mix(teal, top, 0.5))];
+  const step = Math.max(2, Math.round(sky.w / 220));
+  const c = CURTAINS.map((cu, j) => {
+    const pw = cu.span * sky.w;
+    const ph = sky.h;
+    const soft = new SoftLayer(0.4);
+    const variant = (seed: number) =>
+      new Plate(pw, ph, (pg) => {
+        // Drawn small and upscaled, so the columns melt into soft rays.
+        const g = soft.begin(pw, ph);
+        if (!g) return;
+        for (let x = 0; x < pw; x += step) {
+          const v = x / pw;
+          const env = smooth(0, 0.3, v) * (1 - smooth(0.7, 1, v));
+          const patch = 0.35 + 0.65 * smooth(0.25, 0.75, fbm(v * 2.2 + seed * 7, 20 + cu.seed, 2));
+          const rayN = fbm(v * 26 + seed * 5, 11 + cu.seed, 3);
+          const ray = 0.2 + 0.8 * Math.pow(smooth(0.25, 0.85, rayN), 1.6);
+          const a = env * patch * ray * cu.alpha;
+          if (a < 0.004) continue;
+          const foot =
+            ph *
+            (cu.foot + cu.tilt * (v - 0.5) + 0.1 * Math.sin(v * 5.2 + cu.seed + seed) + 0.05 * Math.sin(v * 11.3 + cu.seed * 2) + 0.06 * (fbm(v * 4 + seed, cu.seed + 30, 2) - 0.5));
+          const ht = ph * cu.tall * (0.55 + 0.6 * ray) * (0.85 + 0.3 * patch);
+          g.globalAlpha = a;
+          g.drawImage(sprites[j], x, foot - ht, step + 0.5, ht);
+        }
+        soft.end(pg);
+      });
+    return { a: variant(0), b: variant(13.3), x: sky.x + (cu.cx - cu.span / 2) * sky.w, y: sky.y };
+  });
+  return { c, sky, dispose: () => c.forEach((p) => (p.a.dispose(), p.b.dispose())) };
+}
+
 export const aurora = (): Renderer => {
-  let sprites: HTMLCanvasElement[] | null = null;
-  // Drawn at half the layer's resolution: the upscale melts column edges into rays.
-  const soft = new SoftLayer(0.5);
-  return (g0, s, t) => {
-    const g = soft.begin(s.w, s.h);
-    if (!g) return;
-    const { w, h, art } = s;
-    if (!sprites) {
-      const green: Rgb3 = [70, 245, 160];
-      const teal: Rgb3 = [60, 210, 205];
-      const top = mix([165, 110, 255], s.colors.secondary, 0.3);
-      sprites = [curtainSprite(top, teal, green), curtainSprite(top, mix(teal, top, 0.3), mix(green, teal, 0.45)), curtainSprite(top, top, mix(teal, top, 0.5))];
-    }
-    // The sky: the upper part of the picture, right of the title column.
-    const rx0 = s.mobile ? 0 : art.x;
-    const rw = s.mobile ? w : art.w;
-    const H = s.mobile ? art.h * 0.9 : h * 0.72;
-    const step = Math.max(2, Math.round(w / 200));
-    for (let j = CURTAINS.length - 1; j >= 0; j--) {
-      const c = CURTAINS[j];
-      const sp = sprites[j];
-      // Curtains drift sideways and their folds travel along them.
-      const cx = c.cx + 0.05 * Math.sin(t * 0.025 + c.seed * 2);
-      for (let x = Math.floor(rx0); x < w; x += step) {
-        const u = (x - rx0) / rw;
-        const v = (u - (cx - c.span / 2)) / c.span;
-        if (v <= 0 || v >= 1) continue;
-        // Feathered ends, and patches where the curtain thins out.
-        const env = smooth(0, 0.3, v) * (1 - smooth(0.7, 1, v));
-        const patch = 0.35 + 0.65 * smooth(0.25, 0.75, fbm(u * 2.4 - t * 0.04 * c.dir + c.seed * 7, 20 + c.seed, 2));
-        // Vertical rays: a strongly varying brightness across x, slowly drifting.
-        const rayN = fbm(u * 30 + t * 0.12 * c.dir + c.seed * 5, 11 + c.seed, 3);
-        const ray = 0.12 + 0.88 * Math.pow(smooth(0.25, 0.85, rayN), 1.6);
-        const shimmer = 0.85 + 0.15 * vnoise(u * 40 - t * 1.3, 3 + c.seed);
-        const a = env * patch * ray * shimmer * c.alpha;
-        if (a < 0.004) continue;
-        // The foot folds like cloth: two travelling waves plus noise.
-        const foot =
-          H *
-          (c.foot +
-            c.tilt * (v - 0.5) +
-            0.11 * Math.sin(u * 5.2 + t * 0.07 * c.dir + c.seed) +
-            0.05 * Math.sin(u * 11.3 - t * 0.11 + c.seed * 2) +
-            0.06 * (fbm(u * 4 + t * 0.03, c.seed + 30, 2) - 0.5));
-        // Brighter rays reach higher, so the top edge is ragged too.
-        const ht = H * c.tall * (0.55 + 0.6 * ray) * (0.85 + 0.3 * patch);
-        g.globalAlpha = a;
-        g.drawImage(sp, x, foot - ht, step + 0.5, ht);
-      }
-    }
+  const plates = plateCache((s) => buildAurora(s as Scene));
+  return (g, s, t) => {
+    const P = plates(s);
+    P.c.forEach((cu, j) => {
+      // Curtains drift sideways, breathe in height from the foot, and their rays evolve.
+      const dx = Math.sin(t * 0.021 + j * 2.1) * P.sky.w * 0.05;
+      const sy = 1 + 0.05 * Math.sin(t * 0.06 + j);
+      const m = 0.5 + 0.5 * Math.sin(t * 0.11 + j * 1.7);
+      const life = 0.7 + 0.3 * fbm(t * 0.05, 40 + j, 2);
+      const h = cu.a.h * sy;
+      const y = cu.y + cu.a.h - h;
+      g.globalAlpha = (1 - m) * life;
+      g.drawImage(cu.a.src, cu.x + dx, y, cu.a.w, h);
+      g.globalAlpha = m * life;
+      g.drawImage(cu.b.src, cu.x + dx, y, cu.b.w, h);
+    });
     g.globalAlpha = 1;
-    // Fade toward every edge of the sky region, so nothing ends in a line.
-    g.save();
-    g.globalCompositeOperation = "destination-in";
-    const fx = rx0 + rw * 0.58;
-    const fy = H * 0.3;
-    const rxr = rw * 0.62;
-    const ryr = H * 0.95;
-    g.translate(fx, fy);
-    g.scale(1, ryr / rxr);
-    const fade = g.createRadialGradient(0, 0, 0, 0, 0, rxr);
-    fade.addColorStop(0, "rgba(0,0,0,1)");
-    fade.addColorStop(0.55, "rgba(0,0,0,0.85)");
-    fade.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = fade;
-    g.fillRect(-rxr * 2, -rxr * 2, rxr * 4, rxr * 4);
-    g.restore();
-    soft.end(g0);
   };
 };
 
 /* ------------------------------ golden hour ------------------------------ */
 
-export const sunset = (): Renderer => {
-  return (g, s, t) => {
-    const { w, h, art } = s;
-    const ref = s.mobile ? art.h : h;
-    let sx = s.mobile ? w * 0.78 : art.x + art.w * 0.74;
-    let sy = ref * 0.7;
-    if (s.hot && s.hot.lum > 0.55 && s.hot.warmth > 0.04 && s.hot.y > ref * 0.4) {
-      sx = s.hot.x;
-      sy = s.hot.y;
-    }
-    const breathe = 0.9 + 0.1 * Math.sin(t * 0.45) * 0.6 + 0.04 * (fbm(t * 0.7, 4, 2) - 0.5);
-    const gold: Rgb3 = [255, 196, 120];
-    const amber: Rgb3 = [255, 140, 60];
-    const rose = mix([255, 110, 80], s.colors.accent, 0.15);
-    const core: Rgb3 = [255, 238, 205];
-
-    // Everything is centred on the sun, over the picture: no full-width wash,
-    // which smeared brown over the fade into the title column.
+function buildSun(s: Scene): Plate {
+  const { w, h, art } = s;
+  const ref = s.mobile ? art.h : h;
+  let sx = s.mobile ? w * 0.78 : art.x + art.w * 0.74;
+  let sy = ref * 0.7;
+  if (s.hot && s.hot.lum > 0.55 && s.hot.warmth > 0.04 && s.hot.y > ref * 0.4) {
+    sx = s.hot.x;
+    sy = s.hot.y;
+  }
+  const gold: Rgb3 = [255, 196, 120];
+  const amber: Rgb3 = [255, 140, 60];
+  const rose = mix([255, 110, 80], s.colors.accent, 0.15);
+  const core: Rgb3 = [255, 238, 205];
+  return new Plate(w, h, (g) => {
+    // Everything is centred on the sun, over the picture: no full-width wash.
     const span = s.mobile ? w * 0.6 : art.w * 0.6;
     ellipse(g, sx, sy + ref * 0.08, span, ref * 0.55, [
-      [0, rose, 0.16 * breathe],
-      [0.5, amber, 0.06 * breathe],
+      [0, rose, 0.16],
+      [0.5, amber, 0.06],
       [1, amber, 0],
     ]);
     ellipse(g, sx, sy, span * 0.9, ref * 0.06, [
-      [0, gold, 0.2 * breathe],
-      [0.5, amber, 0.07 * breathe],
+      [0, gold, 0.2],
+      [0.5, amber, 0.07],
       [1, amber, 0],
     ]);
     radial(g, sx, sy, ref * 0.4, [
-      [0, gold, 0.34 * breathe],
-      [0.4, amber, 0.12 * breathe],
+      [0, gold, 0.34],
+      [0.4, amber, 0.12],
       [1, amber, 0],
     ]);
     radial(g, sx, sy, ref * 0.08, [
-      [0, core, 0.55 * breathe],
+      [0, core, 0.55],
       [1, gold, 0],
     ]);
-  };
-};
-
-/* -------------------------------- lightning -------------------------------- */
-
-type Pulse = [delay: number, decay: number, level: number];
-
-const STRIKES: Pulse[][] = [
-  [
-    [0, 0.03, 0.25],
-    [0.09, 0.045, 1],
-    [0.25, 0.06, 0.7],
-    [0.1, 0.4, 0.12],
-  ],
-  [
-    [0, 0.025, 0.2],
-    [0.07, 0.05, 0.9],
-    [0.2, 0.05, 0.55],
-    [0.36, 0.07, 0.8],
-    [0.08, 0.45, 0.14],
-  ],
-  [
-    [0, 0.05, 0.85],
-    [0.16, 0.06, 0.45],
-    [0.05, 0.3, 0.1],
-  ],
-];
-
-function pulseSum(pulses: Pulse[], dt: number): number {
-  let v = 0;
-  for (const [d, decay, lvl] of pulses) {
-    const x = dt - d;
-    if (x < 0) continue;
-    v += lvl * (x < 0.012 ? x / 0.012 : Math.exp(-(x - 0.012) / decay));
-  }
-  return Math.min(1.2, v);
+  });
 }
 
-export const lightning = (): Renderer => {
-  let next = rand(2.5, 4.5);
-  let t0 = -100;
-  let pulses: Pulse[] = [];
-  let sx = 0;
-  let sy = 0;
-  let sheetNext = rand(5, 9);
-  let sheet0 = -100;
-  let sheetX = 0;
+export const sunset = (): Renderer => {
+  const plates = plateCache((s) => {
+    const p = buildSun(s as Scene);
+    return { p, dispose: () => p.dispose() };
+  });
   return (g, s, t) => {
-    const { w, h, art } = s;
-    const ref = s.mobile ? art.h : h;
-    if (t >= next) {
-      t0 = t;
-      pulses = STRIKES[Math.floor(Math.random() * STRIKES.length)];
-      sx = s.mobile ? rand(0.4, 1) * w : rand(0.6, 1.05) * w;
-      sy = -ref * rand(0.2, 0.45);
-      next = t + rand(7, 15);
-    }
-    if (t >= sheetNext && t - t0 > 2) {
-      sheet0 = t;
-      sheetX = s.mobile ? rand(0.2, 0.9) * w : rand(art.x / w, 0.95) * w;
-      sheetNext = t + rand(4, 9);
-    }
-
-    // A storm-dark sky over the photo.
-    const tg = g.createLinearGradient(0, 0, 0, ref);
-    tg.addColorStop(0, "rgba(8,12,30,0.16)");
-    tg.addColorStop(1, "rgba(8,12,30,0.04)");
-    g.fillStyle = tg;
-    g.fillRect(0, 0, w, ref);
-
-    const cool = mix([205, 218, 255], s.colors.secondary, 0.1);
-    const L = pulseSum(pulses, t - t0);
-    if (L > 0.003) {
-      radial(g, sx, sy, ref * 1.9, [
-        [0, cool, 0.62 * L],
-        [0.35, cool, 0.27 * L],
-        [1, cool, 0.05 * L],
-      ]);
-      g.fillStyle = rgba(cool, 0.05 * L);
-      g.fillRect(0, 0, w, h);
-    }
-    // Distant cloud-to-cloud flicker, far fainter.
-    const S = pulseSum(
-      [
-        [0, 0.08, 0.5],
-        [0.15, 0.1, 0.8],
-        [0.4, 0.12, 0.4],
-      ],
-      t - sheet0,
-    );
-    if (S > 0.003) {
-      ellipse(g, sheetX, ref * 0.05, w * 0.35, ref * 0.4, [
-        [0, cool, 0.12 * S],
-        [1, cool, 0],
-      ]);
-    }
+    const { p } = plates(s);
+    g.globalAlpha = 0.9 + 0.06 * Math.sin(t * 0.45) + 0.04 * (fbm(t * 0.7, 4, 2) - 0.5);
+    g.drawImage(p.src, 0, 0);
+    g.globalAlpha = 1;
   };
 };
