@@ -17,6 +17,7 @@ import { hazeField } from "./haze";
  */
 export const embers: KindSpec = {
   blend: "screen",
+  res: 0.85,
   exit: "sweep",
   density: 12,
   min: 22,
@@ -111,6 +112,8 @@ export const embers: KindSpec = {
  */
 export const smoke: KindSpec = {
   blend: "normal",
+  res: 0.6,
+  fps: 30,
   density: 13,
   min: 34,
   max: 120,
@@ -271,6 +274,8 @@ function lanternBody(warm: Rgb3): HTMLCanvasElement {
  */
 export const lanterns: KindSpec = {
   blend: "screen",
+  res: 0.75,
+  fps: 30,
   exit: "rise",
   density: 1.6,
   min: 6,

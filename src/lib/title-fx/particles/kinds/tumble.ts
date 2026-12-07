@@ -434,6 +434,7 @@ function bubble(col: Rgb3): HTMLCanvasElement {
  */
 export const bubbles: KindSpec = {
   blend: "screen",
+  res: 0.85,
   exit: "rise",
   density: 5,
   min: 12,

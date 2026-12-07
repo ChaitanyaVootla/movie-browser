@@ -55,6 +55,8 @@ function region(env: Env, bw: number): [number, number] {
 
 export const fog: KindSpec = {
   blend: "normal",
+  res: 0.5,
+  fps: 30,
   density: 2,
   min: 8,
   max: 16,

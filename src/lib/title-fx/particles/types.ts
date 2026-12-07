@@ -96,6 +96,13 @@ export interface KindSpec {
   exit?: ExitMode;
   /** Density multiplier when another kind shares the stage (default 0.7). */
   pairDensity?: number;
+  /**
+   * Backing-store pixels per CSS pixel (default 1; never above 1). Soft,
+   * blurry kinds render at 0.5-0.75 and let the browser scale them up.
+   */
+  res?: number;
+  /** Frame-rate cap: slow or motion-blurred kinds 30, the rest 60 (default; also on 144 Hz screens). */
+  fps?: 30 | 60;
   /** Maps a uniform 0..1 to a depth, e.g. r => r ** 2 for mostly far particles. */
   zDist?: (r: number) => number;
   create(c: FxColors, env: Env): Runtime;

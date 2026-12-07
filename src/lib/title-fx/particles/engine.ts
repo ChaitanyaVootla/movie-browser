@@ -118,7 +118,10 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
   if (!g) return () => {};
   const spec = KINDS[kindName];
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  // Never above 1 backing pixel per CSS pixel (a 1.5x/2x/4K screen does not
+  // need sharper weather), and soft kinds lower still.
+  const dpr = Math.min(window.devicePixelRatio || 1, 1) * Math.min(1, spec.res ?? 1);
+  const fps = spec.fps ?? 60;
   const env: Env = {
     w: 1,
     h: 1,
@@ -136,12 +139,25 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
   };
   const exitMode: ExitMode = spec.exit ?? "rise";
   const zDist = spec.zDist ?? ((r: number) => r);
-  const scrollMode = spec.scroll ?? "shift";
+  // A 30 fps kind would step visibly if it moved against the scroll, so it
+  // rides the page and leaves only through the (eased) exit.
+  const scrollMode = fps < 60 ? "none" : (spec.scroll ?? "shift");
   const parallax = spec.parallax ?? 1;
   let rt: ReturnType<typeof spec.create> | null = null;
   let ps: P[] = [];
   let lastScrollY = window.scrollY;
   let lagVel = 0;
+  // The canvas's top in page coordinates: the exit reads scrollY against it,
+  // so no layout is read per frame (refreshed every couple of seconds).
+  let docTop = 0;
+  let span = 1;
+  let measured = 0;
+  const measure = () => {
+    const rect = cv.getBoundingClientRect();
+    docTop = rect.top + window.scrollY;
+    span = Math.max(1, Math.min(rect.height, window.innerHeight * 0.85));
+    measured = performance.now();
+  };
 
   const frame = (draw: boolean) => {
     if (!rt) return;
@@ -157,17 +173,17 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
       env.scrollVel += (shift / env.dt - env.scrollVel) * k;
       // How far the hero has scrolled out, eased so it never jumps.
       if (draw) {
-        const rect = cv.getBoundingClientRect();
-        const span = Math.min(rect.height, window.innerHeight * 0.85);
-        const target = clamp(-rect.top / Math.max(1, span), 0, 1);
+        const target = clamp((y - docTop) / span, 0, 1);
         env.exit += (target - env.exit) * (1 - Math.exp(-env.dt * 7));
       }
       // Critically damped spring: the layer trails a scroll, then settles.
-      lagVel += (-90 * env.lag - 19 * lagVel) * env.dt;
-      env.lag = clamp(env.lag + lagVel * env.dt + shift * 0.3, -70, 70);
+      if (scrollMode === "lag") {
+        lagVel += (-90 * env.lag - 19 * lagVel) * env.dt;
+        env.lag = clamp(env.lag + lagVel * env.dt + shift * 0.3, -70, 70);
+      }
     }
     // By ~70% scrolled out the air is mostly gone; it comes back on the way up.
-    master.alpha = 1 - 0.94 * smooth(0.06, 0.7, env.exit);
+    master.alpha = 1 - smooth(0.06, 0.8, env.exit);
     if (draw) {
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.globalCompositeOperation = "source-over";
@@ -239,8 +255,12 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
 
   const resize = () => {
     const rect = cv.getBoundingClientRect();
-    const w = Math.max(1, rect.width);
-    const h = Math.max(1, rect.height);
+    // Hidden (display:none, e.g. the frame-time governor): keep the last
+    // size; the IntersectionObserver has already paused the loop.
+    if (rect.width < 2 || rect.height < 2) return;
+    measure();
+    const w = rect.width;
+    const h = rect.height;
     if (rt && Math.abs(w - env.w) < 1 && Math.abs(h - env.h) < 1) return;
     env.w = w;
     env.h = h;
@@ -272,10 +292,34 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
   let visible = true;
   let raf = 0;
   let last = performance.now();
+  let cleared = false;
+  let slow = 0;
+  let halvings = 0;
+  // Never faster than ~60 fps, even on 120/144 Hz screens (rAF follows the
+  // display); slow kinds at 30. The slack keeps the cadence even.
+  const minGap = fps < 60 ? 1000 / fps - 4 : 1000 / 60 - 3.5;
   const loop = (now: number) => {
+    raf = requestAnimationFrame(loop);
+    if (now - last < minGap) return;
     env.dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     env.t += env.dt;
+    if (now - measured > 2000) measure();
+    // Scrolled out: nothing visible changes, so neither step nor draw.
+    if (env.exit > 0.795) {
+      const target = clamp((window.scrollY - docTop) / span, 0, 1);
+      lastScrollY = window.scrollY;
+      if (target > 0.8) {
+        env.exit = target;
+        if (!cleared) {
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.clearRect(0, 0, cv.width, cv.height);
+          cleared = true;
+        }
+        return;
+      }
+    }
+    cleared = false;
     // Bake queued noise textures in small slices (they are not counted
     // in the frame cost below, which is the particle step + draw only).
     const b0 = performance.now();
@@ -287,12 +331,19 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
     stats.frames++;
     stats.total += ms;
     if (ms > stats.max) stats.max = ms;
-    raf = requestAnimationFrame(loop);
+    // Guard: a device that cannot keep up gets half the particles (twice at most).
+    slow = ms > 4 ? slow + 1 : 0;
+    if (slow >= 6 && halvings < 2 && ps.length > 8) {
+      ps = ps.filter((_, i) => i % 2 === 0);
+      halvings++;
+      slow = 0;
+    }
   };
   const play = () => {
     if (raf || !visible || document.hidden) return;
     last = performance.now();
     lastScrollY = window.scrollY;
+    measure();
     raf = requestAnimationFrame(loop);
   };
   const pause = () => {

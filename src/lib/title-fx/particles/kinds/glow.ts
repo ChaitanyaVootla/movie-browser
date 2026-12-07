@@ -15,6 +15,8 @@ import { WHITE, drawAt, drawRot, master, mix, rand, rgba, smooth, wrapX, zoneX, 
  */
 export const dust: KindSpec = {
   blend: "screen",
+  res: 0.75,
+  fps: 30,
   exit: "draft",
   density: 16,
   min: 30,
@@ -134,6 +136,8 @@ export const dust: KindSpec = {
  */
 export const fireflies: KindSpec = {
   blend: "screen",
+  res: 0.75,
+  fps: 30,
   exit: "rise",
   density: 4.2,
   min: 10,
@@ -184,36 +188,15 @@ export const fireflies: KindSpec = {
 
 // ---------------------------------------------------------------- spores
 
-/** A spore with fine hairs, like a seed head or a fungal spore. */
-function fuzzy(col: Rgb3): HTMLCanvasElement {
-  return makeCanvas(48, 48, (g) => {
-    g.translate(24, 24);
-    g.strokeStyle = rgba(col, 0.32);
-    g.lineWidth = 0.8;
-    const hairs = 9;
-    for (let i = 0; i < hairs; i++) {
-      const a = (i / hairs) * Math.PI * 2 + Math.random() * 0.4;
-      const r = 9 + Math.random() * 9;
-      g.beginPath();
-      g.moveTo(Math.cos(a) * 3, Math.sin(a) * 3);
-      g.quadraticCurveTo(Math.cos(a + 0.3) * r * 0.6, Math.sin(a + 0.3) * r * 0.6, Math.cos(a + 0.15) * r, Math.sin(a + 0.15) * r);
-      g.stroke();
-    }
-    const core = g.createRadialGradient(0, 0, 0, 0, 0, 7);
-    core.addColorStop(0, rgba(mix(col, WHITE, 0.6), 1));
-    core.addColorStop(0.4, rgba(col, 0.7));
-    core.addColorStop(1, rgba(col, 0));
-    g.fillStyle = core;
-    g.fillRect(-8, -8, 16, 16);
-  });
-}
-
 /**
- * Drifting spores: tiny bioluminescent specks and hairy seed heads rising
- * on a slow curl flow, breathing in brightness; near ones are soft discs.
+ * Drifting spores: tiny soft bioluminescent specks rising on a slow curl
+ * flow, breathing in brightness; near ones are soft discs. Nothing spins
+ * and nothing has a shape of its own (shapes read as objects, not air).
  */
 export const spores: KindSpec = {
   blend: "screen",
+  res: 0.75,
+  fps: 30,
   exit: "draft",
   density: 10,
   min: 18,
@@ -222,7 +205,6 @@ export const spores: KindSpec = {
   create(c) {
     const cols: Rgb3[] = [mix(c.secondary, WHITE, 0.35), mix(c.accent, WHITE, 0.45), [214, 236, 200]];
     const dots = cols.map((col) => glow(col, 24, 4.5, 0.5));
-    const hairy = cols.map((col) => fuzzy(col));
     const near = bokeh(cols[0], 96, 0.35, 0.42, 0.28);
     const n = createNoise(53);
     return {
@@ -231,25 +213,20 @@ export const spores: KindSpec = {
         p.y = initial ? zoneY(env) : env.h + rand(5, 30);
         p.vy = -(3 + p.z * 9);
         p.sprite = Math.random() < 0.6 ? 0 : Math.random() < 0.6 ? 1 : 2;
-        p.state = p.z > 0.5 && Math.random() < 0.5 ? 1 : 0;
-        p.rot = rand(0, 6.3);
-        p.vr = rand(-0.4, 0.4);
         p.phase = rand(0, 100);
-        p.size = p.z > 0.92 ? 22 + (p.z - 0.92) * 300 : p.state ? 16 + p.z * 18 : (1.8 + p.z * 3.4) * 2.6;
+        p.size = p.z > 0.92 ? 22 + (p.z - 0.92) * 300 : (1.8 + p.z * 3.4) * 2.6;
       },
       step(p, env) {
         const f = curl(n, p.x * 0.003, p.y * 0.003, env.t * 0.05);
         const amp = 6 + p.z * 14;
         p.x += f.x * amp * env.dt;
         p.y += (p.vy + f.y * amp) * env.dt;
-        p.rot += p.vr * env.dt;
         wrapX(p, env.w, 30);
         return p.y > -40;
       },
       draw(g, p, env) {
         const pulse = 0.55 + 0.45 * signal(n, env.t * 0.35 + p.phase, 3);
         if (p.z > 0.92) drawAt(g, near, p.x, p.y, p.size, 0.13 * pulse);
-        else if (p.state) drawRot(g, env.dpr, hairy[p.sprite], p.x, p.y, p.size, p.size, p.rot, (0.45 + 0.5 * p.z) * pulse);
         else drawAt(g, dots[p.sprite], p.x, p.y, p.size, (0.45 + 0.55 * p.z) * pulse);
       },
     };
@@ -285,6 +262,7 @@ function spiky(col: Rgb3): HTMLCanvasElement {
  */
 export const stars: KindSpec = {
   blend: "screen",
+  fps: 30,
   exit: "rise",
   density: 24,
   min: 50,
@@ -411,6 +389,8 @@ function bokehDisc(col: Rgb3, size: number): HTMLCanvasElement {
  */
 export const orbs: KindSpec = {
   blend: "screen",
+  res: 0.6,
+  fps: 30,
   exit: "rise",
   density: 4.6,
   min: 10,

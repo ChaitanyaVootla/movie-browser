@@ -15,6 +15,7 @@ import { hazeField } from "./haze";
  */
 export const snow: KindSpec = {
   blend: "screen",
+  fps: 30,
   exit: "lighten",
   pairDensity: 0.75,
   density: 22,
@@ -87,11 +88,13 @@ interface Splash {
  */
 export const rain: KindSpec = {
   blend: "screen",
+  // 30 fps: the streaks are motion-blurred, so it reads like film rain.
+  fps: 30,
   exit: "lighten",
   pairDensity: 0.8,
   density: 30,
   min: 70,
-  max: 380,
+  max: 300,
   parallax: 0.6,
   zDist: (r) => r ** 1.25,
   create(c) {
@@ -328,9 +331,9 @@ export const sand: KindSpec = {
   blend: "normal",
   exit: "sweep",
   pairDensity: 0.8,
-  density: 50,
-  min: 100,
-  max: 560,
+  density: 40,
+  min: 90,
+  max: 340,
   parallax: 0.5,
   zDist: (r) => r ** 1.3,
   create(c, env0) {
