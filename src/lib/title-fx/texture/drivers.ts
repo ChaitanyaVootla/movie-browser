@@ -1,23 +1,22 @@
 /**
  * Framework-free helpers for the FILM (texture) layer.
  *
- * The image-processing textures (grain, VHS, CRT, halftone, glitch, paper,
- * chromatic) are SVG filters applied with `backdrop-filter: url(#id)`, so they
- * process the real composited hero (backdrop, its fades, the logo) and need
- * no copy of the image. The effects box is a stacking context, i.e. an
- * isolated group, so `mix-blend-mode` inside it never reaches the hero: a
- * backdrop filter is the only way to grade or blend with the picture.
- *
- * `backdrop-filter: url()` renders in Chromium only. Elsewhere the layer
- * falls back to light CSS (see texture.module.css).
+ * Film is an image treatment: static SVG filters on the hero's backdrop <img>
+ * (rasterised once), plus cheap overlays for anything that moves (a noise tile
+ * on a compositor-only transform, image-slice copies during a glitch burst).
+ * Nothing uses backdrop-filter: it re-filters the whole hero every time a layer
+ * under it animates, which made scrolling heavy on the live site.
  */
 
-/** Chromium (Chrome, Edge, Opera, Brave...) renders SVG reference backdrop filters. */
-export function supportsBackdropUrlFilter(): boolean {
-  if (typeof window === "undefined" || typeof CSS === "undefined") return false;
+/**
+ * SVG reference filters on HTML elements are dependable in Chromium. Elsewhere
+ * a filter that fails to resolve can hide the element, so other browsers get
+ * CSS filter functions only.
+ */
+export function supportsUrlFilter(): boolean {
+  if (typeof window === "undefined") return false;
   const nav: Navigator & { userAgentData?: unknown } = navigator;
-  const chromium = typeof nav.userAgentData === "object" && nav.userAgentData !== null;
-  return chromium && CSS.supports("backdrop-filter", "url(#a)");
+  return typeof nav.userAgentData === "object" && nav.userAgentData !== null;
 }
 
 export function prefersReducedMotion(): boolean {
@@ -111,6 +110,38 @@ export function grainTileUrl(): string {
   ctx.putImageData(img, 0, 0);
   grainTile = canvas.toDataURL("image/png");
   return grainTile;
+}
+
+let grainOverlay: string | null = null;
+
+/**
+ * The moving half of the grain: a tile of sparse light and dark specks with
+ * alpha (a normal-blended overlay, no blend modes). Built once per page.
+ */
+export function grainOverlayUrl(): string {
+  if (grainOverlay) return grainOverlay;
+  const n = GRAIN_TILE;
+  const rand = seeded(907);
+  const canvas = document.createElement("canvas");
+  canvas.width = n;
+  canvas.height = n;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return "";
+  const img = ctx.createImageData(n, n);
+  for (let i = 0; i < n * n; i++) {
+    const u = Math.max(rand(), 1e-6);
+    const g = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand());
+    const o = i * 4;
+    const v = g > 0 ? 255 : 0;
+    img.data[o] = v;
+    img.data[o + 1] = v;
+    img.data[o + 2] = v;
+    // Only the tails show: most pixels stay clear, so it reads as grain, not haze.
+    img.data[o + 3] = Math.max(0, Math.min(255, Math.round((Math.abs(g) - 0.6) * 150)));
+  }
+  ctx.putImageData(img, 0, 0);
+  grainOverlay = canvas.toDataURL("image/png");
+  return grainOverlay;
 }
 
 export interface GlitchSlice {

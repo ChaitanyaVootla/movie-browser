@@ -1,29 +1,29 @@
 import { GRAIN_TILE } from "@/lib/title-fx/texture/drivers";
 
 /*
- * SVG filter definitions for the FILM layer. Each is used as
- * `backdrop-filter: url(#id)` on one element, so `SourceGraphic` is the
- * composited hero behind that element (backdrop, fades, logo).
+ * SVG filter definitions for the FILM layer. They are IMAGE TREATMENTS: each
+ * is set as `filter: url(#id)` on the hero's backdrop <img> (static), so the
+ * browser rasterises it once; nothing re-filters when layers above animate or
+ * the page scrolls. Everything that moves is a separate cheap overlay
+ * (texture.module.css / film-live.tsx). Filter units are the <img>'s CSS px.
  *
  * Techniques (all written from the underlying math, no copied shader code):
  *  - grain:     a device-pixel gaussian noise tile, its amplitude weighted by
  *               luma (most in the lower midtones, little in deep shadow and
  *               bright sky), soft-light blended.
- *  - vhs:       BT.601 YUV split; luma kept nearly sharp, chroma blurred
+ *  - vhs:       BT.601 YUV split; luma slightly soft, chroma blurred
  *               horizontally and delayed a few px (the colour-under bandwidth
- *               of VHS), chroma slightly desaturated, blacks lifted.
+ *               of VHS), chroma desaturated, blacks lifted.
  *  - crt:       an aperture grille + scanline mask built from feFlood tiles,
- *               multiplied in screen space, then phosphor bloom screened back.
+ *               multiplied in, then phosphor bloom screened back.
  *  - halftone:  three rotated amplitude-modulated screens (one per channel,
- *               like CMY plates, so they form rosettes): a distance-field
- *               tile thresholded against each channel, applied only in the
- *               shadows and the fade into the base, never on lit midtones.
- *  - glitch:    a displacement map of a few flood bands (horizontal tears) plus
- *               an RGB split; floods are rewritten from JS during a burst.
- *  - paper:     two turbulence fields (mottled tooth + fine fiber) multiplied
+ *               like CMY plates, so they form rosettes), applied faintly and
+ *               only in the deepest shadows.
+ *  - paper:     two turbulence fields (mottled tooth + fine fibre) multiplied
  *               in as a near-white warm sheet.
  *  - chromatic: lateral chromatic aberration: red magnified, blue minified
- *               about the frame centre via a linear-ramp displacement field.
+ *               about the picture's centre via a linear-ramp displacement field.
+ *  - glitch:    channel isolators for the torn-slice overlay (film-live.tsx).
  */
 
 const CI = { colorInterpolationFilters: "sRGB" } as const;
@@ -94,9 +94,6 @@ const ONLY_B = "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 0 1";
 /** Primitives the drivers in film-live.tsx rewrite, found by `data-role`. */
 export const ROLE = {
   grain: "grain",
-  flood: "glitch-flood",
-  splitR: "glitch-r",
-  splitB: "glitch-b",
   ramp: "chroma-ramp",
   aspect: "chroma-aspect",
 } as const;
@@ -122,9 +119,9 @@ export function GrainFilter({ id, grainTile }: { id: string; grainTile: string }
       <feComposite in="nt" in2="weight" operator="arithmetic" k1="1" k2="0" k3="-0.5" k4="0.5" result="nw" />
       {/* Amplitude about mid-grey: slope = strength. */}
       <feComponentTransfer in="nw" result="nc">
-        <feFuncR type="linear" slope="0.2" intercept="0.4" />
-        <feFuncG type="linear" slope="0.2" intercept="0.4" />
-        <feFuncB type="linear" slope="0.2" intercept="0.4" />
+        <feFuncR type="linear" slope="0.22" intercept="0.39" />
+        <feFuncG type="linear" slope="0.22" intercept="0.39" />
+        <feFuncB type="linear" slope="0.22" intercept="0.39" />
       </feComponentTransfer>
       <feBlend in="nc" in2="SourceGraphic" mode="soft-light" />
     </filter>
@@ -160,15 +157,6 @@ export function VhsFilters({ id }: { id: string }) {
           <feFuncG type="linear" slope="0.93" intercept="0.035" />
           <feFuncB type="linear" slope="0.91" intercept="0.055" />
         </feComponentTransfer>
-      </filter>
-      {/* Tracking error / head switching: rows torn sideways by a noise that only varies vertically. */}
-      <filter id={`${id}-t`} {...FULL} {...CI}>
-        <feTurbulence type="fractalNoise" baseFrequency="0 0.09" numOctaves="2" seed="7" result="t" />
-        <feDisplacementMap in="SourceGraphic" in2="t" scale="34" xChannelSelector="R" yChannelSelector="A" result="d" />
-        <feMerge>
-          <feMergeNode in="SourceGraphic" />
-          <feMergeNode in="d" />
-        </feMerge>
       </filter>
     </>
   );
@@ -237,25 +225,28 @@ export function HalftoneFilter({ id }: { id: string }) {
       <feComposite in="cov" in2="screen" operator="arithmetic" k2={s} k3={-s} k4="1" result="dot" />
       <feComposite in="cov" in2="screen" operator="arithmetic" k2={-s} k3={s} k4="1" result="gap" />
       <feComponentTransfer in="SourceGraphic" result="lit">
-        <feFuncR type="linear" slope="1.55" intercept="0.015" />
-        <feFuncG type="linear" slope="1.55" intercept="0.015" />
-        <feFuncB type="linear" slope="1.55" intercept="0.015" />
+        <feFuncR type="linear" slope="1.3" intercept="0.01" />
+        <feFuncG type="linear" slope="1.3" intercept="0.01" />
+        <feFuncB type="linear" slope="1.3" intercept="0.01" />
       </feComponentTransfer>
       <feComponentTransfer in="SourceGraphic" result="dim">
-        <feFuncR type="linear" slope="0.5" />
-        <feFuncG type="linear" slope="0.5" />
-        <feFuncB type="linear" slope="0.5" />
+        <feFuncR type="linear" slope="0.72" />
+        <feFuncG type="linear" slope="0.72" />
+        <feFuncB type="linear" slope="0.72" />
       </feComponentTransfer>
       <feBlend in="dot" in2="lit" mode="multiply" result="inked" />
       <feBlend in="gap" in2="dim" mode="multiply" result="paper" />
       <feComposite in="inked" in2="paper" operator="arithmetic" k2="1" k3="1" result="print" />
-      {/* Only in the shadows and the fade into the base: weight = 1 at luma <= 0.12, 0 at >= 0.26. */}
+      {/* Deepest shadows only, and faint: weight 0.55 at luma <= 0.06, 0 at >= 0.16. */}
       <feColorMatrix
         in="SourceGraphic"
         type="matrix"
-        values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.519 -5.108 -0.516 0 1.857"
-        result="shadow"
+        values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.126 -7.152 -0.722 0 1.6"
+        result="shadow0"
       />
+      <feComponentTransfer in="shadow0" result="shadow">
+        <feFuncA type="linear" slope="0.55" />
+      </feComponentTransfer>
       <feComposite in="print" in2="shadow" operator="in" result="printShadow" />
       <feMerge>
         <feMergeNode in="SourceGraphic" />
@@ -265,43 +256,17 @@ export function HalftoneFilter({ id }: { id: string }) {
   );
 }
 
-export const GLITCH_SLICES = 4;
-
-export function GlitchFilter({ id }: { id: string }) {
-  const floods = Array.from({ length: GLITCH_SLICES }, (_, i) => i);
+/** Channel isolators for the glitch overlay's RGB split: `${id}-r` and `${id}-gb`. */
+export function GlitchFilters({ id }: { id: string }) {
   return (
-    <filter id={id} {...FULL} {...CI}>
-      <feFlood floodColor="rgb(128,128,128)" result="n" />
-      {floods.map((i) => (
-        <feFlood key={i} data-role={ROLE.flood} floodColor="rgb(128,128,128)" x="0" y="0" width="100%" height="0" result={`s${i}`} />
-      ))}
-      <feMerge result="map">
-        <feMergeNode in="n" />
-        {floods.map((i) => (
-          <feMergeNode key={i} in={`s${i}`} />
-        ))}
-      </feMerge>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="110" xChannelSelector="R" yChannelSelector="G" result="d" />
-      <feMerge result="torn">
-        <feMergeNode in="SourceGraphic" />
-        <feMergeNode in="d" />
-      </feMerge>
-      <feOffset data-role={ROLE.splitR} in="torn" dx="0" dy="0" result="or" />
-      <feOffset data-role={ROLE.splitB} in="torn" dx="0" dy="0" result="ob" />
-      <feMerge result="mr">
-        <feMergeNode in="torn" />
-        <feMergeNode in="or" />
-      </feMerge>
-      <feMerge result="mb">
-        <feMergeNode in="torn" />
-        <feMergeNode in="ob" />
-      </feMerge>
-      <feColorMatrix in="mr" type="matrix" values={ONLY_R} result="r" />
-      <feColorMatrix in="torn" type="matrix" values={ONLY_G} result="g" />
-      <feColorMatrix in="mb" type="matrix" values={ONLY_B} result="b" />
-      <feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg" />
-      <feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1" />
-    </filter>
+    <>
+      <filter id={`${id}-r`} {...FULL} {...CI}>
+        <feColorMatrix type="matrix" values={ONLY_R} />
+      </filter>
+      <filter id={`${id}-gb`} {...FULL} {...CI}>
+        <feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1" />
+      </filter>
+    </>
   );
 }
 

@@ -1,21 +1,23 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import type { Texture } from "@/lib/title-fx/catalog";
 import {
   GRAIN_TILE,
   glitchFrame,
+  grainOverlayUrl,
   grainTileUrl,
   nextGlitchDelay,
   observeActive,
   seeded,
-  supportsBackdropUrlFilter,
+  supportsUrlFilter,
 } from "@/lib/title-fx/texture/drivers";
 import styles from "../texture.module.css";
 import {
   ChromaticFilter,
   CrtFilter,
-  GlitchFilter,
+  GlitchFilters,
   GrainFilter,
   HalftoneFilter,
   PaperFilter,
@@ -23,96 +25,159 @@ import {
   VhsFilters,
 } from "./film-filters";
 
+const SEPIA = "sepia(0.4) saturate(0.8) contrast(0.94) brightness(1.04)";
+/** Textures whose treatment is an SVG filter on the picture. */
+const SVG_TREATED: ReadonlySet<Texture> = new Set<Texture>(["grain", "vhs", "crt", "halftone", "paper", "chromatic"]);
+/** What other browsers get on the picture (CSS filter functions only). */
+const PLAIN_TREATMENT: Partial<Record<Texture, string>> = {
+  vhs: "saturate(0.8) contrast(0.95) brightness(1.03)",
+  paper: "sepia(0.08) contrast(0.97) brightness(1.02)",
+  sepia: SEPIA,
+};
+const GLITCH_SLICES = 4;
+
+/** The hero pictures to treat: the title page's backdrops, else (the lab) the images beside the layer. */
+function findPictures(layer: HTMLElement): HTMLImageElement[] {
+  const article = layer.closest("[data-title-theme]");
+  const hero = article ? Array.from(article.querySelectorAll<HTMLImageElement>("img[data-hero-backdrop]")) : [];
+  if (hero.length) return hero;
+  const host = layer.closest("[data-title-fx]")?.parentElement;
+  return host ? Array.from(host.querySelectorAll<HTMLImageElement>(":scope > img")) : [];
+}
+
+function visiblePicture(pictures: HTMLImageElement[]): HTMLImageElement | null {
+  return pictures.find((img) => img.getBoundingClientRect().width > 0) ?? null;
+}
+
 /**
- * The image-processing half of the FILM layer, loaded after the page
- * (next/dynamic, ssr:false). Chromium gets SVG backdrop filters; other
- * browsers get the light CSS fallback classes.
+ * The FILM layer's working half, loaded after the page (next/dynamic,
+ * ssr:false). The look is a static filter on the backdrop <img>, which the
+ * browser rasterises once. Only small overlays move, on compositor-only
+ * transforms at about 12 fps, and the glitch adds image-slice copies for a few
+ * frames every several seconds. Nothing here uses backdrop-filter.
  */
 export default function FilmLive({ kind }: { kind: Texture }) {
   const rawId = useId();
   const id = `film-${kind}-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const live = useMemo(() => supportsBackdropUrlFilter(), []);
-  const grainTile = useMemo(() => (live && kind === "grain" ? grainTileUrl() : ""), [live, kind]);
-
+  const svg = useMemo(() => supportsUrlFilter(), []);
+  const dpr = useMemo(() => Math.min(3, Math.max(1, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1)), []);
+  const grainTile = useMemo(() => (svg && kind === "grain" ? grainTileUrl() : ""), [svg, kind]);
+  const flickerTile = useMemo(() => (kind === "grain" ? grainOverlayUrl() : ""), [kind]);
   const layer = useRef<HTMLDivElement>(null);
+  const slices = useRef<HTMLDivElement>(null);
 
-  // Grain: jump the noise tile's phase ~14 times a second (a new grain each frame).
+  // The treatment: a filter on the picture itself, off while the frame-time governor is engaged.
   useEffect(() => {
     const el = layer.current;
-    const img = el?.querySelector(`[data-role="${ROLE.grain}"]`);
-    if (!live || kind !== "grain" || !img || !el) return;
-    const rand = seeded(42);
-    // One noise texel per DEVICE pixel: fine on retina, not 2x2 blobs.
-    const size = GRAIN_TILE / Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-    img.setAttribute("width", size.toFixed(2));
-    img.setAttribute("height", size.toFixed(2));
-    let timer: number | undefined;
-    const tick = () => {
-      img.setAttribute("x", (Math.floor(rand() * GRAIN_TILE) * (size / GRAIN_TILE)).toFixed(2));
-      img.setAttribute("y", (Math.floor(rand() * GRAIN_TILE) * (size / GRAIN_TILE)).toFixed(2));
-    };
-    const stop = observeActive(el, (active) => {
-      window.clearInterval(timer);
-      timer = active ? window.setInterval(tick, 72) : undefined;
-    });
-    return () => {
-      stop();
-      window.clearInterval(timer);
-    };
-  }, [live, kind]);
+    if (!el) return;
+    const treatment = svg && SVG_TREATED.has(kind) ? `url(#${id})` : svg && kind === "sepia" ? SEPIA : (PLAIN_TREATMENT[kind] ?? "");
+    const article = el.closest<HTMLElement>("[data-title-theme]");
+    const treated = new Set<HTMLImageElement>();
 
-  // Chromatic: keep the displacement field the size of the box, radial in px.
-  useEffect(() => {
-    const el = layer.current;
-    if (!live || kind !== "chromatic" || !el) return;
-    const ro = new ResizeObserver(() => {
-      const w = Math.max(1, el.clientWidth);
-      const h = Math.max(1, el.clientHeight);
-      for (const img of el.querySelectorAll(`[data-role="${ROLE.ramp}"]`)) {
-        img.setAttribute("width", String(w));
-        img.setAttribute("height", String(h));
+    // Grain: one noise texel per DEVICE pixel.
+    const tile = el.ownerDocument.querySelector(`#${id} [data-role="${ROLE.grain}"]`);
+    tile?.setAttribute("width", (GRAIN_TILE / dpr).toFixed(2));
+    tile?.setAttribute("height", (GRAIN_TILE / dpr).toFixed(2));
+
+    // Chromatic: the displacement field spans the picture, radial in px.
+    const sizeField = (img: HTMLImageElement | null) => {
+      if (kind !== "chromatic" || !img) return;
+      const w = Math.max(1, img.clientWidth);
+      const h = Math.max(1, img.clientHeight);
+      for (const ramp of el.ownerDocument.querySelectorAll(`#${id} [data-role="${ROLE.ramp}"]`)) {
+        ramp.setAttribute("width", String(w));
+        ramp.setAttribute("height", String(h));
       }
       const k = Math.min(1, h / w);
-      const aspect = el.querySelector(`[data-role="${ROLE.aspect}"]`);
+      const aspect = el.ownerDocument.querySelector(`#${id} [data-role="${ROLE.aspect}"]`);
       aspect?.setAttribute("slope", k.toFixed(4));
       aspect?.setAttribute("intercept", ((1 - k) / 2).toFixed(4));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [live, kind]);
+    };
+    const ro = kind === "chromatic" ? new ResizeObserver((entries) => sizeField(visiblePicture(entries.map((e) => e.target as HTMLImageElement)))) : null;
 
-  // Glitch: rare, short bursts. The filter is attached only during a burst, so it costs nothing at rest.
+    const sync = () => {
+      const governed = article?.hasAttribute("data-fx-quality") ?? false;
+      const pictures = findPictures(el);
+      for (const img of pictures) {
+        if (!treated.has(img)) {
+          treated.add(img);
+          ro?.observe(img);
+        }
+        const want = governed ? "" : treatment;
+        if (img.style.filter !== want) img.style.filter = want;
+      }
+      sizeField(visiblePicture(pictures));
+    };
+    sync();
+    if (!treatment) return;
+
+    // Backdrops arrive or swap after hydration (pending art, CDN fallback); the governor toggles its attribute.
+    let queued = 0;
+    const mo = new MutationObserver(() => {
+      if (queued) return;
+      queued = requestAnimationFrame(() => {
+        queued = 0;
+        sync();
+      });
+    });
+    const root = article ?? el.closest("[data-title-fx]")?.parentElement;
+    if (root) mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-fx-quality", "src"] });
+    return () => {
+      mo.disconnect();
+      ro?.disconnect();
+      cancelAnimationFrame(queued);
+      for (const img of treated) img.style.filter = "";
+    };
+  }, [svg, kind, id, dpr]);
+
+  // Glitch: rare, short bursts of torn image slices (copies of the picture), with an RGB split.
   useEffect(() => {
     const el = layer.current;
-    if (!live || kind !== "glitch" || !el) return;
-    const floods = [...el.querySelectorAll(`[data-role="${ROLE.flood}"]`)];
-    const splitR = el.querySelector(`[data-role="${ROLE.splitR}"]`);
-    const splitB = el.querySelector(`[data-role="${ROLE.splitB}"]`);
+    const box = slices.current;
+    if (kind !== "glitch" || !el || !box) return;
+    const rows = Array.from(box.children) as HTMLElement[];
     const rand = seeded(Date.now() & 0xffff);
     let timer: number | undefined;
     let active = false;
     const clear = () => {
-      el.style.backdropFilter = "none";
-      for (const f of floods) f.setAttribute("height", "0");
+      box.hidden = true;
     };
     const frame = () => {
-      const g = glitchFrame(rand, floods.length);
-      const w = Math.max(1, el.clientWidth);
-      const h = Math.max(1, el.clientHeight);
-      floods.forEach((f, i) => {
+      const img = visiblePicture(findPictures(el));
+      if (!img) return;
+      const g = glitchFrame(rand, GLITCH_SLICES);
+      const lr = el.getBoundingClientRect();
+      const ir = img.getBoundingClientRect();
+      const cs = getComputedStyle(img);
+      const src = `url("${(img.currentSrc || img.src).replace(/"/g, "%22")}")`;
+      rows.forEach((row, i) => {
         const s = g.slices[i];
-        if (!s) {
-          f.setAttribute("height", "0");
-          return;
+        row.hidden = !s;
+        if (!s) return;
+        const top = Math.round(s.y * lr.height);
+        row.style.top = `${top}px`;
+        row.style.height = `${Math.max(2, Math.round(s.h * lr.height))}px`;
+        const dx = (s.r / 255 - 0.5) * 110;
+        const copies = Array.from(row.children) as HTMLElement[];
+        copies.forEach((copy, c) => {
+          const off = c === 0 ? dx : dx + g.split;
+          copy.style.left = `${ir.left - lr.left + off}px`;
+          copy.style.top = `${ir.top - lr.top - top}px`;
+          copy.style.width = `${ir.width}px`;
+          copy.style.height = `${ir.height}px`;
+          copy.style.backgroundImage = src;
+          copy.style.backgroundSize = cs.objectFit === "cover" ? "cover" : "100% 100%";
+          copy.style.backgroundPosition = cs.objectPosition;
+        });
+        const [base, red] = copies;
+        const split = svg && g.split > 0;
+        if (base) base.style.filter = split ? `url(#${id}-gb)` : "none";
+        if (red) {
+          red.hidden = !split;
+          red.style.filter = `url(#${id}-r)`;
         }
-        f.setAttribute("y", String(Math.round(s.y * h)));
-        f.setAttribute("width", String(w * 4));
-        f.setAttribute("height", String(Math.max(2, Math.round(s.h * h))));
-        f.setAttribute("flood-color", `rgb(${s.r},128,128)`);
       });
-      splitR?.setAttribute("dx", g.split.toFixed(2));
-      splitB?.setAttribute("dx", (-g.split).toFixed(2));
-      el.style.backdropFilter = `url(#${id})`;
+      box.hidden = false;
     };
     const burst = (framesLeft: number) => {
       if (!active) return;
@@ -122,7 +187,7 @@ export default function FilmLive({ kind }: { kind: Texture }) {
         return;
       }
       frame();
-      timer = window.setTimeout(() => burst(framesLeft - 1), 40 + rand() * 60);
+      timer = window.setTimeout(() => burst(framesLeft - 1), 50 + rand() * 60);
     };
     const stop = observeActive(el, (on) => {
       active = on;
@@ -135,35 +200,42 @@ export default function FilmLive({ kind }: { kind: Texture }) {
       stop();
       window.clearTimeout(timer);
     };
-  }, [live, kind, id]);
+  }, [svg, kind, id]);
 
-  const url = (suffix = ""): CSSProperties | undefined =>
-    live ? { backdropFilter: `url(#${id}${suffix})`, WebkitBackdropFilter: `url(#${id}${suffix})` } : undefined;
+  const defs =
+    svg && kind !== "vignette" && kind !== "sepia" ? (
+      <svg className={styles.defs} width="0" height="0" aria-hidden="true" focusable="false">
+        {kind === "grain" ? <GrainFilter id={id} grainTile={grainTile} /> : null}
+        {kind === "vhs" ? <VhsFilters id={id} /> : null}
+        {kind === "crt" ? <CrtFilter id={id} /> : null}
+        {kind === "halftone" ? <HalftoneFilter id={id} /> : null}
+        {kind === "glitch" ? <GlitchFilters id={id} /> : null}
+        {kind === "paper" ? <PaperFilter id={id} /> : null}
+        {kind === "chromatic" ? <ChromaticFilter id={id} /> : null}
+      </svg>
+    ) : null;
 
   return (
-    <div ref={layer} className={`${styles.live} ${live ? styles.on : styles.fallback}`} data-film-live={live ? "filter" : "css"}>
-      {live ? (
-        <svg className={styles.defs} width="0" height="0" aria-hidden="true" focusable="false">
-          {kind === "grain" ? <GrainFilter id={id} grainTile={grainTile} /> : null}
-          {kind === "vhs" ? <VhsFilters id={id} /> : null}
-          {kind === "crt" ? <CrtFilter id={id} /> : null}
-          {kind === "halftone" ? <HalftoneFilter id={id} /> : null}
-          {kind === "glitch" ? <GlitchFilter id={id} /> : null}
-          {kind === "paper" ? <PaperFilter id={id} /> : null}
-          {kind === "chromatic" ? <ChromaticFilter id={id} /> : null}
-        </svg>
+    <div ref={layer} className={styles.live} data-film-live={svg ? "filter" : "css"}>
+      {/* Defs live in <body>: the governor hides this layer with display:none, which can disable filters inside it. */}
+      {defs ? createPortal(defs, document.body) : null}
+      {kind === "grain" ? (
+        <div
+          className={styles.grainFlicker}
+          style={{ backgroundImage: `url(${flickerTile})`, backgroundSize: `${GRAIN_TILE / dpr}px ${GRAIN_TILE / dpr}px` }}
+        />
       ) : null}
-      {kind === "grain" ? <div className={styles.grainLayer} style={url()} /> : null}
-      {kind === "vhs" ? (
-        <>
-          <div className={styles.vhsMain} style={url()} />
-          <div className={styles.vhsTrack} style={url("-t")} />
-        </>
+      {kind === "vhs" ? <div className={styles.vhsTrack} /> : null}
+      {kind === "glitch" ? (
+        <div ref={slices} className={styles.glitchSlices} hidden>
+          {Array.from({ length: GLITCH_SLICES }, (_, i) => (
+            <div key={i} className={styles.glitchRow} hidden>
+              <div className={styles.glitchCopy} />
+              <div className={`${styles.glitchCopy} ${styles.glitchRed}`} hidden />
+            </div>
+          ))}
+        </div>
       ) : null}
-      {kind === "crt" ? <div className={styles.crtMain} style={url()} /> : null}
-      {kind === "halftone" ? <div className={styles.halftoneMain} style={url()} /> : null}
-      {kind === "paper" ? <div className={styles.paperMain} style={url()} /> : null}
-      {kind === "chromatic" ? <div className={styles.chromaMain} style={url()} /> : null}
     </div>
   );
 }
