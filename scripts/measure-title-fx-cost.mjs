@@ -31,6 +31,7 @@ const arg = (name) => {
   return i > -1 ? process.argv[i + 1] : undefined;
 };
 const only = arg("--only")?.split(",");
+const rebase = process.argv.includes("--rebase"); // re-measure the baseline right after a pinned run
 const reps = Number(arg("--reps") ?? 3);
 const out = arg("--out") ?? ".superpowers/sdd/2026-12-07-title-looks/task-5-cost.json";
 
@@ -41,10 +42,12 @@ const LAB = "/design/title-fx";
 const targets = [
   { kind: "none", url: LAB },
   ...[...ATMOS, ...LIGHTS, ...TEXTS].map((k) => ({ kind: k, url: LAB })),
+  { kind: "sand+rain", url: LAB, combo: ["sand", "rain"] },
   { kind: "real:plain", url: "/movie/603/the-matrix" },
   { kind: "black-hole", url: "/movie/157336/interstellar" },
   { kind: "christmas-lights", url: "/series/66732/stranger-things" },
   { kind: "dune", url: "/movie/438631/dune" },
+  { kind: "real:interstellar", url: "/movie/157336/interstellar" },
   { kind: "none", url: LAB, again: true },
 ].filter((t) => !only || only.includes(t.kind));
 
@@ -62,7 +65,9 @@ const browser = await chromium.launch({
 const results = [];
 const runs = [];
 try {
-  for (const t of targets.flatMap((x) => Array.from({ length: reps }, () => x))) {
+  const queue = targets.flatMap((x) => Array.from({ length: reps }, () => x));
+  while (queue.length) {
+    const t = queue.shift();
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       deviceScaleFactor: 2,
@@ -81,10 +86,18 @@ try {
         continue;
       }
       if (t.url === LAB) {
-        const ok = await page.evaluate((kind) => {
+        const ok = await page.evaluate(({ kind, combo }) => {
           const want = kind === "none" ? "dust" : kind;
+          if (combo) {
+            const sels = [...document.querySelectorAll("select")].slice(0, 4);
+            const vals = [combo[0], combo[1], "", ""];
+            sels.forEach((el, i) => {
+              Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, vals[i]);
+              el.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+          }
           const span = [...document.querySelectorAll("span")].find((e) => e.textContent === "(" + want + ")");
-          const card = span?.closest("div.flex.flex-col");
+          const card = combo ? document.querySelector("select")?.closest("div.flex.flex-col") : span?.closest("div.flex.flex-col");
           if (!card) return false;
           const hero = card.firstElementChild;
           if (kind === "none") [hero.children[3], hero.children[2]].forEach((n) => n?.remove());
@@ -104,7 +117,7 @@ try {
           card.after(pad);
           window.scrollTo(0, 0);
           return true;
-        }, t.kind);
+        }, { kind: t.kind, combo: t.combo ?? null });
         if (!ok) {
           results.push({ kind: t.kind, again: !!t.again, error: "card not found" });
           continue;
@@ -149,11 +162,13 @@ try {
       const row = {
         kind: t.kind,
         again: !!t.again,
+        afterPin: t.afterPin,
         idlePct: Number(idle.toFixed(2)),
         scrollP95Ms: Number((p95(gaps) ?? 0).toFixed(1)),
         frames: gaps.length,
       };
       runs.push(row);
+      if (rebase && row.idlePct > 80 && t.kind !== "none") queue.unshift({ kind: "none", url: LAB, afterPin: t.kind });
       console.log(JSON.stringify(row));
     } catch (error) {
       results.push({ kind: t.kind, again: !!t.again, error: String(error instanceof Error ? error.message : error) });
@@ -168,11 +183,12 @@ try {
 // Median per kind over the repetitions (single runs are bimodal on this PC: a
 // run is sometimes starved to ~90% main thread regardless of the effect).
 const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
-for (const key of new Set(runs.map((r) => r.kind + (r.again ? "*" : "")))) {
-  const rs = runs.filter((r) => r.kind + (r.again ? "*" : "") === key);
+for (const key of new Set(runs.map((r) => r.kind + (r.again ? "*" : "") + (r.afterPin ? "@" + r.afterPin : "")))) {
+  const rs = runs.filter((r) => r.kind + (r.again ? "*" : "") + (r.afterPin ? "@" + r.afterPin : "") === key);
   results.push({
     kind: rs[0].kind,
     again: rs[0].again,
+    afterPin: rs[0].afterPin,
     idlePct: med(rs.map((r) => r.idlePct)),
     scrollP95Ms: med(rs.map((r) => r.scrollP95Ms)),
     idleRuns: rs.map((r) => r.idlePct),

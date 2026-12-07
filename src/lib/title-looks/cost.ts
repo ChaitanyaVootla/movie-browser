@@ -5,36 +5,45 @@ import type { ResolvedLook } from "./types";
 /**
  * What each effect costs, so an authored look can be held to a budget.
  *
- * MEASURED 2026-12-07 on https://beta.themoviebrowser.com with
- * scripts/measure-title-fx-cost.mjs: Edge on the real GPU (d3d11), CPU throttled
- * 4x, 1440x900 @2x, 3 runs per kind, the lab's own hero for each kind widened to
- * 1400px. Raw runs: .superpowers/sdd/2026-12-07-title-looks/task-5-cost.json.
+ * MEASURED 2026-12-07 (re-checked in 5b, same day) on https://beta.themoviebrowser.com
+ * with scripts/measure-title-fx-cost.mjs: Edge on the real GPU (d3d11), CPU
+ * throttled 4x, 1440x900 @2x, 3-7 runs per kind, the lab's own hero for each kind
+ * widened to 1400px. Raw runs: .superpowers/sdd/2026-12-07-title-looks/task-5-cost.json
+ * and task-5b-*.json.
  *
- * UNIT: percentage points of main-thread share at 4x throttle, over the same
- * hero with no effect (baseline 20.6% idle; that baseline is a full title hero
+ * UNIT: percentage points of main-thread share at 4x throttle over the same hero
+ * with no effect (healthy baseline ~19% idle; that baseline is a full title hero
  * and is already above 15%, so the budget is stated as cost OVER baseline).
- * Each weight is the median of the "healthy" runs. About 28% of all runs on the
- * measuring PC ended up pinned at ~93% main thread / ~55ms frames whatever the
- * kind (the no-effect baseline was never pinned, 0 of 6). Those runs are
- * treated as environment stalls and left out, EXCEPT for kinds that stalled
- * every time (halftone, vignette: 3 of 3): they get a flat 25 until someone
- * proves them cheap. Weights from one healthy sample (dust, leaves, grain,
- * vhs, chromatic, sepia, glitch, police) are floored at 2-4 because that
- * sample is within noise of baseline. Skins were measured on their real pages
- * against a plain real page (their own auto effects ride along), so they are
- * approximate; christmas-lights pinned the page every run, 26 is a lower bound.
+ * STATISTIC: the MEDIAN everywhere (kinds over their healthy runs; skins as the
+ * median of the skin page minus the median of a plain real page).
+ *
+ * PINNED RUNS ARE THE ENVIRONMENT, NOT THE EFFECT. On the measuring PC a run
+ * often ends up pinned at ~80-93% main thread / ~50-60ms frames whatever it is
+ * showing. 5b re-measured vignette, halftone and grain (5 runs each) and the
+ * no-effect baseline right after every pinned run: the baseline pinned too (11 of
+ * 34 baseline runs; 2 of 4 right after a pinned texture run), at the same rate as
+ * the textures. So pinned runs are left out, and halftone/vignette (which had
+ * looked 3/3 pinned in the first pass) cost what their healthy runs say: ~0-4.
+ * Weights backed by one healthy sample (dust, leaves) sit at the floor of 4 for air
+ * and 2-3 for light/film, because one sample is within noise of baseline.
+ * Skins were measured on their real pages against a plain real page (their own
+ * auto effects ride along); christmas-lights pinned every run, so 29 is a
+ * lower bound.
+ *
+ * COMBINED LOOKS (5b, 7 runs): sand + rain together measured +26 over baseline
+ * (sum of weights 31, so weights slightly overestimate) with scroll p95 13.9ms.
+ * Interstellar as resolved (dust, god-rays, grain, black-hole) measured +16 over
+ * a plain real page (weights say 26) and its scroll p95 equalled the plain page's
+ * (27.8ms both): the effects added nothing to p95 and a real page at 4x is above
+ * 20ms by itself, so p95 is budgeted as "no worse than the plain page".
  *
  * DENSITY: the canvas particle kinds (every air kind except rain-glass) scale
  * with `density ?? 1`, since cost follows particle count. Light, film, water
- * and skins are flat (one CSS/canvas surface whatever the settings), and
- * `intensity` does not change cost.
+ * and skins are flat, and `intensity` does not change cost.
  *
- * COST_CAP: 30. Reasoning: the worst single kind that measured healthy (sand,
- * +20) held scroll p95 at 13.8ms, under 20ms. Adding a second moving layer to it
- * (rain +11) already pushes past the point where a frame fits in 20ms on a
- * 4x-throttled core, so a look may spend about 30 points: one particle layer, a
- * light, a film and a skin (Interstellar: 4 + 2 + 3 + 14 = 23) fit; two heavy
- * air layers or sand + rain + police + vhs (20 + 11 + 4 + 3 = 38) do not.
+ * COST_CAP: 30 (unchanged after 5b). A healthy single sand layer (+20) holds
+ * p95 13.8ms and sand + rain (+26 measured) holds 13.9ms, both under 20ms, so
+ * about 30 is safe; sand + rain + police + vhs weighs 38 and is over.
  */
 export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   // Air
@@ -46,7 +55,7 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   embers: 15,
   fireflies: 7,
   petals: 9,
-  leaves: 5,
+  leaves: 4,
   bubbles: 9,
   sand: 20,
   spores: 7,
@@ -73,16 +82,16 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   grain: 3,
   vhs: 3,
   crt: 2,
-  halftone: 25,
+  halftone: 4,
   glitch: 3,
   paper: 2,
-  vignette: 25,
+  vignette: 2,
   chromatic: 3,
   sepia: 3,
   // Skins
-  "black-hole": 14,
-  "christmas-lights": 26,
-  dune: 4,
+  "black-hole": 17,
+  "christmas-lights": 29,
+  dune: 3,
 };
 
 export const COST_CAP = 30;
