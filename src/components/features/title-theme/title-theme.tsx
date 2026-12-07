@@ -137,7 +137,7 @@ export async function TitleTheme({ mediaType, id, title, ai }: TitleThemeProps) 
       ) : null}
       {palette ? <div aria-hidden="true" className={styles.afterglow} /> : null}
       {palette && !hideAmbience ? <FxGovernor /> : null}
-      {skin && skinSlot === "overlay" ? <TitleSkin skin={skin.id} /> : null}
+      {skin && skinSlot === "overlay" ? <TitleSkin skin={skin.id} params={skin.params} /> : null}
     </>
   );
 }

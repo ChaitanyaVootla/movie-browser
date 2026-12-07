@@ -70,6 +70,8 @@ export interface DuneSandParts {
   container: HTMLElement;
   /** The hero (`[data-hero-root]`): pointer moves are read here. */
   hero: HTMLElement;
+  /** Authored desktop grain cap (phones get 60% of it); omitted = today's cap. */
+  grainCap?: number;
 }
 
 /** Development counters, read by the perf checks (`window.__dune`). */
@@ -91,7 +93,7 @@ function near(box: Box | null, x: number, y: number, margin: number): boolean {
   );
 }
 
-export function runDuneSand({ canvas, ctx, skin, container, hero }: DuneSandParts): () => void {
+export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: DuneSandParts): () => void {
   let disposed = false;
   const debug: DuneDebug | null =
     process.env.NODE_ENV !== "production"
@@ -340,7 +342,10 @@ export function runDuneSand({ canvas, ctx, skin, container, hero }: DuneSandPart
     const next = wormRegion(width, height, box, container, hero, [skin, logoImg], origin);
     const sceneChanged = resized || !built || !sameRegion(next, region);
     const driftCount = next ? DRIFT_CAP : 0;
-    const cap = (width < PHONE_WIDTH ? MAX_GRAINS_PHONE : MAX_GRAINS) - driftCount;
+    const desktopCap = grainCap ?? MAX_GRAINS;
+    const phoneCap = Math.round(desktopCap * (MAX_GRAINS_PHONE / MAX_GRAINS));
+    // The drift takes its share first; the logo always keeps a few hundred grains.
+    const cap = Math.max(500, (width < PHONE_WIDTH ? phoneCap : desktopCap) - driftCount);
 
     const logoResized =
       !built ||

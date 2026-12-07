@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { parseDuneParams, type SkinParams } from "../skin-params";
 import styles from "../title-skin.module.css";
 import { runDuneSand } from "./run-dune-sand";
 
@@ -13,8 +14,9 @@ import { runDuneSand } from "./run-dune-sand";
  *
  * Loaded with next/dynamic (ssr: false), so none of this is in entry JS.
  */
-export default function DuneSandCanvas() {
+export default function DuneSandCanvas({ params }: { params?: SkinParams }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const { grainCap } = parseDuneParams(params);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -25,8 +27,8 @@ export default function DuneSandCanvas() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    return runDuneSand({ canvas, ctx, skin, container, hero });
-  }, []);
+    return runDuneSand({ canvas, ctx, skin, container, hero, grainCap });
+  }, [grainCap]);
 
   return <canvas ref={ref} data-dune-sand="" className={styles.duneCanvas} aria-hidden="true" />;
 }

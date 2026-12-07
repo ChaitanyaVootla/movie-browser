@@ -3,6 +3,7 @@ import { getTitleSkin, type SkinId } from "@/lib/title-theme/skins";
 import { getTitleLook } from "@/lib/title-looks/registry";
 import { LazyBlackHoleCanvas } from "./black-hole/lazy-black-hole";
 import { LazyDuneSand } from "./dune/lazy-dune-sand";
+import type { SkinParams } from "./skin-params";
 import styles from "./title-skin.module.css";
 
 /**
@@ -19,18 +20,18 @@ export function TitleSkinSlot({ mediaType, id }: { mediaType: "movie" | "series"
   if (!skinId) return null;
   const slot = auto?.id === skinId ? auto.slot : "behind-title";
   if (slot !== "behind-title") return null;
-  return <TitleSkin skin={skinId} />;
+  return <TitleSkin skin={skinId} params={authored?.id === skinId ? authored.params : undefined} />;
 }
 
 /** Hero art for a hand-made skin, positioned over the hero section. */
-export function TitleSkin({ skin }: { skin: SkinId }) {
+export function TitleSkin({ skin, params }: { skin: SkinId; params?: SkinParams }) {
   switch (skin) {
     case "black-hole":
-      return <BlackHole />;
+      return <BlackHole params={params} />;
     case "christmas-lights":
       return <StringLights />;
     case "dune":
-      return <DuneSand />;
+      return <DuneSand params={params} />;
   }
 }
 
@@ -40,7 +41,7 @@ export function TitleSkin({ skin }: { skin: SkinId }) {
  * server-rendered first paint and the fallback when WebGL is unavailable; it
  * fades out once the canvas has drawn its first frame (`:has()` in the CSS).
  */
-function BlackHole() {
+function BlackHole({ params }: { params?: SkinParams }) {
   return (
     <div aria-hidden="true" className={styles.blackHole}>
       <div className={styles.cssArt}>
@@ -51,7 +52,7 @@ function BlackHole() {
         <div className={styles.horizon} />
         <div className={styles.photonRing} />
       </div>
-      <LazyBlackHoleCanvas />
+      <LazyBlackHoleCanvas params={params} />
     </div>
   );
 }
@@ -61,10 +62,10 @@ function BlackHole() {
  * server renders an empty layer; the canvas arrives with its lazy chunk and
  * only then takes over from the logo image.
  */
-function DuneSand() {
+function DuneSand({ params }: { params?: SkinParams }) {
   return (
     <div aria-hidden="true" className={styles.dune}>
-      <LazyDuneSand />
+      <LazyDuneSand params={params} />
     </div>
   );
 }

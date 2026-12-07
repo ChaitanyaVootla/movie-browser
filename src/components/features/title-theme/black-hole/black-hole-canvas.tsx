@@ -7,6 +7,7 @@ import {
   SHADOW_RADIUS_RS,
   type BlackHoleRenderer,
 } from "./renderer";
+import { parseBlackHoleParams, type SkinParams } from "../skin-params";
 import styles from "../title-skin.module.css";
 
 /** Frame cap: the disk turns slowly, 30 fps is plenty and halves GPU time. */
@@ -63,15 +64,18 @@ function readBrand(el: Element): Rgb {
  * the context is lost) the server-rendered CSS art underneath shows instead.
  * Loaded with next/dynamic (ssr: false), so none of this is in entry JS.
  */
-export default function BlackHoleCanvas() {
+export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
+  // Primitives, so the effect only re-runs when an authored value changes.
+  const { tilt, diskInner, diskOuter } = parseBlackHoleParams(params);
 
   useEffect(() => {
     const canvas = ref.current;
     const box = canvas?.parentElement;
     if (!canvas || !box) return;
 
+    const hole = { ...DEFAULT_PARAMS, elevationDeg: tilt, rIn: diskInner, rOut: diskOuter };
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let renderer: BlackHoleRenderer | null = null;
     let raf = 0;
@@ -99,7 +103,7 @@ export default function BlackHoleCanvas() {
       // Size the hole to its box, but never let the disk run past the canvas.
       const rsPerCss = Math.max(
         SHADOW_RADIUS_RS / (SHADOW_SHARE * box.clientWidth),
-        (DEFAULT_PARAMS.rOut * 1.12) / (0.5 * cw)
+        (hole.rOut * 1.12) / (0.5 * cw)
       );
       size = { w, h, rsPerPx: rsPerCss / scale };
       band = measureBand(canvas);
@@ -174,7 +178,7 @@ export default function BlackHoleCanvas() {
     const start = () => {
       if (disposed) return;
       try {
-        renderer = createBlackHoleRenderer(canvas);
+        renderer = createBlackHoleRenderer(canvas, hole);
       } catch {
         renderer = null; // no WebGL2: the CSS art stays
         return;
@@ -244,7 +248,7 @@ export default function BlackHoleCanvas() {
       renderer?.dispose();
       renderer = null;
     };
-  }, []);
+  }, [tilt, diskInner, diskOuter]);
 
   return <canvas ref={ref} className={styles.glCanvas} data-ready={ready ? "true" : undefined} aria-hidden="true" />;
 }
