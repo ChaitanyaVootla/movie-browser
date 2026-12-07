@@ -1,4 +1,5 @@
 import { GRAIN_TILE } from "@/lib/title-fx/texture/drivers";
+import { mixCoefficients } from "@/lib/title-fx/texture/settings";
 
 /*
  * SVG filter definitions for the FILM layer. They are IMAGE TREATMENTS: each
@@ -98,7 +99,17 @@ export const ROLE = {
   aspect: "chroma-aspect",
 } as const;
 
-export function GrainFilter({ id, grainTile }: { id: string; grainTile: string }) {
+/**
+ * Look intensity: mixes the treatment (the previous primitive's result) with
+ * the untreated picture. Renders nothing at intensity 1, so today's filters are
+ * unchanged.
+ */
+function Strength({ intensity }: { intensity: number | undefined }) {
+  const mix = mixCoefficients(intensity ?? 1);
+  return mix ? <feComposite in2="SourceGraphic" operator="arithmetic" k1="0" k2={mix.k2} k3={mix.k3} k4="0" /> : null;
+}
+
+export function GrainFilter({ id, grainTile, intensity }: { id: string; grainTile: string; intensity?: number }) {
   return (
     <filter id={id} {...FULL} {...CI}>
       <feImage data-role={ROLE.grain} href={grainTile} x="0" y="0" width={GRAIN_TILE} height={GRAIN_TILE} preserveAspectRatio="none" result="n" />
@@ -124,11 +135,12 @@ export function GrainFilter({ id, grainTile }: { id: string; grainTile: string }
         <feFuncB type="linear" slope="0.22" intercept="0.39" />
       </feComponentTransfer>
       <feBlend in="nc" in2="SourceGraphic" mode="soft-light" />
+      <Strength intensity={intensity} />
     </filter>
   );
 }
 
-export function VhsFilters({ id }: { id: string }) {
+export function VhsFilters({ id, intensity }: { id: string; intensity?: number }) {
   const sat = 0.7;
   const u = [-0.14713, -0.28886, 0.436].map((v) => v * sat);
   const v = [0.615, -0.51499, -0.10001].map((x) => x * sat);
@@ -157,12 +169,13 @@ export function VhsFilters({ id }: { id: string }) {
           <feFuncG type="linear" slope="0.93" intercept="0.035" />
           <feFuncB type="linear" slope="0.91" intercept="0.055" />
         </feComponentTransfer>
+        <Strength intensity={intensity} />
       </filter>
     </>
   );
 }
 
-export function CrtFilter({ id }: { id: string }) {
+export function CrtFilter({ id, intensity }: { id: string; intensity?: number }) {
   // Aperture grille: one R, G, B phosphor stripe per px column; every third row is the scanline gap.
   const m = 0.3;
   const lo = Math.round(255 * (1 - m));
@@ -193,11 +206,12 @@ export function CrtFilter({ id }: { id: string }) {
         <feFuncB type="gamma" amplitude="0.75" exponent="1.6" offset="0" />
       </feComponentTransfer>
       <feBlend in="glowHi" in2="lit" mode="screen" />
+      <Strength intensity={intensity} />
     </filter>
   );
 }
 
-export function HalftoneFilter({ id }: { id: string }) {
+export function HalftoneFilter({ id, intensity }: { id: string; intensity?: number }) {
   // Dot edge sharpness: 1 / s is the anti-aliased band, in distance-field units.
   const s = 6;
   const screen = (href: string, only: string, name: string) => (
@@ -252,6 +266,7 @@ export function HalftoneFilter({ id }: { id: string }) {
         <feMergeNode in="SourceGraphic" />
         <feMergeNode in="printShadow" />
       </feMerge>
+      <Strength intensity={intensity} />
     </filter>
   );
 }
@@ -270,7 +285,7 @@ export function GlitchFilters({ id }: { id: string }) {
   );
 }
 
-export function PaperFilter({ id }: { id: string }) {
+export function PaperFilter({ id, intensity }: { id: string; intensity?: number }) {
   return (
     <filter id={id} {...FULL} {...CI}>
       {/* Mottled tooth (soft, uneven sheet) */}
@@ -292,11 +307,12 @@ export function PaperFilter({ id }: { id: string }) {
         <feFuncG type="linear" slope="0.97" intercept="0.025" />
         <feFuncB type="linear" slope="0.97" intercept="0.015" />
       </feComponentTransfer>
+      <Strength intensity={intensity} />
     </filter>
   );
 }
 
-export function ChromaticFilter({ id }: { id: string }) {
+export function ChromaticFilter({ id, intensity }: { id: string; intensity?: number }) {
   return (
     <filter id={id} {...FULL} {...CI}>
       <feImage data-role={ROLE.ramp} href={RAMP_X} x="0" y="0" width="1440" height="540" preserveAspectRatio="none" result="rx" />
@@ -322,6 +338,7 @@ export function ChromaticFilter({ id }: { id: string }) {
       <feColorMatrix in="mb" type="matrix" values={ONLY_B} result="b" />
       <feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg" />
       <feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1" />
+      <Strength intensity={intensity} />
     </filter>
   );
 }

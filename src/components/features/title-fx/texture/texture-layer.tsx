@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { Texture } from "@/lib/title-fx/catalog";
+import { filmTuning, isFilmOff, overlayVars } from "@/lib/title-fx/texture/settings";
 import type { LayerSettings } from "@/lib/title-looks/types";
 import styles from "../texture.module.css";
 
@@ -22,12 +23,17 @@ const CSS_ONLY: ReadonlySet<Texture> = new Set<Texture>(["vignette"]);
  * Never use backdrop-filter in this layer: it re-filters the whole hero every
  * time anything under it animates (measured: the single biggest cost on the
  * title page). `data-fx-texture` is what the frame-time governor hides.
+ *
+ * `settings` (a look's film layer): intensity scales the treatment and the
+ * overlays, speed the flicker/band/burst rates (lib/title-fx/texture/settings.ts).
+ * Undefined = today exactly; intensity 0 = no treatment and no overlays.
  */
-// `settings` is accepted; the film engine honours it in Task 4.
-export function TextureLayer({ kind }: { kind: Texture; settings?: LayerSettings }) {
+export function TextureLayer({ kind, settings }: { kind: Texture; settings?: LayerSettings }) {
+  const tuning = filmTuning(settings);
+  if (isFilmOff(tuning)) return <div className={styles.fx} data-fx-texture={kind} aria-hidden="true" />;
   return (
-    <div className={`${styles.fx} ${styles[kind]}`} data-fx-texture={kind} aria-hidden="true">
-      {CSS_ONLY.has(kind) ? null : <FilmLive kind={kind} />}
+    <div className={`${styles.fx} ${styles[kind] ?? ""}`} style={overlayVars(tuning)} data-fx-texture={kind} aria-hidden="true">
+      {CSS_ONLY.has(kind) ? null : <FilmLive kind={kind} tuning={tuning} />}
     </div>
   );
 }

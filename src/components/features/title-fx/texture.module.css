@@ -9,13 +9,19 @@
    Never use backdrop-filter here: it re-filters the whole hero every time a
    layer under it animates, which made scrolling heavy on the live site.
 
-   Strength: every effect is meant to be felt before it is noticed. */
+   Strength: every effect is meant to be felt before it is noticed.
+
+   A look can tune the layer (texture-layer.tsx sets them only when not default):
+   --film-o (0-1) fades every overlay through the root, --film-boost (1-1.5)
+   strengthens the static ones, --film-speed divides animation durations.
+   Keyframes never read a variable, so the animations stay compositor-only. */
 
 .fx {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+  opacity: var(--film-o, 1);
 }
 .fx::before,
 .fx::after {
@@ -43,8 +49,8 @@
   position: absolute;
   inset: -256px;
   background-repeat: repeat;
-  opacity: 0.12;
-  animation: grain-jump 0.5s steps(1) infinite;
+  opacity: calc(0.12 * var(--film-boost, 1));
+  animation: grain-jump calc(0.5s / var(--film-speed, 1)) steps(1) infinite;
 }
 
 /* ============================= VHS ============================= */
@@ -60,7 +66,7 @@
   background-size: 100% 100%;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent);
   mask-image: linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent);
-  animation: vhs-track 15s steps(180) 3s infinite;
+  animation: vhs-track calc(15s / var(--film-speed, 1)) steps(180) calc(3s / var(--film-speed, 1)) infinite;
 }
 
 /* ============================= CRT ============================= */
@@ -69,6 +75,7 @@
 .crt::before {
   content: "";
   background: radial-gradient(ellipse 75% 85% at 50% 50%, transparent 70%, rgb(0 0 0 / 0.3) 100%);
+  opacity: var(--film-boost, 1);
 }
 /* A slow refresh bar, now and then. */
 .crt::after {
@@ -76,7 +83,8 @@
   inset: -35% 0 auto 0;
   height: 35%;
   background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.018) 70%, rgb(255 255 255 / 0.035) 96%, transparent);
-  animation: crt-roll 13s steps(156) 2s infinite;
+  opacity: var(--film-boost, 1);
+  animation: crt-roll calc(13s / var(--film-speed, 1)) steps(156) calc(2s / var(--film-speed, 1)) infinite;
 }
 
 /* ============================ GLITCH ============================ */
@@ -116,7 +124,7 @@
   content: "";
   inset: -8%;
   background: radial-gradient(ellipse 62% 66% at 50% 48%, transparent 50%, rgb(0 0 0 / 0.14) 74%, rgb(0 0 0 / 0.42) 100%);
-  animation: vignette-close 16s steps(48) infinite alternate;
+  animation: vignette-close calc(16s / var(--film-speed, 1)) steps(48) infinite alternate;
 }
 
 /* ============================= SEPIA ============================= */
@@ -125,6 +133,7 @@
 .sepia::after {
   content: "";
   background: radial-gradient(ellipse 80% 90% at 55% 50%, transparent 60%, rgb(48 30 12 / 0.2) 100%);
+  opacity: var(--film-boost, 1);
 }
 
 /* ========================= KEYFRAMES ========================= */

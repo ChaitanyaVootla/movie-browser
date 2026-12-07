@@ -13,6 +13,7 @@ import {
   seeded,
   supportsUrlFilter,
 } from "@/lib/title-fx/texture/drivers";
+import { FILM_DEFAULT, scaleDelay, treatmentFilter, type FilmTuning } from "@/lib/title-fx/texture/settings";
 import styles from "../texture.module.css";
 import {
   ChromaticFilter,
@@ -25,15 +26,6 @@ import {
   VhsFilters,
 } from "./film-filters";
 
-const SEPIA = "sepia(0.4) saturate(0.8) contrast(0.94) brightness(1.04)";
-/** Textures whose treatment is an SVG filter on the picture. */
-const SVG_TREATED: ReadonlySet<Texture> = new Set<Texture>(["grain", "vhs", "crt", "halftone", "paper", "chromatic"]);
-/** What other browsers get on the picture (CSS filter functions only). */
-const PLAIN_TREATMENT: Partial<Record<Texture, string>> = {
-  vhs: "saturate(0.8) contrast(0.95) brightness(1.03)",
-  paper: "sepia(0.08) contrast(0.97) brightness(1.02)",
-  sepia: SEPIA,
-};
 const GLITCH_SLICES = 4;
 
 /** The hero pictures to treat: the title page's backdrops, else (the lab) the images beside the layer. */
@@ -56,7 +48,8 @@ function visiblePicture(pictures: HTMLImageElement[]): HTMLImageElement | null {
  * transforms at about 12 fps, and the glitch adds image-slice copies for a few
  * frames every several seconds. Nothing here uses backdrop-filter.
  */
-export default function FilmLive({ kind }: { kind: Texture }) {
+export default function FilmLive({ kind, tuning = FILM_DEFAULT }: { kind: Texture; tuning?: FilmTuning }) {
+  const { intensity, speed } = tuning;
   const rawId = useId();
   const id = `film-${kind}-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const svg = useMemo(() => supportsUrlFilter(), []);
@@ -70,7 +63,7 @@ export default function FilmLive({ kind }: { kind: Texture }) {
   useEffect(() => {
     const el = layer.current;
     if (!el) return;
-    const treatment = svg && SVG_TREATED.has(kind) ? `url(#${id})` : svg && kind === "sepia" ? SEPIA : (PLAIN_TREATMENT[kind] ?? "");
+    const treatment = treatmentFilter(kind, id, svg, { intensity, speed });
     const article = el.closest<HTMLElement>("[data-title-theme]");
     const treated = new Set<HTMLImageElement>();
 
@@ -128,7 +121,7 @@ export default function FilmLive({ kind }: { kind: Texture }) {
       cancelAnimationFrame(queued);
       for (const img of treated) img.style.filter = "";
     };
-  }, [svg, kind, id, dpr]);
+  }, [svg, kind, id, dpr, intensity, speed]);
 
   // Glitch: rare, short bursts of torn image slices (copies of the picture), with an RGB split.
   useEffect(() => {
@@ -157,10 +150,10 @@ export default function FilmLive({ kind }: { kind: Texture }) {
         const top = Math.round(s.y * lr.height);
         row.style.top = `${top}px`;
         row.style.height = `${Math.max(2, Math.round(s.h * lr.height))}px`;
-        const dx = (s.r / 255 - 0.5) * 110;
+        const dx = (s.r / 255 - 0.5) * 110 * intensity;
         const copies = Array.from(row.children) as HTMLElement[];
         copies.forEach((copy, c) => {
-          const off = c === 0 ? dx : dx + g.split;
+          const off = c === 0 ? dx : dx + g.split * intensity;
           copy.style.left = `${ir.left - lr.left + off}px`;
           copy.style.top = `${ir.top - lr.top - top}px`;
           copy.style.width = `${ir.width}px`;
@@ -183,7 +176,7 @@ export default function FilmLive({ kind }: { kind: Texture }) {
       if (!active) return;
       if (framesLeft <= 0) {
         clear();
-        timer = window.setTimeout(() => burst(2 + Math.floor(rand() * 4)), nextGlitchDelay(rand));
+        timer = window.setTimeout(() => burst(2 + Math.floor(rand() * 4)), scaleDelay(nextGlitchDelay(rand), { intensity, speed }));
         return;
       }
       frame();
@@ -193,25 +186,25 @@ export default function FilmLive({ kind }: { kind: Texture }) {
       active = on;
       window.clearTimeout(timer);
       clear();
-      if (on) timer = window.setTimeout(() => burst(3), 1800 + rand() * 2500);
+      if (on) timer = window.setTimeout(() => burst(3), scaleDelay(1800 + rand() * 2500, { intensity, speed }));
     });
     return () => {
       active = false;
       stop();
       window.clearTimeout(timer);
     };
-  }, [svg, kind, id]);
+  }, [svg, kind, id, intensity, speed]);
 
   const defs =
     svg && kind !== "vignette" && kind !== "sepia" ? (
       <svg className={styles.defs} width="0" height="0" aria-hidden="true" focusable="false">
-        {kind === "grain" ? <GrainFilter id={id} grainTile={grainTile} /> : null}
-        {kind === "vhs" ? <VhsFilters id={id} /> : null}
-        {kind === "crt" ? <CrtFilter id={id} /> : null}
-        {kind === "halftone" ? <HalftoneFilter id={id} /> : null}
+        {kind === "grain" ? <GrainFilter id={id} grainTile={grainTile} intensity={intensity} /> : null}
+        {kind === "vhs" ? <VhsFilters id={id} intensity={intensity} /> : null}
+        {kind === "crt" ? <CrtFilter id={id} intensity={intensity} /> : null}
+        {kind === "halftone" ? <HalftoneFilter id={id} intensity={intensity} /> : null}
         {kind === "glitch" ? <GlitchFilters id={id} /> : null}
-        {kind === "paper" ? <PaperFilter id={id} /> : null}
-        {kind === "chromatic" ? <ChromaticFilter id={id} /> : null}
+        {kind === "paper" ? <PaperFilter id={id} intensity={intensity} /> : null}
+        {kind === "chromatic" ? <ChromaticFilter id={id} intensity={intensity} /> : null}
       </svg>
     ) : null;
 
