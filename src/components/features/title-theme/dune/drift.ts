@@ -1,0 +1,87 @@
+/**
+ * The sand drift along the floor of the worm's patch, and the sand tones the
+ * skin draws with (the Dune guide's bone and sand).
+ */
+
+import type { WormRegion } from "./hero-layout";
+
+export const BONE: readonly [number, number, number] = [241, 233, 218];
+export const SAND: readonly [number, number, number] = [227, 192, 141];
+
+export function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+export function mixRgb(a: readonly number[], b: readonly number[], t: number): string {
+  const c = (i: number) => Math.round(a[i] + (b[i] - a[i]) * t);
+  return `${c(0)}, ${c(1)}, ${c(2)}`;
+}
+
+/** Where the worm's path meets the sand, as a share of its patch height (sand-worm.ts: 0.9). */
+export const SAND_LINE = 0.9;
+
+/**
+ * The drift, brightest along its crest and fading into the dark at its ends and
+ * its foot. The stage's two sand tones, quieter: it is scenery.
+ */
+export const DRIFT_FILLS = [
+  `rgba(${mixRgb(BONE, SAND, 0.35)}, 0.55)`,
+  `rgba(${mixRgb(BONE, SAND, 0.6)}, 0.38)`,
+  `rgba(${mixRgb(BONE, SAND, 0.85)}, 0.24)`,
+  `rgba(${mixRgb(BONE, SAND, 1)}, 0.13)`,
+  `rgba(${mixRgb(BONE, SAND, 1)}, 0.06)`,
+] as const;
+
+/** The drift's crest above the sand line at `x` (patch space), 0 outside every span. */
+function crestAt(x: number, width: number, height: number, spans: WormRegion["drifts"]) {
+  for (const [from, to] of spans) {
+    const x0 = from * width;
+    const span = (to - from) * width;
+    if (span < 8 || x < x0 || x > x0 + span) continue;
+    const envelope = Math.pow(Math.sin((Math.PI * (x - x0)) / span), 0.8);
+    const crest = height * 0.07 * envelope * (0.7 + 0.3 * Math.sin(x * 0.021 + from * 9));
+    return { envelope, crest };
+  }
+  return { envelope: 0, crest: 0 };
+}
+
+/** Sand drifts along the bottom of the worm's patch, one per span: a low dune on the floor. */
+export function paintDrifts(spans: WormRegion["drifts"]) {
+  return (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+    const line = height * SAND_LINE;
+    for (const [from, to] of spans) {
+      const x0 = from * width;
+      const x1 = to * width;
+      if (x1 - x0 < 8) continue;
+      ctx.beginPath();
+      ctx.moveTo(x0, height);
+      for (let x = x0; x <= x1; x += 3) {
+        ctx.lineTo(x, line - crestAt(Math.min(x, x1 - 0.01), width, height, spans).crest);
+      }
+      ctx.lineTo(x1, height);
+      ctx.closePath();
+      ctx.fill();
+    }
+  };
+}
+
+/**
+ * Which of `DRIFT_FILLS` a drift grain gets: bright on the crest, fading at the
+ * drift's ends and down toward its foot, with a little noise.
+ */
+export function driftFill(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  spans: WormRegion["drifts"]
+): number {
+  const { envelope, crest } = crestAt(x, width, height, spans);
+  const top = height * SAND_LINE - crest;
+  const depth = clamp01((y - top) / Math.max(1, height - top));
+  const weight = envelope * (1 - 0.65 * depth) * (0.75 + Math.random() * 0.5);
+  return Math.min(
+    DRIFT_FILLS.length - 1,
+    Math.max(0, Math.floor((1 - weight) * DRIFT_FILLS.length))
+  );
+}

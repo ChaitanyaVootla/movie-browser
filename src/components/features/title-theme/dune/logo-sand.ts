@@ -168,8 +168,7 @@ export function logoGrains(
     b += data[i + 2] * a;
     w += a;
   }
-  const rgb: readonly [number, number, number] =
-    w > 0 ? [r / w, g / w, b / w] : [241, 233, 218];
+  const rgb: readonly [number, number, number] = w > 0 ? [r / w, g / w, b / w] : [241, 233, 218];
 
   return { count, x, y, coverage, cell, rgb, box };
 }

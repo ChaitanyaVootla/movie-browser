@@ -59,9 +59,12 @@ function contentExtent(
 
 /** The visible backdrop picture's left edge (desktop), canvas space. */
 function pictureLeft(hero: Element, origin: DOMRect): { left: number; width: number } | null {
-  for (const img of Array.from(hero.querySelectorAll<HTMLImageElement>("img[data-hero-backdrop]"))) {
+  for (const img of Array.from(
+    hero.querySelectorAll<HTMLImageElement>("img[data-hero-backdrop]")
+  )) {
     const rect = img.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) return { left: rect.left - origin.left, width: rect.width };
+    if (rect.width > 0 && rect.height > 0)
+      return { left: rect.left - origin.left, width: rect.width };
   }
   return null;
 }
