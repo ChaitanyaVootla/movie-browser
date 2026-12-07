@@ -129,7 +129,10 @@ export function FxLab({ titles }: { titles: LabTitle[] }) {
       <p className="mt-2 max-w-3xl text-muted-foreground">
         Each title gets up to three layers: what is in the air, how the light behaves, and the film stock. Below, 24
         titles with their real colors and a hand-picked combination. Change any layer, mark each title Fits or No, then
-        copy your picks and paste them back to Claude.
+        copy your picks and paste them back to Claude.{" "}
+        <Link href="/design/title-fx/top" className="underline underline-offset-4 hover:text-foreground">
+          Top 100 control set →
+        </Link>
       </p>
 
       <section className="mt-8">
