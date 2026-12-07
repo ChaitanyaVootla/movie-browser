@@ -18,4 +18,6 @@ export interface KindDef {
   create: () => Renderer;
   /** The moment (seconds) drawn as the reduced-motion still frame. */
   stillAt?: number;
+  /** The point `scale` grows the light from (canvas px); default the picture centre. */
+  anchor?: (s: Scene) => [number, number];
 }

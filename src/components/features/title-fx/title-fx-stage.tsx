@@ -41,7 +41,7 @@ export function TitleFxStage({
     <div aria-hidden="true" className={styles.stage} style={style} data-title-stage={kinds.join(" ")}>
       {light ? (
         <div className={styles.zoneStage} data-stage-light={light}>
-          <LightLayer kind={light} backdropSrc={backdropSrc} />
+          <LightLayer kind={light} backdropSrc={backdropSrc} settings={settings?.light} />
         </div>
       ) : null}
       {kinds.map((kind, i) => {

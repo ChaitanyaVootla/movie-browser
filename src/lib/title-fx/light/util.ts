@@ -13,7 +13,39 @@ export const smooth = (e0: number, e1: number, x: number) => {
   const t = clamp01((x - e0) / (e1 - e0));
   return t * t * (3 - 2 * t);
 };
-export const rand = (a: number, b: number) => a + Math.random() * (b - a);
+let current: () => number = Math.random;
+
+/**
+ * The lights' random source: Math.random, or a seeded generator while a
+ * seeded light is being created or drawn (see `withRandom`), so a title's
+ * `seed` gives the same strikes, specks and motes on every visit.
+ */
+export const random = () => current();
+export const rand = (a: number, b: number) => a + random() * (b - a);
+
+/** Run `fn` with `rng` as the random source (null = Math.random). */
+export function withRandom<T>(rng: (() => number) | null, fn: () => T): T {
+  if (!rng) return fn();
+  const prev = current;
+  current = rng;
+  try {
+    return fn();
+  } finally {
+    current = prev;
+  }
+}
+
+/** A small seeded PRNG (mulberry32, public domain). */
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 export const rgba = ([r, g, b]: Rgb3, a: number) => `rgba(${r | 0},${g | 0},${b | 0},${a < 0 ? 0 : a > 1 ? 1 : a})`;
 export const mix = (a: Rgb3, b: Rgb3, t: number): Rgb3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
@@ -303,7 +335,7 @@ export interface Mote {
 }
 
 export function motes(n: number): Mote[] {
-  return Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), ph: Math.random() * 100 }));
+  return Array.from({ length: n }, () => ({ x: random(), y: random(), z: random(), ph: random() * 100 }));
 }
 
 /** Brownian-ish drift with wrap-around. Units are scene fractions per second. */

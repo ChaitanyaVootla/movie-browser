@@ -43,6 +43,8 @@ export interface Scene {
   art: Rect;
   colors: LightColors;
   hot: Hotspot | null;
+  /** An authored colour for the light (LayerSettings.color), or null for its own colours. */
+  tint: Rgb3 | null;
 }
 
 export function buildArt(w: number, h: number, mobile: boolean): Rect {

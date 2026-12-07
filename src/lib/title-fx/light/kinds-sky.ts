@@ -364,9 +364,9 @@ function buildAurora(s: Scene): AuroraPlates {
   const { w, h, art } = s;
   // The empty sky: left of the picture on desktop, the band below it on phones.
   const sky = s.mobile ? { x: 0, y: art.h, w, h: Math.max(1, h - art.h) } : { x: 0, y: 0, w: Math.min(w, art.x + art.w * 0.2), h: h * 0.8 };
-  const green: Rgb3 = [80, 250, 165];
-  const teal: Rgb3 = [60, 210, 210];
   const top = mix([165, 110, 255], s.colors.secondary, 0.3);
+  const green: Rgb3 = s.tint ?? [80, 250, 165];
+  const teal: Rgb3 = s.tint ? mix(s.tint, top, 0.3) : [60, 210, 210];
   const sprites = [curtainSprite(top, teal, green), curtainSprite(top, mix(teal, top, 0.3), mix(green, teal, 0.45)), curtainSprite(top, top, mix(teal, top, 0.5))];
   const step = Math.max(2, Math.round(sky.w / 220));
   const c = CURTAINS.map((cu, j) => {

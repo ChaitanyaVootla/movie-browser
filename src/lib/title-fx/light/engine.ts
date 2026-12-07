@@ -13,34 +13,21 @@
  * extra, per-light pull-back for the few that spill sideways.
  */
 
-import type { Light } from "../catalog";
+import type { LayerSettings } from "@/lib/title-looks/types";
 import { loadLumaGrid } from "./hotspot";
-import { aurora, godRays, lensFlare, sunset } from "./kinds-sky";
-import { lightning } from "./kinds-storm";
-import { candle, neon, police, projector, searchlight, spotlight } from "./kinds-stage";
+import { KINDS, type LightKind } from "./kinds";
 import { buildArt, pickHotspot, type LightColors, type LumaGrid, type Scene } from "./scene";
-import type { KindDef } from "./types";
-import type { Rgb3 } from "./util";
+import { drawLightFrame, lightTuning } from "./settings";
+import type { Renderer } from "./types";
+import { seededRandom, withRandom, type Rgb3 } from "./util";
 
-export type LightKind = Exclude<Light, "caustics">;
+export type { LightKind } from "./kinds";
 export type { LightColors } from "./scene";
 
-const KINDS: Record<LightKind, KindDef> = {
-  "god-rays": { scale: 0.5, blend: "screen", fps: 24, guard: 0, create: godRays, stillAt: 3 },
-  "lens-flare": { scale: 0.5, blend: "screen", fps: 24, guard: 0.2, create: lensFlare, stillAt: 4.5 },
-  projector: { scale: 0.6, blend: "normal", fps: 24, guard: 0, create: projector, stillAt: 1 },
-  neon: { scale: 0.45, blend: "screen", fps: 30, guard: 0.15, create: neon, stillAt: 1 },
-  police: { scale: 0.45, blend: "screen", fps: 30, guard: 0.2, create: police, stillAt: 0.05 },
-  lightning: { scale: 0.6, blend: "normal", fps: 30, guard: 0, create: lightning, stillAt: 0 },
-  candle: { scale: 0.4, blend: "screen", fps: 24, guard: 0, create: candle, stillAt: 1 },
-  // Drawn on the STAGE layer (behind the title), see title-fx-stage.tsx. Normal
-  // blend on purpose: over the dark sky it looks the same as screen, and it
-  // spares the compositor a blend pass (with its GPU pipeline) behind the text.
-  aurora: { scale: 0.5, blend: "normal", fps: 20, guard: 0, create: aurora, stillAt: 20 },
-  sunset: { scale: 0.4, blend: "screen", fps: 12, guard: 0.3, create: sunset, stillAt: 1 },
-  searchlight: { scale: 0.5, blend: "screen", fps: 24, guard: 0, create: searchlight, stillAt: 4 },
-  spotlight: { scale: 0.5, blend: "normal", fps: 20, guard: 0, create: spotlight, stillAt: 2 },
-};
+/** A fresh renderer for a kind (state such as strikes and motes lives inside it). */
+export function createLightRenderer(kind: LightKind, rng: (() => number) | null = null): Renderer {
+  return withRandom(rng, () => KINDS[kind].create());
+}
 
 /** Largest canvas edge in px, whatever the hero size. */
 const MAX_EDGE = 1600;
@@ -64,28 +51,12 @@ export function readLightColors(el: Element): LightColors {
   };
 }
 
-/** Take light back over the title block: left side on desktop, below the photo on mobile. */
-function applyGuard(g: CanvasRenderingContext2D, s: Scene, amount: number) {
-  if (amount <= 0) return;
-  g.save();
-  g.globalCompositeOperation = "destination-out";
-  let grad: CanvasGradient;
-  if (s.mobile) {
-    grad = g.createLinearGradient(0, s.art.h * 0.85, 0, s.art.h * 1.12);
-  } else {
-    grad = g.createLinearGradient(s.w * 0.5, 0, s.w * 0.34, 0);
-  }
-  grad.addColorStop(0, "rgba(0,0,0,0)");
-  grad.addColorStop(1, `rgba(0,0,0,${amount})`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, s.w, s.h);
-  g.restore();
-}
-
 export interface LightOptions {
   colors: LightColors;
   /** CORS-enabled backdrop URL; lets sun-like lights start at its brightest spot. */
   backdropSrc?: string | null;
+  /** Authored layer settings (undefined = today's tuning). */
+  settings?: LayerSettings;
 }
 
 /** Run a light on a canvas. Returns a stop function. */
@@ -93,12 +64,19 @@ export function startLight(cv: HTMLCanvasElement, kind: LightKind, opts: LightOp
   const g = cv.getContext("2d");
   if (!g) return () => {};
   const def = KINDS[kind];
+  const tuning = lightTuning(opts.settings, opts.colors);
+  if (tuning.intensity <= 0) {
+    // Intensity 0: nothing to draw, so no loop at all.
+    g.clearRect(0, 0, cv.width, cv.height);
+    return () => {};
+  }
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let render = def.create();
+  const rng = tuning.seed === null ? null : seededRandom(tuning.seed);
+  let render = createLightRenderer(kind, rng);
   let grid: LumaGrid | null = null;
   let alive = true;
 
-  const scene: Scene = { w: 1, h: 1, px: def.scale, mobile: false, art: { x: 0, y: 0, w: 1, h: 1 }, colors: opts.colors, hot: null };
+  const scene: Scene = { w: 1, h: 1, px: def.scale, mobile: false, art: { x: 0, y: 0, w: 1, h: 1 }, colors: opts.colors, hot: null, tint: tuning.tint };
 
   const resize = () => {
     // Layout size (offsetWidth), not the transformed box, so a scaled preview
@@ -118,21 +96,13 @@ export function startLight(cv: HTMLCanvasElement, kind: LightKind, opts: LightOp
     scene.hot = grid ? pickHotspot(grid, w, h, scene.mobile) : null;
   };
 
-  let t = Math.random() * 0.2;
-  const draw = (dt: number) => {
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalAlpha = 1;
-    g.globalCompositeOperation = "source-over";
-    g.clearRect(0, 0, scene.w, scene.h);
-    render(g, scene, t, dt);
-    g.globalAlpha = 1;
-    g.globalCompositeOperation = "source-over";
-    applyGuard(g, scene, def.guard);
-  };
+  // Speed is a time scale: the light's clock runs slower or faster.
+  let t = rng ? 0 : Math.random() * 0.2;
+  const draw = (dt: number) => drawLightFrame(g, kind, render, scene, t, dt * tuning.speed, tuning, rng);
 
   const still = () => {
     // One calm, representative moment (event lights show their resting state).
-    render = def.create();
+    render = createLightRenderer(kind, rng);
     t = def.stillAt ?? 1;
     draw(0);
   };
@@ -176,7 +146,7 @@ export function startLight(cv: HTMLCanvasElement, kind: LightKind, opts: LightOp
     if (acc < minStep) return;
     const dt = Math.min(0.1, acc);
     acc = 0;
-    t += dt;
+    t += dt * tuning.speed;
     const t0 = performance.now();
     draw(dt);
     cost = cost * 0.9 + (performance.now() - t0) * 0.1;

@@ -11,7 +11,7 @@
 
 import type { Scene } from "./scene";
 import type { Renderer } from "./types";
-import { glowPlate, mix, Plate, plateCache, rand, rgba, type Rgb3 } from "./util";
+import { glowPlate, mix, Plate, plateCache, rand, random, rgba, type Rgb3 } from "./util";
 
 type Pulse = [delay: number, decay: number, level: number];
 
@@ -73,12 +73,12 @@ function makeBolt(x0: number, y0: number, y1: number, ref: number): Branch[] {
   const out: Branch[] = [{ pts: main, width: 1, alpha: 1 }];
   let budget = Math.floor(rand(2, 5));
   for (let i = 2; i < main.length - 2 && budget > 0; i++) {
-    if (Math.random() > 0.28) continue;
+    if (random() > 0.28) continue;
     budget--;
-    const side = Math.random() < 0.5 ? -1 : 1;
+    const side = random() < 0.5 ? -1 : 1;
     const b = walk(main[i][0], main[i][1], side * rand(0.5, 1.0), Math.floor(rand(3, 8)), len * 0.75, 0.6);
     out.push({ pts: b, width: 0.55, alpha: 0.7 });
-    if (Math.random() < 0.35 && b.length > 3) {
+    if (random() < 0.35 && b.length > 3) {
       const j = Math.floor(b.length / 2);
       out.push({ pts: walk(b[j][0], b[j][1], side * rand(0.7, 1.2), Math.floor(rand(2, 5)), len * 0.6, 0.6), width: 0.35, alpha: 0.5 });
     }
@@ -147,7 +147,7 @@ export const lightning = (): Renderer => {
   const plates = plateCache((sl): StormPlates => {
     const s = sl as Scene;
     const ref = s.mobile ? s.art.h : s.h;
-    const cool = mix([205, 218, 255], s.colors.secondary, 0.1);
+    const cool = s.tint ?? mix([205, 218, 255], s.colors.secondary, 0.1);
     const flash = glowPlate(256, [
       [0, cool, 1],
       [0.35, cool, 0.45],
@@ -167,7 +167,7 @@ export const lightning = (): Renderer => {
     const { w, h, art, px } = s;
     const ref = s.mobile ? art.h : h;
     const P = plates(s);
-    const cool = mix([205, 218, 255], s.colors.secondary, 0.1);
+    const cool = s.tint ?? mix([205, 218, 255], s.colors.secondary, 0.1);
     // Build the next bolt a second ahead, so the strike frame only composites.
     if (!ready && t >= next - 1) {
       // In the sky over the picture, entering from above the frame.
@@ -177,7 +177,7 @@ export const lightning = (): Renderer => {
     }
     if (t >= next && ready) {
       t0 = t;
-      pulses = STRIKES[Math.floor(Math.random() * STRIKES.length)];
+      pulses = STRIKES[Math.floor(random() * STRIKES.length)];
       bolt?.plate.dispose();
       bolt = ready;
       ready = null;

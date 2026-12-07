@@ -9,7 +9,7 @@
 
 import type { Scene } from "./scene";
 import type { Renderer } from "./types";
-import { carveHaze, driftMote, ellipse, fbm, glint, glowPlate, mix, motes, Plate, plateCache, rand, radial, rgba, smooth, SoftLayer, vnoise, type Rgb3 } from "./util";
+import { carveHaze, driftMote, ellipse, fbm, glint, glowPlate, mix, motes, Plate, plateCache, rand, random, radial, rgba, smooth, SoftLayer, vnoise, type Rgb3 } from "./util";
 
 const WHITE: Rgb3 = [255, 255, 255];
 const BLACK: Rgb3 = [0, 0, 0];
@@ -81,24 +81,24 @@ export const projector = (): Renderer => {
     const step = Math.floor(t * 24);
     if (step !== lastStep) {
       lastStep = step;
-      flick = Math.random();
-      dip = Math.random() < 0.03;
+      flick = random();
+      dip = random() < 0.03;
       // Gate weave: a slow wander plus a little per-frame jitter.
-      wx = (fbm(t * 0.7, 1, 2) - 0.5) * 6 * px + (Math.random() - 0.5) * 1.4 * px;
-      wy = (fbm(t * 0.7, 2, 2) - 0.5) * 9 * px + (Math.random() - 0.5) * 2 * px;
+      wx = (fbm(t * 0.7, 1, 2) - 0.5) * 6 * px + (random() - 0.5) * 1.4 * px;
+      wy = (fbm(t * 0.7, 2, 2) - 0.5) * 9 * px + (random() - 0.5) * 2 * px;
       for (let i = specks.length - 1; i >= 0; i--) if (--specks[i].frames <= 0) specks.splice(i, 1);
-      if (Math.random() < 0.11) {
-        const n = 1 + Math.floor(Math.random() * 2);
+      if (random() < 0.11) {
+        const n = 1 + Math.floor(random() * 2);
         for (let k = 0; k < n; k++) {
           const pts: number[] = [];
-          const m = 5 + Math.floor(Math.random() * 3);
-          for (let i = 0; i < m; i++) pts.push(0.55 + Math.random() * 0.45);
+          const m = 5 + Math.floor(random() * 3);
+          for (let i = 0; i < m; i++) pts.push(0.55 + random() * 0.45);
           specks.push({
-            x: s.mobile ? Math.random() * w : rand(art.x - w * 0.1, w),
-            y: Math.random() * (s.mobile ? art.h : h),
+            x: s.mobile ? random() * w : rand(art.x - w * 0.1, w),
+            y: random() * (s.mobile ? art.h : h),
             r: rand(0.9, 3.4) * px,
-            dark: Math.random() < 0.72,
-            frames: Math.random() < 0.25 ? 2 : 1,
+            dark: random() < 0.72,
+            frames: random() < 0.25 ? 2 : 1,
             pts,
           });
         }
@@ -108,7 +108,7 @@ export const projector = (): Renderer => {
     // on top of a slow breathing of the lamp.
     const lampBreath = (fbm(t * 0.9, 6, 2) - 0.5) * 0.04;
     const d = (flick - 0.5) * 0.09 + lampBreath;
-    g.fillStyle = d > 0 ? `rgba(255,244,224,${d})` : `rgba(0,0,0,${-d})`;
+    g.fillStyle = d > 0 ? rgba(s.tint ?? [255, 244, 224], d) : `rgba(0,0,0,${-d})`;
     g.fillRect(0, 0, w, h);
     if (dip) {
       g.fillStyle = "rgba(0,0,0,0.09)";
@@ -135,7 +135,7 @@ export const projector = (): Renderer => {
 
     // A hair caught in the gate, at the edge of frame, trembling.
     if (!hair && t >= nextHair) {
-      const right = !s.mobile || Math.random() < 0.5;
+      const right = !s.mobile || random() < 0.5;
       hair = {
         x: right ? w - rand(4, 30) * px : rand(0.2, 0.8) * w,
         y: right ? rand(0.15, 0.8) * h : (s.mobile ? art.h : h) - rand(2, 10) * px,
@@ -149,7 +149,7 @@ export const projector = (): Renderer => {
     if (hair) {
       if (t > hair.until) hair = null;
       else {
-        const j = (Math.random() - 0.5) * 1.2 * px;
+        const j = (random() - 0.5) * 1.2 * px;
         const ex = hair.x + Math.cos(hair.ang) * hair.len;
         const ey = hair.y + Math.sin(hair.ang) * hair.len;
         const nx = -Math.sin(hair.ang) * hair.len * 0.35 * hair.bend;
@@ -178,7 +178,7 @@ export const projector = (): Renderer => {
     if (scratch) {
       if (t > scratch.until) scratch = null;
       else {
-        const x = scratch.x + (Math.random() - 0.5) * 1.4 * px + wx;
+        const x = scratch.x + (random() - 0.5) * 1.4 * px + wx;
         g.fillStyle = `rgba(255,250,235,${0.07 + 0.08 * flick})`;
         g.fillRect(x, 0, Math.max(1, 0.8 * px), s.mobile ? art.h : h);
       }
@@ -207,15 +207,15 @@ function tubeLevel(tb: Tube, t: number, dt: number): number {
       c += d;
       tb.seq.push([c, l]);
     };
-    if (Math.random() < 0.28) {
+    if (random() < 0.28) {
       push(rand(0.5, 1.4), 0.08);
-      const n = 3 + Math.floor(Math.random() * 4);
+      const n = 3 + Math.floor(random() * 4);
       for (let i = 0; i < n; i++) {
         push(rand(0.03, 0.09), rand(0.55, 1));
         push(rand(0.02, 0.08), rand(0.05, 0.3));
       }
     } else {
-      const n = 2 + Math.floor(Math.random() * 4);
+      const n = 2 + Math.floor(random() * 4);
       for (let i = 0; i < n; i++) {
         push(rand(0.02, 0.06), rand(0.15, 0.45));
         push(rand(0.03, 0.12), rand(0.8, 1));
@@ -546,7 +546,7 @@ interface SpotPlates {
 function buildSpot(s: Scene): SpotPlates {
   const { w, h, art } = s;
   const ref = s.mobile ? art.h : h;
-  const warm: Rgb3 = mix([255, 240, 214], s.colors.accent, 0.06);
+  const warm: Rgb3 = s.tint ?? mix([255, 240, 214], s.colors.accent, 0.06);
   const cx = s.mobile ? w * 0.52 : art.x + art.w * 0.42;
   const floorY = ref * 0.9;
   const prx = s.mobile ? w * 0.3 : art.w * 0.24;

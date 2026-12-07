@@ -40,7 +40,7 @@ export function TitleFx({
       data-title-fx={[light, combo.texture].filter(Boolean).join(" ")}
       data-debug={debug}
     >
-      {light === "caustics" ? <LazyCaustics backdropSrc={backdropSrc} settings={settings?.light} /> : light ? <LightLayer kind={light} backdropSrc={backdropSrc} /> : null}
+      {light === "caustics" ? <LazyCaustics backdropSrc={backdropSrc} settings={settings?.light} /> : light ? <LightLayer kind={light} backdropSrc={backdropSrc} settings={settings?.light} /> : null}
       {combo.atmosphere === "rain-glass" || combo.atmosphere2 === "rain-glass" ? (
         <LazyRainGlass
           backdropSrc={backdropSrc}
