@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { PageMain } from "@/components/features/layout/page-main";
-import { SectionHeading } from "@/components/features/layout/section-heading";
 import {
   CONTROL_SET,
   CONTROL_SET_EXTRAS,
@@ -8,7 +6,7 @@ import {
 } from "@/lib/title-looks/control-set";
 import { getTitleLook } from "@/lib/title-looks/registry";
 import { getMediaPath } from "@/lib/utils";
-import { ControlSetTable, type Row } from "./control-set-table";
+import { ControlSetBrowser, type Row } from "./control-set-browser";
 
 export const metadata: Metadata = {
   title: "Top 100 control set",
@@ -32,21 +30,9 @@ function toRow(e: ControlSetEntry): Row {
   };
 }
 
+/** Review tool, not linked from the site: list on the left, the real page on the right. */
 export default function TopControlSetPage() {
-  const rows = CONTROL_SET.map(toRow);
-  const extras = CONTROL_SET_EXTRAS.map(toRow);
   return (
-    <PageMain className="max-w-[1100px] mx-auto">
-      <h1 className="text-3xl font-semibold tracking-tight">Top 100 control set</h1>
-      <p className="mt-2 max-w-3xl text-muted-foreground">
-        The 75 most-voted movies and 25 most-voted series on TMDB. Titles flagged as custom
-        candidates merit hand-made props. Review tool, not linked from the site.
-      </p>
-      <ControlSetTable rows={rows} />
-      <SectionHeading className="mt-10">
-        Also in the control set (curated, outside the top 100)
-      </SectionHeading>
-      <ControlSetTable rows={extras} showFilters={false} />
-    </PageMain>
+    <ControlSetBrowser rows={CONTROL_SET.map(toRow)} extras={CONTROL_SET_EXTRAS.map(toRow)} />
   );
 }
