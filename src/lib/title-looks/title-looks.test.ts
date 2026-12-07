@@ -7,6 +7,7 @@ import { layerZone } from "./zone";
 import { COST_CAP, lookCost } from "./cost";
 import { SPECS } from "./specs";
 import { tmdbFallbackArt } from "./fallback-art";
+import { CONTROL_SET, CONTROL_SET_EXTRAS } from "./control-set";
 import { ATMOSPHERE_ZONE } from "@/lib/title-fx/catalog";
 
 const base = {
@@ -32,6 +33,18 @@ describe("registry", () => {
   });
   it("every registered spec passes the strict schema", () => {
     for (const s of allTitleLooks()) expect(strictTitleLookSchema.safeParse(s).success).toBe(true);
+  });
+  it("every key in SPECS is unique", () => {
+    const seen = new Set<string>();
+    const dupes = SPECS.map((s) => s.key).filter((k) => (seen.has(k) ? true : (seen.add(k), false)));
+    expect(dupes).toEqual([]);
+  });
+  it("every spec in SPECS passes the strict schema and is in the control set", () => {
+    const known = new Set<string>([...CONTROL_SET, ...CONTROL_SET_EXTRAS].map((e) => e.key));
+    for (const s of SPECS) {
+      expect(strictTitleLookSchema.safeParse(s).success, s.key).toBe(true);
+      expect(known.has(s.key), s.key).toBe(true);
+    }
   });
 });
 

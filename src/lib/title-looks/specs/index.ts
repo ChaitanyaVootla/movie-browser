@@ -1,28 +1,28 @@
 import type { TitleLook } from "../types";
+import { CREAM } from "./cream";
+import { BATCH_01 } from "./batch-01";
+import { BATCH_02 } from "./batch-02";
+import { BATCH_03 } from "./batch-03";
+import { BATCH_04 } from "./batch-04";
+import { BATCH_05 } from "./batch-05";
+import { BATCH_06 } from "./batch-06";
+import { BATCH_07 } from "./batch-07";
+import { BATCH_08 } from "./batch-08";
+import { BATCH_09 } from "./batch-09";
+import { BATCH_10 } from "./batch-10";
+import { BATCH_11 } from "./batch-11";
 
 export const SPECS: TitleLook[] = [
-  {
-    key: "movie:157336",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "cream",
-    notes:
-      "Interstellar: the accretion disk's gold, farmhouse dust in window light, a slow black hole behind the title.",
-    images: {
-      // Text-free 16:9 still: Cooper on the right, open ice on the left for the title.
-      backdrop: { tmdbPath: "/vgnoBSVzWAV9sNQUORaDGvDp7wx.jpg", focal: { x: 0.72, y: 0.3 } },
-      logo: { tmdbPath: "/4Hu4w5p0mwL2Wvyk3gqu2JRDGHl.png" },
-    },
-    palette: {
-      accent: { l: 0.82, c: 0.15, h: 72 },
-      secondary: { l: 0.78, c: 0.09, h: 230 },
-      base: null,
-    },
-    layers: {
-      air: [{ kind: "dust" }],
-      light: { kind: "god-rays" },
-      film: { kind: "grain" },
-      skin: { id: "black-hole" },
-    },
-  },
+  ...CREAM,
+  ...BATCH_01,
+  ...BATCH_02,
+  ...BATCH_03,
+  ...BATCH_04,
+  ...BATCH_05,
+  ...BATCH_06,
+  ...BATCH_07,
+  ...BATCH_08,
+  ...BATCH_09,
+  ...BATCH_10,
+  ...BATCH_11,
 ];

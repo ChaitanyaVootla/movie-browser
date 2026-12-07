@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import pLimit from "p-limit";
 import { getMovie } from "@/server/actions/movie";
 import { getSeries } from "@/server/actions/series";
 import { getTitlePalette } from "@/server/services/title-theme";
@@ -109,7 +110,9 @@ export default async function TitleFxLabPage() {
   const titles = (await Promise.all(Object.keys(CURATED).map((k) => load(k).catch(() => null)))).filter(
     (t): t is LabTitle => t !== null
   );
-  const items = (await Promise.all(SPECS.map((sp) => loadControl(sp).catch(() => null)))).filter(
+  // Bounded: 100+ specs must not fire 100+ concurrent title loads at the shared server.
+  const limit = pLimit(6);
+  const items = (await Promise.all(SPECS.map((sp) => limit(() => loadControl(sp).catch(() => null))))).filter(
     (x): x is ControlItem => x !== null
   );
   return <FxLab titles={titles} controlSet={<ControlSet items={items} />} />;
