@@ -3,7 +3,7 @@ import { clearDust, createDust, dustBusy, raiseDust, stepDust, type Floor } from
 import { rng } from "./model";
 import { addFront, createWind, scrollWind, stepWind } from "./wind";
 
-const floor: Floor = { left: 480, right: 1420, horizon: 370, ground: 500, nearR: 40, ppm: 89, hazeScale: 1 };
+const floor: Floor = { left: 480, right: 1420, horizon: 370, ground: 500, nearR: 40, ppm: 89, hazeScale: 1, drift: false };
 
 function setup() {
   const w = createWind(1, 1, rng(1));
@@ -60,7 +60,7 @@ describe("desert dust", () => {
     for (let i = 0; i < 5; i++) addFront(w, floor.left - 40, 1, 4, 3);
     for (let i = 0; i < 30; i++) scrollWind(w, 200);
     run(w, d, 3);
-    expect(d.haze.length).toBeLessThanOrEqual(42);
+    expect(d.haze.length).toBeLessThanOrEqual(56);
     expect(d.grit.length).toBeLessThanOrEqual(170);
     expect(d.streaks.length).toBeLessThanOrEqual(12);
   });
@@ -95,5 +95,33 @@ describe("desert dust", () => {
     expect(dustBusy(d)).toBe(false);
     clearDust(d);
     expect(d.veil).toBe(0);
+  });
+
+  it("between gusts the drift keeps a little sand moving (and only when on)", () => {
+    const { w, d } = setup();
+    const rand = rng(8);
+    const on = { ...floor, drift: true };
+    for (let t = 0; t < 6; t += 1 / 60) {
+      stepWind(w, 1 / 60, rand, false);
+      stepDust(d, w, on, 1 / 60, false, rand);
+    }
+    expect(d.haze.length + d.grit.length).toBeGreaterThan(5);
+    expect(d.haze.length).toBeLessThan(25);
+    // The cheap mode never drifts.
+    const lite = createDust();
+    for (let t = 0; t < 6; t += 1 / 60) stepDust(lite, w, on, 1 / 60, true, rand);
+    expect(dustBusy(lite)).toBe(false);
+  });
+
+  it("the gust front stays low: ankle to knee, not a column", () => {
+    const { w, d } = setup();
+    addFront(w, floor.left - 40, 1, 4, 3);
+    run(w, d, 0.8);
+    const fresh = d.haze;
+    expect(fresh.length).toBeGreaterThan(3);
+    // Centres within ~1.4 tumbleweed radii of the floor line they rise from.
+    for (const h of fresh) expect(floor.ground - h.y).toBeLessThan(floor.nearR * 1.4 + (floor.ground - floor.horizon));
+    const nearOnes = fresh.filter((h) => h.ppm > floor.ppm * 0.9);
+    for (const h of nearOnes) expect(floor.ground - h.y).toBeLessThan(floor.nearR * 1.6);
   });
 });

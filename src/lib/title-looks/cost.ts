@@ -98,8 +98,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   "eywa-wisps": 6,
   // Measured as the prop's own frame work at 4x (~1.3 ms/frame) plus raster margin.
   "golden-snitch": 6,
-  // v2 (Dec 9): wind fronts + floor dust on a second, half-rate canvas; ~5-6% at 4x while out.
-  tumbleweed: 9,
+  // v3 (Dec 9): wind fronts, floor dust + constant drift on a half-rate canvas; ~6.5% at 4x averaged.
+  tumbleweed: 10,
   // Placeholder until the prop is measured.
   "code-rain": 8,
   // Drawn once, moved with CSS transforms: ~0.9% main thread at 4x on the dev build.

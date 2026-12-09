@@ -22,7 +22,7 @@
  * models, ratio 1, no wind streaks; level 3 and reduced motion: a still frame.
  */
 
-import { addBits, addPuffs, clearDust, createDust, dustBusy, raiseDust, stepDust, type Floor } from "./dust";
+import { addBits, addPuffs, clearDust, createDust, driftOnly, dustBusy, raiseDust, stepDust, type Floor } from "./dust";
 import {
   bodyCentre,
   createBallCache,
@@ -44,6 +44,8 @@ import { createBody, gravity, kickBody, pushBody, pxPerMetre, stepBody, type Bod
 import { addFront, createWind, scrollWind, stepWind, swipeWind, windAt } from "./wind";
 
 const FRAME_MS = 1000 / 60;
+/** Only the between-gust drift is moving: half the frame rate is plenty for it. */
+const DRIFT_FRAME_MS = 1000 / 30;
 const MAX_BODIES = 3;
 /** Front speed: gusts cross the floor at this many m/s. */
 const FRONT_MS = 5;
@@ -77,7 +79,7 @@ interface TumbleweedDebug {
   /** Bodies in page coordinates (CSS px): for scripted checks. */
   bodies: () => { x: number; y: number; r: number; layer: number }[];
   /** Dust counts and the fronts' leading edges (page x). */
-  dust: () => { haze: number; grit: number; puffs: number; veil: number; fronts: number[] };
+  dust: () => { haze: number; grit: number; puffs: number; streaks: number; veil: number; fronts: number[] };
 }
 
 function smooth(a: number, b: number, x: number): number {
@@ -100,6 +102,8 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
   let raf = 0;
   let last = 0;
   let spawnTimer = 0;
+  /** A crossing is scheduled and not yet started. */
+  let spawnPending = false;
   let pairTimer = 0;
   let lastSpawnAt = -1e9;
   let crossings = 0;
@@ -135,6 +139,7 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
             haze: dust.haze.length,
             grit: dust.grit.length,
             puffs: dust.puffs.length,
+            streaks: dust.streaks.length,
             veil: +dust.veil.toFixed(2),
             fronts: wind.fronts.map((f) => Math.round(f.x0 + f.speed * f.t + (layout?.pageX ?? 0))),
           }),
@@ -181,6 +186,7 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
       nearR: near.r,
       ppm: pxPerMetre(near),
       hazeScale: layout.phone ? 0.65 : 1,
+      drift: quality < 2,
     };
     wind.frontSpeed = FRONT_MS * floor.ppm;
     wind.upwindX = wind.dir > 0 ? left - 40 : layout.width + 40;
@@ -236,6 +242,7 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
 
   function crossing(): void {
     // One crossing at a time (plus its occasional pair): the next is timed from when this one leaves.
+    spawnPending = false;
     if (!active() || bodies.length > 0) return;
     const first = pickLayer();
     spawn(first, wind.dir);
@@ -255,6 +262,7 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
   function scheduleSpawn(ms: number): void {
     window.clearTimeout(spawnTimer);
     if (!active()) return;
+    spawnPending = true;
     spawnTimer = window.setTimeout(crossing, ms);
   }
 
@@ -319,8 +327,20 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
 
   function fadeAt(x: number, y: number): number {
     if (!layout) return 0;
-    const bottom = 1 - smooth(layout.bottomFadeFrom, layout.bottomFadeTo, y);
-    return layout.phone ? bottom : bottom * smooth(layout.fadeFrom, layout.fadeTo, x);
+    let a = 1 - smooth(layout.bottomFadeFrom, layout.bottomFadeTo, y);
+    if (!layout.phone) a *= smooth(layout.fadeFrom, layout.fadeTo, x);
+    // Thin around the figure: from his shoes up the dust fades over his legs, so
+    // it swirls past them instead of hiding them.
+    const r = layout.layers[0].r;
+    const above = smooth(layout.subjectFoot + r * 0.2, layout.subjectFoot - r * 0.6, y);
+    if (above > 0) {
+      const inside = Math.min(
+        smooth(layout.subjectLeft - r * 0.4, layout.subjectLeft + r * 0.4, x),
+        1 - smooth(layout.subjectRight - r * 0.4, layout.subjectRight + r * 0.4, x)
+      );
+      a *= 1 - 0.6 * above * inside;
+    }
+    return a;
   }
 
   function bodyAlpha(b: Body): number {
@@ -427,7 +447,9 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
   function frame(now: number): void {
     raf = 0;
     if (!active()) return;
-    if (now - last < FRAME_MS - 1) {
+    const drifting =
+      bodies.length === 0 && wind.fronts.length === 0 && wind.scroll < 0.2 && Math.abs(wind.push) < 0.2 && driftOnly(dust);
+    if (now - last < (drifting ? DRIFT_FRAME_MS : FRAME_MS) - 1) {
       raf = requestAnimationFrame(frame);
       return;
     }
@@ -436,19 +458,24 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
     const t0 = debug ? performance.now() : 0;
     step(dt);
     const t1 = debug ? performance.now() : 0;
-    draw();
+    // Drifting runs at 30 fps already: the soft dust then updates every frame.
+    draw(drifting);
     if (debug) {
       debug.frames++;
       debug.stepMs += t1 - t0;
       debug.workMs += performance.now() - t0;
     }
-    const busy = bodies.length > 0 || dustBusy(dust) || wind.fronts.length > 0 || wind.scroll > 0.2 || Math.abs(wind.push) > 0.2;
+    // Calm (the tumbleweeds and their gusts gone): the next crossing is timed from here.
+    if (bodies.length === 0 && wind.fronts.length === 0 && !spawnPending) scheduleSpawn(nextGap());
+    const busy =
+      (floor?.drift ?? false) ||
+      bodies.length > 0 ||
+      dustBusy(dust) ||
+      wind.fronts.length > 0 ||
+      wind.scroll > 0.2 ||
+      Math.abs(wind.push) > 0.2;
     if (busy) raf = requestAnimationFrame(frame);
-    else {
-      draw(true);
-      // Calm: the next crossing is timed from here.
-      if (bodies.length === 0) scheduleSpawn(nextGap());
-    }
+    else draw(true);
   }
 
   function wake(): void {
@@ -462,6 +489,7 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
     raf = 0;
     window.clearTimeout(spawnTimer);
     window.clearTimeout(pairTimer);
+    spawnPending = false;
   }
 
   function resume(): void {
@@ -607,6 +635,7 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
         if (q === quality) return;
         const wasStill = still();
         quality = q;
+        if (floor) floor.drift = q < 2;
         sizeCanvas();
         if (still()) {
           sleep();

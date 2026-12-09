@@ -39,6 +39,8 @@ export interface Sprites {
   wisps: HTMLCanvasElement[];
   /** The floor veil: warm, densest just above the ground, open at the top. */
   veil: HTMLCanvasElement;
+  /** A streak of blown sand (drawn head right; mirrored for a left wind). */
+  streak: HTMLCanvasElement;
 }
 
 function radialSprite(size: number, stops: readonly (readonly [number, string])[]): HTMLCanvasElement {
@@ -53,8 +55,13 @@ function radialSprite(size: number, stops: readonly (readonly [number, string])[
   return c;
 }
 
-/** Sun-bleached dust, warm against the pale flat and the blue sky. */
-const DUST_RGB = "226,196,152";
+/**
+ * Sun-bleached ochre: a step darker and warmer than the pale salt flat, so the
+ * dust reads against it (and against the blue sky above the horizon).
+ */
+const DUST_RGB = "204,158,102";
+/** The shadowed underside of a dust cloud. */
+const DUST_SHADE = "122,84,46";
 const dust = (a: number) => "rgba(" + DUST_RGB + "," + a + ")";
 
 function wispSprite(seed: number): HTMLCanvasElement {
@@ -77,8 +84,9 @@ function wispSprite(seed: number): HTMLCanvasElement {
     const x = hw + r() * (W - 2 * hw);
     const y = Math.max(hh, Math.min(H - hh, H * 0.4 + r() * H * 0.25));
     const grad = g.createRadialGradient(0, 0, 0, 0, 0, rad);
-    const a = 0.3 + r() * 0.25;
+    const a = 0.65 + r() * 0.3;
     grad.addColorStop(0, dust(a));
+    grad.addColorStop(0.55, dust(a * 0.6));
     grad.addColorStop(1, dust(0));
     g.save();
     g.translate(x, y);
@@ -87,6 +95,41 @@ function wispSprite(seed: number): HTMLCanvasElement {
     g.fillRect(-rad, -rad, rad * 2, rad * 2);
     g.restore();
   }
+  // Shade the underside: sunlit on top, a soft brown shadow toward the ground.
+  g.globalCompositeOperation = "source-atop";
+  const shade = g.createLinearGradient(0, 0, 0, H);
+  shade.addColorStop(0, "rgba(255,236,200,0.25)");
+  shade.addColorStop(0.45, "rgba(" + DUST_SHADE + ",0)");
+  shade.addColorStop(1, "rgba(" + DUST_SHADE + ",0.75)");
+  g.fillStyle = shade;
+  g.fillRect(0, 0, W, H);
+  return c;
+}
+
+/** A streak of blown sand: a thin line, densest just behind its head, fading at both ends. */
+function streakSprite(): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 8;
+  const g = c.getContext("2d");
+  if (!g) return c;
+  const h = g.createLinearGradient(0, 0, 128, 0);
+  h.addColorStop(0, dust(0));
+  h.addColorStop(0.55, dust(0.55));
+  h.addColorStop(0.85, "rgba(" + DUST_SHADE + ",0.85)");
+  h.addColorStop(1, dust(0));
+  g.fillStyle = h;
+  g.fillRect(0, 2, 128, 4);
+  g.globalAlpha = 0.45;
+  g.fillRect(0, 1, 128, 6);
+  g.globalCompositeOperation = "destination-in";
+  const v = g.createLinearGradient(0, 0, 0, 8);
+  v.addColorStop(0, "rgba(0,0,0,0)");
+  v.addColorStop(0.5, "rgba(0,0,0,1)");
+  v.addColorStop(1, "rgba(0,0,0,0)");
+  g.globalAlpha = 1;
+  g.fillStyle = v;
+  g.fillRect(0, 0, 128, 8);
   return c;
 }
 
@@ -118,10 +161,11 @@ export function makeSprites(): Sprites {
   return {
     wisps: [wispSprite(11), wispSprite(23), wispSprite(37)],
     veil: veilSprite(),
+    streak: streakSprite(),
     dust: radialSprite(64, [
-      [0, "rgba(222,198,164,0.8)"],
-      [0.45, "rgba(210,182,146,0.4)"],
-      [1, "rgba(200,172,138,0)"],
+      [0, "rgba(196,150,96,0.95)"],
+      [0.45, "rgba(206,162,108,0.55)"],
+      [1, "rgba(206,162,108,0)"],
     ]),
     shadow: radialSprite(64, [
       [0, "rgba(46,30,16,0.7)"],
@@ -412,7 +456,14 @@ export function drawStreaks(ctx: CanvasRenderingContext2D, sprites: Sprites, str
   for (const s of streaks) {
     const u = s.life / s.max;
     ctx.globalAlpha = alpha * fadeAt(s.x, s.y) * s.alpha * Math.sin(Math.PI * Math.min(1, u));
-    ctx.drawImage(sprites.dust, s.x - s.len / 2, s.y - s.thick / 2, s.len, s.thick);
+    if (s.vx >= 0) ctx.drawImage(sprites.streak, s.x - s.len / 2, s.y - s.thick / 2, s.len, s.thick);
+    else {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.scale(-1, 1);
+      ctx.drawImage(sprites.streak, -s.len / 2, -s.thick / 2, s.len, s.thick);
+      ctx.restore();
+    }
   }
 }
 
@@ -428,8 +479,9 @@ export function drawHaze(ctx: CanvasRenderingContext2D, sprites: Sprites, haze: 
     const a = alpha * fadeAt(p.x, p.y) * p.alpha * lifeAlpha(p.life, p.max);
     if (a < 0.004) continue;
     ctx.globalAlpha = a;
-    const w = p.r * 2.6;
-    const h = p.r * 0.9;
+    // Flat lenses hugging the ground, not columns.
+    const w = p.r * 2.8;
+    const h = p.r * 0.62;
     ctx.drawImage(sprites.wisps[p.variant % sprites.wisps.length], p.x - w / 2, p.y - h * 0.6, w, h);
   }
 }
@@ -457,6 +509,6 @@ export function drawVeil(
   box: { left: number; right: number; top: number; bottom: number }
 ): void {
   if (veil <= 0.005) return;
-  ctx.globalAlpha = alpha * Math.min(1, veil * 1.6) * 0.34;
+  ctx.globalAlpha = alpha * Math.min(1, veil * 2) * 0.5;
   ctx.drawImage(sprites.veil, box.left, box.top, box.right - box.left, box.bottom - box.top);
 }

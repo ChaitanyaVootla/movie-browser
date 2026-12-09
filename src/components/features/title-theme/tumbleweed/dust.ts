@@ -31,6 +31,8 @@ export interface Floor {
   ppm: number;
   /** Haze size and lift multiplier (phones: smaller, the floor strip is thin). */
   hazeScale: number;
+  /** Light drift of sand along the floor even between gusts (off in the cheap mode). */
+  drift: boolean;
 }
 
 export interface Haze {
@@ -71,7 +73,7 @@ export interface Dust {
 }
 
 const CAP = {
-  haze: [42, 16],
+  haze: [56, 16],
   grit: [170, 0],
   streaks: [12, 0],
   puffs: 90,
@@ -125,7 +127,7 @@ export function addHaze(
 ): void {
   if (d.haze.length >= CAP.haze[lite ? 1 : 0]) return;
   const { y, scale } = floorAt(f, depth);
-  const r = f.nearR * (1.3 + rand() * 2.1) * scale * (1 + rise / (f.nearR * 4)) * f.hazeScale;
+  const r = f.nearR * (1.1 + rand() * 1.7) * scale * f.hazeScale;
   d.haze.push({
     x,
     y: y - r * (0.1 + rand() * 0.15) - rise * f.hazeScale * rand(),
@@ -134,7 +136,7 @@ export function addHaze(
     grow: r * (0.15 + rand() * 0.25),
     life: 0,
     max: 1.6 + rand() * 1.8,
-    alpha: Math.min(0.48, (0.17 + rand() * 0.16) * boost),
+    alpha: Math.min(0.9, (0.4 + rand() * 0.25) * boost),
     ppm: f.ppm * scale,
     variant: Math.floor(rand() * 3),
   });
@@ -191,7 +193,7 @@ export function addPuffs(
       grow: at.r * (0.7 + rand() * 0.9),
       life: 0,
       max: 0.6 + rand() * 0.8,
-      alpha: Math.min(0.45, 0.2 + (strength / at.ppm) * 0.06),
+      alpha: Math.min(0.75, 0.38 + (strength / at.ppm) * 0.08),
       layer: at.layer,
       ppm: at.ppm,
     });
@@ -229,18 +231,19 @@ export function addBits(
   }
 }
 
-function addStreak(d: Dust, f: Floor, x: number, vx: number, rand: () => number): void {
+function addStreak(d: Dust, f: Floor, x: number, vx: number, rand: () => number, boost = 1): void {
   if (d.streaks.length >= CAP.streaks[0]) return;
-  const { y, scale } = floorAt(f, rand() * 0.8);
+  // Blown sand runs along the floor, mostly in the near half.
+  const { y, scale } = floorAt(f, Math.pow(rand(), 1.6) * 0.7);
   d.streaks.push({
     x,
-    y: y - f.nearR * rand() * 0.5 * scale,
+    y: y - f.nearR * rand() * 0.35 * scale,
     vx: vx * scale,
-    len: f.nearR * (2.5 + rand() * 4) * scale,
-    thick: f.nearR * (0.12 + rand() * 0.16) * scale,
+    len: f.nearR * (3.5 + rand() * 6) * scale,
+    thick: Math.max(2.5, f.nearR * (0.09 + rand() * 0.09) * scale),
     life: 0,
-    max: 0.8 + rand() * 0.8,
-    alpha: 0.1 + rand() * 0.1,
+    max: 0.8 + rand() * 0.9,
+    alpha: Math.min(1, (0.55 + rand() * 0.35) * boost),
   });
 }
 
@@ -259,7 +262,7 @@ function spawnFromWind(d: Dust, w: Wind, f: Floor, dt: number, lite: boolean, ra
     if (rand() < 0.55) addHaze(d, f, x, depth, v * f.ppm * (1 - depth * 0.5), 1, lite, rand);
     else if (!lite) addGrit(d, f, x, depth * 0.7, 2 + Math.floor(rand() * 4), v * f.ppm * (1 - depth * 0.5), lite, rand);
     // Hard wind (a scroll, a big gust): wisps race low over the ground.
-    if (!lite && s > 0.6 && rand() < 0.12) addStreak(d, f, v > 0 ? f.left - 80 : f.right + 80, v * f.ppm * (1.3 + rand() * 0.4), rand);
+    if (!lite && s > 0.3 && rand() < 0.25) addStreak(d, f, f.left + rand() * span, v * f.ppm * (1.3 + rand() * 0.4), rand);
   }
 
   // The dust front: a rolling wall of dust at each gust's leading edge.
@@ -269,27 +272,48 @@ function spawnFromWind(d: Dust, w: Wind, f: Floor, dt: number, lite: boolean, ra
     const power = Math.min(1.6, Math.abs(fr.amp) / 2.5);
     const sign = Math.sign(fr.speed);
     // A rolling wall: several clumps a frame, thrown up higher the stronger the gust.
-    let n = dt * 22 * power * (lite ? 0.5 : 1);
+    let n = dt * 26 * power * (lite ? 0.5 : 1);
     while (n > 0) {
       if (rand() < n) {
         // The wall leans into the wind: its top runs ahead, its foot drags behind.
         const back = rand();
         const x = lead - sign * back * Math.abs(fr.speed) * 0.3;
         const depth = Math.pow(rand(), 1.3) * 0.9;
-        const rise = f.nearR * 0.9 * power * (1 - back * 0.75);
-        addHaze(d, f, x, depth, fr.speed * (0.8 + rand() * 0.25) * (1 - depth * 0.4), 1.5, lite, rand, rise);
+        const rise = f.nearR * 0.45 * power * (1 - back * 0.6);
+        addHaze(d, f, x, depth * 0.8, fr.speed * (0.8 + rand() * 0.25) * (1 - depth * 0.4), 1.6, lite, rand, rise);
       }
       n -= 1;
     }
     if (!lite && rand() < dt * 22 * power) {
       addGrit(d, f, lead - sign * rand() * 30, rand() * 0.6, 3, fr.speed * 0.9, lite, rand);
     }
-    if (!lite && rand() < dt * 3 * power) addStreak(d, f, lead - sign * 40, fr.speed * (1.1 + rand() * 0.3), rand);
+    if (!lite && rand() < dt * 12 * power) addStreak(d, f, lead - sign * rand() * 120, fr.speed * (1.1 + rand() * 0.3), rand, 1.2);
   }
+}
+
+/**
+ * Between gusts the breeze still moves sand: a light, constant drift of low
+ * haze, a few skittering grains and the odd streak, so any still shows wind.
+ */
+function spawnDrift(d: Dust, w: Wind, f: Floor, dt: number, rand: () => number): void {
+  const k = dt * ((f.right - f.left) / 1000);
+  // Upwind-biased, so the drift reads across the whole floor and not just where it piles up downwind.
+  const span = f.right - f.left;
+  const x = w.dir > 0 ? f.left - 60 + Math.pow(rand(), 1.4) * span : f.right + 60 - Math.pow(rand(), 1.4) * span;
+  const v = windAt(w, x) * f.ppm;
+  if (rand() < k * 10) addHaze(d, f, x, Math.pow(rand(), 2) * 0.6, v * 1.1, 1, false, rand);
+  if (rand() < k * 9) addGrit(d, f, x, Math.pow(rand(), 1.5) * 0.5, 3, v * 1.2, false, rand);
+  if (rand() < k * 5) addStreak(d, f, x, v * (1.4 + rand() * 0.4), rand, 0.9);
+}
+
+/** True when only the drift is left (no gust dust to finish): the runner then steps at a lower rate. */
+export function driftOnly(d: Dust): boolean {
+  return d.puffs.length + d.bits.length === 0 && d.veil < 0.02;
 }
 
 export function stepDust(d: Dust, w: Wind, f: Floor, dt: number, lite: boolean, rand: () => number): void {
   spawnFromWind(d, w, f, dt, lite, rand);
+  if (f.drift && !lite) spawnDrift(d, w, f, dt, rand);
   const out = (x: number, r: number) => x < f.left - r - 220 || x > f.right + r + 220;
 
   // The veil: average lift along the floor, rising fast and settling slowly.
