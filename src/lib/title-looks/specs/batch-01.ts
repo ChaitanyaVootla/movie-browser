@@ -35,7 +35,7 @@ export const BATCH_01: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
-      skin: { id: "golden-snitch" },
+      skin: { id: "golden-snitch", params: { mood: 0 } },
     },
   },
   {
@@ -59,7 +59,7 @@ export const BATCH_01: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.6 },
-      skin: { id: "golden-snitch" },
+      skin: { id: "golden-snitch", params: { mood: 0.1 } },
     },
   },
   {
@@ -83,7 +83,7 @@ export const BATCH_01: TitleLook[] = [
       air: [{ kind: "rain", intensity: 0.8, density: 0.5, wind: 15, zone: "stage", seed: 673 }],
       light: null,
       film: null,
-      skin: { id: "golden-snitch" },
+      skin: { id: "golden-snitch", params: { mood: 0.25 } },
     },
   },
   {
@@ -107,7 +107,7 @@ export const BATCH_01: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
-      skin: { id: "golden-snitch" },
+      skin: { id: "golden-snitch", params: { mood: 0.35 } },
     },
   },
   {
@@ -131,7 +131,7 @@ export const BATCH_01: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
-      skin: { id: "golden-snitch" },
+      skin: { id: "golden-snitch", params: { mood: 0.5 } },
     },
   },
   {
@@ -155,7 +155,7 @@ export const BATCH_01: TitleLook[] = [
       air: [{ kind: "dust", intensity: 0.9, density: 0.6, color: "white", seed: 767 }],
       light: null,
       film: null,
-      skin: { id: "golden-snitch" },
+      skin: { id: "golden-snitch", params: { mood: 0.65 } },
     },
   },
   {
@@ -179,7 +179,7 @@ export const BATCH_01: TitleLook[] = [
       air: [{ kind: "snow", intensity: 0.8, density: 0.4, wind: 10, color: "cool", zone: "stage", seed: 12444 }],
       light: null,
       film: null,
-      skin: { id: "golden-snitch" },
+      skin: { id: "golden-snitch", params: { mood: 0.8 } },
     },
   },
   {
@@ -203,7 +203,7 @@ export const BATCH_01: TitleLook[] = [
       air: [{ kind: "embers", intensity: 0.8, density: 0.35, seed: 12445 }],
       light: null,
       film: null,
-      skin: { id: "golden-snitch" },
+      skin: { id: "golden-snitch", params: { mood: 0.85 } },
     },
   },
   {

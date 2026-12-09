@@ -1,7 +1,12 @@
-import type { SkinParams } from "../skin-params";
+"use client";
 
-/** Harry Potter Golden Snitch: renders nothing until the prop ships. */
-export function LazyGoldenSnitch({ params }: { params?: SkinParams }) {
-  void params;
-  return null;
-}
+import dynamic from "next/dynamic";
+
+/**
+ * Client-only, lazily loaded: the Snitch's flight, sprites and drawing live in
+ * their own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyGoldenSnitch = dynamic(() => import("./golden-snitch-canvas"), {
+  ssr: false,
+  loading: () => null,
+});

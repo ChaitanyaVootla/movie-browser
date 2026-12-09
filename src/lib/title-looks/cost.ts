@@ -94,7 +94,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   dune: 3,
   // Provisional until measured (Dec 7 2026): the prop agents report real weights.
   "eywa-wisps": 8,
-  "golden-snitch": 8,
+  // Measured as the prop's own frame work at 4x (~1.3 ms/frame) plus raster margin.
+  "golden-snitch": 6,
   tumbleweed: 8,
 };
 

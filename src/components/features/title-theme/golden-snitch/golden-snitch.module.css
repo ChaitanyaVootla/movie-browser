@@ -1,0 +1,33 @@
+/* Harry Potter Golden Snitch: over the whole hero section (art and text),
+   never catching a click. The canvas is transparent where nothing is drawn. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Scrolling away from the hero: the Snitch's layer eases out with the page
+   (the same page-scroll timeline as the title's other effects). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: snitch-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes snitch-out {
+  to {
+    opacity: 0.2;
+  }
+}
