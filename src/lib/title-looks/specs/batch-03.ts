@@ -30,7 +30,7 @@ export const BATCH_03: TitleLook[] = [
       air: [],
       light: null,
       film: null,
-      skin: null,
+      skin: { id: "tesseract" },
     },
   },
   {
@@ -54,7 +54,7 @@ export const BATCH_03: TitleLook[] = [
       air: [],
       light: null,
       film: null,
-      skin: null,
+      skin: { id: "hud" },
     },
   },
   {

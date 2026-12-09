@@ -9,6 +9,11 @@ import { LazyFeather } from "./feather/lazy-feather";
 import { LazyOneRing } from "./one-ring/lazy-one-ring";
 import { LazySnapDust } from "./snap-dust/lazy-snap-dust";
 import { LazyTotem } from "./totem/lazy-totem";
+import { LazyDoodles } from "./doodles/lazy-doodles";
+import { LazyHud } from "./hud/lazy-hud";
+import { LazyJokerCard } from "./joker-card/lazy-joker-card";
+import { LazyMixtape } from "./mixtape/lazy-mixtape";
+import { LazyTesseract } from "./tesseract/lazy-tesseract";
 import { LazyGoldenSnitch } from "./golden-snitch/lazy-golden-snitch";
 import { LazyTumbleweed } from "./tumbleweed/lazy-tumbleweed";
 import type { SkinParams } from "./skin-params";
@@ -54,6 +59,16 @@ export function TitleSkin({ skin, params }: { skin: SkinId; params?: SkinParams 
       return <LazySnapDust params={params} />;
     case "totem":
       return <LazyTotem params={params} />;
+    case "doodles":
+      return <LazyDoodles params={params} />;
+    case "hud":
+      return <LazyHud params={params} />;
+    case "joker-card":
+      return <LazyJokerCard params={params} />;
+    case "mixtape":
+      return <LazyMixtape params={params} />;
+    case "tesseract":
+      return <LazyTesseract params={params} />;
     case "tumbleweed":
       return <LazyTumbleweed params={params} />;
   }

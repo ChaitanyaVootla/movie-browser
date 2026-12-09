@@ -13,12 +13,17 @@ export const SKIN_IDS = [
   "black-hole",
   "christmas-lights",
   "code-rain",
+  "doodles",
   "dune",
   "eywa-wisps",
   "feather",
   "golden-snitch",
+  "hud",
+  "joker-card",
+  "mixtape",
   "one-ring",
   "snap-dust",
+  "tesseract",
   "totem",
   "tumbleweed",
 ] as const;
@@ -100,6 +105,16 @@ const SKINS: Record<string, TitleSkinDef> = {
   // Infinity War: the snap takes half the logo; Endgame (variant "return") brings it back.
   "movie:299536": { id: "snap-dust", slot: "behind-title" },
   "movie:299534": { id: "snap-dust", slot: "behind-title" },
+  // The Dark Knight: the Joker's calling card falls, lands, and burns.
+  "movie:155": { id: "joker-card", slot: "overlay" },
+  // Deadpool: red-crayon doodles drawn on our page (he breaks the fourth wall).
+  "movie:293660": { id: "doodles", slot: "overlay" },
+  // Guardians of the Galaxy: Quill's mixtape floating in zero-g; scroll winds the tape.
+  "movie:118340": { id: "mixtape", slot: "overlay" },
+  // Iron Man: JARVIS's head-up display tracks and locks on.
+  "movie:1726": { id: "hud", slot: "overlay" },
+  // The Avengers: the Tesseract.
+  "movie:24428": { id: "tesseract", slot: "overlay" },
   // Breaking Bad: a tumbleweed blowing across the desert floor.
   "series:1396": { id: "tumbleweed", slot: "behind-title" },
 };

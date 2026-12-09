@@ -24,7 +24,7 @@ export const BATCH_05: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.6 },
-      skin: null,
+      skin: { id: "joker-card" },
     },
   },
   {
@@ -48,7 +48,7 @@ export const BATCH_05: TitleLook[] = [
       air: [],
       light: null,
       film: null,
-      skin: null,
+      skin: { id: "doodles" },
     },
   },
   {

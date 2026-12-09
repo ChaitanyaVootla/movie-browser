@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the one-ring prop is being built. Renders nothing. */
-export function LazyOneRing(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the Ring's mesh, shaders, script and motion live
+ * in their own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyOneRing = dynamic(() => import("./one-ring-canvas"), {
+  ssr: false,
+  loading: () => null,
+});

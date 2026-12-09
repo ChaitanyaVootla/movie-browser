@@ -1,0 +1,47 @@
+/* The One Ring: over the whole hero section (art and text), never catching a
+   click. Only the small canvas and the warm light are painted; both move by
+   transform. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas,
+.warm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+/* The warm light the Ring casts on the hero as its writing heats. */
+.warm {
+  opacity: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 140 50 / 0.2),
+    rgb(255 110 30 / 0.09) 45%,
+    rgb(255 90 20 / 0) 100%
+  );
+  will-change: transform, opacity;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page (the same
+   page-scroll timeline as the title's other effects). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: one-ring-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes one-ring-out {
+  to {
+    opacity: 0.2;
+  }
+}

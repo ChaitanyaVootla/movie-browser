@@ -23,7 +23,7 @@ export const BATCH_04: TitleLook[] = [
       air: [],
       light: null,
       film: null,
-      skin: null,
+      skin: { id: "mixtape" },
     },
   },
 ];

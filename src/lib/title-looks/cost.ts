@@ -102,7 +102,13 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   "code-rain": 8,
   // Drawn once, moved with CSS transforms: ~0.9% main thread at 4x on the dev build.
   feather: 4,
-  "one-ring": 8,
+  // ~1.15% main thread at 4x (30 fps idle) on the dev build; re-measure on the beta.
+  "one-ring": 5,
+  doodles: 8,
+  hud: 8,
+  "joker-card": 8,
+  mixtape: 8,
+  tesseract: 8,
   "snap-dust": 8,
   // Own frame work 0.18-0.33 ms at 4x on the dev build; re-measure on the beta.
   totem: 5,
