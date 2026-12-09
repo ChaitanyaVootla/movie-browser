@@ -92,6 +92,10 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   "black-hole": 17,
   "christmas-lights": 29,
   dune: 3,
+  // Provisional until measured (Dec 7 2026): the prop agents report real weights.
+  "eywa-wisps": 8,
+  "golden-snitch": 8,
+  tumbleweed: 8,
 };
 
 export const COST_CAP = 30;

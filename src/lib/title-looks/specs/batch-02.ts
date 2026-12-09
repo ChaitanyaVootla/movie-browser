@@ -17,7 +17,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Fellowship: the Ring's burnished gold over Moria's dark halls, Gandalf's staff the only light; dust motes in that light and a Shire green held back for the counter-colour.",
+      "Fellowship: the Ring's burnished gold over Moria's dark halls, Gandalf's staff the only light. Large warm dust motes hang in that light around the title and a candle glow warms the stone; Shire green held back for the counter-colour.",
     images: {
       // Gandalf in the Mines of Moria, staff raised, on the right; the dark stone on the left holds the title.
       backdrop: { tmdbPath: "/k14FKUpgcEzPOMwLm9lfh2L0tXK.jpg", focal: { x: 0.66, y: 0.4 } },
@@ -29,8 +29,8 @@ export const BATCH_02: TitleLook[] = [
       base: null,
     },
     layers: {
-      air: [{ kind: "dust", intensity: 0.8, density: 0.8, color: "warm", seed: 120 }],
-      light: { kind: "candle", intensity: 0.6 },
+      air: [{ kind: "dust", intensity: 1.15, density: 1.2, scale: 1.2, color: "warm", seed: 120 }],
+      light: { kind: "candle", intensity: 0.7 },
       film: { kind: "grain", intensity: 0.8 },
       skin: null,
     },
@@ -41,7 +41,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Two Towers: Rohan. Éowyn on the steps of Meduseld over the wind-swept plain; straw-gold of the Golden Hall against a river-grey sky, chaff blowing across the grass.",
+      "Two Towers: Rohan. Éowyn on the steps of Meduseld over the wind-swept plain; straw-gold of the Golden Hall against a river-grey sky, chaff driving across the dark beside the title on the wind she faces.",
     images: {
       // Éowyn at Edoras, right of centre, the open plain and mountains to her left.
       backdrop: { tmdbPath: "/6hqRs43s9F5BLz1LVEe8fvJYYtg.jpg", focal: { x: 0.62, y: 0.45 } },
@@ -54,9 +54,9 @@ export const BATCH_02: TitleLook[] = [
       base: { l: 0.155, c: 0.016, h: 215 },
     },
     layers: {
-      air: [{ kind: "dust", intensity: 0.9, density: 0.9, speed: 1.3, wind: 190, color: "warm", seed: 121 }],
+      air: [{ kind: "dust", intensity: 1.15, density: 1.3, speed: 1.5, scale: 1.15, wind: 190, color: "warm", seed: 121 }],
       light: null,
-      film: { kind: "grain", intensity: 0.8 },
+      film: { kind: "grain", intensity: 0.6 },
       skin: null,
     },
   },
@@ -66,7 +66,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Return of the King: Gondor. Minas Tirith with Gandalf riding for the gate; beacon-fire gold accent and Mount Doom's ember secondary. The White City in daylight carries it: grain only, since ash and rays over a bright still read as dirt.",
+      "Return of the King: Gondor. Minas Tirith with Gandalf riding for the gate; beacon-fire gold accent and Mount Doom's ember secondary. Sparks from the lit beacons drift up through the dark mountainside beside the title, away from the White City.",
     images: {
       // Minas Tirith right of centre, Gandalf's white horse on the plain; dark mountain side on the left.
       backdrop: { tmdbPath: "/9xOmYwIKLX8pTlDaLKdrvkao8Ju.jpg", focal: { x: 0.55, y: 0.45 } },
@@ -78,7 +78,7 @@ export const BATCH_02: TitleLook[] = [
       base: null,
     },
     layers: {
-      air: [],
+      air: [{ kind: "embers", intensity: 1, density: 0.8, seed: 122 }],
       light: null,
       film: { kind: "grain", intensity: 0.8 },
       skin: null,
@@ -90,7 +90,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Game of Thrones: the Iron Throne in the dark. A song of ice and fire: snow drifting from the North on one side, a few Targaryen embers on the other; steel-blue accent, dragon-fire secondary.",
+      "Game of Thrones: the Iron Throne in the dark. A song of ice and fire: snow drifting from the North and Targaryen embers rising together around the title; steel-blue accent, dragon-fire secondary.",
     images: {
       // The Iron Throne on black; the throne sits right of the title on desktop and centred on phone.
       backdrop: { tmdbPath: "/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg", focal: { x: 0.5, y: 0.55 } },
@@ -103,8 +103,8 @@ export const BATCH_02: TitleLook[] = [
     },
     layers: {
       air: [
-        { kind: "snow", intensity: 0.7, density: 0.45, wind: 20, color: "cool", seed: 1399 },
-        { kind: "embers", intensity: 0.7, density: 0.4, seed: 1400 },
+        { kind: "snow", intensity: 0.95, density: 0.6, wind: 20, color: "cool", seed: 1399 },
+        { kind: "embers", intensity: 0.95, density: 0.4, seed: 1400 },
       ],
       light: null,
       film: { kind: "grain", intensity: 0.8 },
@@ -117,7 +117,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Gladiator: Elysium. Maximus walking into the wheat at dusk; wheat gold and Roman crimson over a dusk-blue ground, chaff drifting on a slow wind.",
+      "Gladiator: Elysium. Maximus walking into the wheat at dusk; wheat gold and Roman crimson over a dusk-blue ground, large golden chaff motes drifting on a slow wind beside the title, the field's seed heads in the last light.",
     images: {
       // Maximus walking into the wheat on the right; the field and the road open to the left.
       backdrop: { tmdbPath: "/hND7xAaxxBgaIspp9iMsaEXOSTz.jpg", focal: { x: 0.68, y: 0.5 } },
@@ -130,7 +130,7 @@ export const BATCH_02: TitleLook[] = [
       base: { l: 0.155, c: 0.03, h: 245 },
     },
     layers: {
-      air: [{ kind: "dust", intensity: 0.8, density: 0.8, wind: 10, color: "warm", seed: 98 }],
+      air: [{ kind: "dust", intensity: 1.15, density: 1.2, scale: 1.2, wind: 10, color: "warm", seed: 98 }],
       light: null,
       film: { kind: "grain", intensity: 0.8 },
       skin: null,
@@ -142,7 +142,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Shōgun: the show's own sumi-e key art, crimson ink over teal mist. Crimson accent, teal secondary; the art already carries its mist, so grain only (no petals, no fog).",
+      "Shōgun: the show's own sumi-e key art, crimson ink over teal mist. Crimson accent, teal secondary; teal ink-wash smoke curls up through the black beside the title, carrying the art's brushed mist across.",
     images: {
       // Toranaga on horseback in a sweep of red ink on the right; the left is black, made for a title.
       backdrop: { tmdbPath: "/vr1njg1TGQEXUSJm1ChVpy05p8p.jpg", focal: { x: 0.72, y: 0.35 } },
@@ -155,7 +155,7 @@ export const BATCH_02: TitleLook[] = [
       base: { l: 0.13, c: 0.014, h: 200 },
     },
     layers: {
-      air: [],
+      air: [{ kind: "smoke", intensity: 0.9, density: 1, color: "secondary", seed: 126308 }],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
       skin: null,
@@ -167,7 +167,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Star Wars (1977): Luke under Tatooine's twin suns. Binary-sunset amber accent, lightsaber blue secondary, desert haze on the wind, 70s film grain; the still has its own suns, so no added light.",
+      "Star Wars (1977): Luke under Tatooine's twin suns. Binary-sunset amber accent, lightsaber blue secondary; the first stars coming out over the homestead in the dark sky by the title (the still holds its suns, so no added light), 70s film grain.",
     images: {
       // The binary sunset: Luke and the suns right of centre, the homestead dark on the left.
       backdrop: { tmdbPath: "/4qCqAdHcNKeAHcK8tJ8wNJZa9cx.jpg", focal: { x: 0.62, y: 0.45 } },
@@ -179,7 +179,7 @@ export const BATCH_02: TitleLook[] = [
       base: null,
     },
     layers: {
-      air: [{ kind: "dust", intensity: 0.7, density: 0.7, wind: 0, color: "warm", seed: 11 }],
+      air: [{ kind: "stars", intensity: 1.3, density: 1.4, seed: 11 }],
       light: null,
       film: { kind: "grain", intensity: 0.9 },
       skin: null,
@@ -191,7 +191,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "The Force Awakens: the Starkiller forest duel. Kylo Ren's crossguard red against snow-blue night, snow falling through the trees, one Abrams flare.",
+      "The Force Awakens: the Starkiller forest duel. Kylo Ren's crossguard red against snow-blue night, small fast snow blowing sideways through the trees and over the title, one Abrams flare.",
     images: {
       // Kylo Ren in the snow forest, red saber lowered, right of centre; dark trees on the left.
       backdrop: { tmdbPath: "/4duv9lZltPGx7rCEv6Ir4EN4DRn.jpg", focal: { x: 0.62, y: 0.4 } },
@@ -204,7 +204,7 @@ export const BATCH_02: TitleLook[] = [
       base: { l: 0.155, c: 0.035, h: 245 },
     },
     layers: {
-      air: [{ kind: "snow", intensity: 0.8, density: 0.6, wind: 70, color: "cool", seed: 140607 }],
+      air: [{ kind: "snow", intensity: 0.9, density: 0.6, scale: 0.75, wind: 70, color: "cool", seed: 140607 }],
       light: { kind: "lens-flare", intensity: 0.5 },
       film: { kind: "grain", intensity: 0.8 },
       skin: null,
@@ -216,7 +216,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "The Mandalorian: Din Djarin and Grogu on a mirror salt flat at dusk. Beskar steel-blue accent, Tatooine amber as the secondary (the Star Wars family). A calm mirror flat, so no air: grain only.",
+      "The Mandalorian: Din Djarin and Grogu on a mirror salt flat at dusk. Beskar steel-blue accent, Tatooine amber as the secondary (the Star Wars family). The dusk sky over the flat is dark beside the title, and a starfield comes out there: the galaxy he travels.",
     images: {
       // Mando and Grogu on the right; empty sky and salt flat to the left.
       backdrop: { tmdbPath: "/mleEJUPlGvckJWHMNZVjpPGMSL8.jpg", focal: { x: 0.78, y: 0.45 } },
@@ -228,7 +228,7 @@ export const BATCH_02: TitleLook[] = [
       base: null,
     },
     layers: {
-      air: [],
+      air: [{ kind: "stars", intensity: 1.3, density: 1.4, seed: 82856 }],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
       skin: null,
@@ -240,7 +240,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Titanic: Jack and Rose flying at the bow at sunset. Rose-gold sunset accent, Heart of the Ocean blue secondary; the still holds the real sunset, so just grain.",
+      "Titanic: Jack and Rose flying at the bow at sunset. Rose-gold sunset accent, Heart of the Ocean blue secondary; warm sea spray and sunlit motes stream back past the title on the bow's wind (no sunset light: the still holds the real one).",
     images: {
       // The bow at sunset: the couple right of centre, open sea to the left.
       backdrop: { tmdbPath: "/AjoaBmNAmEPkAcQyhOk08u0mCcu.jpg", focal: { x: 0.6, y: 0.4 } },
@@ -252,7 +252,7 @@ export const BATCH_02: TitleLook[] = [
       base: null,
     },
     layers: {
-      air: [],
+      air: [{ kind: "dust", intensity: 1.2, density: 1.3, speed: 2, wind: 180, color: "warm", seed: 597 }],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
       skin: null,

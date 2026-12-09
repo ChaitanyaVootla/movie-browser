@@ -7,19 +7,31 @@ import {
   SHADOW_RADIUS_RS,
   type BlackHoleRenderer,
 } from "./renderer";
+import { restingRig, rigSpeed, stepRig, targetPose, type CameraPose, type RigInput } from "./camera-rig";
+import { attachRigInputs, type RigInputs } from "./rig-inputs";
 import { parseBlackHoleParams, type SkinParams } from "../skin-params";
 import styles from "../title-skin.module.css";
 
-/** Frame cap: the disk turns slowly, 30 fps is plenty and halves GPU time. */
+/** Frame cap at rest: the disk turns slowly, 30 fps is plenty and halves GPU time. */
 const FPS = 30;
+/** While the camera is moving under the visitor's hand: full frame rate. */
+const FPS_MOVING = 60;
+/** Governor level 2: fewer frames, one ray a pixel, lower resolution. */
+const FPS_CHEAP = 24;
+/** Camera speed (deg/s) above which it counts as moving. */
+const MOVING_SPEED = 3;
 /** Render resolution relative to CSS px (DPR folded in, then capped). */
 const MIN_SCALE = 0.6;
 const MAX_SCALE = 0.9;
+const CHEAP_SCALE = 0.55;
 const DPR_FACTOR = 0.6;
 /** Shadow radius as a share of the hole box (the CSS art's horizon is 0.16). */
 const SHADOW_SHARE = 0.13;
 /** The time a still frame shows (reduced motion). */
 const STILL_TIME = 7;
+/** Page scroll over which the camera lifts away and the art fades (the hole leaves the screen by ~400px). */
+const SCROLL_RANGE = 420;
+const SCROLL_FADE = 0.85;
 
 type Rgb = readonly [number, number, number];
 const FALLBACK_BRAND: Rgb = [242, 190, 110];
@@ -58,17 +70,25 @@ function readBrand(el: Element): Rgb {
   return FALLBACK_BRAND;
 }
 
+/** The frame-time governor's level (fx-governor.tsx), 0 when it has not stepped in. */
+function readQuality(article: Element | null): number {
+  const n = Number(article?.getAttribute("data-fx-quality") ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /**
- * The real-time ray-traced black hole. Renders nothing visible until its
- * first frame is on the canvas; until then (and whenever WebGL is missing or
- * the context is lost) the server-rendered CSS art underneath shows instead.
- * Loaded with next/dynamic (ssr: false), so none of this is in entry JS.
+ * The real-time ray-traced black hole, and the visitor's camera on it: the
+ * mouse orbits it, a held press falls in, a finger drag or the phone's tilt
+ * turns it, and scrolling lifts the camera away (see camera-rig.ts). Renders
+ * nothing visible until its first frame is on the canvas; until then (and
+ * whenever WebGL is missing or the context is lost) the server-rendered CSS
+ * art underneath shows instead. Loaded with next/dynamic (ssr: false).
  */
 export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   // Primitives, so the effect only re-runs when an authored value changes.
-  const { tilt, diskInner, diskOuter } = parseBlackHoleParams(params);
+  const { tilt, diskInner, diskOuter, orbit } = parseBlackHoleParams(params);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -77,6 +97,18 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
 
     const hole = { ...DEFAULT_PARAMS, elevationDeg: tilt, rIn: diskInner, rOut: diskOuter };
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const article = canvas.closest("[data-title-theme]");
+    const hero = canvas.closest("section") ?? canvas.closest("[data-hero-root]") ?? box;
+    const rest: CameraPose = {
+      elevationDeg: hole.elevationDeg,
+      azimuthDeg: 0,
+      rollDeg: hole.rollDeg,
+      zoom: 1,
+      timeRate: 1,
+    };
+    const rig = restingRig(rest);
+    let inputs: RigInputs | null = null;
+    let quality = readQuality(article);
     let renderer: BlackHoleRenderer | null = null;
     let raf = 0;
     let disposed = false;
@@ -91,11 +123,15 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
     let stillTimer = 0;
     let size = { w: 0, h: 0, rsPerPx: 0 };
 
+    const still = () => reduceMotion.matches || quality >= 3;
+    const scrollProgress = () => Math.min(1, Math.max(0, window.scrollY / SCROLL_RANGE));
+
     const measure = () => {
       const cw = canvas.clientWidth;
       const ch = canvas.clientHeight;
       if (!cw || !ch) return;
-      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (window.devicePixelRatio || 1) * DPR_FACTOR));
+      const cap = quality >= 2 ? CHEAP_SCALE : MAX_SCALE;
+      const scale = Math.min(cap, Math.max(Math.min(cap, MIN_SCALE), (window.devicePixelRatio || 1) * DPR_FACTOR));
       const w = Math.max(1, Math.round(cw * scale));
       const h = Math.max(1, Math.round(ch * scale));
       if (canvas.width !== w) canvas.width = w;
@@ -126,7 +162,18 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
         fail(); // shader failed to compile: keep the CSS art
         return false;
       }
-      renderer.draw({ time, width: size.w, height: size.h, rsPerPx: size.rsPerPx, brand, band });
+      const pose = rig.pose;
+      renderer.draw({
+        time,
+        width: size.w,
+        height: size.h,
+        rsPerPx: size.rsPerPx / pose.zoom,
+        brand,
+        band,
+        camera: pose,
+        samples: quality >= 2 ? 1 : 2,
+        fade: still() ? 1 : 1 - SCROLL_FADE * scrollProgress(),
+      });
       if (!shown) {
         shown = true;
         setReady(true);
@@ -134,15 +181,32 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
       return true;
     };
 
-    const running = () => onScreen && document.visibilityState === "visible" && !reduceMotion.matches;
+    const running = () => onScreen && document.visibilityState === "visible" && !still();
+
+    const target = () => {
+      const input: RigInput = {
+        tilt: hole.elevationDeg,
+        roll: hole.rollDeg,
+        orbit,
+        pointer: inputs?.pointer ?? null,
+        extraAzimuth: inputs?.extraAzimuth ?? 0,
+        extraElevation: inputs?.extraElevation ?? 0,
+        scroll: scrollProgress(),
+        falling: inputs?.falling ?? false,
+      };
+      return targetPose(input);
+    };
 
     const tick = (now: number) => {
       raf = 0;
       if (!renderer) return;
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = now;
-      time += dt;
-      if (now - lastDraw >= 1000 / FPS - 2 || !shown) {
+      inputs?.update(dt);
+      stepRig(rig, target(), dt);
+      time += dt * rig.pose.timeRate;
+      const fps = quality >= 2 ? FPS_CHEAP : rigSpeed(rig) > MOVING_SPEED ? FPS_MOVING : FPS;
+      if (now - lastDraw >= 1000 / fps - 2 || !shown) {
         lastDraw = now;
         // Theme (light/dark, accent) can change under us; re-read now and then.
         // The logo can load (and change size) after us, too.
@@ -158,17 +222,19 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
     const kick = () => {
       if (!renderer || raf) return;
       last = 0;
-      if (reduceMotion.matches) {
+      if (still()) {
+        // A composed still at the authored camera: no motion, no interaction.
         time = STILL_TIME;
-        // One more still once the logo has surely loaded, for the letter scrim.
+        Object.assign(rig, restingRig(rest));
         window.clearTimeout(stillTimer);
+        // One more still once the logo has surely loaded, for the letter scrim.
         stillTimer = window.setTimeout(() => {
           band = measureBand(canvas);
           if (renderer && !raf) draw();
         }, 2000);
-        raf = requestAnimationFrame(function still() {
+        raf = requestAnimationFrame(function stillFrame() {
           raf = 0;
-          if (!draw() && renderer) raf = requestAnimationFrame(still); // shaders still linking
+          if (!draw() && renderer) raf = requestAnimationFrame(stillFrame); // shaders still linking
         });
         return;
       }
@@ -197,7 +263,7 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
     };
     const onRestored = () => start();
     const onVisibility = () => kick();
-    const onMotion = () => {
+    const restart = () => {
       cancelAnimationFrame(raf);
       raf = 0;
       kick();
@@ -206,7 +272,29 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
     canvas.addEventListener("webglcontextlost", onLost);
     canvas.addEventListener("webglcontextrestored", onRestored);
     document.addEventListener("visibilitychange", onVisibility);
-    reduceMotion.addEventListener("change", onMotion);
+    reduceMotion.addEventListener("change", restart);
+
+    // The visitor's hands on the camera (never under reduced motion).
+    if (!reduceMotion.matches) {
+      inputs = attachRigInputs({
+        hero,
+        orbit,
+        holeCenter: () => {
+          const r = box.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        },
+      });
+    }
+
+    // The frame-time governor: level 2 = cheap mode, level 3 = a still frame.
+    const qo = new MutationObserver(() => {
+      const next = readQuality(article);
+      if (next === quality) return;
+      quality = next;
+      measure();
+      restart();
+    });
+    if (article) qo.observe(article, { attributes: true, attributeFilter: ["data-fx-quality"] });
 
     const io = new IntersectionObserver((entries) => {
       onScreen = entries.some((e) => e.isIntersecting);
@@ -215,14 +303,12 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
     io.observe(canvas);
     const ro = new ResizeObserver(() => {
       measure();
-      if (!running()) {
+      if (!running() && !raf && renderer) {
         // Paused or still: redraw once at the new size.
-        if (!raf && renderer) {
-          raf = requestAnimationFrame(() => {
-            raf = 0;
-            draw();
-          });
-        }
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          draw();
+        });
       }
     });
     ro.observe(canvas);
@@ -239,16 +325,18 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
       else window.clearTimeout(idle);
       cancelAnimationFrame(raf);
       window.clearTimeout(stillTimer);
+      inputs?.dispose();
+      qo.disconnect();
       io.disconnect();
       ro.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       document.removeEventListener("visibilitychange", onVisibility);
-      reduceMotion.removeEventListener("change", onMotion);
+      reduceMotion.removeEventListener("change", restart);
       renderer?.dispose();
       renderer = null;
     };
-  }, [tilt, diskInner, diskOuter]);
+  }, [tilt, diskInner, diskOuter, orbit]);
 
   return <canvas ref={ref} className={styles.glCanvas} data-ready={ready ? "true" : undefined} aria-hidden="true" />;
 }

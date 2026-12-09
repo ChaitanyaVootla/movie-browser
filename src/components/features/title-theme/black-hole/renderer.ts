@@ -71,6 +71,18 @@ export interface FrameInput {
    * bottom) and half width, half height. Half height 0 = no scrim.
    */
   band: readonly [number, number, number, number];
+  /** Camera pose for this frame; omitted = the authored pose. */
+  camera?: CameraAngles;
+  /** Rays per pixel: 2 (default, anti-aliased) or 1 (the governor's cheap mode). */
+  samples?: 1 | 2;
+  /** Overall opacity, 0..1 (the hero scrolling away). Default 1. */
+  fade?: number;
+}
+
+export interface CameraAngles {
+  elevationDeg: number;
+  azimuthDeg: number;
+  rollDeg: number;
 }
 
 export interface BlackHoleRenderer {
@@ -106,8 +118,9 @@ const SCENE_UNIFORMS = [
   "uSpace",
   "uBeam",
   "uBand",
+  "uSamples",
 ] as const;
-const COMPOSITE_UNIFORMS = ["uScene", "uRes", "uTime", "uBloom", "uBand"] as const;
+const COMPOSITE_UNIFORMS = ["uScene", "uRes", "uTime", "uBloom", "uBand", "uFade"] as const;
 
 type Vec3 = [number, number, number];
 type Locations<N extends string> = Record<N, WebGLUniformLocation | null>;
@@ -147,19 +160,35 @@ function locations<N extends string>(gl: WebGL2RenderingContext, prog: WebGLProg
   return loc;
 }
 
-function camera(p: BlackHoleParams): { cam: Vec3; fwd: Vec3; right: Vec3; up: Vec3 } {
-  const el = (p.elevationDeg * Math.PI) / 180;
-  const roll = (p.rollDeg * Math.PI) / 180;
-  const cam: Vec3 = [0, R0 * Math.sin(el), R0 * Math.cos(el)];
-  const fwd: Vec3 = [0, -Math.sin(el), -Math.cos(el)];
-  const right0: Vec3 = [1, 0, 0];
-  const up0: Vec3 = [0, Math.cos(el), -Math.sin(el)]; // right × fwd
+/**
+ * Camera basis for an observer at r0 on a sphere round the hole: elevation
+ * above the disk plane, azimuth round the spin (y) axis, then roll about the
+ * line of sight. At azimuth 0 this is the original fixed camera.
+ */
+export function cameraBasis(a: CameraAngles): { cam: Vec3; fwd: Vec3; right: Vec3; up: Vec3 } {
+  const el = (a.elevationDeg * Math.PI) / 180;
+  const az = (a.azimuthDeg * Math.PI) / 180;
+  const roll = (a.rollDeg * Math.PI) / 180;
+  const se = Math.sin(el);
+  const ce = Math.cos(el);
+  const sa = Math.sin(az);
+  const ca = Math.cos(az);
+  const cam: Vec3 = [R0 * ce * sa, R0 * se, R0 * ce * ca];
+  const fwd: Vec3 = [-ce * sa, -se, -ce * ca];
+  const right0: Vec3 = [ca, 0, -sa];
+  const up0: Vec3 = [-se * sa, ce, -se * ca]; // right × fwd
   const c = Math.cos(roll);
   const s = Math.sin(roll);
   const right: Vec3 = [right0[0] * c + up0[0] * s, right0[1] * c + up0[1] * s, right0[2] * c + up0[2] * s];
   const up: Vec3 = [up0[0] * c - right0[0] * s, up0[1] * c - right0[1] * s, up0[2] * c - right0[2] * s];
   return { cam, fwd, right, up };
 }
+
+const authoredAngles = (p: BlackHoleParams): CameraAngles => ({
+  elevationDeg: p.elevationDeg,
+  azimuthDeg: 0,
+  rollDeg: p.rollDeg,
+});
 
 /** Throws when WebGL2 is unavailable; the caller keeps the CSS art. */
 export function createBlackHoleRenderer(
@@ -220,6 +249,8 @@ export function createBlackHoleRenderer(
   gl.disable(gl.BLEND);
   gl.disable(gl.DEPTH_TEST);
 
+  let lastCam = "";
+
   let L: Locations<(typeof SCENE_UNIFORMS)[number]> | null = null;
   let C: Locations<(typeof COMPOSITE_UNIFORMS)[number]> | null = null;
 
@@ -233,11 +264,6 @@ export function createBlackHoleRenderer(
     gl.uniform1i(sl.uTable, 0);
     gl.uniform1i(sl.uEsc, 1);
     gl.uniform1i(sl.uNoise, 2);
-    const { cam, fwd, right, up } = camera(params);
-    gl.uniform3fv(sl.uCamPos, cam);
-    gl.uniform3fv(sl.uFwd, fwd);
-    gl.uniform3fv(sl.uRight, right);
-    gl.uniform3fv(sl.uUp, up);
     gl.uniform1f(sl.uR0, R0);
     gl.uniform1f(sl.uLapse, 1 / Math.sqrt(1 - 1 / R0));
     gl.uniform1f(sl.uBMax, TABLE_SPEC.bMax);
@@ -298,6 +324,17 @@ export function createBlackHoleRenderer(
       gl.uniform1f(L.uTime, frame.time);
       gl.uniform3f(L.uBrand, lin(frame.brand[0]), lin(frame.brand[1]), lin(frame.brand[2]));
       gl.uniform4f(L.uBand, frame.band[0], frame.band[1], frame.band[2], frame.band[3]);
+      gl.uniform1f(L.uSamples, frame.samples ?? 2);
+      const angles = frame.camera ?? authoredAngles(params);
+      const camKey = `${angles.elevationDeg}|${angles.azimuthDeg}|${angles.rollDeg}`;
+      if (camKey !== lastCam) {
+        lastCam = camKey;
+        const { cam, fwd, right, up } = cameraBasis(angles);
+        gl.uniform3fv(L.uCamPos, cam);
+        gl.uniform3fv(L.uFwd, fwd);
+        gl.uniform3fv(L.uRight, right);
+        gl.uniform3fv(L.uUp, up);
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       // Pass 2: bloom from the mip chain, onto the canvas.
@@ -309,6 +346,7 @@ export function createBlackHoleRenderer(
       gl.uniform2f(C.uRes, width, height);
       gl.uniform1f(C.uTime, frame.time);
       gl.uniform4f(C.uBand, frame.band[0], frame.band[1], frame.band[2], frame.band[3]);
+      gl.uniform1f(C.uFade, Math.min(1, Math.max(0, frame.fade ?? 1)));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     dispose() {

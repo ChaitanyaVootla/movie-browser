@@ -54,6 +54,7 @@ uniform float uStars;
 uniform float uSpace;
 uniform float uBeam;
 uniform vec4 uBand;
+uniform float uSamples;
 
 // Legibility scrim behind the title's letter band: uBand = centre (device px,
 // GL y-up) and half extents. Soft horizontal ends, gaussian vertical falloff.
@@ -235,8 +236,12 @@ vec4 shade(vec2 frag) {
 // Output: premultiplied, gamma-encoded (8-bit target), bloomed by the composite pass.
 void main() {
   vec2 f = gl_FragCoord.xy;
-  vec4 acc = shade(f + vec2(0.25, -0.25)) + shade(f + vec2(-0.25, 0.25));
-  acc *= 0.5;
+  vec4 acc;
+  if (uSamples > 1.5) {
+    acc = 0.5 * (shade(f + vec2(0.25, -0.25)) + shade(f + vec2(-0.25, 0.25)));
+  } else {
+    acc = shade(f);
+  }
   fragColor = vec4(pow(clamp(acc.rgb, 0.0, 1.0), vec3(1.0 / 2.2)), clamp(acc.a, 0.0, 1.0));
 }
 `;
@@ -252,6 +257,7 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform float uBloom;
 uniform vec4 uBand;
+uniform float uFade;
 
 // Legibility scrim behind the title's letter band: uBand = centre (device px,
 // GL y-up) and half extents. Soft horizontal ends, gaussian vertical falloff.
@@ -292,6 +298,6 @@ void main() {
   c = pow(c, vec3(1.0 / 2.2));
   c += (hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
   float a = clamp(max(base.a, max(c.r, max(c.g, c.b))), 0.0, 1.0);
-  fragColor = vec4(clamp(c, 0.0, a), a);
+  fragColor = vec4(clamp(c, 0.0, a), a) * uFade;
 }
 `;

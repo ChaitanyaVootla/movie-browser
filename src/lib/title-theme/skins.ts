@@ -9,7 +9,14 @@
 
 import type { TitlePalette } from "./palette";
 
-export const SKIN_IDS = ["black-hole", "christmas-lights", "dune"] as const;
+export const SKIN_IDS = [
+  "black-hole",
+  "christmas-lights",
+  "dune",
+  "eywa-wisps",
+  "golden-snitch",
+  "tumbleweed",
+] as const;
 export type SkinId = (typeof SKIN_IDS)[number];
 
 export interface TitleSkinDef {
@@ -57,6 +64,25 @@ const SKINS: Record<string, TitleSkinDef> = {
   // palette: the art's own colours are already the desert's.
   "movie:438631": { id: "dune", slot: "behind-title" },
   "movie:693134": { id: "dune", slot: "behind-title" },
+  // Avatar and The Way of Water: woodsprites (seeds of the Tree of Souls)
+  // drifting beside the title that come to the visitor's pointer. Over the
+  // whole hero, so they can follow it across the art. Palette is authored.
+  "movie:19995": { id: "eywa-wisps", slot: "overlay" },
+  "movie:76600": { id: "eywa-wisps", slot: "overlay" },
+  // The eight Harry Potter films: the Golden Snitch darts about the hero and
+  // can be caught. Over the whole hero, so it can fly across the art and
+  // behind the title. Palettes are authored; the specs set a darker `mood`
+  // for the later films.
+  "movie:671": { id: "golden-snitch", slot: "overlay" },
+  "movie:672": { id: "golden-snitch", slot: "overlay" },
+  "movie:673": { id: "golden-snitch", slot: "overlay" },
+  "movie:674": { id: "golden-snitch", slot: "overlay" },
+  "movie:675": { id: "golden-snitch", slot: "overlay" },
+  "movie:767": { id: "golden-snitch", slot: "overlay" },
+  "movie:12444": { id: "golden-snitch", slot: "overlay" },
+  "movie:12445": { id: "golden-snitch", slot: "overlay" },
+  // Breaking Bad: a tumbleweed blowing across the desert floor.
+  "series:1396": { id: "tumbleweed", slot: "behind-title" },
 };
 
 export function getTitleSkin(mediaType: "movie" | "series", id: number): TitleSkinDef | null {

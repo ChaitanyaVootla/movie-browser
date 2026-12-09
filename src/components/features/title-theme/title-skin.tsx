@@ -3,6 +3,9 @@ import { getTitleSkin, type SkinId } from "@/lib/title-theme/skins";
 import { getTitleLook } from "@/lib/title-looks/registry";
 import { LazyBlackHoleCanvas } from "./black-hole/lazy-black-hole";
 import { LazyDuneSand } from "./dune/lazy-dune-sand";
+import { LazyEywaWisps } from "./eywa-wisps/lazy-eywa-wisps";
+import { LazyGoldenSnitch } from "./golden-snitch/lazy-golden-snitch";
+import { LazyTumbleweed } from "./tumbleweed/lazy-tumbleweed";
 import type { SkinParams } from "./skin-params";
 import styles from "./title-skin.module.css";
 
@@ -32,6 +35,12 @@ export function TitleSkin({ skin, params }: { skin: SkinId; params?: SkinParams 
       return <StringLights />;
     case "dune":
       return <DuneSand params={params} />;
+    case "eywa-wisps":
+      return <LazyEywaWisps params={params} />;
+    case "golden-snitch":
+      return <LazyGoldenSnitch params={params} />;
+    case "tumbleweed":
+      return <LazyTumbleweed params={params} />;
   }
 }
 

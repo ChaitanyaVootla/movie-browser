@@ -9,23 +9,28 @@ import {
 describe("parseBlackHoleParams", () => {
   it("reproduces today's render when nothing is authored", () => {
     expect(parseBlackHoleParams(undefined)).toEqual(BLACK_HOLE_DEFAULTS);
-    expect(parseBlackHoleParams({})).toEqual({ tilt: 5, diskInner: 2.6, diskOuter: 10.5 });
+    expect(parseBlackHoleParams({})).toEqual({ tilt: 5, diskInner: 2.6, diskOuter: 10.5, orbit: 55 });
   });
   it("takes valid values, numeric strings included", () => {
-    expect(parseBlackHoleParams({ tilt: 12, diskInner: "3", diskOuter: 9 })).toEqual({
+    expect(parseBlackHoleParams({ tilt: 12, diskInner: "3", diskOuter: 9, orbit: "20" })).toEqual({
       tilt: 12,
       diskInner: 3,
       diskOuter: 9,
+      orbit: 20,
     });
   });
   it("clamps out-of-range values", () => {
-    const p = parseBlackHoleParams({ tilt: 400, diskInner: 0, diskOuter: 99 });
+    const p = parseBlackHoleParams({ tilt: 400, diskInner: 0, diskOuter: 99, orbit: -5 });
+    expect(p.orbit).toBe(0);
+    expect(parseBlackHoleParams({ orbit: 500 }).orbit).toBe(90);
     expect(p.tilt).toBe(30);
     expect(p.diskInner).toBe(2);
     expect(p.diskOuter).toBe(14);
   });
   it("falls back on junk and never throws", () => {
-    expect(parseBlackHoleParams({ tilt: NaN, diskInner: "abc", diskOuter: "" })).toEqual(BLACK_HOLE_DEFAULTS);
+    expect(parseBlackHoleParams({ tilt: NaN, diskInner: "abc", diskOuter: "", orbit: "far" })).toEqual(
+      BLACK_HOLE_DEFAULTS
+    );
     expect(parseBlackHoleParams({ tilt: Infinity })).toEqual(BLACK_HOLE_DEFAULTS);
   });
   it("keeps inner below outer", () => {

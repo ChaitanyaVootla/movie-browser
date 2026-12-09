@@ -17,9 +17,9 @@ export const BATCH_01: TitleLook[] = [
     key: "movie:671",
     version: 1,
     frozenAt: "2026-12-07",
-    tier: "top",
+    tier: "cream",
     notes:
-      "Philosopher's Stone: the first sight of Hogwarts, lit across the Black Lake from the boats. Candle gold and Gryffindor scarlet over a night-blue ground; the lit castle and the boat lanterns carry the warmth, so grain only (a candle light pooled over the lake as a brown wash).",
+      "Philosopher's Stone: the first sight of Hogwarts, lit across the Black Lake from the boats. Candle gold and Gryffindor scarlet over a night-blue ground. The Golden Snitch prop is the star; light grain is its only support.",
     images: {
       // Hogwarts on its cliff at night, the first-years' boats below; sea and cloud on the left.
       backdrop: { tmdbPath: "/geApSZDagp7679GPkrK4cq7dfxI.jpg", focal: { x: 0.62, y: 0.4 } },
@@ -35,16 +35,16 @@ export const BATCH_01: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      skin: { id: "golden-snitch" },
     },
   },
   {
     key: "movie:672",
     version: 1,
     frozenAt: "2026-12-07",
-    tier: "top",
+    tier: "cream",
     notes:
-      "Chamber of Secrets: Harry walking into the Chamber between the serpent columns. Basilisk green with the sword's gold; the still carries it, grain only (kept light).",
+      "Chamber of Secrets: Harry walking into the Chamber between the serpent columns. Basilisk green with the sword's gold. The Golden Snitch prop is the star; light grain is its only support.",
     images: {
       // The Chamber: Harry's silhouette centre-right, Slytherin's face at the far end.
       backdrop: { tmdbPath: "/6tXtGy2pDiGfQBEWxwEHquFOa9R.jpg", focal: { x: 0.56, y: 0.5 } },
@@ -59,16 +59,16 @@ export const BATCH_01: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.6 },
-      skin: null,
+      skin: { id: "golden-snitch" },
     },
   },
   {
     key: "movie:673",
     version: 1,
     frozenAt: "2026-12-07",
-    tier: "top",
+    tier: "cream",
     notes:
-      "Prisoner of Azkaban: Dementors circling Hogwarts in the Quidditch storm. Patronus silver and a lit-window amber; the storm's rain carried over the title.",
+      "Prisoner of Azkaban: Dementors circling Hogwarts in the Quidditch storm. Patronus silver and a lit-window amber; the storm's rain drives through the dark beside the title (stage zone, off the castle). The Snitch is the star: rain is the only supporting layer, no grain.",
     images: {
       // Hogwarts in driving rain, Dementors at both edges.
       backdrop: { tmdbPath: "/3nVXrHKRPfplMLtaOZDR9BvAo3R.jpg", focal: { x: 0.55, y: 0.5 } },
@@ -80,19 +80,19 @@ export const BATCH_01: TitleLook[] = [
       base: null,
     },
     layers: {
-      air: [{ kind: "rain", intensity: 0.7, density: 0.5, wind: 15, seed: 673 }],
+      air: [{ kind: "rain", intensity: 0.8, density: 0.5, wind: 15, zone: "stage", seed: 673 }],
       light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      film: null,
+      skin: { id: "golden-snitch" },
     },
   },
   {
     key: "movie:674",
     version: 1,
     frozenAt: "2026-12-07",
-    tier: "top",
+    tier: "cream",
     notes:
-      "Goblet of Fire: the Goblet's blue flame burning right beside the title, the champions under the stars. Blue-fire accent, Triwizard gold secondary; grain only (embers burn orange and blue specks read as stars).",
+      "Goblet of Fire: the Goblet's blue flame burning right beside the title, the champions under the stars. Blue-fire accent, Triwizard gold secondary. The Golden Snitch prop is the star; light grain is its only support (the Goblet's own flame is in the still).",
     images: {
       // The Goblet's blue flame at left of centre (beside the title), Harry, Ron and Hermione on the right.
       backdrop: { tmdbPath: "/4N0rg5b6n7IaAxmsLoGQ35Z2Wjm.jpg", focal: { x: 0.56, y: 0.35 } },
@@ -107,16 +107,16 @@ export const BATCH_01: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      skin: { id: "golden-snitch" },
     },
   },
   {
     key: "movie:675",
     version: 1,
     frozenAt: "2026-12-07",
-    tier: "top",
+    tier: "cream",
     notes:
-      "Order of the Phoenix: Harry riding a thestral over night-time London to the Ministry. Storm teal accent, phoenix-fire secondary; the still carries it, grain only.",
+      "Order of the Phoenix: Harry riding a thestral over night-time London to the Ministry. Storm teal accent, phoenix-fire secondary. The Golden Snitch prop is the star; light grain is its only support.",
     images: {
       // Harry low on the right over the Thames; storm cloud and city on the left.
       backdrop: { tmdbPath: "/5cQS2j4jOT9bu8e2YnSLcSwVtTK.jpg", focal: { x: 0.82, y: 0.4 } },
@@ -131,16 +131,16 @@ export const BATCH_01: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      skin: { id: "golden-snitch" },
     },
   },
   {
     key: "movie:767",
     version: 1,
     frozenAt: "2026-12-07",
-    tier: "top",
+    tier: "cream",
     notes:
-      "Half-Blood Prince: the cave. Harry by the crystal basin under a single light; pale potion green-gold and the Dark Mark's green, dust hanging in the light.",
+      "Half-Blood Prince: the cave. Harry by the crystal basin under a single light; pale potion green-gold and the Dark Mark's green, white motes hanging in that light beside the title. The Snitch is the star: one supporting layer, no grain.",
     images: {
       // Harry's silhouette right of centre under the light; black rock on the left.
       backdrop: { tmdbPath: "/umFmJKUYVKrsNUcqw1a3C2Xo6NH.jpg", focal: { x: 0.68, y: 0.4 } },
@@ -152,19 +152,19 @@ export const BATCH_01: TitleLook[] = [
       base: { l: 0.14, c: 0.015, h: 150 },
     },
     layers: {
-      air: [{ kind: "dust", intensity: 0.8, density: 0.5, color: "white", seed: 767 }],
+      air: [{ kind: "dust", intensity: 0.9, density: 0.6, color: "white", seed: 767 }],
       light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      film: null,
+      skin: { id: "golden-snitch" },
     },
   },
   {
     key: "movie:12444",
     version: 1,
     frozenAt: "2026-12-07",
-    tier: "top",
+    tier: "cream",
     notes:
-      "Deathly Hallows Part 1: on the run, the tent hidden in a winter forest under a beam of light. Cold steel accent, a lamp-warm secondary, a thin snow for the Forest of Dean.",
+      "Deathly Hallows Part 1: on the run, the tent hidden in a winter forest under a beam of light. Cold steel accent, a lamp-warm secondary; a cold snow for the Forest of Dean falls in the dark by the title (stage zone). The Snitch is the star: one supporting layer, no grain.",
     images: {
       // The forest at night, the beam and the tent at its foot in the middle; dark hills on the left.
       backdrop: { tmdbPath: "/mvUKh8lfFLVj4mVCNWS9AgvSs4b.jpg", focal: { x: 0.5, y: 0.5 } },
@@ -176,19 +176,19 @@ export const BATCH_01: TitleLook[] = [
       base: null,
     },
     layers: {
-      air: [{ kind: "snow", intensity: 0.7, density: 0.35, wind: 10, color: "cool", seed: 12444 }],
+      air: [{ kind: "snow", intensity: 0.8, density: 0.4, wind: 10, color: "cool", zone: "stage", seed: 12444 }],
       light: null,
-      film: { kind: "grain", intensity: 0.8 },
-      skin: null,
+      film: null,
+      skin: { id: "golden-snitch" },
     },
   },
   {
     key: "movie:12445",
     version: 1,
     frozenAt: "2026-12-07",
-    tier: "top",
+    tier: "cream",
     notes:
-      "Deathly Hallows Part 2: the Battle of Hogwarts. Harry in the ruined courtyard with the towers burning; ember amber over a cold ash-grey ground, embers lifting from the rubble.",
+      "Deathly Hallows Part 2: the Battle of Hogwarts. Harry in the ruined courtyard with the towers burning; ember amber over a cold ash-grey ground, embers lifting off the burning castle beside the title. The Snitch is the star: one supporting layer, no grain.",
     images: {
       // Harry right of centre in the ruins, a burning tower behind him; mist and rubble on the left.
       backdrop: { tmdbPath: "/jcxG63rpUvwxDl1Q159RyqpUV8F.jpg", focal: { x: 0.7, y: 0.35 } },
@@ -200,10 +200,10 @@ export const BATCH_01: TitleLook[] = [
       base: { l: 0.155, c: 0.02, h: 200 },
     },
     layers: {
-      air: [{ kind: "embers", intensity: 0.7, density: 0.35, seed: 12445 }],
+      air: [{ kind: "embers", intensity: 0.8, density: 0.35, seed: 12445 }],
       light: null,
-      film: { kind: "grain", intensity: 0.8 },
-      skin: null,
+      film: null,
+      skin: { id: "golden-snitch" },
     },
   },
   {
@@ -212,7 +212,7 @@ export const BATCH_01: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Curse of the Black Pearl: the Pearl under a gold moon, longboats rowing out. Aztec-gold accent, Caribbean teal secondary; the still carries it, grain only (sea fog rendered as a grey bank behind the meta).",
+      "Curse of the Black Pearl: the Pearl under a gold moon, longboats rowing out. Aztec-gold accent, Caribbean teal secondary; smoke from the Pearl's broadside curls up through the dark beside the title, lit gold by the moon. (Sea fog was tried: on the phone it sat as a grey bank behind the Watch pill, cut off at the hero's edge.)",
     images: {
       // The Black Pearl on the right against the moon; dark sea and headland on the left.
       backdrop: { tmdbPath: "/rtF4NIm1Lv9zjJhC1v9TqrTj66N.jpg", focal: { x: 0.72, y: 0.5 } },
@@ -224,9 +224,9 @@ export const BATCH_01: TitleLook[] = [
       base: null,
     },
     layers: {
-      air: [],
+      air: [{ kind: "smoke", intensity: 0.85, density: 0.9, color: "warm", seed: 22 }],
       light: null,
-      film: { kind: "grain", intensity: 0.7 },
+      film: { kind: "grain", intensity: 0.6 },
       skin: null,
     },
   },
@@ -236,7 +236,7 @@ export const BATCH_01: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Frozen: Elsa on the North Mountain raising her ice palace under the aurora (Let It Go). Ice blue and Anna's magenta; her snow flurry over the title and the aurora behind it. Digital animation, no grain.",
+      "Frozen: Elsa on the North Mountain raising her ice palace under the aurora (Let It Go). Ice blue and Anna's magenta; her flurry of snow over the whole hero, the aurora's curtains behind the title in the empty sky. Digital animation, no grain.",
     images: {
       // Elsa left of centre on the mountain, Arendelle far below on the right, aurora above.
       backdrop: { tmdbPath: "/vfkUC9sV1LoReuz1QuTIKTj8XpK.jpg", focal: { x: 0.4, y: 0.45 } },
@@ -248,8 +248,8 @@ export const BATCH_01: TitleLook[] = [
       base: null,
     },
     layers: {
-      air: [{ kind: "snow", intensity: 0.8, density: 0.6, wind: 20, color: "white", seed: 109445 }],
-      light: { kind: "aurora", intensity: 0.7 },
+      air: [{ kind: "snow", intensity: 1.1, density: 1, wind: 20, color: "white", seed: 109445 }],
+      light: { kind: "aurora", intensity: 0.8 },
       film: null,
       skin: null,
     },

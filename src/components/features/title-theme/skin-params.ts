@@ -18,9 +18,11 @@ export interface BlackHoleSkinParams {
   /** Disk inner / outer radius in Schwarzschild radii (the shader's units). */
   diskInner: number;
   diskOuter: number;
+  /** Largest camera orbit the pointer / finger / phone tilt asks for, degrees. 0 = no orbit. */
+  orbit: number;
 }
 
-export const BLACK_HOLE_DEFAULTS: BlackHoleSkinParams = { tilt: 5, diskInner: 2.6, diskOuter: 10.5 };
+export const BLACK_HOLE_DEFAULTS: BlackHoleSkinParams = { tilt: 5, diskInner: 2.6, diskOuter: 10.5, orbit: 55 };
 
 /** Smallest gap kept between the inner and outer disk radius. */
 const MIN_DISK_GAP = 2;
@@ -32,6 +34,8 @@ const MIN_DISK_GAP = 2;
  *   would sit inside it.
  * - diskOuter 6..14 rs [10.5]; kept at least 2 rs beyond diskInner (the outer
  *   edge moves, never the inner one, when they collide).
+ * - orbit 0..90 degrees [55]: how far round the hole the camera swings with the
+ *   pointer; 0 keeps only the pointer's up/down (elevation) and the fall-in.
  */
 export function parseBlackHoleParams(params: SkinParams): BlackHoleSkinParams {
   const d = BLACK_HOLE_DEFAULTS;
@@ -39,7 +43,8 @@ export function parseBlackHoleParams(params: SkinParams): BlackHoleSkinParams {
   const diskInner = num(params?.diskInner, d.diskInner, 2, 5);
   let diskOuter = num(params?.diskOuter, d.diskOuter, 6, 14);
   if (diskOuter < diskInner + MIN_DISK_GAP) diskOuter = diskInner + MIN_DISK_GAP;
-  return { tilt, diskInner, diskOuter };
+  const orbit = num(params?.orbit, d.orbit, 0, 90);
+  return { tilt, diskInner, diskOuter, orbit };
 }
 
 export interface DuneSkinParams {
