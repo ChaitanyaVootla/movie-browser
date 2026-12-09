@@ -1,14 +1,20 @@
 /**
  * GLSL for the top: one full-canvas triangle; each pixel marches an
- * orthographic ray (camera looking down at the roof at `uElev`) into a solid
- * of revolution (the turned-metal top) and, where it misses, shades the roof
- * under it: a tight contact shadow, ambient occlusion under the disc, the cast
- * shadow from the low sun behind the city (the team's shadows in the still
- * fall forward and left), and a faint reflection.
+ * orthographic ray (camera low over an implied surface at the logo's baseline,
+ * like the film's last shot at table height) into a solid of revolution.
+ *
+ * v2, owner feedback "more realistic, not a shiny perfect thing": a small,
+ * worn, machined top. Rough pewter with brass-toned tarnish, uneven lathe
+ * rings, dirt in the grooves, worn bright edges on the rim, micro-scratches.
+ * No mirror: a broad soft highlight, plus an anisotropic sheen stretched
+ * along the profile (circumferential turning marks). The spin shows as that
+ * sheen's unevenness turning round the body, motion-blurred in the Fourier
+ * domain (each azimuthal harmonic n is attenuated by exp(-(n w)^2 / 2), w =
+ * the blur angle), so a fast spin leaves only soft broad bands. Lit in the
+ * hero's dim teal/steel grade.
  *
  * Units: one top height = 1. World: x right, y away from the camera, z up;
- * the point of the top is at the origin. The output is premultiplied alpha
- * over the backdrop (transparent where nothing is drawn).
+ * the point of the top is at the origin. Output: premultiplied alpha.
  */
 
 export const VERTEX_SHADER = /* glsl */ `#version 300 es
@@ -22,13 +28,13 @@ export const FRAGMENT_SHADER = /* glsl */ `#version 300 es
 precision highp float;
 
 uniform vec2 uRes;      // canvas, device px
-uniform vec2 uBase;     // the point on the roof, device px from the canvas top-left
+uniform vec2 uBase;     // the point on the surface, device px from the canvas top-left
 uniform float uScale;   // device px per top height
 uniform vec3 uAxis;     // the top's axis, unit, world
 uniform float uSpin;    // spin angle, rad
-uniform float uBlur;    // streak half-width, rad (wider = faster)
+uniform float uBlur;    // motion-blur angle of the spin, rad
 uniform float uElev;    // camera elevation, rad
-uniform vec3 uLight;    // unit, toward the sun
+uniform vec3 uLight;    // unit, toward the key light
 uniform float uFull;    // 1 = soft cast shadow + reflection, 0 = cheap
 uniform float uAlpha;   // overall fade
 
@@ -38,14 +44,14 @@ const float PI = 3.14159265;
 
 // ---- the profile: radius at height h (0 = point, 1 = top of the stem) -----------------
 float profile(float h) {
-  if (h < 0.05) return 0.008 + h * 0.62;                                   // rounded point
+  if (h < 0.05) return 0.008 + h * 0.62;                                   // worn rounded point
   if (h < 0.36) { float x = (h - 0.05) / 0.31; return mix(0.039, 0.33, pow(x, 0.9)); } // the cone
-  if (h < 0.45) { float x = (h - 0.36) / 0.09; return 0.33 + 0.034 * sin(PI * x); }   // the rim bead
-  if (h < 0.58) { float x = (h - 0.45) / 0.13; return 0.075 + 0.255 * pow(max(1.0 - pow(x, 2.4), 0.0), 0.55); } // the shoulder
+  if (h < 0.45) { float x = (h - 0.36) / 0.09; return 0.33 + 0.032 * sin(PI * x); }   // the rim bead
+  if (h < 0.58) { float x = (h - 0.45) / 0.13; return 0.075 + 0.255 * pow(max(1.0 - pow(x, 2.4), 0.0), 0.55); } // shoulder
   if (h < 0.625) return 0.066;                                               // the collar
   if (h < 0.935) return 0.046;                                               // the stem
   float x = (h - 0.935) / 0.065;
-  return 0.056 * sqrt(max(1.0 - x * x, 0.0)) + 0.0;                          // the knob
+  return 0.056 * sqrt(max(1.0 - x * x, 0.0));                                // the knob
 }
 
 vec3 gAxis;
@@ -63,12 +69,10 @@ vec3 normalAt(vec3 p) {
                    k.yxy * sdTop(p + k.yxy * e) + k.xxx * sdTop(p + k.xxx * e));
 }
 
-// March from o along d; returns t of the hit (or -1) and the closest approach.
 vec2 march(vec3 o, vec3 d, float tMax, out float minD, out float tMin) {
   float t = 0.0;
   minD = 1e9;
   tMin = 0.0;
-  // Bounding sphere around the top (centre at half height, radius 0.62).
   vec3 c = gAxis * 0.5;
   vec3 oc = o - c;
   float b = dot(oc, d);
@@ -88,77 +92,102 @@ vec2 march(vec3 o, vec3 d, float tMax, out float minD, out float tMin) {
   return vec2(-1.0, 0.0);
 }
 
-// The world around the top, as its metal would mirror it: the pale smoky sky of
-// the still, the folding grey city at the horizon, the dark roof below.
+float hash11(float x) { return fract(sin(x * 127.1 + 31.7) * 43758.5453); }
+
+// The dim room the hero lives in: steel-teal above, near black below. Rough metal
+// sees it blurred, so it is only a gradient.
 vec3 env(vec3 d) {
-  float z = d.z;
-  vec3 zenith = vec3(0.78, 0.81, 0.82);
-  vec3 horizon = vec3(0.34, 0.40, 0.44);
-  vec3 floorC = vec3(0.20, 0.22, 0.29);
-  vec3 sky = mix(horizon, zenith, smoothstep(0.0, 0.85, z));
-  // The city's broken blocks: a dark ragged band just above the horizon.
-  float city = smoothstep(0.32, 0.05, z) * smoothstep(-0.02, 0.06, z);
-  float az = atan(d.y, d.x);
-  float blocks = 0.55 + 0.45 * step(0.5, fract(az * 3.1 + floor(az * 7.0) * 0.37));
-  sky = mix(sky, horizon * 0.6 * blocks + vec3(0.03), city * 0.5);
-  vec3 ground = mix(floorC, horizon * 0.75, smoothstep(-0.5, 0.0, z));
-  vec3 c = z > 0.0 ? sky : ground;
-  // The low sun behind the city: warm, and a broad glow round it.
-  float sd = max(dot(d, uLight), 0.0);
-  c += vec3(1.0, 0.86, 0.58) * (pow(sd, 6.0) * 0.35 + pow(sd, 90.0) * 2.4);
-  return c;
+  vec3 above = vec3(0.62, 0.74, 0.76);
+  vec3 horizon = vec3(0.30, 0.37, 0.39);
+  vec3 below = vec3(0.13, 0.155, 0.17);
+  return d.z > 0.0 ? mix(horizon, above, smoothstep(0.0, 0.9, d.z)) : mix(horizon, below, smoothstep(0.0, 0.45, -d.z));
 }
 
-// Shade the metal at p (normal n) seen along d.
+// Motion-blurred azimuthal harmonic: sin(n a + ph), attenuated by the spin blur.
+float harm(float n, float a, float ph, float w) {
+  return sin(n * a + ph) * exp(-0.5 * (n * w) * (n * w));
+}
+
 vec3 shade(vec3 p, vec3 n, vec3 d) {
   float h = dot(p, gAxis);
-  vec3 rv = reflect(d, n);
-  float ndv = clamp(dot(n, -d), 0.0, 1.0);
-  vec3 pewter = vec3(0.84, 0.86, 0.88);
-  float fres = 0.58 + 0.42 * pow(1.0 - ndv, 5.0);
-  vec3 col = env(rv) * pewter * fres;
-
-  // Turned on a lathe: fine rings across the body, a few deeper grooves on the shoulder.
-  // Ring frequency capped by the pixel size, so the rings never alias into moire.
-  float rings = 0.97 + 0.03 * sin(h * min(300.0, uScale * 1.3));
-  float grooves = 1.0;
-  for (int g = 0; g < 3; g++) {
-    float gh = 0.475 + float(g) * 0.03;
-    grooves -= 0.22 * exp(-pow((h - gh) / max(0.006, 0.9 / uScale), 2.0));
-  }
-  col *= rings * grooves;
-
-  // The streak: a polished facet round the body catches the sky and the sun once a turn.
   vec3 radial = p - h * gAxis;
   // Never degenerate: the axis stays within 36 degrees of up.
   vec3 e1 = normalize(cross(gAxis, vec3(0.0, 1.0, 0.0)));
   vec3 e2 = cross(gAxis, e1);
   float az = atan(dot(radial, e2), dot(radial, e1));
-  float streak = 0.0;
-  for (int k = 0; k < 2; k++) {
-    float a = az - uSpin - float(k) * PI;
-    a = mod(a + PI, 2.0 * PI) - PI;
-    float w = uBlur * (k == 0 ? 1.0 : 1.4);
-    streak += exp(-(a * a) / (w * w)) * (k == 0 ? 1.0 : 0.45) * (0.34 / (0.05 + w));
+  float a = az - uSpin;     // body-fixed angle
+  float w = uBlur;
+
+  // Uneven tarnish: low harmonics round the body, slow bands up it.
+  float tarnAz = 0.55 * harm(1.0, a, 1.3, w) + 0.3 * harm(2.0, a, 0.4, w) + 0.15 * harm(3.0, a, 2.2, w);
+  float tarnH = sin(h * 23.0 + 1.1) * 0.5 + sin(h * 57.0 + 0.3) * 0.25;
+  float tarnish = clamp(0.45 + 0.35 * tarnAz + 0.3 * tarnH, 0.0, 1.0);
+
+  // Lathe rings: each ring a slightly different brightness; capped by the pixel size.
+  float ringCount = min(110.0, uScale * 0.45);
+  float ring = hash11(floor(h * ringCount));
+  float ringVar = 0.9 + 0.16 * ring;
+
+  // Micro-scratches: high harmonics, which a spin blurs away into the rings.
+  float scratch = harm(9.0, a, 0.7, w) * 0.5 + harm(17.0, a, 2.9, w) * 0.3 + harm(31.0, a, 5.1, w) * 0.2;
+
+  vec3 pewter = vec3(0.64, 0.66, 0.66);
+  vec3 brassy = vec3(0.64, 0.54, 0.38);
+  vec3 albedo = mix(pewter, brassy, tarnish * 0.6) * ringVar * (1.0 + 0.12 * scratch);
+
+  // Dirt in the grooves, under the collar and in the crease under the rim.
+  float dirt = 0.0;
+  for (int g = 0; g < 3; g++) {
+    float gh = 0.475 + float(g) * 0.03;
+    dirt = max(dirt, exp(-pow((h - gh) / max(0.006, 0.9 / uScale), 2.0)));
   }
-  float body = smoothstep(0.03, 0.08, h) * (1.0 - smoothstep(0.6, 0.64, h));
-  float facing = smoothstep(-0.1, 0.5, ndv);
-  col += streak * body * facing * (env(rv) * 0.8 + vec3(0.95, 0.85, 0.62) * 0.55);
+  dirt = max(dirt, 0.8 * exp(-pow((h - 0.585) / 0.012, 2.0)));
+  dirt = max(dirt, 0.6 * exp(-pow((h - 0.36) / 0.015, 2.0)));
+  albedo *= 1.0 - 0.5 * dirt;
+  // Worn edges: the rim's crest and the stem's knob are rubbed brighter.
+  float worn = exp(-pow((h - 0.405) / 0.012, 2.0)) + 0.6 * smoothstep(0.95, 1.0, h);
+  albedo = mix(albedo, vec3(0.70, 0.71, 0.70), worn * 0.45);
 
-  // Key light from the sun behind: a brass rim on the far edges.
-  float rim = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.2) * max(dot(n, uLight) + 0.25, 0.0);
-  col += vec3(1.0, 0.84, 0.58) * rim * 0.45;
-  float spec = pow(max(dot(rv, uLight), 0.0), 70.0);
-  col += vec3(1.0, 0.82, 0.52) * spec * 1.6;
+  vec3 v = -d;
+  vec3 L = uLight;
+  vec3 H = normalize(L + v);
+  float ndl = max(dot(n, L), 0.0);
+  float ndv = clamp(dot(n, v), 0.0, 1.0);
+  float ndh = max(dot(n, H), 0.0);
+  vec3 keyCol = vec3(0.80, 0.90, 0.92);
 
-  // Close to the roof the metal sees the roof's shadow: darker underneath.
-  float wz = p.z;
-  col *= mix(0.55, 1.0, smoothstep(0.0, 0.25, wz));
+  // Rough metal: a broad soft highlight, no mirror.
+  float rough = 0.42 - 0.1 * worn;
+  float shin = 2.0 / (rough * rough * rough * rough) - 2.0;
+  float spec = pow(ndh, shin) * (shin + 2.0) / 8.0 * ndl;
+
+  // Anisotropic sheen of the turning marks: tight across the marks (circumferential
+  // tangent), wide along the profile. Its strength wanders round the body = the spin.
+  vec3 T = normalize(cross(gAxis, radial + 1e-5));
+  vec3 B = normalize(cross(n, T));
+  float ht = dot(H, T) / max(ndh, 0.05);
+  float hb = dot(H, B) / max(ndh, 0.05);
+  float sheen = exp(-(ht * ht) / (0.12 * 0.12) - (hb * hb) / (0.65 * 0.65)) * ndl;
+  float sweep = 1.0 + 0.55 * (0.7 * harm(1.0, a, 0.2, w * 0.8) + 0.3 * harm(2.0, a, 1.7, w * 0.8));
+  sheen *= sweep * (1.0 - 0.6 * dirt);
+
+  float fres = 0.5 + 0.5 * pow(1.0 - ndv, 5.0);
+  vec3 col = albedo * env(reflect(d, n)) * fres * 0.9;
+  // Rough metal scatters the key broadly: a soft lobe that reads almost like diffuse.
+  float broad = pow(max(dot(n, L) * 0.5 + 0.5, 0.0), 2.2);
+  col += albedo * keyCol * (broad * 0.42 + spec * 0.5 + sheen * 0.9);
+  // A soft cool fill from the viewer's side, so the cone and stem keep their turned shape.
+  vec3 camFill = normalize(vec3(0.25, -1.0, 0.55));
+  col += albedo * vec3(0.42, 0.52, 0.56) * pow(max(dot(n, camFill) * 0.5 + 0.5, 0.0), 2.0) * 0.38;
+  // A little brass from the hero's accent, low from the front-left.
+  vec3 fillDir = normalize(vec3(-0.7, -0.6, 0.25));
+  col += albedo * vec3(0.85, 0.68, 0.42) * max(dot(n, fillDir), 0.0) * 0.12;
+  // Close to the surface: it sees its own shadow.
+  col *= mix(0.45, 1.0, smoothstep(0.0, 0.22, p.z));
   return col;
 }
 
 void main() {
-  // Pixel -> top units, y up, origin at the point.
   vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
   vec2 s = vec2(px.x - uBase.x, uBase.y - px.y) / uScale;
   float pix = 1.0 / uScale;
@@ -172,8 +201,6 @@ void main() {
 
   float minD, tMin;
   vec2 hit = march(o, F, 8.0, minD, tMin);
-
-  // Coverage of the top on this pixel (analytic edge AA from the closest approach).
   float cover = hit.y > 0.5 ? 1.0 : 1.0 - smoothstep(0.0, pix * 1.1, minD);
   vec3 topCol = vec3(0.0);
   if (cover > 0.0) {
@@ -181,54 +208,47 @@ void main() {
     topCol = shade(p, normalAt(p), F);
   }
 
-  // The roof under it.
+  // The implied surface at the logo's baseline.
   float tg = -o.z / F.z;
   vec3 g = o + F * tg;
   vec2 gp = g.xy;
-  float shadow = 0.0;
-  vec3 refl = vec3(0.0);
-  // Contact: the point's own dark dot (a soft ~2px ellipse at desktop size).
-  shadow = max(shadow, 0.6 * exp(-dot(gp, gp) / (0.045 * 0.045)));
-  // Occlusion under the disc: it follows the lean.
+  float shadow = 0.75 * exp(-dot(gp, gp) / (0.04 * 0.04));   // contact
   vec2 under = uAxis.xy * 0.42;
   float du = length(gp - under);
-  shadow = max(shadow, 0.34 * exp(-du * du / (0.30 * 0.30)));
-  float fade = exp(-length(gp) / 1.5);
+  shadow = max(shadow, 0.45 * exp(-du * du / (0.28 * 0.28)));  // occlusion under the disc
+  float fade = exp(-length(gp) / 1.1);
+  vec3 refl = vec3(0.0);
   if (uFull > 0.5) {
-    // Soft cast shadow toward the sun-opposite side, marched through the solid.
     float res = 1.0;
     float t = 0.02;
     for (int i = 0; i < 40; i++) {
       float dd = sdTop(g + uLight * t);
-      res = min(res, 9.0 * dd / t);
+      res = min(res, 7.0 * dd / t);
       t += clamp(dd, 0.012, 0.12);
-      if (res < 0.001 || t > 3.0) break;
+      if (res < 0.001 || t > 2.5) break;
     }
-    shadow = max(shadow, (1.0 - clamp(res, 0.0, 1.0)) * 0.62 * fade);
-    // A faint mirror image in the concrete, close to the point only.
+    shadow = max(shadow, (1.0 - clamp(res, 0.0, 1.0)) * 0.6 * fade);
+    // A dull reflection in the surface (a worn tabletop, not a mirror).
     vec3 fr = vec3(F.xy, -F.z);
     float m2, t2;
     vec2 rh = march(g + fr * 0.001, fr, 3.0, m2, t2);
-    float rc = rh.y > 0.5 ? 1.0 : 1.0 - smoothstep(0.0, pix * 1.5, m2);
+    float rc = rh.y > 0.5 ? 1.0 : 1.0 - smoothstep(0.0, pix * 2.0, m2);
     if (rc > 0.0) {
       vec3 rp = g + fr * (rh.y > 0.5 ? rh.x : t2);
-      refl = shade(rp, normalAt(rp), fr) * rc * 0.085 * exp(-rp.z / 0.22);
+      refl = shade(rp, normalAt(rp), fr) * rc * 0.16 * exp(-rp.z / 0.16);
     }
   } else {
-    // Cheap: an analytic smear along the shadow's direction.
     vec2 dir = -normalize(uLight.xy);
-    float len = 1.0 / max(uLight.z, 0.2) * length(uLight.xy) * 0.9;
+    float len = length(uLight.xy) / max(uLight.z, 0.2);
     float along = clamp(dot(gp, dir) / len, 0.0, 1.0);
     vec2 nearest = dir * along * len + uAxis.xy * along * 0.8;
-    float w = mix(0.06, 0.2, along);
+    float wd = mix(0.06, 0.2, along);
     float dd = length(gp - nearest);
-    shadow = max(shadow, 0.4 * exp(-dd * dd / (w * w)) * (1.0 - along * 0.7) * fade);
+    shadow = max(shadow, 0.45 * exp(-dd * dd / (wd * wd)) * (1.0 - along * 0.7) * fade);
   }
 
-  // Premultiplied: the roof's darkening + reflection under the metal.
-  vec4 ground = vec4(refl + vec3(0.005, 0.008, 0.02) * shadow, shadow);
+  vec4 ground = vec4(refl + vec3(0.003, 0.005, 0.008) * shadow, shadow);
   vec4 metal = vec4(topCol * cover, cover);
-  vec4 o4 = metal + ground * (1.0 - cover);
-  frag = o4 * uAlpha;
+  frag = (metal + ground * (1.0 - cover)) * uAlpha;
 }
 `;

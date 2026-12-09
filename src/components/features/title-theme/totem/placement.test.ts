@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROOF, imagePoint, parseObjectPosition } from "./placement";
+import { ROOF, besideLogo, imagePoint, parseObjectPosition } from "./placement";
 
 const NAT = { width: 1280, height: 720 };
 
@@ -44,5 +44,37 @@ describe("imagePoint", () => {
     const p = imagePoint({ left: 0, top: 0, width: 160, height: 90 }, { width: 0, height: 0 }, "cover", { x: 0.5, y: 0.5 }, 1, 1);
     expect(p.x).toBeCloseTo(160);
     expect(p.y).toBeCloseTo(90);
+  });
+});
+
+describe("besideLogo (v2)", () => {
+  it("desktop: right of INCEPTION, on its baseline, about cap height, clear of the letters", () => {
+    const logo = { left: 48, top: 278, width: 496, height: 53 };
+    const s = besideLogo(logo, 1425, false, 1);
+    expect(s.y).toBe(331);
+    expect(s.height).toBeGreaterThan(45);
+    expect(s.height).toBeLessThan(56);
+    // the body (half-width ~0.37 h) does not reach the last letter
+    expect(s.x - 0.4 * s.height).toBeGreaterThan(544);
+  });
+
+  it("phone: right of the centred logo, inside the screen", () => {
+    const logo = { left: 65, top: 187, width: 260, height: 28 };
+    const s = besideLogo(logo, 390, true, 1);
+    expect(s.y).toBe(215);
+    expect(s.x - 0.4 * s.height).toBeGreaterThan(325);
+    expect(s.x + 0.5 * s.height).toBeLessThan(390);
+  });
+
+  it("stands on the last letter when there is no room beside it", () => {
+    const logo = { left: 20, top: 100, width: 350, height: 30 };
+    const s = besideLogo(logo, 390, true, 1);
+    expect(s.y).toBe(100);
+    expect(s.x).toBeLessThan(370);
+  });
+
+  it("keeps a tall logo box from making a giant top", () => {
+    const s = besideLogo({ left: 40, top: 200, width: 300, height: 180 }, 1440, false, 1);
+    expect(s.height).toBeLessThan(65);
   });
 });

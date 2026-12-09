@@ -29,6 +29,36 @@ export const ROOF = {
 /** Top height as a share of the rendered picture's height (before `size`). */
 export const TOP_HEIGHT = { desk: 0.12, phone: 0.14 } as const;
 
+export interface Spot {
+  /** The point of the top, CSS px in the layer's space. */
+  x: number;
+  y: number;
+  /** Top height, CSS px. */
+  height: number;
+}
+
+/**
+ * v2 (owner feedback): the top stands BESIDE THE LOGO, on an implied surface at
+ * the logo's baseline, about as tall as the logo's capitals. Right of the logo
+ * when there is room; otherwise standing on the logo's last letter. Pure.
+ *
+ * `layerWidth` is the hero's width; `size` the authored multiplier.
+ */
+export function besideLogo(logo: Rect, layerWidth: number, phone: boolean, size: number): Spot {
+  // A caps-only wordmark's box is its cap height; a taller box (two lines, a
+  // tagline) is capped so the top stays a small object.
+  const cap = Math.min(logo.height, phone ? 34 : 64);
+  const height = Math.max(phone ? 22 : 30, cap * (phone ? 1.0 : 0.95) * size);
+  const gap = height * (phone ? 0.62 : 0.78);
+  const x = logo.left + logo.width + gap;
+  // Room for the body (half-width ~0.37 h) plus a margin to the hero's edge.
+  if (x + height * 0.5 + (phone ? 6 : 16) <= layerWidth) {
+    return { x, y: logo.top + logo.height, height };
+  }
+  // No room on the right: it stands on top of the logo's last letter.
+  return { x: logo.left + logo.width - height * 0.45, y: logo.top, height: height * 0.85 };
+}
+
 export interface ImagePoint {
   /** CSS px in the same space as `box`. */
   x: number;

@@ -43,6 +43,9 @@ export const SCROLL_TILT = (31 * Math.PI) / 180;
 /** Never past this (36 degrees), whatever adds up. */
 export const MAX_TILT = (36 * Math.PI) / 180;
 
+/** How far a nudge or a scrape can skate it, in top heights (it must not reach the logo). */
+const MAX_SKATE = 0.35;
+
 /** Visual spin rates (rev/s of the streak): steady, slowed in a wobble, after a flick. */
 const SPIN_STEADY = 1.6;
 const SPIN_WOBBLE = 0.85;
@@ -86,6 +89,8 @@ export interface TopMotion {
   scrollTilt: number;
   /** 0..1 how deep into the peak's lurch (for a hesitation in the precession). */
   lurch: number;
+  /** Phases of the slow noise a real top has in its precession (uneven point, uneven floor). */
+  noise: [number, number, number, number, number, number];
   pace: number;
   depth: number;
 }
@@ -120,6 +125,13 @@ function rotate(c: Complex, angle: number, scale = 1): void {
 /** Geometric (log-space) interpolation: growth that looks like an instability. */
 const logLerp = (a: number, b: number, s: number) => Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * s);
 
+/** Smooth noise in -1..1 from three incommensurate sines (seeded phases from `top.noise`). */
+function wobbleNoise(top: TopMotion, at: 0 | 3): number {
+  const t = top.t;
+  const p = top.noise;
+  return (Math.sin(t * 1.37 + p[at]) + Math.sin(t * 2.71 + p[at + 1]) * 0.6 + Math.sin(t * 0.53 + p[at + 2]) * 0.8) / 2.4;
+}
+
 function steadyDuration(rng: Rng, pace: number): number {
   return (6 + 4 * rng()) / pace;
 }
@@ -152,6 +164,7 @@ export function createTop(rng: Rng, opts: { pace?: number; depth?: number; first
     lurch: 0,
     pace,
     depth: opts.depth ?? 1,
+    noise: [rng(), rng(), rng(), rng(), rng(), rng()].map((r) => r * Math.PI * 2) as TopMotion["noise"],
   };
 }
 
@@ -245,11 +258,15 @@ export function stepTop(top: TopMotion, dt: number, rng: Rng): void {
   // Scroll: as the hero leaves, the wobble grows and grows.
   const scrollTarget = SCROLL_TILT * smooth((top.scroll - 0.04) / 0.92);
   top.scrollTilt += (scrollTarget - top.scrollTilt) * (1 - Math.exp(-d / 0.3));
-  const size = smoothMax(top.env, top.scrollTilt);
+  // A real top is never perfectly regular: its precession breathes a little.
+  const n1 = wobbleNoise(top, 0);
+  const n2 = wobbleNoise(top, 3);
+  const size = smoothMax(top.env, top.scrollTilt) * (1 + 0.07 * n2);
 
   // Precession rate: slow while upright, 1.1 s a turn in a wobble, faster as it dies (scroll).
   const wobbling = smooth((size - 0.03) / 0.15);
   const wSlow =
+    (1 + 0.1 * n1) *
     (W_SLOW_CALM + (W_SLOW - W_SLOW_CALM) * wobbling) * (1 - 0.4 * top.lurch) * (1 + 0.35 * smooth(top.scroll / 0.9));
   top.prec += wSlow * d;
   rotate(top.extra, wSlow * d, Math.exp(-d / (top.phase === "steady" ? 1.2 : 0.8)));
@@ -283,9 +300,9 @@ export function stepTop(top: TopMotion, dt: number, rng: Rng): void {
   top.base.re += top.baseV.re * d;
   top.base.im += top.baseV.im * d;
   const bm = mag(top.base);
-  if (bm > 0.6) {
-    top.base.re *= 0.6 / bm;
-    top.base.im *= 0.6 / bm;
+  if (bm > MAX_SKATE) {
+    top.base.re *= MAX_SKATE / bm;
+    top.base.im *= MAX_SKATE / bm;
   }
   // A tilted top rolls on its rounded point: the contact runs a small circle opposite the lean.
   top.contact.re = top.base.re - top.tilt.re * 0.16;

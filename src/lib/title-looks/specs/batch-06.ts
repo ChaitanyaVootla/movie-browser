@@ -32,7 +32,8 @@ export const BATCH_06: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.6 },
-      skin: { id: "totem" },
+      // The top beside the logo, big enough to read at a glance (about 1.6x cap height).
+      skin: { id: "totem", params: { size: 1.6 } },
     },
   },
   {

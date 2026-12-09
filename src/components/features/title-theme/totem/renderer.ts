@@ -29,11 +29,11 @@ export interface TopRenderer {
   dispose(): void;
 }
 
-/** Camera elevation over the roof, read off the still's floor (~22 degrees). */
-export const CAMERA_ELEVATION = (22 * Math.PI) / 180;
-/** Toward the low sun behind the city, so shadows fall forward and left like the team's. */
+/** Camera elevation over the implied surface: low, like the film's last shot at table height. */
+export const CAMERA_ELEVATION = (14 * Math.PI) / 180;
+/** Toward the key light: high, behind and to the right (the hero's steel sky), so a short shadow falls forward-left. */
 const LIGHT: [number, number, number] = (() => {
-  const v: [number, number, number] = [0.78, 0.85, 0.52];
+  const v: [number, number, number] = [0.5, 0.4, 0.85];
   const n = Math.hypot(...v);
   return [v[0] / n, v[1] / n, v[2] / n];
 })();

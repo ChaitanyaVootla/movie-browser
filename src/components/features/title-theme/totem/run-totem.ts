@@ -17,7 +17,7 @@
 
 import { axisOf, createRng, createTop, flick, nudge, stepTop, tiltDeg, type TopMotion } from "./motion";
 import type { TotemParams } from "./params";
-import { ROOF, TOP_HEIGHT, imagePoint, parseObjectPosition, type Fit } from "./placement";
+import { ROOF, TOP_HEIGHT, besideLogo, imagePoint, parseObjectPosition, type Fit } from "./placement";
 import { CAMERA_ELEVATION, createTopRenderer, type TopRenderer } from "./renderer";
 
 export interface TotemParts {
@@ -52,7 +52,7 @@ const PHONE_WIDTH = 768;
 const FRAME_MS = 1000 / 60;
 const CHEAP_FRAME_MS = 1000 / 30;
 /** The canvas box around the point, in top heights: left, right, above, below. */
-const BOX = { left: 2.3, right: 1.0, up: 1.3, down: 0.75 };
+const BOX = { left: 1.6, right: 0.9, up: 1.25, down: 0.45 };
 const SIN_E = Math.sin(CAMERA_ELEVATION);
 const COS_E = Math.cos(CAMERA_ELEVATION);
 /** The desktop navbar covers the top 64px of the page. */
@@ -139,10 +139,23 @@ export function runTotem(parts: TotemParts): () => void {
     pageTop = lr.top + window.scrollY;
     const isPhone = phone();
     const spot = isPhone ? ROOF.phone : ROOF.desk;
+    const logoEl = section.querySelector<HTMLElement>("[data-testid='hero-logo'] img") ?? section.querySelector<HTMLElement>("[data-testid='hero-logo']");
+    const logoRect = logoEl?.getBoundingClientRect();
     const img = Array.from(section.querySelectorAll<HTMLImageElement>("img[data-hero-backdrop]")).find(
       (el) => el.getBoundingClientRect().width > 0
     );
-    if (img) {
+    if (logoRect && logoRect.width > 8 && logoRect.height > 8) {
+      // v2: beside the logo, on its baseline, about as tall as its capitals.
+      const spot = besideLogo(
+        { left: logoRect.left - lr.left, top: logoRect.top - lr.top, width: logoRect.width, height: logoRect.height },
+        lr.width,
+        isPhone,
+        params.size
+      );
+      baseX = spot.x;
+      baseY = spot.y;
+      H = spot.height;
+    } else if (img) {
       const r = img.getBoundingClientRect();
       const cs = getComputedStyle(img);
       const p = imagePoint(
@@ -336,7 +349,8 @@ export function runTotem(parts: TotemParts): () => void {
 
   // The hero's picture and content land after first paint: measure again as they do.
   const remeasure = [400, 1500, 4000].map((ms) => window.setTimeout(measure, ms));
-  const imgs = Array.from(section.querySelectorAll<HTMLImageElement>("img[data-hero-backdrop]"));
+  // The logo decides where the top stands (v2); the backdrop is the fallback.
+  const imgs = Array.from(section.querySelectorAll<HTMLImageElement>("img[data-hero-backdrop], [data-testid='hero-logo'] img"));
   imgs.forEach((img) => img.addEventListener("load", measure));
 
   window.addEventListener("pointermove", onPointerMove, { passive: true });
