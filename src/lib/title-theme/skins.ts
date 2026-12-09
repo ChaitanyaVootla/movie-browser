@@ -12,9 +12,14 @@ import type { TitlePalette } from "./palette";
 export const SKIN_IDS = [
   "black-hole",
   "christmas-lights",
+  "code-rain",
   "dune",
   "eywa-wisps",
+  "feather",
   "golden-snitch",
+  "one-ring",
+  "snap-dust",
+  "totem",
   "tumbleweed",
 ] as const;
 export type SkinId = (typeof SKIN_IDS)[number];
@@ -33,7 +38,7 @@ export interface TitleSkinDef {
 }
 
 const SKINS: Record<string, TitleSkinDef> = {
-  // Interstellar: the accretion disk's gold, a slow black hole behind the hero.
+  // Interstellar: Gargantua lensing a real starfield; gold in the disk only.
   "movie:157336": {
     id: "black-hole",
     slot: "behind-title",
@@ -41,7 +46,8 @@ const SKINS: Record<string, TitleSkinDef> = {
       accentDark: { l: 0.82, c: 0.15, h: 72 },
       accentLight: { l: 0.52, c: 0.13, h: 65 },
       secondary: { l: 0.78, c: 0.09, h: 230 },
-      tint: { l: 0.22, c: 0.035, h: 65 },
+      // Space is black (barely blue); the gold lives in the disk only.
+      tint: { l: 0.11, c: 0.012, h: 260 },
       mono: false,
       source: "skin",
     },
@@ -81,6 +87,19 @@ const SKINS: Record<string, TitleSkinDef> = {
   "movie:767": { id: "golden-snitch", slot: "overlay" },
   "movie:12444": { id: "golden-snitch", slot: "overlay" },
   "movie:12445": { id: "golden-snitch", slot: "overlay" },
+  // The Matrix: falling green code over a live-action still.
+  "movie:603": { id: "code-rain", slot: "behind-title" },
+  // Inception: Cobb's spinning top on the roof, wobbling, never falling.
+  "movie:27205": { id: "totem", slot: "overlay" },
+  // Forrest Gump: the white feather on the wind; the pointer is the wind.
+  "movie:13": { id: "feather", slot: "overlay" },
+  // The Lord of the Rings: the One Ring comes to you. `mood` heats it per film.
+  "movie:120": { id: "one-ring", slot: "overlay" },
+  "movie:121": { id: "one-ring", slot: "overlay" },
+  "movie:122": { id: "one-ring", slot: "overlay" },
+  // Infinity War: the snap takes half the logo; Endgame (variant "return") brings it back.
+  "movie:299536": { id: "snap-dust", slot: "behind-title" },
+  "movie:299534": { id: "snap-dust", slot: "behind-title" },
   // Breaking Bad: a tumbleweed blowing across the desert floor.
   "series:1396": { id: "tumbleweed", slot: "behind-title" },
 };

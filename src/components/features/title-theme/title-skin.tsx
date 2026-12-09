@@ -2,8 +2,13 @@ import type { CSSProperties } from "react";
 import { getTitleSkin, type SkinId } from "@/lib/title-theme/skins";
 import { getTitleLook } from "@/lib/title-looks/registry";
 import { LazyBlackHoleCanvas } from "./black-hole/lazy-black-hole";
+import { LazyCodeRain } from "./code-rain/lazy-code-rain";
 import { LazyDuneSand } from "./dune/lazy-dune-sand";
 import { LazyEywaWisps } from "./eywa-wisps/lazy-eywa-wisps";
+import { LazyFeather } from "./feather/lazy-feather";
+import { LazyOneRing } from "./one-ring/lazy-one-ring";
+import { LazySnapDust } from "./snap-dust/lazy-snap-dust";
+import { LazyTotem } from "./totem/lazy-totem";
 import { LazyGoldenSnitch } from "./golden-snitch/lazy-golden-snitch";
 import { LazyTumbleweed } from "./tumbleweed/lazy-tumbleweed";
 import type { SkinParams } from "./skin-params";
@@ -33,12 +38,22 @@ export function TitleSkin({ skin, params }: { skin: SkinId; params?: SkinParams 
       return <BlackHole params={params} />;
     case "christmas-lights":
       return <StringLights />;
+    case "code-rain":
+      return <LazyCodeRain params={params} />;
     case "dune":
       return <DuneSand params={params} />;
     case "eywa-wisps":
       return <LazyEywaWisps params={params} />;
     case "golden-snitch":
       return <LazyGoldenSnitch params={params} />;
+    case "feather":
+      return <LazyFeather params={params} />;
+    case "one-ring":
+      return <LazyOneRing params={params} />;
+    case "snap-dust":
+      return <LazySnapDust params={params} />;
+    case "totem":
+      return <LazyTotem params={params} />;
     case "tumbleweed":
       return <LazyTumbleweed params={params} />;
   }

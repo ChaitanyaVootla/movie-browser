@@ -98,6 +98,12 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   // Measured as the prop's own frame work at 4x (~1.3 ms/frame) plus raster margin.
   "golden-snitch": 6,
   tumbleweed: 8,
+  // Placeholder until the prop is measured.
+  "code-rain": 8,
+  feather: 8,
+  "one-ring": 8,
+  "snap-dust": 8,
+  totem: 8,
 };
 
 export const COST_CAP = 30;

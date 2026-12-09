@@ -72,7 +72,9 @@ describe("resolveLook", () => {
     const look = getTitleLook("movie", 157336)!;
     const r = resolveLook({ look, auto });
     expect(r.palette?.accentDark).toEqual(look.palette!.accent);
-    expect(r.combo.atmosphere).toBe("dust");
+    // Authored "no air, no light" wins over the automatic pick.
+    expect(r.combo.atmosphere).toBeNull();
+    expect(r.combo.light).toBeNull();
     expect(r.skin?.id).toBe("black-hole");
   });
   it("resolves pinned image URLs", () => {
@@ -110,8 +112,9 @@ describe("strict schema", () => {
 
 describe("Task 2: pages consume the resolved look", () => {
   const auto = { palette: null, combo: { atmosphere: "snow", light: null, texture: null } as const, skin: null };
-  it("Interstellar resolves authored, with the spec's accent and first air settings", () => {
-    const look = getTitleLook("movie", 157336)!;
+  it("an authored look resolves with the spec's accent and first air settings", () => {
+    // Any spec with an air layer (Interstellar has none since Dec 9 2026).
+    const look = SPECS.find((s) => (s.layers?.air?.length ?? 0) > 0 && s.palette?.accent)!;
     const r = resolveLook({ look, auto });
     const { kind: _k, ...airSettings } = look.layers!.air![0];
     void _k;

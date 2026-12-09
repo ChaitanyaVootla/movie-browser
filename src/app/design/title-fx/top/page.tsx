@@ -5,6 +5,7 @@ import {
   type ControlSetEntry,
 } from "@/lib/title-looks/control-set";
 import { getTitleLook } from "@/lib/title-looks/registry";
+import { getTitleSkin } from "@/lib/title-theme/skins";
 import { getMediaPath } from "@/lib/utils";
 import { ControlSetBrowser, type Row } from "./control-set-browser";
 
@@ -18,6 +19,15 @@ function hasFrozenLook(key: string): boolean {
   return getTitleLook(type === "series" ? "series" : "movie", Number(id)) !== null;
 }
 
+/** The hand-made prop this title shows, if any: the authored skin, else the registry's. */
+function propOf(key: string): string | null {
+  const [type, id] = key.split(":");
+  const mediaType = type === "series" ? "series" : "movie";
+  const authored = getTitleLook(mediaType, Number(id))?.layers?.skin;
+  if (authored === null) return null;
+  return authored?.id ?? getTitleSkin(mediaType, Number(id))?.id ?? null;
+}
+
 function toRow(e: ControlSetEntry): Row {
   return {
     ...e,
@@ -27,6 +37,7 @@ function toRow(e: ControlSetEntry): Row {
       e.title
     ),
     frozen: hasFrozenLook(e.key),
+    prop: propOf(e.key),
   };
 }
 

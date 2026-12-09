@@ -130,8 +130,9 @@ describe("cameraBasis", () => {
   it("at azimuth 0 matches the original fixed camera", () => {
     const el = (5 * Math.PI) / 180;
     const { cam, fwd } = cameraBasis({ elevationDeg: 5, azimuthDeg: 0, rollDeg: 0 });
+    const r0 = Math.hypot(cam[0], cam[1], cam[2]);
     expect(cam[0]).toBeCloseTo(0, 9);
-    expect(cam[1]).toBeCloseTo(50 * Math.sin(el), 9);
+    expect(cam[1]).toBeCloseTo(r0 * Math.sin(el), 9);
     expect(fwd[2]).toBeCloseTo(-Math.cos(el), 9);
   });
 });

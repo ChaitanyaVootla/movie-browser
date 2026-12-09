@@ -25,7 +25,7 @@ export interface BlackHoleParams {
   spin: number;
   exposure: number;
   stars: number;
-  /** Darkening of the backdrop around the hole, 0..1. */
+  /** Unused since the v2 starfield (space is masked by `FrameInput.sky`); kept for callers. */
   space: number;
   /** Doppler beaming power (physical value is 3-4; the film's render used far less). */
   beam: number;
@@ -39,13 +39,19 @@ export const DEFAULT_PARAMS: BlackHoleParams = {
   rOut: 10.5,
   spin: -1,
   exposure: 1.85,
-  stars: 0.55,
+  stars: 1,
   space: 0.35,
   beam: 1.3,
   bloom: 1.0,
 };
 
-const R0 = 50;
+/**
+ * Camera distance from the hole, rs. Close, as the film's camera was: from 30 rs
+ * the distant sky's Einstein ring (sqrt(2 rs / r0) rad) sits about 3 shadow
+ * radii out, so the lensed starfield reads as one ring round the hole; from
+ * 50 rs it sat ~3.8 radii out and read as stray streaks.
+ */
+const R0 = 30;
 export const TABLE_SPEC: TableSpec = {
   r0: R0,
   bMax: 24,
@@ -54,8 +60,11 @@ export const TABLE_SPEC: TableSpec = {
   phiMax: 4.2 * Math.PI,
 };
 
-/** Apparent shadow radius in rs (b_crit · sqrt(1 - 1/r0) ≈ 2.57). */
-export const SHADOW_RADIUS_RS = 2.6;
+/**
+ * Apparent shadow radius on the camera's screen plane (at distance r0), rs:
+ * r0 · tan(asin(b_crit · sqrt(1 - 1/r0) / r0)) ≈ 2.56.
+ */
+export const SHADOW_RADIUS_RS = R0 * Math.tan(Math.asin(((3 * Math.sqrt(3)) / 2) * Math.sqrt(1 - 1 / R0) / R0));
 
 export interface FrameInput {
   time: number;
@@ -77,6 +86,18 @@ export interface FrameInput {
   samples?: 1 | 2;
   /** Overall opacity, 0..1 (the hero scrolling away). Default 1. */
   fade?: number;
+  /** The hole's centre in device px (GL, y up). Default: the canvas centre. */
+  center?: readonly [number, number];
+  /**
+   * Where space (black, with stars) shows, device px: fully up to x = xFull,
+   * gone by x = xZero; with rZero > 0 also only within rFull..rZero of the hole.
+   * Default: the whole canvas.
+   */
+  sky?: { xFull: number; xZero: number; rFull: number; rZero: number };
+  /** The sky's slow turn, radians. Default 0. */
+  skyAngle?: number;
+  /** Star density multiplier (1 = desktop). Default 1. */
+  starDensity?: number;
 }
 
 export interface CameraAngles {
@@ -115,10 +136,13 @@ const SCENE_UNIFORMS = [
   "uSpin",
   "uExposure",
   "uStars",
-  "uSpace",
   "uBeam",
   "uBand",
   "uSamples",
+  "uSky",
+  "uBandN",
+  "uSkyRot",
+  "uStarDensity",
 ] as const;
 const COMPOSITE_UNIFORMS = ["uScene", "uRes", "uTime", "uBloom", "uBand", "uFade"] as const;
 
@@ -183,6 +207,13 @@ export function cameraBasis(a: CameraAngles): { cam: Vec3; fwd: Vec3; right: Vec
   const up: Vec3 = [up0[0] * c - right0[0] * s, up0[1] * c - right0[1] * s, up0[2] * c - right0[2] * s];
   return { cam, fwd, right, up };
 }
+
+/** The Milky Way band's tilt on screen at rest (rising to the right). */
+const BAND_TILT = (35 * Math.PI) / 180;
+const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const scale = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a: Vec3): Vec3 => scale(a, 1 / Math.hypot(a[0], a[1], a[2]));
 
 const authoredAngles = (p: BlackHoleParams): CameraAngles => ({
   elevationDeg: p.elevationDeg,
@@ -274,7 +305,16 @@ export function createBlackHoleRenderer(
     gl.uniform1f(sl.uSpin, params.spin);
     gl.uniform1f(sl.uExposure, params.exposure);
     gl.uniform1f(sl.uStars, params.stars);
-    gl.uniform1f(sl.uSpace, params.space);
+    // The Milky Way band: a great circle crossing the dark side of the view
+    // diagonally, through a point left of the hole (so the lens bends it round
+    // the hole's upper left), set from the authored camera so it is in frame
+    // at rest.
+    {
+      const { fwd, right, up } = cameraBasis(authoredAngles(params));
+      const p = norm(add(fwd, add(scale(right, -0.2), scale(up, 0.03))));
+      const t = norm(add(scale(right, Math.cos(BAND_TILT)), scale(up, Math.sin(BAND_TILT))));
+      gl.uniform3fv(sl.uBandN, norm(cross(p, t)));
+    }
     gl.uniform1f(sl.uBeam, params.beam);
     gl.useProgram(comp.prog);
     gl.uniform1i(cl.uScene, 3);
@@ -319,7 +359,12 @@ export function createBlackHoleRenderer(
       gl.viewport(0, 0, width, height);
       gl.useProgram(scene.prog);
       gl.uniform2f(L.uRes, width, height);
-      gl.uniform2f(L.uCenter, width / 2, height / 2);
+      gl.uniform2f(L.uCenter, frame.center?.[0] ?? width / 2, frame.center?.[1] ?? height / 2);
+      const sky = frame.sky ?? { xFull: width * 4, xZero: width * 5, rFull: 0, rZero: 0 };
+      gl.uniform4f(L.uSky, sky.xFull, Math.max(sky.xZero, sky.xFull + 1), sky.rFull, sky.rZero);
+      const ang = frame.skyAngle ?? 0;
+      gl.uniform2f(L.uSkyRot, Math.cos(ang), Math.sin(ang));
+      gl.uniform1f(L.uStarDensity, frame.starDensity ?? 1);
       gl.uniform1f(L.uRsPerPx, frame.rsPerPx);
       gl.uniform1f(L.uTime, frame.time);
       gl.uniform3f(L.uBrand, lin(frame.brand[0]), lin(frame.brand[1]), lin(frame.brand[2]));

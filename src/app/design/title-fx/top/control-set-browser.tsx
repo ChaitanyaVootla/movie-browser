@@ -8,18 +8,36 @@ import { cn } from "@/lib/utils";
 export interface Row extends ControlSetEntry {
   href: string;
   frozen: boolean;
+  /** Hand-made prop (skin id) the page shows, or null. */
+  prop: string | null;
 }
 
-const FILTERS = ["All", "Movies", "Series", "Custom", "Authored"] as const;
+const FILTERS = ["All", "Props", "Authored", "Automatic", "Movies", "Series"] as const;
 type Filter = (typeof FILTERS)[number];
+
+type Group = "Props" | "Authored" | "Automatic";
+const GROUPS: { id: Group; label: string }[] = [
+  { id: "Props", label: "Hand-made props" },
+  { id: "Authored", label: "Authored looks" },
+  { id: "Automatic", label: "Automatic look" },
+];
+
+function groupOf(r: Row): Group {
+  if (r.prop) return "Props";
+  return r.frozen ? "Authored" : "Automatic";
+}
 
 function keep(f: Filter, q: string, r: Row): boolean {
   if (q && !r.title.toLowerCase().includes(q)) return false;
   if (f === "Movies") return r.key.startsWith("movie:");
   if (f === "Series") return r.key.startsWith("series:");
-  if (f === "Custom") return r.customCandidate;
-  if (f === "Authored") return r.frozen;
+  if (f === "Props" || f === "Authored" || f === "Automatic") return groupOf(r) === f;
   return true;
+}
+
+/** Ranked titles first (by rank), then the curated extras in their own order. */
+function byRank(a: Row, b: Row): number {
+  return (a.rank || Number.MAX_SAFE_INTEGER) - (b.rank || Number.MAX_SAFE_INTEGER);
 }
 
 // The selected title lives in the URL hash (#movie:27205) so a reload keeps it.
@@ -65,10 +83,16 @@ export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[]
   const hash = useSyncExternalStore(subscribeHash, readHash, serverHash);
   const q = query.trim().toLowerCase();
 
-  const shownTop = useMemo(() => rows.filter((r) => keep(filter, q, r)), [rows, filter, q]);
-  const shownExtras = useMemo(() => extras.filter((r) => keep(filter, q, r)), [extras, filter, q]);
-  const order = useMemo(() => [...shownTop, ...shownExtras], [shownTop, shownExtras]);
   const all = useMemo(() => [...rows, ...extras], [rows, extras]);
+  // Grouped: titles with a hand-made prop first, then authored looks, then automatic.
+  const sections = useMemo(() => {
+    const shown = all.filter((r) => keep(filter, q, r));
+    return GROUPS.map((g) => ({
+      ...g,
+      rows: shown.filter((r) => groupOf(r) === g.id).sort(byRank),
+    })).filter((g) => g.rows.length > 0);
+  }, [all, filter, q]);
+  const order = useMemo(() => sections.flatMap((g) => g.rows), [sections]);
 
   const selected = hash === null ? null : (all.find((r) => r.key === hash) ?? rows[0] ?? null);
   const index = selected ? order.findIndex((r) => r.key === selected.key) : -1;
@@ -158,14 +182,14 @@ export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[]
             </p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
-            {r.frozen && (
-              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] text-primary">
-                look
+            {r.prop && (
+              <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] text-amber-300">
+                {r.prop}
               </span>
             )}
-            {r.customCandidate && (
-              <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] text-amber-300">
-                custom
+            {r.frozen && !r.prop && (
+              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] text-primary">
+                look
               </span>
             )}
           </div>
@@ -181,7 +205,7 @@ export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[]
           <div>
             <h1 className="text-lg font-semibold tracking-tight">Top 100 control set</h1>
             <p className="text-xs text-muted-foreground">
-              Most-voted 75 movies + 25 series, plus curated extras. ↑ ↓ or j / k to move.
+              Most-voted 75 movies + 25 series, plus curated extras, grouped by what the page shows. ↑ ↓ or j / k to move.
             </p>
           </div>
           <input
@@ -212,15 +236,14 @@ export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[]
           </div>
         </div>
         <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto pb-24 md:pb-0">
-          <ul className="divide-y divide-border">{shownTop.map(renderRow)}</ul>
-          {shownExtras.length > 0 && (
-            <>
-              <p className="border-y border-border bg-muted/40 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Curated extras
+          {sections.map((g) => (
+            <section key={g.id}>
+              <p className="sticky top-0 z-10 border-y border-border bg-muted px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {g.label} · {g.rows.length}
               </p>
-              <ul className="divide-y divide-border">{shownExtras.map(renderRow)}</ul>
-            </>
-          )}
+              <ul className="divide-y divide-border">{g.rows.map(renderRow)}</ul>
+            </section>
+          ))}
         </div>
       </aside>
 
@@ -251,7 +274,11 @@ export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[]
                 <span className="text-muted-foreground">
                   {" "}
                   · {selected.key}
-                  {selected.frozen ? " · authored look" : " · no look yet"}
+                  {selected.prop
+                    ? ` · prop: ${selected.prop}`
+                    : selected.frozen
+                      ? " · authored look"
+                      : " · automatic look"}
                 </span>
               </>
             ) : null}

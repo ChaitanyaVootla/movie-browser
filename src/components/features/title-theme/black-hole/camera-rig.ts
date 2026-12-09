@@ -47,7 +47,7 @@ export interface RigInput {
 }
 
 export const ELEVATION_MIN = -14;
-export const ELEVATION_MAX = 34;
+export const ELEVATION_MAX = 26;
 /** Pointer at the hero's top / bottom edge moves the camera this far. */
 const POINTER_ELEVATION = 18;
 const POINTER_ROLL = 5;
