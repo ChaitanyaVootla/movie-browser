@@ -106,7 +106,7 @@ export const BATCH_06: TitleLook[] = [
       air: [{ kind: "bubbles", intensity: 1, density: 0.7, speed: 0.6, color: "white", seed: 76600 }],
       light: null,
       film: null,
-      skin: { id: "eywa-wisps" },
+      skin: { id: "eywa-wisps", params: { tint: "sea" } },
     },
   },
   {

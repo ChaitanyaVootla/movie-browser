@@ -92,8 +92,9 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   "black-hole": 17,
   "christmas-lights": 29,
   dune: 3,
-  // Provisional until measured (Dec 7 2026): the prop agents report real weights.
-  "eywa-wisps": 8,
+  // Props (Dec 9 2026): each agent timed its own frame work at 4x on the dev build.
+  // Prop work timed at 4x (~4-6.5% main thread on the dev build); re-check on the beta.
+  "eywa-wisps": 6,
   // Measured as the prop's own frame work at 4x (~1.3 ms/frame) plus raster margin.
   "golden-snitch": 6,
   tumbleweed: 8,

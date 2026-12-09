@@ -1,7 +1,12 @@
-import type { SkinParams } from "../skin-params";
+"use client";
 
-/** Avatar woodsprites: renders nothing until the prop ships. */
-export function LazyEywaWisps({ params }: { params?: SkinParams }) {
-  void params;
-  return null;
-}
+import dynamic from "next/dynamic";
+
+/**
+ * Client-only, lazily loaded: the woodsprites' simulation and drawing live in
+ * their own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyEywaWisps = dynamic(() => import("./eywa-wisps-canvas"), {
+  ssr: false,
+  loading: () => null,
+});
