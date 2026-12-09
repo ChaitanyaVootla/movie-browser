@@ -91,7 +91,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   // Skins
   "black-hole": 17,
   "christmas-lights": 29,
-  dune: 3,
+  // v2 (Dec 9): worm throws sand; ~0 at rest, bursty during a pass (~1.7x v1 work per pass).
+  dune: 6,
   // Props (Dec 9 2026): each agent timed its own frame work at 4x on the dev build.
   // Prop work timed at 4x (~4-6.5% main thread on the dev build); re-check on the beta.
   "eywa-wisps": 6,

@@ -1,7 +1,8 @@
 /**
  * A set of sand grains: homes, positions, velocities, and the per-frame step
  * (spring home, wind, hand, worm) taken from `sand-title.tsx` and
- * `sand-stage.tsx`. Grains are stored grouped by fill, so drawing a set is one
+ * `sand-stage.tsx`, plus what the worm does to sand it is not touching: the
+ * thump before it comes, the blast of its breach, and the floor it reshapes. Grains are stored grouped by fill, so drawing a set is one
  * path and one fill per tone.
  */
 
@@ -24,6 +25,11 @@ export interface GrainSet {
   buckets: { end: number; fill: string }[];
   /** Grains not at home after the last step. */
   unsettled: number;
+  /**
+   * Floor sand only: how much of the floor's rise and fall each grain follows
+   * (1 on the surface, less toward the foot of the drift). Null: none.
+   */
+  ride: Float32Array | null;
 }
 
 /**
@@ -59,6 +65,7 @@ export function grainSet(
     seed: new Float32Array(count),
     buckets,
     unsettled: 0,
+    ride: null,
   };
   for (let i = 0; i < count; i += 1) {
     const slot = cursor[groupOf[i]]++;
@@ -103,6 +110,35 @@ export interface WormBody {
   bottom: number;
 }
 
+/** A thump: sand within `radius` hops once (set for a single frame). */
+export interface Quake {
+  x: number;
+  y: number;
+  radius: number;
+  kick: number;
+}
+
+/** A pressure ring travelling out from a breach: sand it passes is shoved outward. */
+export interface Blast {
+  x: number;
+  y: number;
+  /** The ring's radius this frame, and half its thickness. */
+  r: number;
+  band: number;
+  power: number;
+  /** A thump's ring: it runs along the floor and leaves the logo alone. */
+  low?: boolean;
+}
+
+/** The floor's height changes, in columns `bin` px wide from `left` (see floor.ts). */
+export interface Ground {
+  left: number;
+  bin: number;
+  cols: number;
+  lift: Float32Array;
+  wave: Float32Array;
+}
+
 export interface Forces {
   /** Spring toward home, per frame. 0: the wind has it. */
   hold: number;
@@ -114,6 +150,12 @@ export interface Forces {
   pointerX: number;
   pointerY: number;
   worm: WormBody | null;
+  /** How hard the worm's body shoves sand aside (1: the guide's push). */
+  wormPush: number;
+  quake: Quake | null;
+  blast: Blast | null;
+  /** Followed by sets that have `ride`. */
+  ground: Ground | null;
   /** Sand blown past this x waits there (plus up to 160px, per grain). */
   wall: number;
   /** Vertical bounds for loose sand. */
@@ -125,6 +167,13 @@ export interface Forces {
 export function stepSet(set: GrainSet, f: Forces): number {
   const { homeX, homeY, posX, posY, velX, velY, seed } = set;
   const { hold, gust, sway, now, pointerX, pointerY, worm, wall, ceiling, floor } = f;
+  const { wormPush, quake, blast } = f;
+  const ride = set.ride;
+  const ground = ride ? f.ground : null;
+  const blastIn = blast ? Math.max(0, blast.r - blast.band) ** 2 : 0;
+  const blastOut = blast ? (blast.r + blast.band) ** 2 : 0;
+  // A different sand hops on every thump.
+  const shuffle = quake ? (now * 0.013) % 1 : 0;
   let moving = 0;
   let unsettled = 0;
   for (let i = 0; i < set.count; i += 1) {
@@ -132,7 +181,13 @@ export function stepSet(set: GrainSet, f: Forces): number {
     let px = posX[i];
     let py = posY[i];
     const hx = homeX[i];
-    const hy = homeY[i];
+    let hy = homeY[i];
+    if (ground && ride) {
+      let col = ((hx - ground.left) / ground.bin) | 0;
+      if (col < 0) col = 0;
+      else if (col >= ground.cols) col = ground.cols - 1;
+      hy -= (ground.lift[col] + ground.wave[col]) * ride[i];
+    }
     const myWall = wall + s * 160;
     // Waiting off the right edge in a full wind: nothing to do.
     if (hold === 0 && px >= myWall) {
@@ -168,9 +223,35 @@ export function stepSet(set: GrainSet, f: Forces): number {
         if (wSq < reach * reach) {
           const dist = Math.sqrt(wSq) + 0.01;
           const push = 1 - dist / reach;
-          ax += (wx / dist) * push * 1.3 + worm.velX[j] * push * 0.12;
-          ay += (wy / dist) * push * 1.3 + worm.velY[j] * push * 0.12;
+          ax += ((wx / dist) * push * 1.3 + worm.velX[j] * push * 0.12) * wormPush;
+          ay += ((wy / dist) * push * 1.3 + worm.velY[j] * push * 0.12) * wormPush;
         }
+      }
+    }
+
+    if (quake) {
+      const qx = px - quake.x;
+      const qy = py - quake.y;
+      if (qx > -quake.radius && qx < quake.radius && qy > -quake.radius && qy < quake.radius) {
+        const reach = 1 - Math.sqrt(qx * qx + qy * qy) / quake.radius;
+        if (reach > 0) {
+          const pick = (s * 7.31 + shuffle) % 1;
+          ay -= quake.kick * reach * (0.25 + 1.25 * pick);
+          ax += quake.kick * reach * 0.5 * (((s * 3.17 + shuffle) % 1) - 0.5);
+        }
+      }
+    }
+
+    if (blast) {
+      const bx = px - blast.x;
+      const by = py - blast.y;
+      const bSq = bx * bx + by * by;
+      if (bSq > blastIn && bSq < blastOut && bSq > 0.01) {
+        const dist = Math.sqrt(bSq);
+        const push = blast.power * (1 - Math.abs(dist - blast.r) / blast.band) * (0.5 + s);
+        ax += (bx / dist) * push;
+        // Thrown sand goes up before it goes anywhere.
+        ay += (by / dist) * push - push * 0.25;
       }
     }
 

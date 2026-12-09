@@ -8,6 +8,8 @@
  */
 
 import { rasterise } from "@/components/features/universe/guide/sand-shapes";
+import { BONE, SAND, mixRgb } from "./drift";
+import { grainSet, type GrainSet } from "./grains";
 
 /** Cells whose mean alpha is under this are empty. */
 const COVERAGE_FLOOR = 18;
@@ -171,4 +173,38 @@ export function logoGrains(
   const rgb: readonly [number, number, number] = w > 0 ? [r / w, g / w, b / w] : [241, 233, 218];
 
   return { count, x, y, coverage, cell, rgb, box };
+}
+
+/** Coverage steps; a settled grain is drawn at its cell's coverage. */
+const ALPHA_STEPS = [0.2, 0.42, 0.66, 0.86, 1] as const;
+
+/** The logo's grains as a set the runner can step and draw, toned as sand. */
+export function logoSandSet(grains: LogoGrains): GrainSet {
+  // A light logo becomes bone-white sand flecked with gold; a coloured one
+  // keeps its colour. Close to the logo's own colour, so the hand-over from
+  // the image to the sand is not seen.
+  const [r, g, b] = grains.rgb;
+  const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.62;
+  const main = light ? mixRgb(grains.rgb, BONE, 0.3) : mixRgb(grains.rgb, BONE, 0.12);
+  const fleck = light ? mixRgb(SAND, BONE, 0.3) : mixRgb(grains.rgb, SAND, 0.35);
+  const fills = [
+    ...ALPHA_STEPS.map((a) => `rgba(${main}, ${a})`),
+    ...ALPHA_STEPS.map((a) => `rgba(${fleck}, ${a})`),
+  ];
+  const seeds = new Float32Array(grains.count);
+  const groupOf = new Uint8Array(grains.count);
+  for (let i = 0; i < grains.count; i += 1) {
+    const s = Math.random();
+    seeds[i] = s;
+    const alpha = grains.coverage[i] * (0.9 + 0.1 * s);
+    let step = 0;
+    while (
+      step < ALPHA_STEPS.length - 1 &&
+      alpha > (ALPHA_STEPS[step] + ALPHA_STEPS[step + 1]) / 2
+    ) {
+      step += 1;
+    }
+    groupOf[i] = (s < 0.74 ? 0 : ALPHA_STEPS.length) + step;
+  }
+  return grainSet(grains.x, grains.y, seeds, groupOf, fills);
 }

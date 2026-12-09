@@ -11,9 +11,18 @@ export const PHONE_WIDTH = 768;
 export interface WormRegion extends Box {
   /** 1: the worm travels left to right. */
   direction: 1 | -1;
-  /** Fractions of the width that get a sand drift along the bottom. */
+  /**
+   * The sand floor under the patch (canvas x): the patch and a little more
+   * either side, so there is sand for the worm to run in under and to throw.
+   */
+  floor: { left: number; width: number };
+  /** Fractions of the floor's width that get a sand drift along the bottom. */
   drifts: readonly (readonly [number, number])[];
 }
+
+/** Floor before the worm's way out of the sand, and past its way back in (desktop), px. */
+const FLOOR_LEAD = 84;
+const FLOOR_TAIL = 110;
 
 export function relativeBox(rect: DOMRect, origin: DOMRect): Box {
   return {
@@ -94,6 +103,7 @@ export function wormRegion(
       width: canvasW,
       height,
       direction: 1,
+      floor: { left: 0, width: canvasW },
       // The ends dip beside the badges; a drift there would sit next to them
       // all the time, so on phones the worm rises out of the dark instead.
       drifts: [],
@@ -101,7 +111,9 @@ export function wormRegion(
   }
 
   const extent = contentExtent(container, skip, origin);
-  const left = (extent ? Math.max(extent.right, logo.left + 120) : logo.left + 260) + 36;
+  // The floor starts a little clear of the content; the patch starts further in.
+  const floorLeft = (extent ? Math.max(extent.right, logo.left + 120) : logo.left + 260) + 12;
+  const left = floorLeft + FLOOR_LEAD;
   const bottom = canvasH - 2;
   const picture = pictureLeft(hero, origin);
   // The picture fades in from its left edge; stay over the faded part.
@@ -114,5 +126,14 @@ export function wormRegion(
   const height = Math.min(300, (bottom - clear) / 0.72);
   const width = right - left;
   if (width < 260 || height < 120) return null;
-  return { left, top: bottom - height, width, height, direction: 1, drifts: [[0, 1]] };
+  const floorRight = Math.min(canvasW - 8, right + FLOOR_TAIL);
+  return {
+    left,
+    top: bottom - height,
+    width,
+    height,
+    direction: 1,
+    floor: { left: Math.round(floorLeft), width: Math.round(floorRight - floorLeft) },
+    drifts: [[0, 1]],
+  };
 }

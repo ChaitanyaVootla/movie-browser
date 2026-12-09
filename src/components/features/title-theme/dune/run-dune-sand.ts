@@ -1,6 +1,12 @@
 /**
  * The Dune hero: the title logo as loose sand, and a sandworm breaching in the
- * empty sand beside it.
+ * empty sand beside it, throwing the sand it comes through.
+ *
+ * The worm and the sand (`breach.ts`): three thumps shiver the floor, a mound
+ * runs in under the surface, the head bursts out in a fan of sand, the body
+ * comes up pouring sand off its rings, the dive throws a crown to both sides,
+ * dust hangs and goes downwind, and the floor keeps the crater and the heaps.
+ * Each burst sends a ring through all the sand, the logo's too.
  *
  * Reuses the Dune guide's assets as they are: the springs, wind and hand push of
  * `sand-title.tsx`, the worm (`createWorm`, its plate sprites and mouth) and the
@@ -20,46 +26,64 @@
  * Everything that moves lives in this closure; React never re-renders for it.
  */
 
-import { homesFromMask, rasterise } from "@/components/features/universe/guide/sand-shapes";
+import { WORM_SEGMENTS } from "@/components/features/universe/guide/sand-worm";
 import {
-  WORM_SEGMENTS,
-  createWorm,
-  type Worm,
-} from "@/components/features/universe/guide/sand-worm";
-import { BONE, DRIFT_FILLS, SAND, clamp01, driftFill, mixRgb, paintDrifts } from "./drift";
+  HEAP,
+  createBreach,
+  forgetWorm,
+  settleWave,
+  stepRings,
+  thump,
+  wormHitsSand,
+  type BreachScene,
+} from "./breach";
+import { DRIFT_CAP, SAND_LINE, buildDrift, clamp01 } from "./drift";
+import { composeSurface, fadeLift, groundAt, relaxFloor, type Floor } from "./floor";
 import {
   EMPTY_SET,
   POINTER_RADIUS,
   drawSet,
-  grainSet,
   shiftSet,
   stepSet,
+  type Blast,
   type Forces,
   type GrainSet,
-  type WormBody,
+  type Quake,
 } from "./grains";
 import { PHONE_WIDTH, relativeBox, wormRegion, type WormRegion } from "./hero-layout";
-import { loadReadableLogo, logoGrains, type Box } from "./logo-sand";
+import { loadReadableLogo, logoGrains, logoSandSet, type Box } from "./logo-sand";
+import { fxLevel, near, reaches } from "./reach";
+import { clearSpray, createSpray, drawSpray, stepSpray, type Spray, type SprayEnv } from "./spray";
+import { THUMP_POWER, passAt } from "./thumper";
+import { createWormPatch, emptyBody, type WormPatch } from "./worm-patch";
 
 const MAX_GRAINS = 10000;
 const MAX_GRAINS_PHONE = 6000;
-const DRIFT_CAP = 2600;
+/** Thrown sand in the air at once, at most. */
+const SPRAY_CAP = 4800;
+const SPRAY_CAP_PHONE = 1800;
+/** Heavy sand: px a frame, each frame. */
+const GRAVITY = 0.26;
+/** The air always moves a little downwind (the way the scroll's wind blows). */
+const BREEZE = 0.7;
+/** How hard the worm's body shoves the floor's sand, against the guide's push. */
+const DRIFT_WORM_PUSH = 2.4;
+/** A ring weaker than this passes the logo by. */
+const LOGO_FEELS = 0.3;
+const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role='button'], [role='link']";
 /** Spring that holds a grain to its home, per frame (sand-title.tsx). */
 const HOLD = 0.05;
 const DRIFT_HOLD = 0.035;
 /** After the logo has loaded, before the sand is ready to take over. */
 const TAKEOVER_MS = 900;
-/** The one slow ambient pass of the worm on desktop, after the takeover. */
+/** The worm's own pass on desktop (`thumper.ts`), this long after the takeover. */
 const AMBIENT_DELAY_MS = 1600;
-const AMBIENT_MS = 9000;
 const LOGO_WAIT_MS = 20000;
 /** 60 fps at most, whatever the display's refresh rate. */
 const FRAME_MS = 1000 / 60;
 /** Once the scroll stops, the wind's sway dies down over this long, and the sand comes to rest. */
 const SWAY_HOLD_MS = 300;
 const SWAY_FADE_MS = 1200;
-/** Coverage steps; a settled grain is drawn at its cell's coverage. */
-const ALPHA_STEPS = [0.2, 0.42, 0.66, 0.86, 1] as const;
 
 export interface DuneSandParts {
   canvas: HTMLCanvasElement;
@@ -81,23 +105,24 @@ interface DuneDebug {
   refreshes: number;
   logoBuilds: number;
   sceneBuilds: number;
-}
-
-function near(box: Box | null, x: number, y: number, margin: number): boolean {
-  return (
-    !!box &&
-    x > box.left - margin &&
-    x < box.left + box.width + margin &&
-    y > box.top - margin &&
-    y < box.top + box.height + margin
-  );
+  /** Shoot scripts: start the worm's pass now; where things are. */
+  pass: () => void;
+  state: () => { wormT: number; from: number; spray: number; passing: boolean; level: number };
 }
 
 export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: DuneSandParts): () => void {
   let disposed = false;
   const debug: DuneDebug | null =
     process.env.NODE_ENV !== "production"
-      ? { frames: 0, workMs: 0, refreshes: 0, logoBuilds: 0, sceneBuilds: 0 }
+      ? {
+          frames: 0,
+          workMs: 0,
+          refreshes: 0,
+          logoBuilds: 0,
+          sceneBuilds: 0,
+          pass: () => startPass(),
+          state: () => ({ wormT, from: wormFrom, spray: spray.live, passing: passStart >= 0, level }),
+        }
       : null;
   if (debug) (window as Window & { __dune?: DuneDebug }).__dune = debug;
 
@@ -127,29 +152,27 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
   /** The drift at rest, drawn once. */
   let driftLayer: HTMLCanvasElement | null = null;
 
-  // The worm, drawn into its own patch and copied over.
-  let worm: Worm | null = null;
-  let wormKey = "";
-  let wormCanvas: HTMLCanvasElement | null = null;
-  let wormCtx: CanvasRenderingContext2D | null = null;
-  let wormUnder: CanvasGradient | null = null;
-  let wormSides: CanvasGradient | null = null;
-  const body: WormBody = {
-    count: WORM_SEGMENTS,
-    x: new Float32Array(WORM_SEGMENTS),
-    y: new Float32Array(WORM_SEGMENTS),
-    r: new Float32Array(WORM_SEGMENTS),
-    velX: new Float32Array(WORM_SEGMENTS),
-    velY: new Float32Array(WORM_SEGMENTS),
-    left: 0,
-    top: 0,
-    right: 0,
-    bottom: 0,
-  };
+  /** The drift at rest (or as the worm last left it), drawn once. */
+  let floor: Floor | null = null;
+  /** The floor has changed since the resting layer was drawn. */
+  let layerStale = false;
+
+  // The worm, and what it does to the sand.
+  let patch: WormPatch | null = null;
+  const body = emptyBody();
+  const breach = createBreach(WORM_SEGMENTS);
+  let spray: Spray = createSpray(0);
   let wormPlaced = false;
+  /** The worm's place: `wormFrom` (under the sand before the patch) to 1. */
   let wormT = 0;
-  let ambientStart = -1;
+  let wormFrom = 0;
+  /** The worm's own pass: when it started, and the thumps landed so far. */
+  let passStart = -1;
+  let thumped = 0;
   let ambientTimer = 0;
+  /** The frame-time governor's level: 2 throws less sand, 3 stops. */
+  const article = canvas.closest<HTMLElement>("article");
+  let level = fxLevel(article);
 
   let pointerX = -9999;
   let pointerY = -9999;
@@ -171,6 +194,10 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
     pointerX: -9999,
     pointerY: -9999,
     worm: null,
+    wormPush: 1,
+    quake: null,
+    blast: null,
+    ground: null,
     wall: 0,
     ceiling: -120,
     floor: 0,
@@ -180,10 +207,19 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
     return width < PHONE_WIDTH;
   }
 
-  /** The worm's position (0 to 1 across its patch) that the page scroll asks for. */
+  /** The worm's place (`wormFrom` to 1 across its patch) that the page scroll asks for. */
   function scrollT(scroll: number): number {
-    if (phone()) return (scroll - windRange * 0.25) / windRange;
-    return scroll / Math.max(200, height * 0.7);
+    const raw = phone()
+      ? (scroll - windRange * 0.25) / windRange
+      : scroll / Math.max(200, height * 0.7);
+    return raw <= 0 ? wormFrom : raw >= 1 ? 1 : wormFrom + (1 - wormFrom) * raw;
+  }
+
+  function startPass() {
+    if (!built || !patch || level >= 3 || passStart >= 0 || window.scrollY > 4) return;
+    passStart = performance.now();
+    thumped = 0;
+    start();
   }
 
   function showImage(show: boolean) {
@@ -197,33 +233,7 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
     const grains = logoGrains(image, box, 1, cap);
     if (!grains) return false;
     if (debug) debug.logoBuilds += 1;
-    // A light logo becomes bone-white sand flecked with gold; a coloured one
-    // keeps its colour. Close to the logo's own colour, so the hand-over from
-    // the image to the sand is not seen.
-    const [r, g, b] = grains.rgb;
-    const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.62;
-    const main = light ? mixRgb(grains.rgb, BONE, 0.3) : mixRgb(grains.rgb, BONE, 0.12);
-    const fleck = light ? mixRgb(SAND, BONE, 0.3) : mixRgb(grains.rgb, SAND, 0.35);
-    const fills = [
-      ...ALPHA_STEPS.map((a) => `rgba(${main}, ${a})`),
-      ...ALPHA_STEPS.map((a) => `rgba(${fleck}, ${a})`),
-    ];
-    const seeds = new Float32Array(grains.count);
-    const groupOf = new Uint8Array(grains.count);
-    for (let i = 0; i < grains.count; i += 1) {
-      const s = Math.random();
-      seeds[i] = s;
-      const alpha = grains.coverage[i] * (0.9 + 0.1 * s);
-      let step = 0;
-      while (
-        step < ALPHA_STEPS.length - 1 &&
-        alpha > (ALPHA_STEPS[step] + ALPHA_STEPS[step + 1]) / 2
-      ) {
-        step += 1;
-      }
-      groupOf[i] = (s < 0.74 ? 0 : ALPHA_STEPS.length) + step;
-    }
-    logo = grainSet(grains.x, grains.y, seeds, groupOf, fills);
+    logo = logoSandSet(grains);
     logoCell = grains.cell;
     logoBox = grains.box;
     return true;
@@ -243,67 +253,48 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
       : null;
     drift = EMPTY_SET;
     driftLayer = null;
-    worm = null;
+    floor = null;
+    layerStale = false;
     wormPlaced = false;
-    if (!region) return;
-
-    const mask = rasterise(paintDrifts(region.drifts), region.width, region.height, "sans-serif");
-    const count = mask ? Math.min(DRIFT_CAP, Math.round(mask.area / (2.7 * 2.7))) : 0;
-    if (mask && count > 0) {
-      const homes = homesFromMask(mask, count, region.left, region.top);
-      const groupOf = new Uint8Array(count);
-      const seeds = new Float32Array(count);
-      for (let i = 0; i < count; i += 1) {
-        seeds[i] = Math.random();
-        groupOf[i] = driftFill(
-          homes.x[i] - region.left,
-          homes.y[i] - region.top,
-          region.width,
-          region.height,
-          region.drifts
-        );
-      }
-      drift = grainSet(homes.x, homes.y, seeds, groupOf, DRIFT_FILLS);
-      // Rounded homes, so the layer and the live grains land on the same pixels.
-      for (let i = 0; i < drift.count; i += 1) {
-        drift.homeX[i] = Math.round(drift.homeX[i]);
-        drift.homeY[i] = Math.round(drift.homeY[i]);
-      }
-      drift.posX.set(drift.homeX);
-      drift.posY.set(drift.homeY);
-      driftLayer = document.createElement("canvas");
-      driftLayer.width = region.width;
-      driftLayer.height = region.height;
-      const layerCtx = driftLayer.getContext("2d");
-      if (layerCtx) {
-        layerCtx.translate(-region.left, -region.top);
-        drawSet(layerCtx, drift, 1, 1, Infinity);
-      } else {
-        driftLayer = null;
-      }
+    forgetWorm(breach);
+    breach.rings.length = 0;
+    if (!region) {
+      patch = null;
+      clearSpray(spray);
+      return;
     }
+
+    const scene = buildDrift(region);
+    drift = scene.drift;
+    floor = scene.floor;
+    if (drift.count > 0) {
+      driftLayer = document.createElement("canvas");
+      driftLayer.width = region.floor.width;
+      driftLayer.height = region.height;
+      bakeDrift();
+    }
+    const cap = phone() ? SPRAY_CAP_PHONE : SPRAY_CAP;
+    if (spray.cap !== cap) spray = createSpray(cap);
+    else clearSpray(spray);
 
     // Sprites are painted for the worm's radius: keep them while the patch keeps its size.
-    const key = `${region.width}x${region.height}`;
-    if (key !== wormKey || !worm) {
-      worm = createWorm(region.width, region.height, 1);
-      wormKey = key;
-      wormCanvas = document.createElement("canvas");
-      wormCanvas.width = region.width;
-      wormCanvas.height = region.height;
-      wormCtx = wormCanvas.getContext("2d");
-      if (wormCtx) {
-        const h = region.height;
-        wormUnder = wormCtx.createLinearGradient(0, h * 0.84, 0, h * 0.93);
-        wormUnder.addColorStop(0, "rgba(0, 0, 0, 0)");
-        wormUnder.addColorStop(1, "rgba(0, 0, 0, 1)");
-        wormSides = wormCtx.createLinearGradient(0, 0, region.width, 0);
-        wormSides.addColorStop(0, "rgba(0, 0, 0, 1)");
-        wormSides.addColorStop(0.035, "rgba(0, 0, 0, 0)");
-        wormSides.addColorStop(0.965, "rgba(0, 0, 0, 0)");
-        wormSides.addColorStop(1, "rgba(0, 0, 0, 1)");
-      }
+    if (!patch || patch.key !== `${region.width}x${region.height}`) {
+      patch = createWormPatch(region.width, region.height);
     }
+    // Under the sand at the floor's near end, when there is floor before the patch.
+    wormFrom = patch ? patch.placeBefore(region.left - region.floor.left - 6) : 0;
+    if (wormT < wormFrom || passStart < 0) wormT = scrollT(window.scrollY);
+  }
+
+  /** Draw the drift as it lies now into its resting layer. */
+  function bakeDrift() {
+    const layerCtx = driftLayer?.getContext("2d");
+    if (!layerCtx || !driftLayer || !region) return;
+    layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+    layerCtx.clearRect(0, 0, driftLayer.width, driftLayer.height);
+    layerCtx.translate(-region.floor.left, -region.top);
+    drawSet(layerCtx, drift, 1, 1, Infinity);
+    layerStale = false;
   }
 
   function sameRegion(a: WormRegion | null, b: WormRegion | null): boolean {
@@ -370,57 +361,6 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
     return true;
   }
 
-  function placeWorm(): boolean {
-    if (!worm || !region) return false;
-    worm.place(wormT, region.direction);
-    const reach = worm.radius * 1.2;
-    let left = Infinity;
-    let top = Infinity;
-    let right = -Infinity;
-    let bottom = -Infinity;
-    for (let j = 0; j < WORM_SEGMENTS; j += 1) {
-      const sx = worm.x[j] + region.left;
-      const sy = worm.y[j] + region.top;
-      body.velX[j] = wormPlaced ? Math.min(40, Math.max(-40, sx - body.x[j])) : 0;
-      body.velY[j] = wormPlaced ? Math.min(40, Math.max(-40, sy - body.y[j])) : 0;
-      body.x[j] = sx;
-      body.y[j] = sy;
-      body.r[j] = worm.r[j];
-      left = Math.min(left, sx - reach);
-      right = Math.max(right, sx + reach);
-      top = Math.min(top, sy - reach);
-      bottom = Math.max(bottom, sy + reach);
-    }
-    body.left = left;
-    body.top = top;
-    body.right = right;
-    body.bottom = bottom;
-    wormPlaced = true;
-    return true;
-  }
-
-  function drawWorm() {
-    if (!worm || !region || !wormCanvas || !wormCtx) return;
-    const w = wormCanvas.width;
-    const h = wormCanvas.height;
-    wormCtx.setTransform(1, 0, 0, 1, 0, 0);
-    wormCtx.globalCompositeOperation = "source-over";
-    wormCtx.clearRect(0, 0, w, h);
-    worm.draw(wormCtx);
-    // Into the sand: the body fades out under the drift line and at the patch ends.
-    wormCtx.globalCompositeOperation = "destination-out";
-    if (wormUnder) {
-      wormCtx.fillStyle = wormUnder;
-      wormCtx.fillRect(0, 0, w, h);
-    }
-    if (wormSides) {
-      wormCtx.fillStyle = wormSides;
-      wormCtx.fillRect(0, 0, w, h);
-    }
-    wormCtx.globalCompositeOperation = "source-over";
-    ctx.drawImage(wormCanvas, region.left, region.top);
-  }
-
   function tick(now: number) {
     if (!running) return;
     frame = window.requestAnimationFrame(tick);
@@ -437,29 +377,54 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
     const wind = clamp01(scroll / windRange);
     const sway = clamp01(1 - (now - lastScrollChange - SWAY_HOLD_MS) / SWAY_FADE_MS);
 
-    // The worm: an ambient pass after load, otherwise wherever the scroll puts it.
-    let target = scrollT(scroll);
-    if (ambientStart >= 0) {
-      if (scroll > 4) {
-        ambientStart = -1;
+    // The worm: its own pass (thumps, then the crossing), otherwise wherever the scroll puts it.
+    const target = scrollT(scroll);
+    let quake: Quake | null = null;
+    const before = wormT;
+    let passing = false;
+    if (passStart >= 0 && region) {
+      const pass = scroll > 4 ? null : passAt(now - passStart, wormFrom);
+      if (!pass || pass.done) {
+        passStart = -1;
+        if (pass) wormT = target; // both ends are under the sand: no jump
       } else {
-        const t = (now - ambientStart) / AMBIENT_MS;
-        if (t >= 1) {
-          ambientStart = -1;
-          wormT = target; // both ends are off the patch: no jump
-        } else {
-          target = t;
+        passing = true;
+        wormT = pass.t;
+        if (thumped < pass.thumps) {
+          const power = THUMP_POWER[Math.min(thumped, THUMP_POWER.length - 1)];
+          thumped += 1;
+          const x = region.direction === 1 ? region.left : region.left + region.width;
+          const y = floor ? groundAt(floor, x) : region.top + region.height * SAND_LINE;
+          quake = { x, y, radius: 190 + 150 * power, kick: 4 * power };
+          thump(breach, sandScene(), x, y, power);
         }
       }
     }
-    const before = wormT;
-    const outside = wormT <= 0.001 || wormT >= 0.999;
-    if (outside && (target <= 0.001 || target >= 0.999)) wormT = target;
-    else wormT += (target - wormT) * 0.12;
-    if (Math.abs(target - wormT) < 1e-4) wormT = target;
+    if (!passing) {
+      const outside = wormT <= wormFrom + 0.001 || wormT >= 0.999;
+      if (outside && (target <= wormFrom + 0.001 || target >= 0.999)) wormT = target;
+      else wormT += (target - wormT) * 0.12;
+      if (Math.abs(target - wormT) < 1e-4) wormT = target;
+    }
     const wormMoving = wormT !== before;
-    const wormOn = wormT > 0 && wormT < 1 && placeWorm();
-    if (!wormOn) wormPlaced = false;
+    const wormOn = wormT > wormFrom && wormT < 1 && !!patch && !!region;
+    if (wormOn && patch && region) {
+      patch.place(wormT, region.direction, region.left, region.top, body, wormPlaced);
+      wormPlaced = true;
+      wormHitsSand(breach, body, sandScene());
+    } else if (wormPlaced) {
+      wormPlaced = false;
+      forgetWorm(breach);
+      settleWave(floor);
+    }
+    const ring: Blast | null = stepRings(breach);
+    let floorMoving = false;
+    if (floor && (layerStale || wormOn || spray.sand > 0)) {
+      floorMoving = relaxFloor(floor) > 0.02;
+      // The wind takes the worm's marks back, slowly, so they never pile up.
+      if (wormOn) fadeLift(floor, 0.9992);
+      composeSurface(floor);
+    }
 
     // What can move this frame.
     const wormNearLogo =
@@ -469,14 +434,26 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
       body.left < logoBox.left + logoBox.width &&
       body.bottom > logoBox.top &&
       body.top < logoBox.top + logoBox.height;
-    const logoActive = logo.unsettled > 0 || wind > 0 || pointerNearLogo || wormNearLogo;
+    // Only a breach or a dive shakes the logo: the thumps stay on the floor.
+    const shaken =
+      !!ring &&
+      !ring.low &&
+      ring.power > LOGO_FEELS &&
+      reaches(logoBox, ring.x, ring.y, ring.r - ring.band, ring.r + ring.band);
+    const logoActive =
+      logo.unsettled > 0 || wind > 0 || pointerNearLogo || wormNearLogo || shaken;
+    // Dust alone leaves the floor at rest (it is drawn from its layer again).
+    const floorBusy = wormOn || !!ring || !!quake || floorMoving || spray.sand > 0;
     const driftActive =
-      drift.count > 0 && (drift.unsettled > 0 || wind > 0 || pointerNearDrift || wormOn);
+      drift.count > 0 && (drift.unsettled > 0 || wind > 0 || pointerNearDrift || floorBusy);
 
     forces.now = now;
     forces.pointerX = pointerX;
     forces.pointerY = pointerY;
     forces.worm = wormOn ? body : null;
+    forces.quake = quake;
+    forces.blast = ring;
+    forces.ground = floor;
     forces.wall = width + 60;
     forces.floor = height + 120;
     let moving = 0;
@@ -484,19 +461,37 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
       forces.hold = HOLD * (1 - wind) * (1 - wind);
       forces.gust = wind;
       forces.sway = 0.45 * sway;
+      forces.wormPush = 1;
+      forces.quake = null;
+      forces.blast = shaken ? ring : null;
       moving += stepSet(logo, forces);
+      forces.quake = quake;
+      forces.blast = ring;
     }
     if (driftActive) {
       forces.hold = DRIFT_HOLD * (1 - 0.5 * wind);
       forces.gust = wind * 0.3;
       forces.sway = 0.3 * sway;
+      forces.wormPush = DRIFT_WORM_PUSH;
       moving += stepSet(drift, forces);
+      if (floorBusy) layerStale = true;
+    }
+    if (spray.live > 0 || wormOn || quake) {
+      sprayEnv.wind = BREEZE + wind * 2.2;
+      sprayEnv.floor = floor;
+      sprayEnv.fadeY = region ? region.top + region.height * (SAND_LINE + 0.03) : height;
+      sprayEnv.right = width + 20;
+      sprayEnv.bottom = height + 20;
+      stepSpray(spray, sprayEnv);
     }
 
     ctx.clearRect(0, 0, width, height);
-    if (wormOn) drawWorm();
-    if (drift.unsettled > 0) drawSet(ctx, drift, 1, 1, width);
-    else if (driftLayer && region) ctx.drawImage(driftLayer, region.left, region.top);
+    if (wormOn && patch && region) patch.draw(ctx, region.left, region.top);
+    const resting = drift.unsettled === 0 && !floorBusy;
+    if (resting && layerStale) bakeDrift();
+    if (resting && driftLayer && region) ctx.drawImage(driftLayer, region.floor.left, region.top);
+    else if (drift.count > 0) drawSet(ctx, drift, 1, 1, width);
+    drawSpray(ctx, spray, level >= 2);
     // The logo: the real image while the sand is at rest, the grains otherwise.
     // Both change in this same frame, so the hand-over is not seen.
     if (logoActive) drawSet(ctx, logo, logoCell, 2, width);
@@ -509,11 +504,42 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
 
     // Nothing left to move: stop until the scroll, the pointer or the worm wakes it.
     // (While the wind sways, partly scrolled sand keeps moving until the sway dies down.)
-    if (moving === 0 && !wormMoving && ambientStart < 0 && (sway === 0 || wind === 0)) stop();
+    if (
+      moving === 0 &&
+      !wormMoving &&
+      passStart < 0 &&
+      !floorBusy &&
+      spray.live === 0 &&
+      (sway === 0 || wind === 0)
+    ) {
+      stop();
+    }
+  }
+
+  const sprayEnv: SprayEnv = {
+    gravity: GRAVITY,
+    wind: BREEZE,
+    floor: null,
+    heap: HEAP,
+    fadeY: 0,
+    left: -20,
+    right: 0,
+    bottom: 0,
+  };
+  const scene: BreachScene = { floor: null, lineY: 0, spray, radius: 1, amount: 1, dust: true };
+  /** The sand as the worm meets it this frame. */
+  function sandScene(): BreachScene {
+    scene.floor = floor;
+    scene.lineY = region ? region.top + region.height * SAND_LINE : height;
+    scene.spray = spray;
+    scene.radius = patch?.radius ?? 1;
+    scene.amount = level >= 2 ? 0.45 : 1;
+    scene.dust = level < 2;
+    return scene;
   }
 
   function start() {
-    if (running || !built || !onScreen || document.hidden || disposed) return;
+    if (running || !built || !onScreen || document.hidden || disposed || level >= 3) return;
     running = true;
     frame = window.requestAnimationFrame(tick);
   }
@@ -534,9 +560,7 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
     logoImg.style.transition = "none";
     if (!phone() && window.scrollY < 4) {
       ambientTimer = window.setTimeout(() => {
-        if (disposed || window.scrollY > 4) return;
-        ambientStart = performance.now();
-        start();
+        if (!disposed) startPass();
       }, AMBIENT_DELAY_MS);
     }
   }
@@ -644,9 +668,49 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
     pointerY = event.clientY + window.scrollY - pageY;
     const was = pointerNearLogo || pointerNearDrift;
     pointerNearLogo = near(logoBox, pointerX, pointerY, POINTER_RADIUS);
-    pointerNearDrift = drift.count > 0 && near(region, pointerX, pointerY, POINTER_RADIUS);
+    pointerNearDrift = drift.count > 0 && near(floorBox(), pointerX, pointerY, POINTER_RADIUS);
     if (pointerNearLogo || pointerNearDrift || was) start();
   }
+  function floorBox(): Box | null {
+    return region
+      ? { left: region.floor.left, top: region.top, width: region.floor.width, height: region.height }
+      : null;
+  }
+  /** A press on the open sand is a thumper: the worm comes. */
+  function onDown(event: PointerEvent) {
+    if (!built || phone() || drift.count === 0) return;
+    if (event.target instanceof Element && event.target.closest(INTERACTIVE)) return;
+    const x = event.clientX + window.scrollX - pageX;
+    const y = event.clientY + window.scrollY - pageY;
+    if (near(floorBox(), x, y, 0)) startPass();
+  }
+  /** The frame-time governor: level 2 throws less sand, level 3 stops the show. */
+  function onLevel() {
+    const next = fxLevel(article);
+    if (next === level) return;
+    level = next;
+    if (level < 3) {
+      start();
+      return;
+    }
+    stop();
+    passStart = -1;
+    wormT = wormFrom;
+    wormPlaced = false;
+    forgetWorm(breach);
+    breach.rings.length = 0;
+    clearSpray(spray);
+    if (!built) return;
+    ctx.clearRect(0, 0, width, height);
+    if (driftLayer && region) ctx.drawImage(driftLayer, region.floor.left, region.top);
+    showImage(true);
+  }
+  const governor = new MutationObserver(onLevel);
+  if (article) governor.observe(article, { attributes: true, attributeFilter: ["data-fx-quality"] });
+  governor.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-fx-quality"],
+  });
   function onLeave() {
     pointerX = -9999;
     pointerY = -9999;
@@ -708,6 +772,7 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
 
   hero.addEventListener("pointermove", onPointer, { passive: true });
   hero.addEventListener("pointerleave", onLeave, { passive: true });
+  hero.addEventListener("pointerdown", onDown, { passive: true });
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onResize);
   document.addEventListener("visibilitychange", onVisibility);
@@ -721,6 +786,8 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
     io.disconnect();
     ro.disconnect();
     mo.disconnect();
+    governor.disconnect();
+    hero.removeEventListener("pointerdown", onDown);
     hero.removeEventListener("pointermove", onPointer);
     hero.removeEventListener("pointerleave", onLeave);
     window.removeEventListener("scroll", onScroll);
