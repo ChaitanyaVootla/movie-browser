@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the totem prop is being built. Renders nothing. */
-export function LazyTotem(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the top's motion, shader and loop live in their
+ * own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyTotem = dynamic(() => import("./totem-canvas"), {
+  ssr: false,
+  loading: () => null,
+});

@@ -17,22 +17,23 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Fellowship: the Ring's burnished gold over Moria's dark halls, Gandalf's staff the only light. Large warm dust motes hang in that light around the title and a candle glow warms the stone; Shire green held back for the counter-colour.",
+      "Fellowship: the Argonath, the two kings over the river with the boats tiny below; Ring gold accent, river teal secondary, the cliff's blue-black as the ground. The one living thing is the One Ring (cold, mood 0): it hangs in the seam and comes to you, its writing waking only as you near. Nothing else in the air; grain.",
     images: {
-      // Gandalf in the Mines of Moria, staff raised, on the right; the dark stone on the left holds the title.
-      backdrop: { tmdbPath: "/k14FKUpgcEzPOMwLm9lfh2L0tXK.jpg", focal: { x: 0.66, y: 0.4 } },
+      // The Argonath: the kings right of centre over the river, dark cliff on the left for the title.
+      backdrop: { tmdbPath: "/z51Wzj94hvAIsWfknifKTqKJRwp.jpg", focal: { x: 0.62, y: 0.35 } },
       logo: { tmdbPath: "/87sl6r7n7Qx0fALtLZFxM3mU3KM.png" },
     },
     palette: {
-      accent: { l: 0.83, c: 0.11, h: 88 },
-      secondary: { l: 0.76, c: 0.09, h: 135 },
-      base: null,
+      accent: { l: 0.83, c: 0.12, h: 88 },
+      secondary: { l: 0.76, c: 0.07, h: 195 },
+      // The cliff's blue-black edge, so the still fades with no seam.
+      base: { l: 0.14, c: 0.02, h: 200 },
     },
     layers: {
-      air: [{ kind: "dust", intensity: 1.15, density: 1.2, scale: 1.2, color: "warm", seed: 120 }],
-      light: { kind: "candle", intensity: 0.7 },
-      film: { kind: "grain", intensity: 0.8 },
-      skin: null,
+      air: [],
+      light: null,
+      film: { kind: "grain", intensity: 0.7 },
+      skin: { id: "one-ring", params: { mood: 0 } },
     },
   },
   {
@@ -41,10 +42,10 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Two Towers: Rohan. Éowyn on the steps of Meduseld over the wind-swept plain; straw-gold of the Golden Hall against a river-grey sky, chaff driving across the dark beside the title on the wind she faces.",
+      "Two Towers: Rohan. Éowyn on the steps of Meduseld over the wind-swept plain; straw-gold of the Golden Hall against a river-grey sky. The One Ring (mood 0.5, a faint ember line always there) is the one living thing; the driving chaff is gone so nothing fights it. Grain.",
     images: {
       // Éowyn at Edoras, right of centre, the open plain and mountains to her left.
-      backdrop: { tmdbPath: "/6hqRs43s9F5BLz1LVEe8fvJYYtg.jpg", focal: { x: 0.62, y: 0.45 } },
+      backdrop: { tmdbPath: "/6hqRs43s9F5BLz1LVEe8fvJYYtg.jpg", focal: { x: 0.74, y: 0.45 } },
       logo: { tmdbPath: "/wQKPueRWijP8kxqVvT4KtkjFHJ0.png" },
     },
     palette: {
@@ -54,10 +55,10 @@ export const BATCH_02: TitleLook[] = [
       base: { l: 0.155, c: 0.016, h: 215 },
     },
     layers: {
-      air: [{ kind: "dust", intensity: 1.15, density: 1.3, speed: 1.5, scale: 1.15, wind: 190, color: "warm", seed: 121 }],
+      air: [],
       light: null,
       film: { kind: "grain", intensity: 0.6 },
-      skin: null,
+      skin: { id: "one-ring", params: { mood: 0.5 } },
     },
   },
   {
@@ -66,7 +67,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Return of the King: Gondor. Minas Tirith with Gandalf riding for the gate; beacon-fire gold accent and Mount Doom's ember secondary. Sparks from the lit beacons drift up through the dark mountainside beside the title, away from the White City.",
+      "Return of the King: Gondor. Minas Tirith with Gandalf riding for the gate; beacon-fire gold accent and Mount Doom's ember secondary over the storm sky's blue-black. The One Ring at mood 1 is the fire now: always smouldering, quick to blaze. No embers; grain.",
     images: {
       // Minas Tirith right of centre, Gandalf's white horse on the plain; dark mountain side on the left.
       backdrop: { tmdbPath: "/9xOmYwIKLX8pTlDaLKdrvkao8Ju.jpg", focal: { x: 0.55, y: 0.45 } },
@@ -75,13 +76,14 @@ export const BATCH_02: TitleLook[] = [
     palette: {
       accent: { l: 0.8, c: 0.13, h: 72 },
       secondary: { l: 0.72, c: 0.17, h: 41 },
-      base: null,
+      // The storm sky's edge.
+      base: { l: 0.14, c: 0.015, h: 240 },
     },
     layers: {
-      air: [{ kind: "embers", intensity: 1, density: 0.8, seed: 122 }],
+      air: [],
       light: null,
       film: { kind: "grain", intensity: 0.8 },
-      skin: null,
+      skin: { id: "one-ring", params: { mood: 1 } },
     },
   },
   {
@@ -90,7 +92,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Game of Thrones: the Iron Throne in the dark. A song of ice and fire: snow drifting from the North and Targaryen embers rising together around the title; steel-blue accent, dragon-fire secondary.",
+      "Game of Thrones: the Iron Throne in the dark. Winter is coming: slow, sparse snow (a few large soft flakes near, many small far) falls across the whole hero, over the throne too, as in the season 2 vision. Steel-blue accent, dragon-fire secondary. Grain.",
     images: {
       // The Iron Throne on black; the throne sits right of the title on desktop and centred on phone.
       backdrop: { tmdbPath: "/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg", focal: { x: 0.5, y: 0.55 } },
@@ -99,15 +101,13 @@ export const BATCH_02: TitleLook[] = [
     palette: {
       accent: { l: 0.82, c: 0.06, h: 232 },
       secondary: { l: 0.68, c: 0.17, h: 35 },
-      base: null,
+      // The art is near-black.
+      base: { l: 0.11, c: 0.01, h: 250 },
     },
     layers: {
-      air: [
-        { kind: "snow", intensity: 0.95, density: 0.6, wind: 20, color: "cool", seed: 1399 },
-        { kind: "embers", intensity: 0.95, density: 0.4, seed: 1400 },
-      ],
+      air: [{ kind: "snow", zone: "full", intensity: 0.9, density: 0.5, speed: 0.6, wind: 20, color: "cool", seed: 1399 }],
       light: null,
-      film: { kind: "grain", intensity: 0.8 },
+      film: { kind: "grain", intensity: 0.6 },
       skin: null,
     },
   },
@@ -240,7 +240,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Titanic: Jack and Rose flying at the bow at sunset. Rose-gold sunset accent, Heart of the Ocean blue secondary; warm sea spray and sunlit motes stream back past the title on the bow's wind (no sunset light: the still holds the real one).",
+      "Titanic: Jack and Rose flying at the bow at sunset. Rose-gold sunset accent, Heart of the Ocean blue secondary, the dusk sky's edge as the ground. The still is strong enough alone: no air (spray read as motes) and no sunset light (the still holds the real one). Grain.",
     images: {
       // The bow at sunset: the couple right of centre, open sea to the left.
       backdrop: { tmdbPath: "/AjoaBmNAmEPkAcQyhOk08u0mCcu.jpg", focal: { x: 0.6, y: 0.4 } },
@@ -249,10 +249,13 @@ export const BATCH_02: TitleLook[] = [
     palette: {
       accent: { l: 0.8, c: 0.1, h: 55 },
       secondary: { l: 0.72, c: 0.12, h: 250 },
-      base: null,
+      // The dusk sky's edge.
+      base: { l: 0.14, c: 0.03, h: 265 },
     },
     layers: {
-      air: [{ kind: "dust", intensity: 1.2, density: 1.3, speed: 2, wind: 180, color: "warm", seed: 597 }],
+      // Warm spray (dust, wind 180, speed 2) was tried and removed (render Dec 9): it read as
+      // motes hanging round the title, down by the Watch row too, not spray off the bow.
+      air: [],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
       skin: null,

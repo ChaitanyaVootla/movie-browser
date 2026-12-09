@@ -16,7 +16,7 @@ export const BATCH_06: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Inception: the Paris dream folding over the team on the rooftop. Steel-teal still, the totem's brass as the accent; slow pale debris hangs and drifts in the dark sky beside the title like the city's shattered fragments in zero-g. Grain kept light.",
+      "Inception: the Paris dream folding over the team on the rooftop. Steel-teal still, the totem's brass as the accent. The one living thing is Cobb's spinning top (the totem prop) standing on the roof in the seam: it wobbles and never falls. Nothing else in the air; light grain.",
     images: {
       // The team on a rooftop with Paris folding overhead; the left is dark sky for the title.
       backdrop: { tmdbPath: "/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg", focal: { x: 0.6, y: 0.45 } },
@@ -29,10 +29,10 @@ export const BATCH_06: TitleLook[] = [
       base: { l: 0.155, c: 0.025, h: 220 },
     },
     layers: {
-      air: [{ kind: "ash", intensity: 1.1, density: 1, speed: 0.35, scale: 1.3, color: "white", seed: 27205 }],
+      air: [],
       light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      film: { kind: "grain", intensity: 0.6 },
+      skin: { id: "totem" },
     },
   },
   {
@@ -41,22 +41,24 @@ export const BATCH_06: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "The Matrix: the corridor seen as falling green code. Phosphor green accent, red-pill secondary; the code rain is in the still, so the layer is the Matrix itself breaking: rare torn-slice glitches with an RGB split (déjà vu, a glitch in the Matrix). No grain.",
+      "The Matrix: a live-action still (Morpheus in the red chair, green cast) with the digital rain as a living layer over it (the code-rain prop): it steps down the dark left of the hero behind the title and fades out before his face; the pointer is a bullet-time bubble, a click sends one ripple through the code, and now and then a stream has a déjà vu. His shades carry a faint reflection of it. Phosphor green accent, red-pill secondary. No grain.",
     images: {
-      // Neo, Morpheus and Trinity as code at the end of the corridor, right of centre; code fades into black on the left.
-      backdrop: { tmdbPath: "/8K9qHeM6G6QjQN0C5XKFGvK5lzM.jpg", focal: { x: 0.55, y: 0.5 } },
+      // Morpheus in the red leather chair, green-cast live action (3840x2160): his face right of centre,
+      // the dark room and the chair arm on the left under the title. Focal = his face (the rain thins there).
+      backdrop: { tmdbPath: "/5L0RxqIZQivZPxAcM9Yssd9lKqn.jpg", focal: { x: 0.64, y: 0.28 } },
       logo: { tmdbPath: "/qcJrhyBonM2WvkPFc3aMxxUbdtT.png" },
     },
     palette: {
       accent: { l: 0.82, c: 0.17, h: 145 },
-      secondary: { l: 0.66, c: 0.2, h: 27 },
-      base: null,
+      // The chair's oxblood red (the red pill); base = the still's green-black left edge, so the fade has no seam.
+      secondary: { l: 0.62, c: 0.17, h: 25 },
+      base: { l: 0.13, c: 0.02, h: 155 },
     },
     layers: {
       air: [],
       light: null,
-      film: { kind: "glitch", intensity: 1, seed: 603 },
-      skin: null,
+      film: null,
+      skin: { id: "code-rain" },
     },
   },
   {
@@ -65,17 +67,17 @@ export const BATCH_06: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "cream",
     notes:
-      "Avatar: Pandora at night, the Na'vi eye and the woodsprites of the sacred tree on black. Bioluminescent cyan accent, the eye's gold as the secondary. The Eywa woodsprite prop is the star and carries the look alone; digital film, so no other layers.",
+      "Avatar: Pandora at night, the Na'vi eye on black, and five live woodsprites swimming like jellyfish. Bioluminescent cyan accent, the eye's gold as the secondary. The Eywa woodsprite prop is the star and carries the look alone; digital film, so no other layers.",
     images: {
-      // The teaser art: a Na'vi face on the right, woodsprites drifting over black on the left.
-      backdrop: { tmdbPath: "/1szuVwgtlzo83LHF0kEEYmBluFR.jpg", focal: { x: 0.75, y: 0.45 } },
+      // The Na'vi face and eye on pure black, no painted woodsprites: every sprite on the page is the live prop.
+      backdrop: { tmdbPath: "/7JNzw1tSZZEgsBw6lu0VfO2X2Ef.jpg", focal: { x: 0.8, y: 0.42 } },
       logo: { tmdbPath: "/eYBa9fpSvZEYOl88ulP5fnRoCIi.png" },
     },
     palette: {
       accent: { l: 0.82, c: 0.12, h: 205 },
       secondary: { l: 0.85, c: 0.15, h: 105 },
       // Black night with a blue cast, matching the art's edge.
-      base: { l: 0.13, c: 0.03, h: 250 },
+      base: { l: 0.1, c: 0.02, h: 250 },
     },
     layers: {
       air: [],

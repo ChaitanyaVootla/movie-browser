@@ -1,0 +1,37 @@
+/* Inception's spinning top: over the whole hero section (art and text), never
+   catching a click. The canvas is a small box around the top, placed by JS. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Scrolling away: the top is gone before you see whether it falls (the cut to
+   black). The range ends where the top would leave the screen (set by JS). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: totem-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px var(--totem-fade-end, 380px);
+    }
+  }
+}
+@keyframes totem-out {
+  60% {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0;
+  }
+}

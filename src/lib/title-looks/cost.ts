@@ -103,7 +103,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   feather: 8,
   "one-ring": 8,
   "snap-dust": 8,
-  totem: 8,
+  // Own frame work 0.18-0.33 ms at 4x on the dev build; re-measure on the beta.
+  totem: 5,
 };
 
 export const COST_CAP = 30;
