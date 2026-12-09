@@ -75,9 +75,9 @@ export interface ModelOptions {
   spurs: number;
 }
 
-export const MODEL_FULL: ModelOptions = { stems: 26, twigs: 6, spurs: 150 };
+export const MODEL_FULL: ModelOptions = { stems: 18, twigs: 4, spurs: 100 };
 /** The governor's cheaper mode: about half the segments. */
-export const MODEL_LITE: ModelOptions = { stems: 16, twigs: 3, spurs: 60 };
+export const MODEL_LITE: ModelOptions = { stems: 12, twigs: 3, spurs: 50 };
 
 export function buildTumbleweed(seed: number, opts: ModelOptions = MODEL_FULL): TumbleweedModel {
   const r = rng(seed);

@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rng } from "./model";
-import {
-  createBody,
-  createWind,
-  gustEnvelope,
-  kickBody,
-  pushBody,
-  pxPerMetre,
-  scrollWind,
-  stepBody,
-  stepWind,
-  swipeWind,
-} from "./physics";
+import { createBody, kickBody, pushBody, pxPerMetre, stepBody } from "./physics";
 
 const body = (r = 40) => createBody({ x: 0, r, ground: 500, layer: 0, model: 0, vx: 0, rand: rng(1) });
 
@@ -109,45 +98,25 @@ describe("tumbleweed physics", () => {
   });
 });
 
-describe("wind", () => {
-  it("blows in its direction and gusts in waves", () => {
-    const w = createWind(1, 1, rng(1));
-    const rand = rng(2);
-    let min = Infinity;
-    let max = -Infinity;
-    for (let t = 0; t < 30; t += 1 / 60) {
-      const v = stepWind(w, 1 / 60, rand);
-      min = Math.min(min, v);
-      max = Math.max(max, v);
-    }
-    expect(min).toBeGreaterThan(0);
-    expect(max - min).toBeGreaterThan(1.5);
+describe("gust hit", () => {
+  it("a sudden rise in the wind throws a rolling ball up", () => {
+    const b = body();
+    const rand = rng(11);
+    for (let i = 0; i < 120; i++) stepBody(b, 1.5, 0, 1 / 60, rand);
+    // Let it settle on the ground at the breeze.
+    for (let i = 0; i < 600 && !b.grounded; i++) stepBody(b, 1.5, 0, 1 / 60, rand);
+    b.hopWait = 0;
+    const ev = stepBody(b, 5, 0, 1 / 60, rand);
+    expect(ev.gustHit).toBe(true);
+    expect(b.grounded).toBe(false);
+    expect(b.vh).toBeGreaterThan(0);
   });
 
-  it("a hard swipe against it turns it", () => {
-    const w = createWind(1, 1, rng(1));
-    for (let i = 0; i < 8; i++) swipeWind(w, -2500);
-    expect(stepWind(w, 1 / 60, rng(3))).toBeLessThan(0);
-  });
-
-  it("a slow pointer does nothing", () => {
-    const w = createWind(1, 1, rng(1));
-    swipeWind(w, 200);
-    expect(w.push).toBe(0);
-  });
-
-  it("scrolling picks it up, capped, and it dies down", () => {
-    const w = createWind(1, 1, rng(1));
-    for (let i = 0; i < 50; i++) scrollWind(w, 120);
-    expect(w.scroll).toBe(7);
-    for (let t = 0; t < 8; t += 1 / 60) stepWind(w, 1 / 60, rng(1));
-    expect(w.scroll).toBeLessThan(0.1);
-  });
-
-  it("gust envelope rises, holds and falls inside its length", () => {
-    expect(gustEnvelope(-1, 2)).toBe(0);
-    expect(gustEnvelope(0.35, 2)).toBeCloseTo(1);
-    expect(gustEnvelope(2, 2)).toBeCloseTo(0);
-    expect(gustEnvelope(3, 2)).toBe(0);
+  it("a steady wind never counts as a gust hit", () => {
+    const b = body();
+    const rand = rng(12);
+    let hits = 0;
+    for (let i = 0; i < 60 * 20; i++) if (stepBody(b, 2.5, 0, 1 / 60, rand).gustHit) hits++;
+    expect(hits).toBeLessThanOrEqual(1);
   });
 });

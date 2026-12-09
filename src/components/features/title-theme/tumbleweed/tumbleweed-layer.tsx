@@ -16,6 +16,7 @@ import styles from "./tumbleweed.module.css";
  */
 export default function TumbleweedLayer({ params }: { params?: SkinParams }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const dustRef = useRef<HTMLCanvasElement>(null);
   // Params arrive as a fresh object each render; key the effect on their content.
   const key = JSON.stringify(parseTumbleweedParams(params));
 
@@ -26,13 +27,17 @@ export default function TumbleweedLayer({ params }: { params?: SkinParams }) {
     if (!canvas || !skin || !(hero instanceof HTMLElement)) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const dustCanvas = dustRef.current;
+    const dustCtx = dustCanvas?.getContext("2d") ?? null;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const parsed = parseTumbleweedParams(JSON.parse(key) as SkinParams);
-    return runTumbleweed({ canvas, ctx, skin, hero, params: parsed, reducedMotion });
+    return runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, params: parsed, reducedMotion });
   }, [key]);
 
   return (
     <div aria-hidden="true" className={styles.layer}>
+      {/* The soft dust (veil, haze, wisps): half the frame rate, CSS-pixel resolution. */}
+      <canvas ref={dustRef} data-tumbleweed-dust="" className={styles.canvas} />
       <canvas ref={ref} data-tumbleweed="" className={styles.canvas} />
     </div>
   );

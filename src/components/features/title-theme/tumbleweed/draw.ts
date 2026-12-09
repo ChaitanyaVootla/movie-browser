@@ -6,7 +6,9 @@
  * per shade); the puffs and shadows are pre-rendered sprites.
  */
 
+import type { Grit, Haze } from "./dust";
 import type { Body } from "./physics";
+import { rng } from "./model";
 import type { TumbleweedModel } from "./model";
 
 /** Dry straw, from the shadowed core to the sunlit tips. */
@@ -33,6 +35,10 @@ export interface Sprites {
   dust: HTMLCanvasElement;
   shadow: HTMLCanvasElement;
   core: HTMLCanvasElement;
+  /** Wisps of blowing dust (soft, streaky, wider than tall). */
+  wisps: HTMLCanvasElement[];
+  /** The floor veil: warm, densest just above the ground, open at the top. */
+  veil: HTMLCanvasElement;
 }
 
 function radialSprite(size: number, stops: readonly (readonly [number, string])[]): HTMLCanvasElement {
@@ -47,8 +53,71 @@ function radialSprite(size: number, stops: readonly (readonly [number, string])[
   return c;
 }
 
+/** Sun-bleached dust, warm against the pale flat and the blue sky. */
+const DUST_RGB = "226,196,152";
+const dust = (a: number) => "rgba(" + DUST_RGB + "," + a + ")";
+
+function wispSprite(seed: number): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  const W = 192;
+  const H = 64;
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d");
+  if (!g) return c;
+  const r = rng(seed);
+  // Overlapping soft lenses, stretched along the wind, thinning toward the ends.
+  // Each lens stays wholly inside the sprite, so no edge is ever cut straight.
+  for (let i = 0; i < 9; i++) {
+    const rad = 10 + r() * 12;
+    const sxL = 1.8 + r() * 1.1;
+    const syL = 0.55 + r() * 0.3;
+    const hw = rad * sxL;
+    const hh = rad * syL;
+    const x = hw + r() * (W - 2 * hw);
+    const y = Math.max(hh, Math.min(H - hh, H * 0.4 + r() * H * 0.25));
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, rad);
+    const a = 0.3 + r() * 0.25;
+    grad.addColorStop(0, dust(a));
+    grad.addColorStop(1, dust(0));
+    g.save();
+    g.translate(x, y);
+    g.scale(sxL, syL);
+    g.fillStyle = grad;
+    g.fillRect(-rad, -rad, rad * 2, rad * 2);
+    g.restore();
+  }
+  return c;
+}
+
+function veilSprite(): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 64;
+  const g = c.getContext("2d");
+  if (!g) return c;
+  const v = g.createLinearGradient(0, 0, 0, 64);
+  v.addColorStop(0, dust(0));
+  v.addColorStop(0.55, dust(0.55));
+  v.addColorStop(0.8, dust(0.8));
+  v.addColorStop(1, dust(0));
+  g.fillStyle = v;
+  g.fillRect(0, 0, 256, 64);
+  // Fade in from the left (the picture's dark edge on desktop).
+  g.globalCompositeOperation = "destination-in";
+  const h = g.createLinearGradient(0, 0, 256, 0);
+  h.addColorStop(0, "rgba(0,0,0,0)");
+  h.addColorStop(0.2, "rgba(0,0,0,1)");
+  h.addColorStop(1, "rgba(0,0,0,1)");
+  g.fillStyle = h;
+  g.fillRect(0, 0, 256, 64);
+  return c;
+}
+
 export function makeSprites(): Sprites {
   return {
+    wisps: [wispSprite(11), wispSprite(23), wispSprite(37)],
+    veil: veilSprite(),
     dust: radialSprite(64, [
       [0, "rgba(222,198,164,0.8)"],
       [0.45, "rgba(210,182,146,0.4)"],
@@ -115,7 +184,9 @@ export function drawBody(
   sprites: Sprites,
   model: TumbleweedModel,
   b: Body,
-  alpha: number
+  alpha: number,
+  /** Where to centre it (default: where the body is). */
+  at?: { x: number; y: number }
 ): void {
   const pts = model.points;
   const n = pts.length / 3;
@@ -135,7 +206,7 @@ export function drawBody(
   const sp = Math.sin(pitch);
   const sqY = 1 + b.squash;
   const sqX = 1 - b.squash * 0.55;
-  const { x: cx, y: cyS } = bodyCentre(b);
+  const { x: cx, y: cyS } = at ?? bodyCentre(b);
   const r = b.r;
   for (let i = 0; i < n; i++) {
     let x = pts[i * 3];
@@ -203,6 +274,58 @@ export function drawBody(
     ctx.lineWidth = width * TONE_WIDTH[toneIdx];
     ctx.stroke();
   }
+}
+
+/** A tumbleweed drawn into its own small canvas, re-drawn every other frame and blitted every frame. */
+export interface BallCache {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D | null;
+  half: number;
+  dpr: number;
+}
+
+export function createBallCache(): BallCache {
+  return { canvas: document.createElement("canvas"), ctx: null, half: 0, dpr: 0 };
+}
+
+/**
+ * The stems are the costliest thing to draw; re-drawing them at 30 Hz (the
+ * spin moves a few degrees a frame) while the ball's position, alpha and
+ * shadow update at 60 keeps the motion smooth for about half the work.
+ */
+export function drawBodyCached(
+  ctx: CanvasRenderingContext2D,
+  sprites: Sprites,
+  model: TumbleweedModel,
+  b: Body,
+  alpha: number,
+  cache: BallCache,
+  refresh: boolean,
+  dpr: number
+): void {
+  // Stems reach 1.25 r, perspective adds 12%, a stretch 22%: 1.75 r covers it.
+  const half = Math.ceil(b.r * 1.75);
+  if (!cache.ctx || cache.half !== half || cache.dpr !== dpr) {
+    cache.canvas.width = cache.canvas.height = Math.ceil(half * 2 * dpr);
+    cache.ctx = cache.canvas.getContext("2d");
+    cache.half = half;
+    cache.dpr = dpr;
+    refresh = true;
+  }
+  const g = cache.ctx;
+  if (!g) {
+    drawBody(ctx, sprites, model, b, alpha);
+    return;
+  }
+  if (refresh) {
+    g.setTransform(dpr, 0, 0, dpr, half * dpr, half * dpr);
+    g.clearRect(-half, -half, half * 2, half * 2);
+    g.lineCap = "round";
+    drawBody(g, sprites, model, b, 1, { x: 0, y: 0 });
+  }
+  const c = bodyCentre(b);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(cache.canvas, c.x - half, c.y - half, half * 2, half * 2);
 }
 
 /** A dust puff (sprite). */
@@ -291,4 +414,49 @@ export function drawStreaks(ctx: CanvasRenderingContext2D, sprites: Sprites, str
     ctx.globalAlpha = alpha * fadeAt(s.x, s.y) * s.alpha * Math.sin(Math.PI * Math.min(1, u));
     ctx.drawImage(sprites.dust, s.x - s.len / 2, s.y - s.thick / 2, s.len, s.thick);
   }
+}
+
+/** Alpha over a particle's life: a quick fade in, a long fade out. */
+function lifeAlpha(life: number, max: number): number {
+  const u = life / max;
+  return Math.min(1, life / 0.2) * (1 - u * u);
+}
+
+export function drawHaze(ctx: CanvasRenderingContext2D, sprites: Sprites, haze: readonly Haze[], alpha: number, fadeAt: FadeAt): void {
+  for (let i = 0; i < haze.length; i++) {
+    const p = haze[i];
+    const a = alpha * fadeAt(p.x, p.y) * p.alpha * lifeAlpha(p.life, p.max);
+    if (a < 0.004) continue;
+    ctx.globalAlpha = a;
+    const w = p.r * 2.6;
+    const h = p.r * 0.9;
+    ctx.drawImage(sprites.wisps[p.variant % sprites.wisps.length], p.x - w / 2, p.y - h * 0.6, w, h);
+  }
+}
+
+/** Grit: tiny dark grains, one path. */
+export function drawGrit(ctx: CanvasRenderingContext2D, grit: readonly Grit[], alpha: number, fadeAt: FadeAt): void {
+  if (!grit.length) return;
+  ctx.beginPath();
+  for (const g of grit) {
+    if (fadeAt(g.x, g.y) < 0.4) continue;
+    const s = g.size;
+    ctx.rect(g.x - s / 2, g.y - s, s * 1.4, s);
+  }
+  ctx.globalAlpha = alpha * 0.85;
+  ctx.fillStyle = "rgb(118,86,52)";
+  ctx.fill();
+}
+
+/** The floor veil over [left, right], from above the horizon down to the near ground. */
+export function drawVeil(
+  ctx: CanvasRenderingContext2D,
+  sprites: Sprites,
+  veil: number,
+  alpha: number,
+  box: { left: number; right: number; top: number; bottom: number }
+): void {
+  if (veil <= 0.005) return;
+  ctx.globalAlpha = alpha * Math.min(1, veil * 1.6) * 0.34;
+  ctx.drawImage(sprites.veil, box.left, box.top, box.right - box.left, box.bottom - box.top);
 }

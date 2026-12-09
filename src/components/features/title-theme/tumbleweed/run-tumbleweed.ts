@@ -3,10 +3,14 @@
  *
  * A crossing every 8-20 s (sometimes two at once, at different depths); each
  * rolls, hops and bounces with the gusts, kicks up dust where it lands and
- * sheds loose bits. The visitor plays with it:
- * - a pointer (or finger) swipe pushes a gust that way and bats nearby ones,
- *   and calls a tumbleweed in if none is out;
- * - a click or tap on one kicks it up into the air;
+ * sheds loose bits. The wind is a field (`wind.ts`): gusts travel across the
+ * floor as fronts, each with a rolling wall of dust at its edge, and the floor's
+ * haze, grit and veil (`dust.ts`) thicken as they pass; a tumbleweed the front
+ * reaches speeds up and is thrown into a bounce. The visitor plays with it:
+ * - a pointer (or finger) swipe is a gust that way: it raises dust under the
+ *   pointer, bats nearby tumbleweeds, and calls one in if none is out;
+ * - a click or tap on one kicks it up into the air; on the empty floor it
+ *   raises a burst of dust and a little gust;
  * - scrolling makes the wind pick up and blow it off screen (with dust);
  * - on phones, tilting the phone tips the ground.
  *
@@ -18,30 +22,31 @@
  * models, ratio 1, no wind streaks; level 3 and reduced motion: a still frame.
  */
 
-import { bodyCentre, drawBits, drawBody, drawPuffs, drawShadow, drawStreaks, makeSprites, type Bit, type Puff, type Streak } from "./draw";
+import { addBits, addPuffs, clearDust, createDust, dustBusy, raiseDust, stepDust, type Floor } from "./dust";
+import {
+  bodyCentre,
+  createBallCache,
+  drawBits,
+  drawBodyCached,
+  drawGrit,
+  drawHaze,
+  drawPuffs,
+  drawShadow,
+  drawStreaks,
+  drawVeil,
+  makeSprites,
+  type BallCache,
+} from "./draw";
 import { measureLayout, type TumbleweedLayout } from "./layout";
 import { MODEL_FULL, MODEL_LITE, buildTumbleweed, rng, type TumbleweedModel } from "./model";
 import type { TumbleweedParams } from "./params";
-import {
-  createBody,
-  createWind,
-  gravity,
-  kickBody,
-  pushBody,
-  pxPerMetre,
-  scrollWind,
-  STRONG_WIND,
-  stepBody,
-  stepWind,
-  swipeWind,
-  type Body,
-} from "./physics";
+import { createBody, gravity, kickBody, pushBody, pxPerMetre, stepBody, type Body } from "./physics";
+import { addFront, createWind, scrollWind, stepWind, swipeWind, windAt } from "./wind";
 
 const FRAME_MS = 1000 / 60;
 const MAX_BODIES = 3;
-const MAX_PUFFS = 90;
-const MAX_BITS = 40;
-const MAX_STREAKS = 12;
+/** Front speed: gusts cross the floor at this many m/s. */
+const FRONT_MS = 5;
 const MODEL_SEEDS = [1396, 2008, 505] as const;
 /** First crossing: soon after the page settles, so the prop is seen. */
 const FIRST_SPAWN_MS = 900;
@@ -50,6 +55,9 @@ const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role='
 export interface TumbleweedParts {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
+  /** The soft dust layer, under the main canvas (null: drawn on the main one). */
+  dustCanvas?: HTMLCanvasElement | null;
+  dustCtx?: CanvasRenderingContext2D | null;
   skin: HTMLElement;
   hero: HTMLElement;
   params: TumbleweedParams;
@@ -59,8 +67,17 @@ export interface TumbleweedParts {
 interface TumbleweedDebug {
   frames: number;
   workMs: number;
+  /** Of which the simulation (the rest is drawing). */
+  stepMs: number;
+  /** Of the drawing: the tumbleweeds, and the soft dust. */
+  ballMs: number;
+  softMs: number;
+  clearMs: number;
+  gritMs: number;
   /** Bodies in page coordinates (CSS px): for scripted checks. */
   bodies: () => { x: number; y: number; r: number; layer: number }[];
+  /** Dust counts and the fronts' leading edges (page x). */
+  dust: () => { haze: number; grit: number; puffs: number; veil: number; fronts: number[] };
 }
 
 function smooth(a: number, b: number, x: number): number {
@@ -68,7 +85,7 @@ function smooth(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }: TumbleweedParts): () => void {
+export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, params, reducedMotion }: TumbleweedParts): () => void {
   const rand = rng((Date.now() ^ 0x5bd1e995) >>> 0);
   const sprites = makeSprites();
   const fullModels: TumbleweedModel[] = MODEL_SEEDS.map((s) => buildTumbleweed(s, MODEL_FULL));
@@ -90,17 +107,23 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
   let lastScrollY = window.scrollY;
 
   const bodies: Body[] = [];
-  const puffs: Puff[] = [];
-  const bits: Bit[] = [];
-  const streaks: Streak[] = [];
+  const dust = createDust();
+  const caches = new WeakMap<Body, BallCache>();
+  let frameNo = 0;
   const wind = createWind(params.wind, params.strength, rand);
-  let windNow = params.wind * 1.25 * params.strength;
+  let floor: Floor | null = null;
+  let lastGustAt = -1e9;
 
   const debug: TumbleweedDebug | null =
     process.env.NODE_ENV !== "production"
       ? {
           frames: 0,
           workMs: 0,
+          stepMs: 0,
+          ballMs: 0,
+          softMs: 0,
+          clearMs: 0,
+          gritMs: 0,
           bodies: () =>
             layout
               ? bodies.map((b) => {
@@ -108,12 +131,20 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
                   return { x: c.x + (layout?.pageX ?? 0), y: c.y + (layout?.pageY ?? 0), r: b.r, layer: b.layer };
                 })
               : [],
+          dust: () => ({
+            haze: dust.haze.length,
+            grit: dust.grit.length,
+            puffs: dust.puffs.length,
+            veil: +dust.veil.toFixed(2),
+            fronts: wind.fronts.map((f) => Math.round(f.x0 + f.speed * f.t + (layout?.pageX ?? 0))),
+          }),
         }
       : null;
   if (debug) (window as Window & { __tumbleweed?: TumbleweedDebug }).__tumbleweed = debug;
 
   const models = () => (quality >= 2 ? (liteModels ??= MODEL_SEEDS.map((s) => buildTumbleweed(s, MODEL_LITE))) : fullModels);
   const still = () => reducedMotion || quality >= 3;
+  const lite = () => quality >= 2;
   const active = () => !disposed && visible && !document.hidden && !still() && layout !== null;
 
   // ---- layout -------------------------------------------------------------------------
@@ -125,6 +156,13 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
     canvas.style.height = `${h}px`;
     canvas.width = Math.max(1, Math.round(layout.width * dpr));
     canvas.height = Math.max(1, Math.round(h * dpr));
+    if (dustCanvas) {
+      // Soft dust has no edges to keep sharp: one canvas pixel per CSS pixel.
+      dustCanvas.style.top = `${layout.bandTop}px`;
+      dustCanvas.style.height = `${h}px`;
+      dustCanvas.width = Math.max(1, Math.round(layout.width));
+      dustCanvas.height = Math.max(1, Math.round(h));
+    }
   }
 
   function relayout(): void {
@@ -133,8 +171,23 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
     const changed = !layout || !next || Math.abs(next.width - layout.width) > 1 || Math.abs(next.layers[0].ground - layout.layers[0].ground) > 1;
     layout = next;
     if (!layout) return;
+    const near = layout.layers[0];
+    const left = layout.phone ? 0 : layout.fadeFrom;
+    floor = {
+      left,
+      right: layout.width,
+      horizon: layout.horizon,
+      ground: near.ground,
+      nearR: near.r,
+      ppm: pxPerMetre(near),
+      hazeScale: layout.phone ? 0.65 : 1,
+    };
+    wind.frontSpeed = FRONT_MS * floor.ppm;
+    wind.upwindX = wind.dir > 0 ? left - 40 : layout.width + 40;
+    wind.span = layout.width - left + 80;
     if (changed) {
-      bodies.length = puffs.length = bits.length = streaks.length = 0;
+      bodies.length = 0;
+      clearDust(dust);
       sizeCanvas();
     }
     if (still()) drawStill();
@@ -182,9 +235,12 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
   }
 
   function crossing(): void {
-    if (!active()) return;
+    // One crossing at a time (plus its occasional pair): the next is timed from when this one leaves.
+    if (!active() || bodies.length > 0) return;
     const first = pickLayer();
     spawn(first, wind.dir);
+    // The first gust follows it in, so it is seen to arrive and throw the ball.
+    wind.nextGust = Math.min(wind.nextGust, 1.4 + rand() * 1.4);
     // Sometimes a second one, at another depth, a beat later.
     if (crossings > 1 && rand() < 0.3) {
       window.clearTimeout(pairTimer);
@@ -199,72 +255,58 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
   function scheduleSpawn(ms: number): void {
     window.clearTimeout(spawnTimer);
     if (!active()) return;
-    spawnTimer = window.setTimeout(() => {
-      crossing();
-      scheduleSpawn((params.minGap + rand() * (params.maxGap - params.minGap)) * 1000);
-    }, ms);
+    spawnTimer = window.setTimeout(crossing, ms);
+  }
+
+  /**
+   * The quiet spell once the floor is calm again (the last tumbleweed and its
+   * dust gone, the loop stopped): 0.6 of the authored gap, so with ~9 s of
+   * crossing and settling dust one starts every 14-21 s, and the frame loop
+   * (and its cost) rests in between.
+   */
+  function nextGap(): number {
+    return (params.minGap + rand() * (params.maxGap - params.minGap)) * 600;
   }
 
   // ---- particles ----------------------------------------------------------------------
   function dustAt(b: Body, strength: number, count: number): void {
-    const ppm = pxPerMetre(b);
-    const n = Math.min(count, MAX_PUFFS - puffs.length);
-    for (let i = 0; i < n; i++) {
-      const side = rand() < 0.5 ? -1 : 1;
-      puffs.push({
-        x: b.x + (rand() - 0.5) * b.r * 1.8,
-        y: b.ground - b.r * (0.05 + rand() * 0.2),
-        vx: side * (0.2 + rand() * 0.8) * strength * 0.22 + b.vx * 0.25,
-        vy: -rand() * strength * 0.16,
-        r: b.r * (0.3 + rand() * 0.3),
-        grow: b.r * (0.7 + rand() * 0.9),
-        life: 0,
-        max: 0.6 + rand() * 0.8,
-        alpha: Math.min(0.45, 0.2 + (strength / ppm) * 0.06),
-        layer: b.layer,
-        ppm,
-      });
-    }
+    addPuffs(dust, { x: b.x, ground: b.ground, r: b.r, vx: b.vx, layer: b.layer, ppm: pxPerMetre(b) }, strength, count, rand);
   }
 
   function shed(b: Body, count: number, burst: number): void {
-    const ppm = pxPerMetre(b);
     const c = bodyCentre(b);
-    const n = Math.min(count, MAX_BITS - bits.length);
-    for (let i = 0; i < n; i++) {
-      const a = rand() * Math.PI * 2;
-      const len = b.r * (0.14 + rand() * 0.26);
-      bits.push({
-        x: c.x + Math.cos(a) * b.r * 0.85,
-        y: c.y + Math.sin(a) * b.r * 0.85,
-        vx: b.vx * 0.5 + Math.cos(a) * burst * b.r,
-        vy: -rand() * b.r * 2 + Math.sin(a) * burst * b.r,
-        a: rand() * Math.PI,
-        va: (rand() - 0.5) * 12,
-        len,
-        bend: len * (rand() - 0.5) * 0.5,
-        life: 0,
-        max: 1.2 + rand() * 1.5,
-        ground: b.ground,
-        layer: b.layer,
-        flutter: rand() * 6,
-        ppm,
-      });
+    addBits(dust, { cx: c.x, cy: c.y, ground: b.ground, r: b.r, vx: b.vx, layer: b.layer, ppm: pxPerMetre(b) }, count, burst, rand);
+  }
+
+  /** A gust from x0 (a swipe or a click): a front that way and dust raised under it. */
+  function gustFrom(x0: number, y: number, sign: number, amp: number, dustAmount: number): void {
+    if (!layout || !floor) return;
+    const onFloor = x0 >= floor.left - 20 && y > floor.horizon - floor.nearR * 3 && y < layout.bandBottom + floor.nearR;
+    const now = performance.now();
+    if (now - lastGustAt > 280) {
+      addFront(wind, x0, sign, amp, 1.1);
+      lastGustAt = now;
+      if (onFloor) raiseDust(dust, wind, floor, x0, dustAmount, lite(), rand);
     }
   }
 
   // ---- simulation ---------------------------------------------------------------------
   function step(dt: number): void {
-    if (!layout) return;
-    windNow = stepWind(wind, dt, rand);
+    if (!layout || !floor) return;
+    stepWind(wind, dt, rand, bodies.length > 0);
     for (let i = bodies.length - 1; i >= 0; i--) {
       const b = bodies[i];
-      const ev = stepBody(b, windNow, slope, dt, rand);
+      const ev = stepBody(b, windAt(wind, b.x), slope, dt, rand);
       const ppm = pxPerMetre(b);
       if (ev.landed > ppm * 0.6) {
         const m = ev.landed / ppm;
-        dustAt(b, ev.landed, Math.round((quality >= 2 ? 1 : 2) + m * (quality >= 2 ? 1 : 2.2)));
+        dustAt(b, ev.landed, Math.round((lite() ? 1 : 2) + m * (lite() ? 1 : 2.2)));
         if (m > 2.2 && rand() < 0.55) shed(b, 1 + Math.floor(rand() * 2), 0.3);
+      }
+      // A gust front hits it: it is thrown up in a spray of dust and bits.
+      if (ev.gustHit) {
+        dustAt(b, Math.abs(b.vx) * 0.8 + ppm * 2, lite() ? 2 : 4);
+        shed(b, 1 + Math.floor(rand() * 2), 0.5);
       }
       const speed = Math.abs(b.vx) / ppm;
       if (b.grounded && speed > 1 && rand() < speed * 0.9 * dt) dustAt(b, Math.abs(b.vx) * 0.4, 1);
@@ -272,68 +314,7 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
       const gone = b.x > layout.width + b.r * 3 || b.x < upwindX(b.r, 1) - b.r * 2;
       if (gone) bodies.splice(i, 1);
     }
-
-    for (let i = puffs.length - 1; i >= 0; i--) {
-      const p = puffs[i];
-      p.life += dt;
-      if (p.life >= p.max) {
-        puffs.splice(i, 1);
-        continue;
-      }
-      p.vx += (windNow * p.ppm * 0.55 - p.vx) * Math.min(1, 1.4 * dt);
-      p.vy *= 1 - Math.min(1, 2.2 * dt);
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.r += p.grow * dt;
-    }
-
-    for (let i = bits.length - 1; i >= 0; i--) {
-      const b = bits[i];
-      b.life += dt;
-      if (b.life >= b.max) {
-        bits.splice(i, 1);
-        continue;
-      }
-      const g = 9.8 * b.ppm;
-      b.vx += (windNow * b.ppm - b.vx) * Math.min(1, 1.6 * dt);
-      b.vy += (g * 0.3 + Math.sin(b.life * 9 + b.flutter) * g * 0.25) * dt;
-      b.vy *= 1 - Math.min(1, 1.2 * dt);
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.a += b.va * dt;
-      if (b.y > b.ground - 1) {
-        b.y = b.ground - 1;
-        b.vy = 0;
-        b.vx *= 1 - Math.min(1, 3 * dt);
-        b.va *= 1 - Math.min(1, 4 * dt);
-      }
-    }
-
-    // Strong wind (gusts, scroll, a hard swipe): dust streaks low over the ground.
-    const strong = Math.abs(windNow) - STRONG_WIND;
-    if (quality < 2 && strong > 0 && streaks.length < MAX_STREAKS && rand() < strong * 3.2 * dt) {
-      const near = layout.layers[0];
-      const far = layout.layers[layout.layers.length - 1];
-      const y = far.ground + (near.ground - far.ground) * rand() - near.r * rand() * 0.6;
-      const ppm = pxPerMetre(near) * (0.45 + (y - far.ground) / Math.max(1, near.ground - far.ground) * 0.55);
-      const vx = windNow * ppm * (1.4 + rand() * 0.5);
-      streaks.push({
-        x: vx > 0 ? (layout.phone ? 0 : layout.fadeFrom) - 120 : layout.width + 120,
-        y,
-        vx,
-        len: near.r * (2.5 + rand() * 4),
-        thick: near.r * (0.12 + rand() * 0.18),
-        life: 0,
-        max: 0.9 + rand() * 0.9,
-        alpha: 0.1 + rand() * 0.12,
-      });
-    }
-    for (let i = streaks.length - 1; i >= 0; i--) {
-      const s = streaks[i];
-      s.life += dt;
-      s.x += s.vx * dt;
-      if (s.life >= s.max) streaks.splice(i, 1);
-    }
+    stepDust(dust, wind, floor, dt, lite(), rand);
   }
 
   function fadeAt(x: number, y: number): number {
@@ -357,41 +338,89 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
     return a;
   }
 
-  function draw(): void {
+  /** The soft dust: veil, haze and wisps (its own canvas, every other frame). */
+  function drawSoftDust(g: CanvasRenderingContext2D, scale: number, clear: boolean, fade: number): void {
+    if (!layout || !floor) return;
+    if (clear) {
+      g.setTransform(scale, 0, 0, scale, 0, -layout.bandTop * scale);
+      g.clearRect(0, layout.bandTop, layout.width, layout.bandBottom - layout.bandTop);
+    }
+    const depth = floor.ground - floor.horizon;
+    drawVeil(g, sprites, dust.veil, fade, {
+      left: layout.phone ? -layout.width * 0.25 : floor.left,
+      right: floor.right,
+      top: floor.horizon - depth * 0.6,
+      bottom: floor.ground + floor.nearR * 0.25,
+    });
+    drawHaze(g, sprites, dust.haze, fade, fadeAt);
+    if (dust.streaks.length) drawStreaks(g, sprites, dust.streaks, fade, fadeAt);
+    g.globalAlpha = 1;
+  }
+
+  function draw(force = false): void {
     if (!layout) return;
     const h = layout.bandBottom - layout.bandTop;
+    const fade = Math.max(0.15, 1 - Math.max(0, window.scrollY) / 900);
+    const s0 = debug ? performance.now() : 0;
+    if (dustCtx && (force || frameNo % 2 === 0)) drawSoftDust(dustCtx, 1, true, fade);
+    if (debug) debug.softMs += performance.now() - s0;
+    const c0 = debug ? performance.now() : 0;
     ctx.setTransform(dpr, 0, 0, dpr, 0, -layout.bandTop * dpr);
     ctx.clearRect(0, layout.bandTop, layout.width, h);
     ctx.lineCap = "round";
-    const fade = Math.max(0.15, 1 - Math.max(0, window.scrollY) / 900);
-    if (streaks.length) drawStreaks(ctx, sprites, streaks, fade, fadeAt);
+    if (!dustCtx) drawSoftDust(ctx, dpr, false, fade);
+    const c1 = debug ? performance.now() : 0;
+    drawGrit(ctx, dust.grit, fade, fadeAt);
+    if (debug) {
+      debug.clearMs += c1 - c0;
+      debug.gritMs += performance.now() - c1;
+    }
     const set = models();
     for (let layer = 2; layer >= 0; layer--) {
       for (const b of bodies) if (b.layer === layer) drawShadow(ctx, sprites, b, bodyAlpha(b) * fade);
-      for (const b of bodies) {
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
         if (b.layer !== layer) continue;
         const a = bodyAlpha(b) * fade;
-        if (a > 0.01) drawBody(ctx, sprites, set[b.model % set.length], b, a);
+        if (a <= 0.01) continue;
+        let cache = caches.get(b);
+        if (!cache) caches.set(b, (cache = createBallCache()));
+        // Stems re-drawn every other frame, staggered between tumbleweeds.
+        const b0 = debug ? performance.now() : 0;
+        drawBodyCached(ctx, sprites, set[b.model % set.length], b, a, cache, (frameNo + i) % 2 === 0, dpr);
+        if (debug) debug.ballMs += performance.now() - b0;
       }
-      drawPuffs(ctx, sprites, puffs, layer, fade, fadeAt);
-      drawBits(ctx, bits, layer, fade, fadeAt);
+      drawPuffs(ctx, sprites, dust.puffs, layer, fade, fadeAt);
+      drawBits(ctx, dust.bits, layer, fade, fadeAt);
     }
     ctx.globalAlpha = 1;
+    frameNo++;
   }
 
   /** Reduced motion / governor level 3: one composed frame, nothing moving. */
   function drawStill(): void {
     if (!layout) return;
-    bodies.length = puffs.length = bits.length = streaks.length = 0;
+    bodies.length = 0;
+    clearDust(dust);
     const near = layout.layers[0];
+    // A light haze on the floor, as on a breezy afternoon.
+    if (floor) {
+      const r0 = rng(1396);
+      dust.veil = 0.45;
+      for (let i = 0; i < 7; i++) {
+        raiseDust(dust, wind, floor, floor.left + (0.15 + r0() * 0.8) * (floor.right - floor.left), 0.3, true, r0);
+      }
+      for (const p of dust.haze) p.life = p.max * 0.35;
+    }
     const restX = layout.phone ? layout.width * 0.24 : layout.fadeTo + (layout.subjectLeft - layout.fadeTo) * 0.45;
     const b = createBody({ x: restX, r: near.r, ground: near.ground, layer: 0, model: 0, vx: 0, rand: rng(7) });
     b.age = 1;
     b.theta = 0.6;
     b.yaw = 0.9;
     bodies.push(b);
-    draw();
+    draw(true);
     bodies.length = 0;
+    clearDust(dust);
   }
 
   // ---- loop ---------------------------------------------------------------------------
@@ -406,14 +435,20 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
     last = now;
     const t0 = debug ? performance.now() : 0;
     step(dt);
+    const t1 = debug ? performance.now() : 0;
     draw();
     if (debug) {
       debug.frames++;
+      debug.stepMs += t1 - t0;
       debug.workMs += performance.now() - t0;
     }
-    const busy = bodies.length || puffs.length || bits.length || streaks.length || Math.abs(windNow) > STRONG_WIND;
+    const busy = bodies.length > 0 || dustBusy(dust) || wind.fronts.length > 0 || wind.scroll > 0.2 || Math.abs(wind.push) > 0.2;
     if (busy) raf = requestAnimationFrame(frame);
-    else draw();
+    else {
+      draw(true);
+      // Calm: the next crossing is timed from here.
+      if (bodies.length === 0) scheduleSpawn(nextGap());
+    }
   }
 
   function wake(): void {
@@ -433,7 +468,6 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
     if (!active()) return;
     wake();
     if (bodies.length === 0) scheduleSpawn(crossings === 0 ? FIRST_SPAWN_MS : 1200);
-    else scheduleSpawn((params.minGap + rand() * (params.maxGap - params.minGap)) * 1000);
   }
 
   // ---- input --------------------------------------------------------------------------
@@ -455,6 +489,7 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
       const overHero = y > layout.heroTop && y < layout.heroBottom;
       if (overHero && Math.abs(pointerVx) > 350) {
         swipeWind(wind, pointerVx);
+        gustFrom(x, y, pointerVx, Math.min(3.8, (Math.abs(pointerVx) - 350) / 300), Math.min(1.5, Math.abs(pointerVx) / 1200));
         for (const b of bodies) {
           const c = bodyCentre(b);
           const reach = b.r * 2.4 + 60;
@@ -488,7 +523,7 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
   };
 
   const onPointerDown = (e: PointerEvent) => {
-    if (!layout || !active() || bodies.length === 0) return;
+    if (!layout || !active()) return;
     const target = e.target;
     if (target instanceof Element && target.closest(INTERACTIVE)) return;
     const x = e.clientX + window.scrollX - layout.pageX;
@@ -504,11 +539,17 @@ export function runTumbleweed({ canvas, ctx, skin, hero, params, reducedMotion }
         hit = b;
       }
     }
-    if (!hit) return;
+    if (!hit) {
+      // The empty floor: a burst of dust and a little gust downwind.
+      gustFrom(x, y, wind.dir, 2.6, 1.2);
+      wake();
+      return;
+    }
     const scale = hit.r / layout.layers[0].r;
     kickBody(hit, x, layout.maxRise * scale, rand);
-    dustAt(hit, pxPerMetre(hit) * 3, quality >= 2 ? 3 : 6);
-    shed(hit, quality >= 2 ? 3 : 7, 1.6);
+    dustAt(hit, pxPerMetre(hit) * 3, lite() ? 3 : 6);
+    shed(hit, lite() ? 3 : 7, 1.6);
+    if (floor) raiseDust(dust, wind, floor, hit.x, 0.8, lite(), rand);
     wake();
   };
 

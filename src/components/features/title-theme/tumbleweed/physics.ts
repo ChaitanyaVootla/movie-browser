@@ -23,6 +23,8 @@ const AIR_DRAG_V = 0.7;
 /** Squash spring: frequency (Hz) and damping ratio. */
 const SQUASH_HZ = 6;
 const SQUASH_ZETA = 0.32;
+/** A rise in the wind (m/s above what it felt) that counts as a gust hitting it. */
+const GUST_HIT = 1.1;
 
 export interface Body {
   x: number;
@@ -52,6 +54,8 @@ export interface Body {
   pushWait: number;
   /** Which model it draws (index into the model set). */
   model: number;
+  /** The wind it felt lately (m/s, smoothed): a sudden rise is a gust hitting it. */
+  windSeen: number;
   /** Alive time, for the fade in. */
   age: number;
   /** 0..1, fades it out when it leaves. */
@@ -62,6 +66,8 @@ export interface StepEvents {
   /** Impact speed of a landing this step, px/s (0 = none). */
   landed: number;
   hopped: boolean;
+  /** A gust front just hit it and threw it up. */
+  gustHit: boolean;
 }
 
 export function pxPerMetre(b: Pick<Body, "r">): number {
@@ -100,6 +106,7 @@ export function createBody(init: {
     hopWait: 0.2 + rand() * 0.4,
     pushWait: 0,
     model: init.model,
+    windSeen: init.vx / (init.r / RADIUS_M) / ROLL_SHARE,
     age: 0,
     fade: 1,
   };
@@ -111,7 +118,7 @@ export function createBody(init: {
  * wind.
  */
 export function stepBody(b: Body, wind: number, slope: number, dt: number, rand: () => number): StepEvents {
-  const ev: StepEvents = { landed: 0, hopped: false };
+  const ev: StepEvents = { landed: 0, hopped: false, gustHit: false };
   const ppm = pxPerMetre(b);
   const g = G * ppm;
   const windPx = wind * ppm;
@@ -119,6 +126,19 @@ export function stepBody(b: Body, wind: number, slope: number, dt: number, rand:
   b.hopWait = Math.max(0, b.hopWait - dt);
   b.pushWait = Math.max(0, b.pushWait - dt);
 
+  // A gust front arriving: the wind jumps, and the ball is thrown up off the ground.
+  const rise = Math.abs(wind) - Math.abs(b.windSeen);
+  b.windSeen += (wind - b.windSeen) * Math.min(1, 3 * dt);
+  if (b.grounded && b.hopWait <= 0 && rise > GUST_HIT && Math.sign(wind) === Math.sign(b.windSeen)) {
+    const hopH = b.r * Math.min(1.6, 0.45 + (rise - GUST_HIT) * 0.5 + rand() * 0.4);
+    b.vh = Math.sqrt(2 * g * hopH);
+    b.vx += (windPx * ROLL_SHARE - b.vx) * 0.35;
+    b.omega += Math.sign(wind) * 3;
+    b.grounded = false;
+    b.hopWait = 0.5 + rand() * 0.4;
+    ev.hopped = true;
+    ev.gustHit = true;
+  }
   if (b.grounded) {
     b.vx += (windPx * ROLL_SHARE - b.vx) * Math.min(1, GROUND_FOLLOW * dt) + slope * g * dt;
     // Rolling without slipping: the spin follows the ground speed.
@@ -211,82 +231,4 @@ export function pushBody(b: Body, vx: number, falloff: number, rand: () => numbe
   }
   b.omega += (vx > 0 ? 1 : -1) * 4 * falloff;
   b.pushWait = 0.3;
-}
-
-/** The wind: a base breeze plus gusts that arrive in waves. */
-export interface Wind {
-  dir: 1 | -1;
-  strength: number;
-  /** Seconds to the next gust, and the gust in progress. */
-  nextGust: number;
-  gustT: number;
-  gustAmp: number;
-  gustLen: number;
-  /** Extra wind from swipes (signed m/s) and from scrolling (m/s, along dir). */
-  push: number;
-  scroll: number;
-  /** Clock for the slow swell. */
-  t: number;
-}
-
-const BASE_WIND = 1.25;
-/** Above this (m/s) the wind visibly blows dust along the ground. */
-export const STRONG_WIND = 3;
-
-export function createWind(dir: 1 | -1, strength: number, rand: () => number): Wind {
-  return { dir, strength, nextGust: 0.6 + rand() * 1.5, gustT: -1, gustAmp: 0, gustLen: 0, push: 0, scroll: 0, t: 0 };
-}
-
-/** Gust envelope: quick rise, short hold, slow decay. 0..1. */
-export function gustEnvelope(t: number, len: number): number {
-  if (t < 0 || t > len) return 0;
-  const attack = 0.35;
-  const decay = len * 0.55;
-  if (t < attack) return t / attack;
-  if (t < len - decay) return 1;
-  const u = (t - (len - decay)) / decay;
-  return 1 - u * u * (3 - 2 * u);
-}
-
-/** Advances the wind; returns its speed in m/s (signed: + = left to right). */
-export function stepWind(w: Wind, dt: number, rand: () => number): number {
-  w.t += dt;
-  if (w.gustT >= 0) {
-    w.gustT += dt;
-    if (w.gustT > w.gustLen) w.gustT = -1;
-  } else {
-    w.nextGust -= dt;
-    if (w.nextGust <= 0) {
-      w.gustT = 0;
-      w.gustAmp = 1 + rand() * 2.2;
-      w.gustLen = 1.8 + rand() * 1.6;
-      w.nextGust = 1.5 + rand() * 4;
-    }
-  }
-  w.push *= Math.exp(-dt / 0.9);
-  w.scroll *= Math.exp(-dt / 1.1);
-  if (Math.abs(w.push) < 0.01) w.push = 0;
-  if (w.scroll < 0.01) w.scroll = 0;
-  // A slow swell: between gusts the breeze can drop to a lull and the ball rocks to a stop.
-  const swell = 0.55 * Math.sin(w.t * 0.55) + 0.25 * Math.sin(w.t * 1.7 + 1.3);
-  const gust = w.gustT >= 0 ? w.gustAmp * gustEnvelope(w.gustT, w.gustLen) : 0;
-  return w.dir * (BASE_WIND * w.strength + swell + gust + w.scroll) + w.push;
-}
-
-/** A swipe's push on the wind: blends toward the swipe's direction and speed. */
-export function swipeWind(w: Wind, pointerVx: number): void {
-  const mag = Math.min(5, Math.max(0, (Math.abs(pointerVx) - 350) / 300));
-  if (mag <= 0) return;
-  const target = Math.sign(pointerVx) * mag;
-  // A swipe against the wind must be able to turn it: push carries base wind too.
-  const turn = Math.sign(target) !== w.dir ? BASE_WIND * w.strength * Math.min(1, mag / 3) : 0;
-  const want = target + Math.sign(target) * turn;
-  if (Math.abs(want) > Math.abs(w.push) || Math.sign(want) !== Math.sign(w.push)) {
-    w.push += (want - w.push) * 0.35;
-  }
-}
-
-/** Scrolling: the wind picks up with the scroll speed (px per event). */
-export function scrollWind(w: Wind, deltaPx: number): void {
-  w.scroll = Math.min(7, w.scroll + Math.abs(deltaPx) * 0.035);
 }
