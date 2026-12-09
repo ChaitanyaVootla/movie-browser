@@ -1,0 +1,28 @@
+/* Breaking Bad: tumbleweeds on the hero's ground line (run-tumbleweed.ts). */
+
+/* Covers the hero content layer: the whole hero on desktop, the block under the
+   picture on phones. Under the logo and text (z -1 in that layer's stacking
+   context); input is read on window, so this never takes a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+/* Phones: reach up over the 16:9 picture (the block is pulled up 2rem into it),
+   where the desert floor is. */
+@media (max-width: 767px) {
+  .layer {
+    top: calc(-56.25vw + 2rem);
+  }
+}
+
+/* A band along the ground; its top and height are set from the measured layout. */
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+}
