@@ -39,7 +39,7 @@ export const BATCH_03: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Iron Man: the Mark III alone on the right, reactor lit, a dark workshop on the left. Hot-rod gold accent, HUD cyan secondary. Its prop (JARVIS's head-up display) is not built yet: until then nothing but the still.",
+      "Iron Man: the Mark III alone on the right, reactor lit, a dark workshop on the left. Hot-rod gold accent, HUD cyan secondary. The prop: JARVIS's head-up display scans the dark beside the title, tracks the pointer, locks on when it rests (framing the Trailer or Watch button when hovered) and powers down as the hero scrolls away.",
     images: {
       // The suit on the right, the dark workshop on the left under the title.
       backdrop: { tmdbPath: "/3pV6lPbn5cjspcepJktDcKNsAsu.jpg", focal: { x: 0.8, y: 0.2 } },

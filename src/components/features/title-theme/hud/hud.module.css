@@ -1,0 +1,21 @@
+/* Iron Man: JARVIS's head-up display, over the hero section and the action row
+   under it (the brackets can frame the Trailer button), never catching a click.
+   The layer's height is set in JS to reach that row. Only the small canvas's
+   transform changes per frame. */
+.layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}

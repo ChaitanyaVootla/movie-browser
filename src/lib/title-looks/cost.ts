@@ -108,7 +108,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   "one-ring": 5,
   // ~0.2-0.3% at 4x boiling, ~2% while a doodle draws (dev build).
   doodles: 4,
-  hud: 8,
+  // ~2.3-4.3% at 4x (30 fps scanning, 60 while interacting) on the dev build.
+  hud: 6,
   // ~1.3-1.8% at 4x while falling, ~3-4% for the 3 s burn, 0 between cards (dev build).
   "joker-card": 6,
   // 0 JS at rest (compositor animations), ~2-3 ms/frame at 4x while winding (dev build).
