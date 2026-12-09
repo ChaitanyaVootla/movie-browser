@@ -109,7 +109,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   "joker-card": 8,
   mixtape: 8,
   tesseract: 8,
-  "snap-dust": 8,
+  // Bursty: ~0 at rest, ~15 in the worst 5 s snap window at 4x, ~2-3 averaged (dev build).
+  "snap-dust": 10,
   // Own frame work 0.18-0.33 ms at 4x on the dev build; re-measure on the beta.
   totem: 5,
 };

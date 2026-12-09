@@ -1,0 +1,58 @@
+/* Avengers snap: the logo as letters that turn to ash. Inside the hero's
+   content column, under the logo and text (z -1); the canvas is placed by
+   script around the logo and the air up and to its right. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+/* Phones: reach up over the 16:9 picture (the block is pulled up 2rem into
+   it), so ash the wind lifts is not cut off at the picture's edge. */
+@media (max-width: 767px) {
+  .layer {
+    top: calc(-56.25vw + 2rem);
+  }
+}
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+/* Endgame loads half there: the logo image is held back until the canvas takes
+   over (it then shows the half that is there and brings the rest home). If the
+   script never arrives, the image fades in on its own after 3 s. */
+.hold {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-hero-root]):has(.hold:not([data-snap-ready])) :global([data-testid="hero-logo"] img) {
+    animation: snap-hold-reveal 0.5s ease 3s both;
+  }
+}
+@keyframes snap-hold-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Infinity War: the loose ash eases out as the hero scrolls away. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .fade {
+      animation: snap-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes snap-out {
+  to {
+    opacity: 0.3;
+  }
+}
