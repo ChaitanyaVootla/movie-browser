@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the code-rain prop is being built. Renders nothing. */
-export function LazyCodeRain(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the rain's simulation, atlases and drawing live
+ * in their own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyCodeRain = dynamic(() => import("./code-rain-layer"), {
+  ssr: false,
+  loading: () => null,
+});

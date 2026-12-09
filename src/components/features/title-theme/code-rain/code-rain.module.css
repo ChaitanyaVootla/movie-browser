@@ -1,0 +1,18 @@
+/* The Matrix code rain: in the hero's content layer, under the logo and the
+   text (z -1 in that layer's stacking context), over the backdrop. Input is
+   read on window, so this never takes a click. Desktop: the whole hero.
+   Phone: the text block under the picture. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
