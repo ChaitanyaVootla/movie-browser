@@ -48,7 +48,8 @@ export const BATCH_07: TitleLook[] = [
       // tint (12% mix), slants top-left to bottom-right against the art's right-to-left streaks
       // whatever the wind, and lays a grey mist bank behind the Watch row. The still's own rain
       // carries the moment until rain gets a gold tint and a mirrored slant.
-      air: [],
+      // Backlit gold rain at the still's own slant (streaks 38-42 deg, falling right to left).
+      air: [{ kind: "rain", zone: "full", intensity: 0.9, density: 0.8, speed: 1.1, wind: -40, color: "warm", mist: false, seed: 278 }],
       light: null,
       film: { kind: "grain", intensity: 0.7 },
       skin: null,

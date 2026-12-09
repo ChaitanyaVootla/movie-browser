@@ -36,7 +36,7 @@ const colors: FxColors = { accent: [234, 36, 52], secondary: [120, 170, 240] };
 describe("resolveSettings", () => {
   it("is the identity (today's look) when settings are undefined", () => {
     const r = resolveSettings(undefined);
-    expect(r).toEqual({ intensity: 1, density: 1, speed: 1, scale: 1, color: undefined, wind: null, seed: null });
+    expect(r).toEqual({ intensity: 1, density: 1, speed: 1, scale: 1, color: undefined, wind: null, seed: null, mist: true, band: null });
   });
 
   it("clamps to the documented ranges", () => {

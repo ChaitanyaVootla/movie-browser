@@ -1,5 +1,6 @@
 import type { LayerSettings } from "@/lib/title-looks/types";
 import type { Atmosphere, AtmosphereZone } from "../catalog";
+import type { KindLook } from "./look";
 
 export type Rgb3 = [number, number, number];
 
@@ -111,7 +112,14 @@ export interface KindSpec {
   fps?: 30 | 60;
   /** Maps a uniform 0..1 to a depth, e.g. r => r ** 2 for mostly far particles. */
   zDist?: (r: number) => number;
-  create(c: FxColors, env: Env): Runtime;
+  /**
+   * How a look's `wind` reaches the kind. "drift" (default): the engine adds
+   * a drift to every particle (env.windX/windY). "slant": the kind reads the
+   * degrees itself (look.wind) as its fall angle and gets no drift (rain).
+   */
+  wind?: "drift" | "slant";
+  /** `look` = the look's color / mist / wind as the kind needs them (DEFAULT_LOOK when none). */
+  create(c: FxColors, env: Env, look: KindLook): Runtime;
 }
 
 export type KindTable = Record<Atmosphere, KindSpec>;

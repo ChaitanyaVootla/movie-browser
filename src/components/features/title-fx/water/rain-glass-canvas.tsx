@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { bandMask, resolveBand } from "@/lib/title-fx/particles/look";
 import { startRainGlass } from "@/lib/title-fx/water/rain-glass";
 import type { LayerSettings } from "@/lib/title-looks/types";
 import { mountWaterCanvas, seedFrom, WATER_HOST_STYLE } from "./water-canvas-style";
@@ -30,5 +31,8 @@ export default function RainGlassCanvas({ src, settings }: { src: string; settin
       cv.remove();
     };
   }, [src, intensity, speed, scale, seed]);
-  return <div ref={ref} aria-hidden="true" style={WATER_HOST_STYLE} />;
+  // A look's band: a CSS mask on the host (no per-frame cost).
+  const mask = bandMask(resolveBand(settings?.band));
+  const style = mask ? { ...WATER_HOST_STYLE, maskImage: mask, WebkitMaskImage: mask } : WATER_HOST_STYLE;
+  return <div ref={ref} aria-hidden="true" style={style} />;
 }

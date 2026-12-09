@@ -22,7 +22,7 @@ export const BATCH_09: TitleLook[] = [
     layers: {
       // Low sea fog (stage, cool, 0.8) was tried and dropped (render Dec 9): it laid a grey bank
       // behind the badges and the Watch row. The rain alone is the storm.
-      air: [{ kind: "rain", zone: "full", density: 0.45, speed: 1.2, wind: 18, color: "cool", seed: 11325 }],
+      air: [{ kind: "rain", zone: "full", density: 0.45, speed: 1.2, wind: 18, color: "cool", mist: false, seed: 11325 }],
       light: null,
       film: { kind: "vignette", intensity: 0.5 },
       skin: null,

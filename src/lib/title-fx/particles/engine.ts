@@ -18,7 +18,7 @@
 import type { Atmosphere } from "../catalog";
 import { KINDS } from "./kinds";
 import { pumpLazy } from "./sprites";
-import { advanceParticle, applySettings, buildParticles, resolveSettings, sceneAlpha, seededRandom, settingsColors, windVector } from "./settings";
+import { advanceParticle, applySettings, buildParticles, kindLook, kindWind, resolveSettings, sceneAlpha, seededRandom, settingsColors } from "./settings";
 import type { Env, ExitMode, FxColors, P, Rgb3, StartOptions } from "./types";
 import { clamp, master, withRandom } from "./util";
 
@@ -97,7 +97,7 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
   if (!g) return () => {};
   const spec = applySettings(KINDS[kindName], opts.settings);
   const gen = seededRandom(look.seed);
-  const wind = windVector(look.wind);
+  const wind = kindWind(spec, look);
   const tint = settingsColors(colors, look.color);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Never above 1 backing pixel per CSS pixel (a 1.5x/2x/4K screen does not
@@ -245,7 +245,7 @@ export function startAtmosphere(cv: HTMLCanvasElement, kindName: Atmosphere, col
     env.artH = stacked && env.zone === "full" ? art : h;
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
-    if (!rt) rt = withRandom(gen, () => spec.create(tint, env));
+    if (!rt) rt = withRandom(gen, () => spec.create(tint, env, kindLook(look)));
     rt.resize?.(env);
     build();
     if (reduced) {

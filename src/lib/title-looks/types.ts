@@ -16,10 +16,28 @@ export interface LayerSettings {
   scale?: number;
   color?: "accent" | "secondary" | "white" | "warm" | "cool";
   zone?: "stage" | "full" | "picture";
-  /** Degrees, for air kinds that drift. */
+  /**
+   * Degrees. Drifting air kinds: the direction the wind blows, clockwise from
+   * "blowing right" (180 = blowing left). Rain: the slant, degrees off
+   * vertical (positive = falling to the right, top-left to bottom-right;
+   * negative = falling to the left; clamped to +-50). Unset = today's look.
+   */
   wind?: number;
   /** Deterministic randomness: same scene every visit. */
   seed?: number;
+  /**
+   * Air only. The kind's built-in mist or haze sheets (rain's low mist
+   * banks, sand's dust haze). false turns them off; unset = on (today).
+   */
+  mist?: boolean;
+  /**
+   * Air only. Limits the layer to part of the hero's height: shares of the
+   * hero (layer) height from the top, 0..1, `from` < `to`, with soft
+   * feathered inner edges. Unset = the whole height (today). E.g.
+   * `{ from: 0, to: 0.6 }` keeps out of the lower 40%; `{ from: 0.7, to: 1 }`
+   * is the bottom 30%.
+   */
+  band?: { from: number; to: number };
 }
 
 export interface LayerSpec<K> extends LayerSettings {

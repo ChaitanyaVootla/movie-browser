@@ -9,8 +9,13 @@
  *   speed     0.25-2 -> simulation time scale (motion, flicker, drift)
  *   scale     0.5-2  -> sprite size multiplier
  *   color            -> the tint source both color roles read from
- *   wind      degrees -> an extra drift, clockwise from "blowing right"
+ *   wind      degrees -> an extra drift, clockwise from "blowing right";
+ *                       rain (a "slant" kind) reads it as its fall angle,
+ *                       degrees off vertical, signed (see look.ts rainSlant)
  *   seed             -> a deterministic generator for create + spawns
+ *   mist      boolean -> false turns off a kind's built-in mist/haze sheets
+ *   band   {from,to}  -> a CSS mask on the canvas: the layer shows only in
+ *                       that share of the hero's height (look.ts bandMask)
  *
  * `undefined` settings resolve to the identity: today's look exactly.
  */
@@ -18,6 +23,7 @@
 import type { LayerSettings } from "@/lib/title-looks/types";
 import type { Atmosphere } from "../catalog";
 import { KINDS } from "./kinds";
+import { resolveBand, type Band, type KindLook } from "./look";
 import { mulberry32 } from "./noise";
 import type { Env, FxColors, KindSpec, P, Rgb3, Runtime } from "./types";
 import { clamp, random, smooth, withRandom } from "./util";
@@ -31,6 +37,10 @@ export interface ResolvedSettings {
   /** Degrees, or null when the look sets no wind. */
   wind: number | null;
   seed: number | null;
+  /** The kind's built-in mist/haze sheets (default true). */
+  mist: boolean;
+  /** The vertical band, or null for the whole height. */
+  band: Band | null;
 }
 
 const num = (v: number | undefined, lo: number, hi: number, fallback: number) =>
@@ -45,7 +55,19 @@ export function resolveSettings(s: LayerSettings | undefined): ResolvedSettings 
     color: s?.color,
     wind: typeof s?.wind === "number" && Number.isFinite(s.wind) ? s.wind : null,
     seed: typeof s?.seed === "number" && Number.isFinite(s.seed) ? Math.trunc(s.seed) : null,
+    mist: s?.mist !== false,
+    band: resolveBand(s?.band),
   };
+}
+
+/** What a kind is told about its look at create time. */
+export function kindLook(r: ResolvedSettings): KindLook {
+  return { color: r.color, mist: r.mist, wind: r.wind };
+}
+
+/** The drift the engine adds for a kind: none for "slant" kinds, which read the wind as their angle. */
+export function kindWind(spec: KindSpec, r: ResolvedSettings): { x: number; y: number } {
+  return spec.wind === "slant" ? { x: 0, y: 0 } : windVector(r.wind);
 }
 
 /** The kind's count settings with the look's density applied (0 stays 0, past any minimum). */
@@ -147,7 +169,7 @@ export function spawnScene(kind: Atmosphere, settings: LayerSettings | undefined
   const r = resolveSettings(settings);
   const spec = applySettings(KINDS[kind], settings);
   return withRandom(seededRandom(r.seed), () => {
-    const rt = spec.create(settingsColors(colors, r.color), env);
+    const rt = spec.create(settingsColors(colors, r.color), env, kindLook(r));
     return buildParticles(spec, rt, env).map((p) => ({ x: p.x, y: p.y, z: p.z, size: p.size }));
   });
 }
@@ -195,9 +217,9 @@ export function simulateScene(kind: Atmosphere, settings: LayerSettings | undefi
   const r = resolveSettings(settings);
   const spec = applySettings(KINDS[kind], settings);
   const gen = seededRandom(r.seed);
-  const wind = windVector(r.wind);
+  const wind = kindWind(spec, r);
   const e: Env = { ...env, windX: wind.x, windY: wind.y, dt: 1 / 30 };
-  const rt = withRandom(gen, () => spec.create(settingsColors(colors, r.color), e));
+  const rt = withRandom(gen, () => spec.create(settingsColors(colors, r.color), e, kindLook(r)));
   const ps = withRandom(gen, () => buildParticles(spec, rt, e));
   withRandom(gen, () => {
     for (let i = 0; i < seconds * 30; i++) {

@@ -108,6 +108,23 @@ describe("strict schema", () => {
   it("rejects a spec missing fields", () => {
     expect(strictTitleLookSchema.safeParse(mk({ air: [] })).success).toBe(false);
   });
+  it("air takes mist and band; band is 0..1, from < to by at least 0.05, no extra keys", () => {
+    const ok = (a: Record<string, unknown>) => strictTitleLookSchema.safeParse(mk({ ...full, air: [{ kind: "rain", ...a }] })).success;
+    expect(ok({ mist: false })).toBe(true);
+    expect(ok({ band: { from: 0.7, to: 1 } })).toBe(true);
+    expect(ok({ band: { from: 0, to: 0.6 }, mist: false, wind: -38, color: "warm" })).toBe(true);
+    expect(ok({ band: { from: -0.1, to: 0.5 } })).toBe(false);
+    expect(ok({ band: { from: 0.2, to: 1.2 } })).toBe(false);
+    expect(ok({ band: { from: 0.6, to: 0.4 } })).toBe(false);
+    expect(ok({ band: { from: 0.5, to: 0.52 } })).toBe(false);
+    expect(ok({ band: { from: 0, to: 0.5, feather: 0.1 } })).toBe(false);
+    expect(ok({ band: { from: 0 } })).toBe(false);
+    expect(ok({ mist: "no" })).toBe(false);
+  });
+  it("mist and band are air-only: a light or film layer rejects them", () => {
+    expect(strictTitleLookSchema.safeParse(mk({ ...full, film: { kind: "grain", mist: false } })).success).toBe(false);
+    expect(strictTitleLookSchema.safeParse(mk({ ...full, light: { kind: "god-rays", band: { from: 0, to: 0.5 } } })).success).toBe(false);
+  });
 });
 
 describe("Task 2: pages consume the resolved look", () => {

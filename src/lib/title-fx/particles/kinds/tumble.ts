@@ -2,6 +2,7 @@
 
 import { createNoise, curl, signal } from "../noise";
 import { makeCanvas, softened } from "../sprites";
+import { confettiColors } from "../look";
 import type { KindSpec, Rgb3 } from "../types";
 import { drawRot, mix, rand, random, rgba, WHITE, wrapX, zoneX } from "../util";
 
@@ -302,7 +303,8 @@ function confettiPiece(col: Rgb3, square: boolean, metal: boolean, light: number
  * Confetti: pastel paper and metallic foil that flips end over end (the
  * face brightens as it turns to the light and only dims a little on the
  * turn: never dark), spins, flutters side to side and falls at a
- * near-terminal speed.
+ * near-terminal speed. A look's `color` limits the palette ("warm" = gold
+ * and cream only); no color is the full party mix.
  */
 export const confetti: KindSpec = {
   blend: "normal",
@@ -310,17 +312,9 @@ export const confetti: KindSpec = {
   density: 5,
   min: 10,
   max: 60,
-  create(c) {
-    const pastel = (col: Rgb3) => mix(col, WHITE, 0.3);
-    const cols: { col: Rgb3; metal: boolean }[] = [
-      { col: pastel(c.accent), metal: false },
-      { col: pastel(c.secondary), metal: false },
-      { col: [226, 184, 92], metal: true }, // gold foil
-      { col: [196, 202, 214], metal: true }, // silver foil
-      { col: [255, 176, 208], metal: false },
-      { col: [156, 212, 255], metal: false },
-      { col: [168, 236, 204], metal: false },
-    ];
+  create(c, _env0, look) {
+    // Paper and foil; a look's color limits the mix (look.ts confettiColors).
+    const cols = confettiColors(look.color, c);
     // three faces per color: turned away (only slightly dimmer), square on, catching the light
     const sprites = cols.flatMap(({ col, metal }, i) =>
       [0, 0.5, 1].map((light) => confettiPiece(light === 0 ? mix(col, [120, 120, 132], 0.14) : col, i % 2 === 1, metal, light))

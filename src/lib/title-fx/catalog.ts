@@ -125,6 +125,25 @@ export const TEXTURE_INFO: Record<Texture, FxInfo> = {
 };
 
 /**
+ * Per-layer settings a title look can give an air effect (types:
+ * src/lib/title-looks/types.ts LayerSettings; mapping:
+ * particles/settings.ts and particles/look.ts). Unset = today's look.
+ *   intensity, density, speed, scale, seed: every kind.
+ *   color: the tint. Rain really tints its streaks ("warm" = backlit
+ *     gold-white, bright near a light at the top of the picture side and dim
+ *     away from it; "cool" = blue-white; "accent"/"secondary" = the page's
+ *     color). Confetti limits its palette to it ("warm" = gold and cream
+ *     only). Unset or "white" rain is today's blue-grey.
+ *   wind: drifting kinds take it as a direction (clockwise from blowing
+ *     right, 180 = blowing left). Rain takes it as its SLANT, degrees off
+ *     vertical: positive falls to the right (top-left to bottom-right),
+ *     negative to the left, clamped to +-50; gusts swing it 0.1 rad.
+ *   mist: false turns off a kind's built-in mist/haze sheets (rain, sand).
+ *   band: { from, to } as shares of the hero height from the top keeps the
+ *     layer to that part of the hero, feathered at its inner edges (e.g.
+ *     { from: 0.7, to: 1 } = the bottom 30%). A CSS mask on the canvas: it
+ *     costs nothing per frame, and particles outside it are still simulated.
+ *
  * Where an air effect lives. All air (except rain on glass, which refracts the
  * picture) is drawn on the STAGE layer: behind the logo and text, over the
  * backdrop. "stage" kinds gather in the empty space around the title and fade

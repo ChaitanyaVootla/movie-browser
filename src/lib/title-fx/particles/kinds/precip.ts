@@ -5,6 +5,7 @@ import { bokeh, cloudTexture, glow, lazy, makeCanvas, softened, streak } from ".
 import type { Env, KindSpec, P, Rgb3 } from "../types";
 import { clamp, drawAt, drawRot, master, mix, rand, random, rgba, smooth, WHITE, wrapX, zoneX } from "../util";
 import { hazeField } from "./haze";
+import { backlight, rainColor, rainSlant, rainSpawnSpan } from "../look";
 
 // ---------------------------------------------------------------- snow
 
@@ -85,6 +86,11 @@ interface Splash {
  * Storm rain: motion-blurred streaks whose length, width and focus follow
  * depth, a wind angle that swings with gusts, splashes where near drops
  * land, and low mist banks that thicken in the gusts.
+ *
+ * A look's `wind` is the slant (degrees off vertical, signed; unset = today's
+ * 6-17 degrees to the right), `color` really tints the streaks (warm rain is
+ * backlit: bright near the light, dim away from it), and `mist: false` drops
+ * the mist banks.
  */
 export const rain: KindSpec = {
   blend: "screen",
@@ -97,8 +103,11 @@ export const rain: KindSpec = {
   max: 300,
   parallax: 0.6,
   zDist: (r) => r ** 1.25,
-  create(c) {
-    const col: Rgb3 = mix([196, 212, 236], c.secondary, 0.12);
+  wind: "slant",
+  create(c, _env0, look) {
+    const col: Rgb3 = rainColor(look.color, c);
+    const lit = look.color === "warm";
+    const windDeg = look.wind;
     const sharp = streak(col, 6, 128, 0.34, 0.9);
     const soft = softened(streak(col, 18, 128, 0.3, 0.88), 2.5);
     const mistCol = mix(col, [150, 165, 190], 0.3);
@@ -130,13 +139,13 @@ export const rain: KindSpec = {
       update(env) {
         gust = smooth(0.35, 0.85, signal(n, env.t * 0.11, 7.7));
         // gusts swing the angle; a fast scroll slants it further
-        ang = 0.1 + 0.2 * gust + clamp(env.scrollVel * 0.00025, -0.22, 0.22) + Math.atan2(env.windX, 900);
+        ang = rainSlant(windDeg, gust) + clamp(env.scrollVel * 0.00025, -0.22, 0.22);
         speedK = 1 + 0.25 * gust;
       },
       before(g, env) {
         const { w, h } = env;
-        // With fog or smoke on the same stage, they are the mist.
-        if (env.companion === "fog" || env.companion === "smoke") return;
+        // With fog or smoke on the same stage, they are the mist; a look can turn it off.
+        if (!look.mist || env.companion === "fog" || env.companion === "smoke") return;
         for (const s of sheets) {
           s.x += ((30 + 90 * gust) * s.depth * env.dt) / w;
           if (s.x > 1.3) s.x -= 1.9;
@@ -151,7 +160,8 @@ export const rain: KindSpec = {
         p.b = p.sprite ? 9 + (z - 0.9) * 30 : 2.2 + z * 3.2; // sprite width
         p.alpha = p.sprite ? rand(0.06, 0.1) : 0.07 + z * 0.17;
         p.vy = 850 + z * 950;
-        p.x = rand(-env.h * 0.45, env.w + 20);
+        const [x0, x1] = rainSpawnSpan(windDeg, env.w, env.h);
+        p.x = rand(x0, x1);
         p.y = initial ? rand(-p.size, env.h) : rand(-160, -20);
         // A share of the near drops land on the "ground" and splash.
         p.a = z > 0.45 && z < 0.9 && random() < 0.45 ? rand(env.h * 0.72, env.h * 0.99) : env.h * 3;
@@ -168,7 +178,8 @@ export const rain: KindSpec = {
       },
       draw(g, p, env) {
         const len = p.size * (0.85 + 0.3 * speedK);
-        drawRot(g, env.dpr, p.sprite ? soft : sharp, p.x - Math.sin(ang) * len * 0.4, p.y - Math.cos(ang) * len * 0.4, p.b, len, -ang, p.alpha);
+        const a = lit ? p.alpha * backlight(p.x, p.y, env.w, env.h, env.desktop) : p.alpha;
+        drawRot(g, env.dpr, p.sprite ? soft : sharp, p.x - Math.sin(ang) * len * 0.4, p.y - Math.cos(ang) * len * 0.4, p.b, len, -ang, a);
       },
       after(g, env) {
         g.strokeStyle = rgba(mix(col, WHITE, 0.3), 1);
@@ -336,7 +347,7 @@ export const sand: KindSpec = {
   max: 340,
   parallax: 0.5,
   zDist: (r) => r ** 1.3,
-  create(c, env0) {
+  create(c, env0, look) {
     const col = mix([236, 206, 160], c.secondary, 0.1);
     const grain = glow(mix(col, WHITE, 0.2), 8, 3, 0.3);
     const trail = softened(streak(mix(col, WHITE, 0.15), 6, 96, 0.4, 0.9), 1);
@@ -362,6 +373,7 @@ export const sand: KindSpec = {
         gust = 0.3 + 1.0 * smooth(0.2, 0.85, signal(n, env.t * 0.09, 5.5));
       },
       before(g, env) {
+        if (!look.mist) return;
         haze.draw(g, env, gust, 0.6 + 0.9 * gust);
       },
       spawn(p, env, initial) {

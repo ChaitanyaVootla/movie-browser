@@ -23,7 +23,19 @@ function layer<const K extends readonly [string, ...string[]]>(kinds: K) {
   return z.object({ kind: z.enum(kinds), ...settingsShape }).strict();
 }
 
-const air = layer(ATMOSPHERES);
+/** A vertical band, shares of the hero height from the top: 0 <= from < to <= 1. */
+export const bandSchema = z
+  .object({ from: z.number().min(0).max(1), to: z.number().min(0).max(1) })
+  .strict()
+  .refine((b) => b.to - b.from >= 0.05, { message: "band.to must be at least 0.05 more than band.from" });
+
+/** Settings only air layers take (lights and film have no mist or band). */
+const airShape = {
+  mist: z.boolean().optional(),
+  band: bandSchema.optional(),
+};
+
+const air = z.object({ kind: z.enum(ATMOSPHERES), ...settingsShape, ...airShape }).strict();
 const light = layer(LIGHTS);
 const film = layer(TEXTURES);
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { LayerSettings } from "@/lib/title-looks/types";
 import { ATMOSPHERES, type Atmosphere, type AtmosphereZone } from "@/lib/title-fx/catalog";
-import { atmosphereBlend, readFxColors, startAtmosphere } from "@/lib/title-fx/particles";
+import { atmosphereBlend, bandMask, readFxColors, resolveBand, startAtmosphere } from "@/lib/title-fx/particles";
 import styles from "./title-fx.module.css";
 
 /**
@@ -11,7 +11,8 @@ import styles from "./title-fx.module.css";
  * The canvas fades in, so the air settles in rather than popping on (noise
  * textures for fog and smoke bake over the first few frames). When a second
  * air kind shares the stage (`data-title-stage="fog rain"`), the engine is
- * told, so the pair thins out and styles itself for the other.
+ * told, so the pair thins out and styles itself for the other. A look's
+ * `band` masks the canvas to part of the hero's height.
  */
 function companionOf(el: Element, kind: Atmosphere): Atmosphere | null {
   const kinds = el.closest("[data-title-stage]")?.getAttribute("data-title-stage")?.split(" ") ?? [];
@@ -30,6 +31,11 @@ function toLayerSettings(v: unknown): LayerSettings | undefined {
     const x = o[k];
     return typeof x === "number" ? x : undefined;
   };
+  const b = o.band;
+  const band =
+    typeof b === "object" && b !== null && "from" in b && "to" in b && typeof b.from === "number" && typeof b.to === "number"
+      ? { from: b.from, to: b.to }
+      : undefined;
   return {
     intensity: n("intensity"),
     density: n("density"),
@@ -39,6 +45,8 @@ function toLayerSettings(v: unknown): LayerSettings | undefined {
     seed: n("seed"),
     color: COLORS.find((c) => c === o.color),
     zone: ZONES.find((z) => z === o.zone),
+    mist: typeof o.mist === "boolean" ? o.mist : undefined,
+    band,
   };
 }
 
@@ -77,13 +85,19 @@ export default function AtmosphereCanvas({
       stop();
     };
   }, [kind, zone, settingsKey]);
+  // A look's band: a CSS mask on the canvas (no per-frame cost; the compositor applies it).
+  const mask = bandMask(resolveBand(settings?.band));
   return (
     <canvas
       ref={ref}
       aria-hidden="true"
       data-zone={zone}
       className={styles.canvas}
-      style={{ mixBlendMode: atmosphereBlend(kind), transition: "opacity 1.4s ease-out" }}
+      style={{
+        mixBlendMode: atmosphereBlend(kind),
+        transition: "opacity 1.4s ease-out",
+        ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : null),
+      }}
     />
   );
 }
