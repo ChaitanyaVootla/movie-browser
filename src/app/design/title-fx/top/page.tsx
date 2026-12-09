@@ -6,7 +6,7 @@ import {
 } from "@/lib/title-looks/control-set";
 import { ATMOSPHERE_BASE } from "@/lib/title-looks/control-set-base";
 import { getTitleLook } from "@/lib/title-looks/registry";
-import { getTitleSkin } from "@/lib/title-theme/skins";
+import { getTitleSkin, SKINS_IN_PROGRESS, type SkinId } from "@/lib/title-theme/skins";
 import { getMediaPath } from "@/lib/utils";
 import { ControlSetBrowser, type Row } from "./control-set-browser";
 
@@ -21,7 +21,7 @@ function hasFrozenLook(key: string): boolean {
 }
 
 /** The hand-made prop this title shows, if any: the authored skin, else the registry's. */
-function propOf(key: string): string | null {
+function propOf(key: string): SkinId | null {
   const [type, id] = key.split(":");
   const mediaType = type === "series" ? "series" : "movie";
   const authored = getTitleLook(mediaType, Number(id))?.layers?.skin;
@@ -39,6 +39,10 @@ function toRow(e: ControlSetEntry): Row {
     ),
     frozen: hasFrozenLook(e.key),
     prop: propOf(e.key),
+    propBuilding: (() => {
+      const p = propOf(e.key);
+      return p !== null && SKINS_IN_PROGRESS.has(p);
+    })(),
   };
 }
 

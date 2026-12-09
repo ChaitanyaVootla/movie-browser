@@ -29,6 +29,13 @@ export const SKIN_IDS = [
 ] as const;
 export type SkinId = (typeof SKIN_IDS)[number];
 
+/**
+ * Skins registered but still being built: their component renders nothing yet.
+ * The review page (/design/title-fx/top) lists their titles as "in progress"
+ * instead of under the live props. Remove an id when its prop ships.
+ */
+export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>(["doodles", "hud", "tesseract"]);
+
 export interface TitleSkinDef {
   id: SkinId;
   /**

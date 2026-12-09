@@ -10,20 +10,23 @@ export interface Row extends ControlSetEntry {
   frozen: boolean;
   /** Hand-made prop (skin id) the page shows, or null. */
   prop: string | null;
+  /** The prop is registered but not built yet: the page shows no prop today. */
+  propBuilding: boolean;
 }
 
 const FILTERS = ["All", "Props", "Authored", "Automatic", "Movies", "Series"] as const;
 type Filter = (typeof FILTERS)[number];
 
-type Group = "Props" | "Authored" | "Automatic";
+type Group = "Props" | "Building" | "Authored" | "Automatic";
 const GROUPS: { id: Group; label: string }[] = [
-  { id: "Props", label: "Hand-made props" },
+  { id: "Props", label: "Hand-made props (live)" },
+  { id: "Building", label: "Props being built (not on the page yet)" },
   { id: "Authored", label: "Authored looks" },
   { id: "Automatic", label: "Automatic look" },
 ];
 
 function groupOf(r: Row): Group {
-  if (r.prop) return "Props";
+  if (r.prop) return r.propBuilding ? "Building" : "Props";
   return r.frozen ? "Authored" : "Automatic";
 }
 
@@ -31,7 +34,8 @@ function keep(f: Filter, q: string, r: Row): boolean {
   if (q && !r.title.toLowerCase().includes(q)) return false;
   if (f === "Movies") return r.key.startsWith("movie:");
   if (f === "Series") return r.key.startsWith("series:");
-  if (f === "Props" || f === "Authored" || f === "Automatic") return groupOf(r) === f;
+  if (f === "Props") return groupOf(r) === "Props" || groupOf(r) === "Building";
+  if (f === "Authored" || f === "Automatic") return groupOf(r) === f;
   return true;
 }
 
@@ -185,6 +189,7 @@ export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[]
             {r.prop && (
               <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] text-amber-300">
                 {r.prop}
+                {r.propBuilding ? " · building" : ""}
               </span>
             )}
             {r.frozen && !r.prop && (
@@ -275,7 +280,7 @@ export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[]
                   {" "}
                   · {selected.key}
                   {selected.prop
-                    ? ` · prop: ${selected.prop}`
+                    ? ` · prop: ${selected.prop}${selected.propBuilding ? " (being built, not shown yet)" : ""}`
                     : selected.frozen
                       ? " · authored look"
                       : " · automatic look"}
