@@ -97,6 +97,12 @@ const UNIVERSE_CARDS: Record<string, CardExtras> = {
     // Opens the same day as Dune: Part Three; the home section leads with this one.
     spotlightRank: 2,
   },
+  // Interstellar (2014): the Endurance passing Gargantua, a textless backdrop
+  interstellar: {
+    backdropPath: "/pbrkL804c8yAv3zBZR4QPEafpAR.jpg",
+    from: "Interstellar",
+    updated: "2026-12-09",
+  },
 };
 
 /**

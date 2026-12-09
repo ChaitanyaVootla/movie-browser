@@ -63,6 +63,13 @@ uniform vec4 uSky;
 uniform vec3 uBandN;
 uniform vec2 uSkyRot;
 uniform float uStarDensity;
+// Live explainer switches (setParams): disk on/off, the colour-shift exponent,
+// gravitational redshift on/off, and "looped light only" (the photon ring:
+// disk images of order k >= 1, the halo, and the far-side star twins).
+uniform float uDisk;
+uniform float uShift;
+uniform float uGrav;
+uniform float uLooped;
 
 // The title's box (+ a margin), where stars and disk are held to 60%:
 // uBand = centre (device px, GL y-up) and half extents.
@@ -238,6 +245,7 @@ vec4 shade(vec2 frag) {
   for (int k = 0; k < 5; k++) {
     float phi = phi0 + float(k) * PI;
     if (phi > uPhiMax - dPhi || alpha > 0.995) break;
+    if (uDisk < 0.5 || (uLooped > 0.5 && k == 0)) continue;
     float u = tableU(phi, s);
     if (u >= 1.0 || u <= 0.0) break;
     float r = 1.0 / u;
@@ -256,6 +264,9 @@ vec4 shade(vec2 frag) {
 
     float omega = sqrt(0.5 / (r * r * r));
     float g = sqrt(max(1.0 - 1.5 / r, 0.02)) / max(1.0 - omega * b * lz, 0.05) * uLapse;
+    // Without gravity's part: divide out sqrt(1 - rs/r) / sqrt(1 - rs/r0), the
+    // static-observer redshift; what is left is the orbit's Doppler (1/γ)/(1-Ωλ).
+    if (uGrav < 0.5) g /= sqrt(max(1.0 - 1.0 / r, 0.02)) * uLapse;
 
     float inner = smoothstep(uRIn * 0.92, uRIn * 1.12, r);
     float outer = 1.0 - smoothstep(uROut * 0.45, uROut, r);
@@ -268,7 +279,7 @@ vec4 shade(vec2 frag) {
     float emiss = pow(uRIn / r, 2.1);
     // White-hot at the inner edge, gold, deep amber at the rim. Colour follows
     // radius; Doppler only changes brightness (the film left the colour split out).
-    float temp = pow(g, 0.15) * pow(uRIn / r, 0.9) * 1.6;
+    float temp = pow(g, uShift) * pow(uRIn / r, 0.9) * 1.6;
     vec3 c = tempColor(temp);
     c = mix(c, c * uBrand * 1.5, 0.15);
     vec3 S = c * emiss * pow(g, uBeam) * (0.55 + 0.9 * clump) * outer;
@@ -287,7 +298,7 @@ vec4 shade(vec2 frag) {
     float x = max(b - B_CRIT, 0.0);
     vec3 warm = mix(vec3(1.0, 0.62, 0.25), uBrand, 0.3);
     float ring = 0.6 * exp(-x / (1.2 * bPx)) + 0.025 * exp(-x * 2.0);
-    col += (1.0 - alpha) * (1.0 - shadow) * warm * ring;
+    col += (1.0 - alpha) * (1.0 - shadow) * warm * ring * uDisk;
   }
 
   float sky = skyMask(frag, 0.0);
@@ -304,7 +315,8 @@ vec4 shade(vec2 frag) {
     float sinB = sin(phiE);
     float muT = sinA / max(abs(sinB), 1e-4);
     float muR = 1.0 / (sinB > 0.0 ? 2.0 - 1.0 / muT : 2.0 + 1.0 / muT);
-    bg = stars(D, normalize(cross(e1, e2)), muT, muR, uRsPerPx / uR0) * uStars * starSky * (1.0 - shadow);
+    float looped = uLooped > 0.5 && sinB > 0.0 ? 0.0 : 1.0;
+    bg = stars(D, normalize(cross(e1, e2)), muT, muR, uRsPerPx / uR0) * uStars * starSky * (1.0 - shadow) * looped;
   }
   // Space: near-black over the dark side of the hero, so the still's snow and
   // haze never read as stray specks round the hole.

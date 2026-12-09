@@ -67,5 +67,6 @@ export function featureActionLabel(feature: FeaturePage): string {
   if (universe?.template === "guide") return `Open the ${universe.name} guide`;
   if (universe?.template === "prep") return `Build your ${universe.wordmark} catch-up list`;
   if (universe?.template === "lore") return `Follow ${universe.subject}`;
+  if (universe?.template === "science") return `Explore ${universe.subject}`;
   return `Open ${feature.title}`;
 }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { GuidePage } from "@/components/features/universe/guide/guide-page";
 import { LorePage } from "@/components/features/universe/lore/lore-page";
 import { PrepPage } from "@/components/features/universe/prep/prep-page";
+import { SciencePage } from "@/components/features/universe/science/science-page";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { assertUniverseData } from "@/lib/features/universe-data-guard";
 import { getUniverse } from "@/lib/universes";
@@ -60,5 +61,6 @@ export default async function UniversePage({ params }: { params: Promise<{ slug:
   await assertUniverseData(universe);
   if (universe.template === "guide") return <GuidePage universe={universe} />;
   if (universe.template === "lore") return <LorePage universe={universe} />;
+  if (universe.template === "science") return <SciencePage universe={universe} />;
   return <PrepPage universe={universe} />;
 }

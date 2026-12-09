@@ -1,40 +1,45 @@
 /**
- * Drawing the woodsprites, additively ("lighter"), so where ribs gather at the
- * core the light builds up the way it does on film.
+ * Drawing the woodsprites, additively ("lighter"), as the art direction asks:
+ * a tiny hot white core, hair-fine filaments going from white at the core to
+ * cyan to nothing at the tips, each ending in a bead of light, lit roots, and one
+ * soft halo (radius 2.5x the bell, about 20% alpha) that swells with a flare on
+ * every snap. No hard outlines: they are the light source in a black frame. The
+ * near one is a little soft (one faint wide pass), the far one 45% bright.
  *
- * Per woodsprite: a soft halo around the dome and a hot core (two baked radial
- * sprites, drawn with drawImage), the ribs as one path per side (front and
- * back of the dome) stroked twice (a wide faint glow, then a fine bright
- * line), a light point at each front rib tip, and the tendrils as one path.
- * No shadowBlur and no per-frame gradients: everything costly is baked once.
+ * The gradient along a filament is three passes over its segments (root,
+ * middle, tip), one path each for the whole sprite. The halo and the core are
+ * baked radial sprites. No shadowBlur, no gradients per frame.
  */
 
+import { FILAMENT_NODES } from "./chains";
 import type { WispTint } from "./params";
-import { RIB_NODES, ribFacing, type Chain, type Wisp } from "./wisp";
+import { DEPTHS, OPEN, type Wisp } from "./wisp";
 
 type Rgb = readonly [number, number, number];
 
 interface Palette {
+  /** oklch(0.98 0.02 200) */
   core: Rgb;
-  line: Rgb;
-  glow: Rgb;
+  /** oklch(0.82 0.12 205) */
+  cyan: Rgb;
 }
 
 const PALETTES: Record<WispTint, Palette> = {
-  // The Tree of Souls at night: white filaments in a cool cyan glow.
-  forest: { core: [240, 251, 255], line: [178, 228, 255], glow: [80, 180, 255] },
-  // Under water: a greener, aquatic cyan.
-  sea: { core: [232, 255, 250], line: [160, 240, 232], glow: [52, 206, 210] },
+  forest: { core: [240, 253, 255], cyan: [82, 212, 236] },
+  // Under water: a greener aqua.
+  sea: { core: [236, 255, 250], cyan: [70, 222, 206] },
 };
 
 const rgb = (c: Rgb) => `rgb(${c[0]},${c[1]},${c[2]})`;
+/** Halfway between white and the cyan, for the filaments' middle. */
+const mid = (a: Rgb, b: Rgb): Rgb => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 
 export interface Ink {
   halo: HTMLCanvasElement;
   core: HTMLCanvasElement;
-  line: string;
-  glow: string;
-  tip: string;
+  white: string;
+  middle: string;
+  cyan: string;
 }
 
 function radial(size: number, stops: readonly (readonly [number, string])[]): HTMLCanvasElement {
@@ -52,128 +57,110 @@ function radial(size: number, stops: readonly (readonly [number, string])[]): HT
 
 export function bakeInk(tint: WispTint): Ink {
   const p = PALETTES[tint];
-  const [r, g, b] = p.glow;
+  const [r, g, b] = p.cyan;
   const [cr, cg, cb] = p.core;
   return {
     halo: radial(128, [
-      [0, `rgba(${r},${g},${b},0.55)`],
-      [0.3, `rgba(${r},${g},${b},0.22)`],
-      [0.65, `rgba(${r},${g},${b},0.06)`],
+      [0, `rgba(${r},${g},${b},1)`],
+      [0.35, `rgba(${r},${g},${b},0.45)`],
+      [0.7, `rgba(${r},${g},${b},0.1)`],
       [1, `rgba(${r},${g},${b},0)`],
     ]),
     core: radial(64, [
       [0, `rgba(${cr},${cg},${cb},1)`],
-      [0.18, `rgba(${cr},${cg},${cb},0.9)`],
-      [0.4, `rgba(${r},${g},${b},0.35)`],
+      [0.22, `rgba(${cr},${cg},${cb},0.85)`],
+      [0.5, `rgba(${r},${g},${b},0.25)`],
       [1, `rgba(${r},${g},${b},0)`],
     ]),
-    line: rgb(p.line),
-    glow: rgb(p.glow),
-    tip: rgb(p.core),
+    white: rgb(p.core),
+    middle: rgb(mid(p.core, p.cyan)),
+    cyan: rgb(p.cyan),
   };
-}
-
-/** A smooth curve through a chain's nodes (quadratic through the midpoints). */
-function trace(ctx: CanvasRenderingContext2D, c: Chain) {
-  const n = c.x.length;
-  ctx.moveTo(c.x[0], c.y[0]);
-  for (let k = 1; k < n - 1; k++) {
-    const mx = (c.x[k] + c.x[k + 1]) / 2;
-    const my = (c.y[k] + c.y[k + 1]) / 2;
-    ctx.quadraticCurveTo(c.x[k], c.y[k], mx, my);
-  }
-  ctx.lineTo(c.x[n - 1], c.y[n - 1]);
 }
 
 export interface DrawOpts {
   /** Overall opacity (scroll fade). */
   alpha: number;
-  /** Cheap mode: no wide glow strokes. */
+  /** Cheap mode (frame governor level 2): no soft pass. */
   cheap: boolean;
+  /** Draw offset (pointer parallax), px. */
+  dx: number;
+  dy: number;
 }
 
-/** The first `upto` nodes of a chain, straight (short, so it reads as the curve). */
-function traceHead(ctx: CanvasRenderingContext2D, c: Chain, upto: number) {
-  ctx.moveTo(c.x[0], c.y[0]);
-  for (let k = 1; k < upto; k++) ctx.lineTo(c.x[k], c.y[k]);
+/** Segments [from, to) of every filament, as one path. */
+function segments(ctx: CanvasRenderingContext2D, w: Wisp, from: number, to: number, dx: number, dy: number) {
+  ctx.beginPath();
+  for (const c of w.filaments) {
+    ctx.moveTo(c.x[from] + dx, c.y[from] + dy);
+    for (let k = from + 1; k <= to; k++) ctx.lineTo(c.x[k] + dx, c.y[k] + dy);
+  }
 }
 
 export function drawWisp(ctx: CanvasRenderingContext2D, w: Wisp, ink: Ink, o: DrawOpts) {
-  const a = o.alpha * w.fade * (0.45 + 0.55 * w.depth);
+  const d = DEPTHS[w.kind];
+  const a = o.alpha * w.fade * d.bright;
   if (a <= 0.004) return;
-  const glow = w.glow;
-  const lineScale = 0.75 + 0.35 * w.depth;
-  // The fountain's heart, above the seed along the lean.
-  const cx = w.x + Math.sin(w.rot) * w.size * 0.6;
-  const cy = w.y - Math.cos(w.rot) * w.size * 0.6;
+  const { dx, dy } = o;
+  const glow = w.glow * (1 + 0.8 * w.flash);
+  const flare = w.coreBoost; // 0.6 on a snap, decays after
+  const hair = w.kind === "near" ? 1.4 : w.kind === "mid" ? 1 : 0.8;
+  // The umbrella's centre, a little above the core along the axis.
+  const open = w.spread / OPEN;
+  const cx = w.x + Math.sin(w.heading) * w.bw * 0.3 + dx;
+  const cy = w.y - Math.cos(w.heading) * w.bw * 0.3 + dy;
+  const last = FILAMENT_NODES - 1;
 
-  // Halo around the fountain.
-  const hr = w.size * (1.45 + 0.3 * glow);
-  ctx.globalAlpha = Math.min(1, a * 0.4 * glow);
+  // One soft halo, radius 2.5x the bell, ~20% alpha; it swells on a snap.
+  const hr = w.bw * 2.5 * (1 + 0.15 * flare);
+  ctx.globalAlpha = Math.min(1, a * 0.2 * glow * (0.85 + 0.15 * open) * (1 + 0.9 * flare));
   ctx.drawImage(ink.halo, cx - hr, cy - hr, hr * 2, hr * 2);
 
-  // Faint wisps under the seed.
-  if (w.tendrils.length) {
-    ctx.beginPath();
-    for (const t of w.tendrils) trace(ctx, t);
-    ctx.strokeStyle = ink.line;
-    ctx.lineWidth = 0.7 * lineScale;
-    ctx.globalAlpha = a * 0.3 * glow;
+  if (!o.cheap) {
+    // The lit roots: a wide soft glow where the filaments leave the core.
+    segments(ctx, w, 0, 2, dx, dy);
+    ctx.strokeStyle = ink.cyan;
+    ctx.lineWidth = hair * 3.2;
+    ctx.globalAlpha = Math.min(1, a * 0.16 * glow * (1 + flare));
     ctx.stroke();
-  }
-
-  // Ribs: back of the fountain first (dimmer), then the front.
-  for (let side = 0; side < 2; side++) {
-    const front = side === 1;
-    ctx.beginPath();
-    let any = false;
-    for (let i = 0; i < w.ribs.length; i++) {
-      if (ribFacing(w, i) > 0 !== front) continue;
-      trace(ctx, w.ribs[i]);
-      any = true;
-    }
-    if (!any) continue;
-    // The wide glow only on the front: behind, it is lost in the halo.
-    if (!o.cheap && front) {
-      ctx.strokeStyle = ink.glow;
-      ctx.lineWidth = 3.4 * lineScale;
-      ctx.globalAlpha = a * 0.12 * glow;
+    // The near one is a touch soft all along.
+    if (d.soft) {
+      segments(ctx, w, 0, last, dx, dy);
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = a * 0.07 * glow;
       ctx.stroke();
     }
-    ctx.strokeStyle = ink.line;
-    ctx.lineWidth = (front ? 0.95 : 0.7) * lineScale;
-    ctx.globalAlpha = Math.min(1, a * (front ? 0.62 : 0.3) * glow);
-    ctx.stroke();
   }
-
-  // The filaments are white-hot where they leave the seed.
-  ctx.beginPath();
-  for (const rib of w.ribs) traceHead(ctx, rib, 4);
-  ctx.strokeStyle = ink.tip;
-  ctx.lineWidth = 0.8 * lineScale;
-  ctx.globalAlpha = Math.min(1, a * 0.42 * glow);
+  // White at the core, cyan in the middle, fading out at the tips.
+  ctx.lineWidth = hair;
+  segments(ctx, w, 0, 2, dx, dy);
+  ctx.strokeStyle = ink.white;
+  ctx.globalAlpha = Math.min(1, a * 0.95 * glow);
+  ctx.stroke();
+  segments(ctx, w, 2, 4, dx, dy);
+  ctx.strokeStyle = ink.middle;
+  ctx.globalAlpha = Math.min(1, a * 0.75 * glow);
+  ctx.stroke();
+  segments(ctx, w, 4, last, dx, dy);
+  ctx.strokeStyle = ink.cyan;
+  ctx.globalAlpha = Math.min(1, a * 0.45 * glow);
   ctx.stroke();
 
-  // A bright droplet at the end of each front filament.
+  // A bead of light at each tip.
   ctx.beginPath();
-  for (let i = 0; i < w.ribs.length; i++) {
-    if (ribFacing(w, i) < -0.35) continue;
-    const rib = w.ribs[i];
-    const k = RIB_NODES - 1;
-    const x = rib.x[k];
-    const y = rib.y[k];
-    ctx.moveTo(x + (rib.x[k - 1] - x) * 0.2, y + (rib.y[k - 1] - y) * 0.2);
-    ctx.lineTo(x, y);
+  const br = Math.max(0.9, w.bw * 0.022);
+  for (const c of w.filaments) {
+    const x = c.x[last] + dx;
+    const y = c.y[last] + dy;
+    ctx.moveTo(x + br, y);
+    ctx.arc(x, y, br, 0, Math.PI * 2);
   }
-  ctx.strokeStyle = ink.tip;
-  ctx.lineCap = "round";
-  ctx.lineWidth = (1.1 + 0.7 * w.depth) * (0.8 + 0.2 * glow);
-  ctx.globalAlpha = Math.min(1, a * 0.6 * glow);
-  ctx.stroke();
-  ctx.lineCap = "butt";
+  ctx.fillStyle = ink.middle;
+  ctx.globalAlpha = Math.min(1, a * 0.62 * glow);
+  ctx.fill();
 
-  // The seed: a small elongated hot glow at the root.
-  const cr = w.size * (0.22 + 0.08 * glow);
-  ctx.globalAlpha = Math.min(1, a * 0.95 * Math.min(1.5, glow));
-  ctx.drawImage(ink.core, w.x - cr, w.y - cr * 1.2, cr * 2, cr * 2.8);
+  // The hot core; it flares on a snap.
+  const cr = Math.max(3, w.bw * 0.13) * (1 + 0.25 * flare);
+  ctx.globalAlpha = Math.min(1, a * glow * (1 + flare));
+  ctx.drawImage(ink.core, w.x + dx - cr, w.y + dy - cr, cr * 2, cr * 2);
 }

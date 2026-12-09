@@ -4,6 +4,8 @@ import { ArrowRight } from "lucide-react";
 import { DeferredImg } from "@/components/features/layout/deferred-img";
 import { InlinePendingSpinner } from "@/components/features/layout/nav-pending";
 import { DuneSky } from "@/components/features/universe/guide/dune-sky";
+import { HoleDrawing } from "@/components/features/universe/science/hole-drawing";
+import { LEXEND_EXA_200 } from "@/components/features/universe/science/science-type";
 import { FEATURE_PREVIEWS, type FeaturePreviewData } from "@/lib/features/links.generated";
 import { SPOTLIGHT_ART } from "@/lib/features/spotlight-art.generated";
 import { SPOTLIGHT_PATH } from "@/lib/features/paths";
@@ -13,6 +15,7 @@ import {
   type GuideUniverse,
   type LoreUniverse,
   type PrepUniverse,
+  type ScienceUniverse,
 } from "@/lib/universes";
 import { cn } from "@/lib/utils";
 import { artPath, prepKnockout, yearKnockout, type KnockoutSpec } from "./spotlight-art";
@@ -451,6 +454,50 @@ function LorePanel({
   );
 }
 
+/* ───────────── Science page (Interstellar) ───────────── */
+
+/** The wordmark's tracking (em), as on the page, and its size as a share of the art height. */
+const SCIENCE_TRACKING = 0.32;
+const SCIENCE_WORD = 0.2;
+
+function SciencePanel({
+  feature,
+  universe,
+  preview,
+  className,
+}: {
+  feature: FeaturePage;
+  className?: string;
+  universe: ScienceUniverse;
+  preview: FeaturePreviewData;
+}) {
+  // The still drawing of the hole (no WebGL on a panel), the wordmark across the
+  // disk. The strip is as wide as the word at SCIENCE_WORD of its height, plus a margin.
+  const word = layoutWord(universe.wordmark, LEXEND_EXA_200, SCIENCE_TRACKING);
+  const capHeight = Math.round(LEXEND_EXA_200.capHeight * UNITS_PER_EM);
+  // The capitals are SCIENCE_WORD of the art height, so the word is this many heights wide.
+  const ratio = (word.width / UNITS_PER_EM) * (SCIENCE_WORD / LEXEND_EXA_200.capHeight) + 0.6;
+  return (
+    <PanelShell feature={feature} className={className}>
+      <PanelHeading feature={feature}>
+        <span className={cn(styles.art, styles.scienceScene)} style={artShape(ratio)} aria-hidden="true">
+          <HoleDrawing id={`panel-${universe.slug}`} fit="slice" className={styles.scienceDrawing} />
+          <svg
+            className={styles.scienceWord}
+            viewBox={`0 0 ${word.width} ${capHeight}`}
+            focusable="false"
+          >
+            <text x={word.xs.join(" ")} y={capHeight} fontSize={UNITS_PER_EM}>
+              {word.chars.join("")}
+            </text>
+          </svg>
+        </span>
+      </PanelHeading>
+      <Body headline={universe.headline} preview={preview} action="Explore the black hole" />
+    </PanelShell>
+  );
+}
+
 /* ───────────── The section ───────────── */
 
 /** The right miniature for a registry entry, or nothing if it has no preview. */
@@ -483,6 +530,11 @@ export function SpotlightPanel({
   if (universe.template === "guide") {
     return (
       <GuidePanel feature={feature} universe={universe} preview={preview} className={className} />
+    );
+  }
+  if (universe.template === "science") {
+    return (
+      <SciencePanel feature={feature} universe={universe} preview={preview} className={className} />
     );
   }
   return (

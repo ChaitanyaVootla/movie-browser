@@ -3,13 +3,14 @@
  * parsed into typed, clamped values. Pure; never throws: a missing, unknown or
  * non-finite value takes the default.
  *
- * - count 3..14 [9]: how many woodsprites drift beside the title (phones get
- *   about 70% of it, at least 3).
+ * - count 1..6 [5]: how many woodsprites swim in the hero (art direction: 5 on
+ *   desktop, 3 on phones, never more). Phones take at most 3.
  * - tint "forest" | "sea": forest = the Tree of Souls' white-to-cyan glow
- *   (Avatar); sea = a more aquatic cyan with slower, longer-tailed drift
+ *   (Avatar); sea = a greener aqua, slightly longer glides
  *   (The Way of Water). Defaults per title, see `defaultTintForScope`.
- * - drift 0.3..1.6 [forest 1, sea 0.65]: how lively the drift and bob are.
- * - size 0.6..1.5 [1]: woodsprite size.
+ * - drift 0.3..1.6 [forest 1, sea 0.9]: how often they stroke.
+ * - size 0.6..1.5 [1]: scales the bell widths (12% / 7.5% / 4.5% of the hero height:
+ *   1.7x the art direction's, after the controller's review); the avoid margins scale too.
  */
 
 import type { SkinParams } from "../skin-params";
@@ -23,8 +24,8 @@ export interface EywaParams {
   size: number;
 }
 
-export const EYWA_DEFAULTS: EywaParams = { count: 9, tint: "forest", drift: 1, size: 1 };
-const SEA_DRIFT = 0.65;
+export const EYWA_DEFAULTS: EywaParams = { count: 5, tint: "forest", drift: 1, size: 1 };
+const SEA_DRIFT = 0.9;
 
 function num(raw: number | string | undefined, fallback: number, min: number, max: number): number {
   const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
@@ -50,14 +51,14 @@ export function defaultTintForScope(scope: string | null | undefined): WispTint 
 export function parseEywaParams(params: SkinParams, fallbackTint: WispTint = "forest"): EywaParams {
   const tint = tintOf(params?.tint) ?? fallbackTint;
   return {
-    count: Math.round(num(params?.count, EYWA_DEFAULTS.count, 3, 14)),
+    count: Math.round(num(params?.count, EYWA_DEFAULTS.count, 1, 6)),
     tint,
     drift: num(params?.drift, tint === "sea" ? SEA_DRIFT : EYWA_DEFAULTS.drift, 0.3, 1.6),
     size: num(params?.size, EYWA_DEFAULTS.size, 0.6, 1.5),
   };
 }
 
-/** Phones show fewer: the hero is a quarter of the area. */
+/** Phones: at most 3 (one near, two mid). */
 export function phoneCount(count: number): number {
-  return Math.max(3, Math.round(count * 0.7));
+  return Math.min(3, count);
 }

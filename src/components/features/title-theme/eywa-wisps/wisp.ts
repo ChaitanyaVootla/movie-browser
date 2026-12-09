@@ -1,386 +1,472 @@
 /**
- * One atokirina' (woodsprite, a seed of the Tree of Souls), as in the film:
- * a small glowing seed at the bottom, and from it a fountain of fine
- * filaments that rise, fan out, arch over and droop like a weeping willow,
- * each ending in a bright droplet. It swims like a jellyfish: the fountain
- * gathers into a tall bud (a quick push up along its lean), then slowly opens
- * and droops again while it sinks a little, so it bobs. A couple of faint
- * short wisps trail under the seed.
+ * One atokirina' (woodsprite, a seed of the Tree of Souls), swimming the way
+ * the seeds do in the film: like a tiny jellyfish. A hot core and 24 to 30
+ * hair-fine filaments rising from it into an open umbrella.
  *
- * The ribs are laid out in 3D around the seed (azimuth α, a profile in the
- * radial/vertical plane) and projected: x = r·sin(α), y = −z. The whole
- * fountain turns slowly, so ribs swing round its front and back. Every rib
- * and wisp is a follow-the-leader verlet chain pulled toward that projected
- * rest shape, stiff at the root and loose at the tip, so it trails and
- * settles with real secondary motion.
+ * It swims in strokes (art direction, Dec 9 2026):
+ * 1. Snap (0.22 to 0.30 s, ease-out): the umbrella closes from 70 to 22
+ *    degrees and the core jumps forward along its axis by 0.9 to 1.3 bell
+ *    widths, and it flares (60% on the core, a brighter halo).
+ * 2. Glide (1.8 to 3.6 s): it coasts and slows under drag (speed halves
+ *    every 0.6 s) while the umbrella reopens over 1.2 s; then it sinks gently
+ *    (0.4 bell widths a second) and sways, until the next snap.
+ * 3. The filament tips follow late (`chains.ts`).
  *
- * Pure simulation (no DOM): `stepWisp` advances one 60 Hz step.
+ * Rhythm: 2.0 to 4.2 s between snaps, 20% doubles (a weaker second snap
+ * 0.35 s later), 12% darts (the axis turns 50 to 110 degrees in 0.15 s, then
+ * a 1.8x snap), 10% skips (it just hangs and sinks for a long beat). The axis
+ * leans within 35 degrees of up, so it holds its height against the sinking.
+ *
+ * Where it swims (goal, mode) is the controller's (`behaviour.ts`). Pure
+ * simulation; CSS px and seconds; `stepWisp` advances one fixed 60 Hz step.
  */
 
-import type { Home } from "./layout";
+import {
+  FILAMENT_NODES,
+  filamentShape,
+  lengthsFromTargets,
+  makeChain,
+  relax,
+  shiftChain,
+  snap,
+  type Chain,
+} from "./chains";
 
-export const RIB_NODES = 7;
-export const TENDRIL_NODES = 6;
-/** Share of the pulse cycle spent contracting (fast); the rest opens slowly. */
-const CONTRACT = 0.24;
-const VIEW_SIN = Math.sin(0.32);
-const VIEW_COS = Math.cos(0.32);
-const MAX_NODES = Math.max(RIB_NODES, TENDRIL_NODES);
+export { FILAMENT_NODES, type Chain };
 
-export interface Chain {
-  /** Nodes, root first. The root follows the body every step. */
-  x: Float32Array;
-  y: Float32Array;
-  px: Float32Array;
-  py: Float32Array;
-  /** Rest length of each segment (k-1 → k); index 0 unused. Re-set from the projected shape. */
-  len: Float32Array;
-  /** True 3D length of one segment. */
-  seg: number;
-}
+const DEG = Math.PI / 180;
+export const OPEN = 70 * DEG;
+export const CLOSED = 22 * DEG;
+const STARTLE_CLOSED = 15 * DEG;
+const BREATH_LOW = 62 * DEG;
+/** Speed halves every 0.6 s. */
+const DRAG_TAU = 0.6 / Math.LN2;
+/** The push is given over this long at the start of a snap (fast start, no teleport). */
+const PUSH_S = 0.06;
+/** While the umbrella shuts the water brakes the push hard: most of a stroke's travel is the snap. */
+const SNAP_BRAKE_S = 0.08;
+const REOPEN_S = 1.2;
+const LEAN = 35 * DEG;
+const CURIOUS_LEAN = 165 * DEG;
+const HURRY_LEAN = 120 * DEG;
+const STEP_S = 1 / 60;
+
+export type DepthKind = "near" | "mid" | "far";
+
+/**
+ * Per depth: bell width as a share of the hero height, brightness, speed, parallax, scroll
+ * lag. The bells are 1.7x the art direction's 7 / 4.5 / 2.8% (controller review, Dec 9
+ * 2026: at those sizes they read as specks on a 1440 hero).
+ */
+export const DEPTHS: Record<DepthKind, { bell: number; bright: number; speed: number; soft: boolean; parallax: number; lag: number; filaments: number }> = {
+  near: { bell: 0.12, bright: 1, speed: 1, soft: true, parallax: 10, lag: 1, filaments: 30 },
+  mid: { bell: 0.075, bright: 0.9, speed: 1, soft: false, parallax: 6, lag: 0.65, filaments: 28 },
+  far: { bell: 0.045, bright: 0.45, speed: 0.6, soft: false, parallax: 3, lag: 0.35, filaments: 24 },
+};
+
+export type WispMode = "roam" | "curious" | "settle" | "flee";
+type Phase = "glide" | "turn" | "snap";
 
 export interface Wisp {
+  kind: DepthKind;
+  /** Bell width when open, CSS px. */
+  bw: number;
   x: number;
   y: number;
   vx: number;
   vy: number;
+  /** Axis of the umbrella, radians from straight up (clockwise). */
+  heading: number;
+  turnV: number;
+  /** The heading it is easing toward between snaps. */
+  aim: number;
   homeX: number;
   homeY: number;
-  depth: number;
-  /** Rib length, CSS px. */
-  size: number;
-  /** Pulse phase 0..1 and period, seconds. */
-  phase: number;
-  period: number;
-  /** Lean, radians (0 = upright). */
-  rot: number;
-  /** Slow turn of the fountain around its axis. */
-  spin: number;
-  spinRate: number;
-  /** Wander: two slow sines per axis. */
-  wa: number;
-  wb: number;
-  wf1: number;
-  wf2: number;
-  wp1: number;
-  wp2: number;
-  /** Per rib: azimuth around the axis, length factor, how far it droops. */
-  azimuth: Float32Array;
-  ribLen: Float32Array;
-  droop: Float32Array;
-  ribs: Chain[];
-  tendrils: Chain[];
-  tendrilAngle: Float32Array;
-  /** Smoothed brightness (1 = resting). */
+  goalX: number;
+  goalY: number;
+  mode: WispMode;
+  /** Far from home (after a scatter): stronger, more frequent strokes. */
+  hurry: boolean;
+  phase: Phase;
+  phaseT: number;
+  /** A fast turn before a dart or a startle. */
+  turnFrom: number;
+  turnTo: number;
+  turnDur: number;
+  /** The snap to come (after a turn) or under way. */
+  snapDur: number;
+  snapClosed: number;
+  snapStrength: number;
+  /** Speed the current snap's push adds, px/s; spent over PUSH_S. */
+  push: number;
+  /** Umbrella spread from the axis, radians. */
+  spread: number;
+  spreadFrom: number;
+  untilSnap: number;
+  doubleIn: number;
+  /** The snap's flare: +60% on the core and a brighter halo, decays after. */
+  coreBoost: number;
+  /** One flash on a click. */
+  flash: number;
   glow: number;
-  /** 0..1 fade-in after the page loads. */
   fade: number;
-  /** Until this time (ms) it ignores the pointer (scattered). */
-  startledUntil: number;
-  /** 0 free, 1 follows the pointer at a distance, 2 clings to it. */
-  role: 0 | 1 | 2;
-  slotAngle: number;
-  slotRadius: number;
+  spin: number;
+  sway: number;
+  azimuth: Float32Array;
+  /** Each filament's share of the spread (a few inner ones fill the umbrella). */
+  tilt: Float32Array;
+  filaments: Chain[];
 }
 
 export interface WispStyle {
-  ribs: number;
-  tendrils: number;
-  /** Liveliness of drift and bob (params.drift). */
+  /** Liveliness (params.drift): stroke rate. */
   drift: number;
-  /** Slower pulse, longer and wavier wisps under water. */
+  /** Under water: longer glides, a slower rhythm. */
   sea: boolean;
+  /** Fewer filaments (phones). */
+  lean: boolean;
 }
 
 export interface Steer {
-  /** Seconds since start (wander clock). */
+  /** Seconds since start. */
   t: number;
-  /** Time now, ms. */
-  now: number;
-  /** Pointer in canvas space, or null. */
-  px: number | null;
-  py: number | null;
-  /** Wind from the phone's tilt, px/step². */
-  windX: number;
+  random: () => number;
+  /** Would a calm stroke landing here rest on the title, the text or a face? (the controller's map) */
+  blocked?: (x: number, y: number) => boolean;
 }
 
-function chain(n: number, seg: number, x: number, y: number): Chain {
-  const c: Chain = {
-    x: new Float32Array(n),
-    y: new Float32Array(n),
-    px: new Float32Array(n),
-    py: new Float32Array(n),
-    len: new Float32Array(n).fill(seg),
-    seg,
-  };
-  c.x.fill(x);
-  c.px.fill(x);
+export function createWisp(
+  at: { x: number; y: number },
+  kind: DepthKind,
+  bellWidth: number,
+  style: WispStyle,
+  random: () => number
+): Wisp {
+  const d = DEPTHS[kind];
+  const n = style.lean ? Math.max(20, d.filaments - 4) : d.filaments;
+  const azimuth = new Float32Array(n);
+  const tilt = new Float32Array(n);
+  const filaments: Chain[] = [];
+  // Open spread 70°, with the curve the tips reach ~80°: the umbrella is ~1.6 filament lengths wide.
+  const length = bellWidth / 1.6;
   for (let i = 0; i < n; i++) {
-    c.y[i] = y - i * seg;
-    c.py[i] = c.y[i];
+    azimuth[i] = (i / n) * Math.PI * 2 + (random() - 0.5) * 0.3;
+    tilt[i] = i % 5 === 0 ? 0.25 + random() * 0.35 : 0.8 + random() * 0.2;
+    const len = length * (0.85 + random() * 0.3);
+    filaments.push(makeChain(FILAMENT_NODES, len / (FILAMENT_NODES - 1), at.x, at.y));
   }
-  return c;
-}
-
-export function createWisp(home: Home, baseSize: number, style: WispStyle, random: () => number): Wisp {
-  const size = baseSize * (0.62 + 0.5 * home.depth);
-  const ribCount = style.ribs;
-  const azimuth = new Float32Array(ribCount);
-  const ribLen = new Float32Array(ribCount);
-  const droop = new Float32Array(ribCount);
-  for (let i = 0; i < ribCount; i++) {
-    azimuth[i] = (i / ribCount) * Math.PI * 2 + (random() - 0.5) * 0.4;
-    ribLen[i] = 0.8 + random() * 0.4;
-    droop[i] = 0.85 + random() * 0.3;
-  }
-  const tendrilAngle = new Float32Array(style.tendrils);
-  for (let i = 0; i < style.tendrils; i++) {
-    tendrilAngle[i] = (i / Math.max(1, style.tendrils - 1) - 0.5) * 0.7 + (random() - 0.5) * 0.15;
-  }
-  const tendrilLen = size * (style.sea ? 0.95 : 0.7) * (0.8 + random() * 0.4);
+  const heading = (random() - 0.5) * 0.4;
   return {
-    x: home.x,
-    y: home.y,
+    kind,
+    bw: bellWidth,
+    x: at.x,
+    y: at.y,
     vx: 0,
     vy: 0,
-    homeX: home.x,
-    homeY: home.y,
-    depth: home.depth,
-    size,
-    phase: random(),
-    period: (style.sea ? 4.6 : 3.4) * (0.85 + random() * 0.35),
-    rot: (random() - 0.5) * 0.3,
-    spin: random() * Math.PI * 2,
-    spinRate: (random() < 0.5 ? -1 : 1) * (0.1 + random() * 0.1),
-    wa: (26 + random() * 30) * home.depth,
-    wb: (14 + random() * 18) * home.depth,
-    wf1: 0.07 + random() * 0.06,
-    wf2: 0.09 + random() * 0.07,
-    wp1: random() * Math.PI * 2,
-    wp2: random() * Math.PI * 2,
-    azimuth,
-    ribLen,
-    droop,
-    ribs: Array.from({ length: ribCount }, (_, i) =>
-      chain(RIB_NODES, (size * ribLen[i]) / (RIB_NODES - 1), home.x, home.y)
-    ),
-    tendrils: Array.from({ length: style.tendrils }, () =>
-      chain(TENDRIL_NODES, tendrilLen / (TENDRIL_NODES - 1), home.x, home.y)
-    ),
-    tendrilAngle,
+    heading,
+    turnV: 0,
+    aim: heading,
+    homeX: at.x,
+    homeY: at.y,
+    goalX: at.x,
+    goalY: at.y,
+    mode: "roam",
+    hurry: false,
+    phase: "glide",
+    phaseT: REOPEN_S,
+    turnFrom: 0,
+    turnTo: 0,
+    turnDur: 0,
+    snapDur: 0.26,
+    snapClosed: CLOSED,
+    snapStrength: 1,
+    push: 0,
+    spread: OPEN,
+    spreadFrom: OPEN,
+    untilSnap: 0.3 + random() * 2,
+    doubleIn: -1,
+    coreBoost: 0,
+    flash: 0,
     glow: 1,
     fade: 0,
-    startledUntil: 0,
-    role: 0,
-    slotAngle: 0,
-    slotRadius: 0,
+    spin: random() * Math.PI * 2,
+    sway: random() * Math.PI * 2,
+    azimuth,
+    tilt,
+    filaments,
   };
 }
 
-/** How gathered the fountain is, 0 open .. 1 a tall bud: fast close, slow ease open. */
-export function contraction(phase: number): number {
-  if (phase < CONTRACT) {
-    const u = phase / CONTRACT;
-    return 1 - (1 - u) * (1 - u);
-  }
-  const u = (phase - CONTRACT) / (1 - CONTRACT);
-  // Relaxes quickly, then rests open (a jellyfish between beats).
-  return (1 - u) * (1 - u);
+function easeOut(u: number): number {
+  return 1 - (1 - u) * (1 - u);
+}
+function easeInOut(u: number): number {
+  return 0.5 - 0.5 * Math.cos(Math.PI * u);
+}
+function wrap(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
 }
 
-const TX = new Float32Array(MAX_NODES);
-const TY = new Float32Array(MAX_NODES);
-
 /**
- * A rib's projected rest shape into TX/TY: the profile's angle from vertical
- * grows along the rib (rise, fan, arch over, droop), then it is turned to its
- * azimuth, projected, and leaned.
+ * The stroke's shape for a unit push: how far the core travels during a snap
+ * of `dur` seconds (pushed over PUSH_S, then braked hard while the umbrella
+ * shuts) and in all, coast included. Integrated with the same steps as
+ * `stepWisp`, so the jump comes out at the length asked for.
  */
-function ribShape(c: Chain, azimuth: number, droop: number, gather: number, rot: number) {
-  const n = c.x.length;
-  // Open: rises at ~11° and droops to ~150° at the tip. Gathered: a tall bud.
-  const a0 = 0.24 - 0.16 * gather;
-  const bend = (2.75 - 1.55 * gather) * droop;
-  const sa = Math.sin(azimuth);
-  // Seen from a little above: the rim of the dome reads as an ellipse, front ribs lower.
-  const ca = Math.cos(azimuth) * VIEW_SIN;
-  const cr = Math.cos(rot);
-  const sr = Math.sin(rot);
-  let r = 0;
-  let z = 0;
-  TX[0] = c.x[0];
-  TY[0] = c.y[0];
-  for (let k = 1; k < n; k++) {
-    const s = (k - 0.5) / (n - 1);
-    const th = a0 + bend * s * s * (1.35 - 0.35 * s);
-    r += Math.sin(th) * c.seg;
-    z += Math.cos(th) * c.seg;
-    const lx = r * sa;
-    const ly = -z * VIEW_COS + r * ca;
-    TX[k] = c.x[0] + lx * cr - ly * sr;
-    TY[k] = c.y[0] + lx * sr + ly * cr;
+function unitStroke(dur: number): { snap: number; total: number } {
+  let v = 0;
+  let x = 0;
+  let snapX = 0;
+  for (let t = 0; t < dur + 6 * DRAG_TAU; t += STEP_S) {
+    if (t < PUSH_S) v += (1 / PUSH_S) * 2 * (1 - t / PUSH_S) * STEP_S;
+    v *= Math.exp(-STEP_S / DRAG_TAU);
+    if (t >= PUSH_S && t < dur) v *= Math.exp(-STEP_S / SNAP_BRAKE_S);
+    x += v * STEP_S;
+    if (t < dur) snapX = x;
   }
+  return { snap: snapX, total: x };
+}
+const UNIT = unitStroke(0.26);
+
+/** Total travel of a full-strength stroke, coast included, px (to size strokes to a distance). */
+export function strokeReach(w: Wisp): number {
+  return 1.1 * w.bw * DEPTHS[w.kind].speed * (UNIT.total / UNIT.snap);
 }
 
-/** A trailing wisp's rest shape under the seed, with a slow travelling wave. */
-function tendrilShape(c: Chain, angle: number, wave: number, amp: number) {
-  const n = c.x.length;
-  TX[0] = c.x[0];
-  TY[0] = c.y[0];
-  for (let k = 1; k < n; k++) {
-    const a = angle + Math.sin(wave - k * 0.7) * amp * (k / n);
-    TX[k] = TX[k - 1] + Math.sin(a) * c.seg;
-    TY[k] = TY[k - 1] - Math.cos(a) * c.seg;
-  }
+function beginSnap(w: Wisp, strength: number, closed: number, random: () => number) {
+  w.phase = "snap";
+  w.phaseT = 0;
+  w.snapDur = 0.22 + random() * 0.08;
+  w.snapClosed = closed;
+  w.spreadFrom = w.spread;
+  // The core jumps J bell widths during the snap itself.
+  const jump = (0.9 + random() * 0.4) * w.bw * strength * DEPTHS[w.kind].speed;
+  w.push = jump / unitStroke(w.snapDur).snap;
+  w.coreBoost = 0.6;
 }
 
-/** Rest lengths from the target shape (the projection foreshortens ribs). */
-function lengthsFromTargets(c: Chain) {
-  for (let k = 1; k < c.x.length; k++) c.len[k] = Math.hypot(TX[k] - TX[k - 1], TY[k] - TY[k - 1]);
+function beginTurn(w: Wisp, to: number, dur: number, strength: number, closed: number) {
+  w.phase = "turn";
+  w.phaseT = 0;
+  w.turnFrom = w.heading;
+  // Headings live in (-180°, 180°]: a plain difference turns through "up", never
+  // through pointing down (a jellyfish rights itself the short way round its top).
+  w.turnTo = wrap(to);
+  w.turnDur = dur;
+  w.snapStrength = strength;
+  w.snapClosed = closed;
+}
+
+function period(w: Wisp, style: WispStyle, random: () => number): number {
+  let s = w.mode === "curious" || w.hurry ? 0.9 + random() * 0.6 : 2 + random() * 2.2;
+  if (style.sea) s *= 1.15;
+  return s / Math.max(0.3, style.drift);
+}
+
+/** The heading a stroke aims at: toward the goal, leaning at most 35° (curious: further). */
+function aimAt(w: Wisp, random: () => number): number {
+  const dx = w.goalX - w.x;
+  const dy = w.goalY - w.y;
+  const to = Math.hypot(dx, dy) > 2 ? Math.atan2(dx, -dy) : 0;
+  const lean = w.mode === "curious" ? CURIOUS_LEAN : w.hurry ? HURRY_LEAN : LEAN;
+  return clamp(to, -lean, lean) + (random() - 0.5) * 0.14;
+}
+
+/** The next stroke: a snap, a double, a dart, or a skipped beat. */
+function stroke(w: Wisp, style: WispStyle, steer: Steer) {
+  const random = steer.random;
+  w.aim = aimAt(w, random);
+  const reach = strokeReach(w);
+  const lands = (a: number, k: number) =>
+    !!steer.blocked && steer.blocked(w.x + Math.sin(a) * reach * k, w.y - Math.cos(a) * reach * k);
+  const r = random();
+  const calm = w.mode === "roam" && !w.hurry;
+  if (calm && r < 0.1) {
+    w.untilSnap = 5; // hang and sink for a long beat
+    return;
+  }
+  // Strokes hold its height: above its goal it just hangs and sinks, and looks again soon.
+  if (calm && w.y < w.goalY - 0.5 * w.bw) {
+    w.untilSnap = 0.7 + random() * 0.8;
+    return;
+  }
+  // A dart: a change of mind, the axis swings first, then a hard snap.
+  const dx = w.goalX - w.x;
+  const side = Math.abs(dx) > w.bw ? Math.sign(dx) : random() < 0.5 ? -1 : 1;
+  const amount = (50 + random() * 60) * DEG;
+  // Never swing round past pointing down: take the other side instead.
+  const dartTo = Math.abs(w.heading + side * amount) > 150 * DEG ? w.heading - side * amount : w.heading + side * amount;
+  if (calm && r < 0.22 && !lands(dartTo, 1.8)) {
+    beginTurn(w, dartTo, 0.15, 1.8, CLOSED);
+  } else if (calm && lands(w.heading, 1.25)) {
+    // This snap would land it on the title, the text or a face: turn to a clear side
+    // during a short hang, then try again.
+    w.aim = [w.aim, -w.aim, 0].find((a) => !lands(a, 1)) ?? 0;
+    w.untilSnap = 0.6 + random() * 0.5;
+    return;
+  } else {
+    let strength = 1;
+    if (w.mode === "curious" || w.hurry) {
+      // Come over in two to four strokes, each re-aimed: turn to the target, then
+      // snap; the last one sized to arrive (a glide covers strength × reach).
+      const dist = Math.hypot(w.goalX - w.x, w.goalY - w.y);
+      strength = dist < reach * 1.2 ? (dist * 0.8) / reach : dist / (1.8 * reach);
+      strength = clamp(strength, 0.08, 2.6);
+      beginTurn(w, w.aim, 0.22 + Math.abs(wrap(w.aim - w.heading)) * 0.12, strength, CLOSED);
+    } else {
+      beginSnap(w, strength, CLOSED, random);
+      // A double, unless the two snaps together would carry it onto the title, text or a face.
+      if (random() < 0.2 && !(calm && lands(w.heading, 1.9))) w.doubleIn = 0.35;
+    }
+  }
+  w.untilSnap = period(w, style, random);
+}
+
+/** A flick passed close: one hard snap directly away (direction `awayX/awayY`). */
+export function startle(w: Wisp, awayX: number, awayY: number, strength: number) {
+  w.mode = "flee";
+  w.doubleIn = -1;
+  beginTurn(w, Math.atan2(awayX, -awayY), 0.12, strength, STARTLE_CLOSED);
+  w.untilSnap = 3.6; // then a long glide
+}
+
+/** A click: one flash, then the startle. */
+export function scatterFrom(w: Wisp, awayX: number, awayY: number, strength: number) {
+  w.flash = 1;
+  startle(w, awayX, awayY, strength);
+}
+
+/** Snaps every filament onto its rest shape (the still frame, and the first frame). */
+export function settleWisp(w: Wisp) {
+  w.filaments.forEach((c, i) => {
+    c.x[0] = w.x;
+    c.y[0] = w.y;
+    filamentShape(c, w.azimuth[i] + w.spin, w.spread * w.tilt[i], w.heading);
+    lengthsFromTargets(c);
+    snap(c);
+  });
 }
 
 /**
- * Pull nodes toward their targets, then keep every segment at its rest length.
- * One call covers `steps` 60 Hz steps (the chains advance once per drawn
- * frame): stiffness and damping are compounded to match.
- */
-function relax(c: Chain, damp: number, stiffRoot: number, stiffTip: number, steps: number) {
-  const n = c.x.length;
-  const d = steps === 1 ? damp : damp ** steps;
-  for (let k = 1; k < n; k++) {
-    const s = k / (n - 1);
-    const s1 = stiffRoot + (stiffTip - stiffRoot) * s;
-    const stiff = steps === 1 ? s1 : 1 - (1 - s1) ** steps;
-    const vx = (c.x[k] - c.px[k]) * d;
-    const vy = (c.y[k] - c.py[k]) * d;
-    c.px[k] = c.x[k];
-    c.py[k] = c.y[k];
-    c.x[k] += vx + (TX[k] - c.x[k]) * stiff;
-    c.y[k] += vy + (TY[k] - c.y[k]) * stiff;
-  }
-  for (let k = 1; k < n; k++) {
-    const dx = c.x[k] - c.x[k - 1];
-    const dy = c.y[k] - c.y[k - 1];
-    const d = Math.hypot(dx, dy) || 1e-6;
-    const f = c.len[k] / d;
-    c.x[k] = c.x[k - 1] + dx * f;
-    c.y[k] = c.y[k - 1] + dy * f;
-  }
-}
-
-function snap(c: Chain) {
-  for (let k = 1; k < c.x.length; k++) {
-    c.x[k] = TX[k];
-    c.y[k] = TY[k];
-  }
-  c.px.set(c.x);
-  c.py.set(c.y);
-}
-
-/** Snaps every chain onto its rest shape (the still frame, and the first frame). */
-export function settleWisp(w: Wisp, style: WispStyle) {
-  const g = contraction(w.phase);
-  w.ribs.forEach((rib, i) => {
-    rib.x[0] = w.x;
-    rib.y[0] = w.y;
-    ribShape(rib, w.azimuth[i] + w.spin, w.droop[i], g, w.rot);
-    lengthsFromTargets(rib);
-    snap(rib);
-  });
-  w.tendrils.forEach((t, i) => {
-    t.x[0] = w.x;
-    t.y[0] = w.y;
-    tendrilShape(t, w.rot + Math.PI + w.tendrilAngle[i], i * 1.7, style.sea ? 0.5 : 0.35);
-    lengthsFromTargets(t);
-    snap(t);
-  });
-}
-
-/**
- * Advances one 60 Hz step. The body always steps; its ribs and wisps advance
- * only when `chainSteps` > 0, covering that many steps at once (the
- * controller passes the frame's step count on its last step, 0 before).
+ * Advances one 60 Hz step. The body always steps; its filaments advance only
+ * when `chainSteps` > 0, covering that many steps at once.
  */
 export function stepWisp(w: Wisp, style: WispStyle, steer: Steer, chainSteps = 1) {
-  const drift = style.drift;
-  const clinging = w.role === 2;
-  const startled = steer.now < w.startledUntil;
-  // Pulse: faster while it clings (and brighter), fastest just after a scare.
-  const rate = startled ? 1.9 : clinging ? 1.3 : 1;
-  w.phase += rate / (w.period * 60);
-  if (w.phase >= 1) w.phase -= 1;
-  const g = contraction(w.phase);
-  w.spin += w.spinRate / 60;
-  if (w.fade < 1) w.fade = Math.min(1, w.fade + 1 / 110);
+  const dt = STEP_S;
+  const random = steer.random;
+  const tau = DRAG_TAU * (style.sea ? 1.2 : 1);
+  w.spin += 0.05 * dt;
 
-  let tx: number;
-  let ty: number;
-  let pull: number;
-  const toPointer = steer.px !== null && steer.py !== null && w.role !== 0 && !startled;
-  if (toPointer && steer.px !== null && steer.py !== null) {
-    const a = w.slotAngle + steer.t * (clinging ? 0.3 : 0.14) * (w.spinRate > 0 ? 1 : -1);
-    tx = steer.px + Math.cos(a) * w.slotRadius;
-    // The fountain rises above its seed: aim the seed a little below the slot.
-    ty = steer.py + Math.sin(a) * w.slotRadius * 0.75 + w.size * 0.5;
-    pull = clinging ? 0.004 : 0.0017;
+  if (w.mode === "settle") {
+    // Hangs by the visitor: no snaps, the umbrella breathes open, a soft lag after the pointer.
+    w.phase = "glide";
+    w.push = 0;
+    w.doubleIn = -1;
+    const breath = (OPEN + BREATH_LOW) / 2 + ((OPEN - BREATH_LOW) / 2) * Math.cos((steer.t * Math.PI) / 2.4);
+    w.spread += (breath - w.spread) * 0.06;
+    const k = 7;
+    w.vx += ((w.goalX - w.x) * k - 2 * Math.sqrt(k) * w.vx) * dt;
+    w.vy += ((w.goalY - w.y) * k - 2 * Math.sqrt(k) * w.vy) * dt;
+    // It rights itself and hangs upright, swaying a little.
+    w.aim = 0;
+    const want = 4 * DEG * Math.sin(steer.t * 0.7 + w.sway);
+    w.turnV += (2.5 * (want - w.heading) - 2 * Math.sqrt(2.5) * w.turnV) * dt;
+    w.heading += w.turnV * dt;
   } else {
-    tx = w.homeX + w.wa * drift * Math.sin(steer.t * w.wf1 * drift + w.wp1);
-    ty = w.homeY + w.wb * drift * Math.sin(steer.t * w.wf2 * drift + w.wp2);
-    pull = 0.0011 * (0.6 + 0.4 * drift);
+    if (w.doubleIn >= 0 && w.phase !== "turn") {
+      // A double: the second, weaker snap 0.35 s after the first began.
+      w.doubleIn -= dt;
+      if (w.doubleIn < 0) {
+        w.doubleIn = -1;
+        beginSnap(w, 0.6, CLOSED, random);
+      }
+    }
+    if (w.phase === "turn") {
+      w.phaseT += dt;
+      const u = Math.min(1, w.phaseT / w.turnDur);
+      w.heading = w.turnFrom + (w.turnTo - w.turnFrom) * easeInOut(u);
+      w.turnV = 0;
+      if (u >= 1) {
+        // After a dart or a startle the axis rights itself in the glide; a curious one keeps aiming.
+        w.aim = w.mode === "curious" || w.hurry ? w.heading : clamp(w.heading, -LEAN, LEAN);
+        beginSnap(w, w.snapStrength, w.snapClosed, random);
+      }
+    } else if (w.phase === "snap") {
+      w.phaseT += dt;
+      const u = Math.min(1, w.phaseT / w.snapDur);
+      w.spread = w.spreadFrom + (w.snapClosed - w.spreadFrom) * easeOut(u);
+      if (u >= 1) {
+        w.phase = "glide";
+        w.phaseT = 0;
+        w.spreadFrom = w.spread;
+      }
+    } else {
+      w.phaseT += dt;
+      w.spread = w.spreadFrom + (OPEN - w.spreadFrom) * easeInOut(Math.min(1, w.phaseT / REOPEN_S));
+      w.untilSnap -= dt;
+      if (w.phase === "glide" && w.untilSnap <= 0 && w.phaseT > 0.2) {
+        if (w.mode === "flee") w.mode = "roam";
+        stroke(w, style, steer);
+      }
+    }
+    // Push: fast start, spent within PUSH_S.
+    if (w.phase === "snap" && w.phaseT < PUSH_S) {
+      const u = w.phaseT / PUSH_S;
+      const a = (w.push / PUSH_S) * 2 * (1 - u);
+      w.vx += Math.sin(w.heading) * a * dt;
+      w.vy -= Math.cos(w.heading) * a * dt;
+    }
+    // Between snaps the axis eases toward its aim, swaying a few degrees.
+    if (w.phase === "glide") {
+      const want = w.aim + 3 * DEG * Math.sin(steer.t * 0.8 + w.sway);
+      const k = 3;
+      w.turnV += (k * (want - w.heading) - 2 * Math.sqrt(k) * w.turnV) * dt;
+      w.heading += w.turnV * dt;
+    }
+    // Drag (and the hard brake while the umbrella shuts), and a gentle sink.
+    let decay = Math.exp(-dt / tau);
+    if (w.phase === "snap" && w.phaseT >= PUSH_S) decay *= Math.exp(-dt / SNAP_BRAKE_S);
+    w.vx *= decay;
+    w.vy = w.vy * decay + ((0.4 * w.bw * DEPTHS[w.kind].speed) / tau) * dt;
   }
-  let ax = (tx - w.x) * pull + steer.windX * w.depth;
-  let ay = (ty - w.y) * pull;
-  // Jellyfish swimming: a push along the lean while it gathers, a slow sink after.
-  if (w.phase < CONTRACT) {
-    const thrust = 0.012 * (0.55 + 0.45 * drift) * w.depth;
-    ax += Math.sin(w.rot) * thrust;
-    ay -= Math.cos(w.rot) * thrust;
-  }
-  ay += 0.0036 * (0.55 + 0.45 * drift) * w.depth;
-  const near = toPointer ? Math.hypot(tx - w.x, ty - w.y) : Infinity;
-  const drag = near < 60 ? 0.92 : 0.963;
-  w.vx = (w.vx + ax) * drag;
-  w.vy = (w.vy + ay) * drag;
-  const cap = startled ? 9 : 2.6;
-  const sp = Math.hypot(w.vx, w.vy);
-  if (sp > cap) {
-    w.vx *= cap / sp;
-    w.vy *= cap / sp;
-  }
-  w.x += w.vx;
-  w.y += w.vy;
+  w.x += w.vx * dt;
+  w.y += w.vy * dt;
+  w.heading = wrap(w.heading);
 
-  // Lean into the motion; a clinging one leans toward the pointer.
-  let lean = Math.max(-0.5, Math.min(0.5, w.vx * 0.3));
-  if (clinging && steer.px !== null) lean = Math.max(-0.4, Math.min(0.4, (steer.px - w.x) / 140));
-  w.rot += (lean - w.rot) * 0.035;
+  // Light: the core brightens 30% on a snap; 20% while it sits with the visitor.
+  w.coreBoost = w.phase === "snap" ? 0.6 : w.coreBoost * Math.exp(-dt / 0.3);
+  w.flash *= Math.exp(-dt / 0.45);
+  const target = 1 + (w.mode === "settle" ? 0.2 : 0);
+  w.glow += (target - w.glow) * 0.05;
+  if (w.fade < 1) w.fade = Math.min(1, w.fade + dt / 1.6);
 
-  // Brightness breathes with the pulse; brighter when it clings.
-  const glowTarget = 0.85 + 0.35 * g + (clinging && !startled ? 0.75 : 0);
-  w.glow += (glowTarget - w.glow) * 0.06;
   if (chainSteps <= 0) return;
-
-  for (let i = 0; i < w.ribs.length; i++) {
-    const rib = w.ribs[i];
-    rib.x[0] = w.x;
-    rib.y[0] = w.y;
-    ribShape(rib, w.azimuth[i] + w.spin, w.droop[i], g, w.rot);
-    lengthsFromTargets(rib);
-    relax(rib, 0.86, 0.38, 0.07, chainSteps);
-  }
-  const amp = style.sea ? 0.5 : 0.35;
-  const rate2 = style.sea ? 0.9 : 1.3;
-  for (let i = 0; i < w.tendrils.length; i++) {
-    const t = w.tendrils[i];
-    t.x[0] = w.x;
-    t.y[0] = w.y;
-    tendrilShape(t, w.rot + Math.PI + w.tendrilAngle[i], steer.t * rate2 + i * 1.7 + w.wp1, amp);
-    lengthsFromTargets(t);
-    relax(t, 0.9, 0.12, 0.03, chainSteps);
+  for (let i = 0; i < w.filaments.length; i++) {
+    const c = w.filaments[i];
+    c.x[0] = w.x;
+    c.y[0] = w.y;
+    filamentShape(c, w.azimuth[i] + w.spin, w.spread * w.tilt[i], w.heading);
+    lengthsFromTargets(c);
+    relax(c, 0.83, 0.5, 0.13, chainSteps);
   }
 }
 
-/** Is rib `i` on the front of the fountain (facing the viewer)? */
-export function ribFacing(w: Wisp, i: number): number {
+/** Moves the core only (scroll lag): the filaments trail after it. */
+export function nudgeWisp(w: Wisp, dy: number) {
+  w.y += dy;
+}
+
+/** Moves the whole sprite, filaments included. */
+export function shiftWisp(w: Wisp, dx: number, dy: number) {
+  w.x += dx;
+  w.y += dy;
+  for (const c of w.filaments) shiftChain(c, dx, dy);
+}
+
+/** Is filament `i` on the front of the umbrella (facing the viewer)? */
+export function filamentFacing(w: Wisp, i: number): number {
   return Math.cos(w.azimuth[i] + w.spin);
 }

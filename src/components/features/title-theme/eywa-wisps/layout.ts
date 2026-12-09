@@ -1,23 +1,20 @@
 /**
- * Where the woodsprites live: the empty space beside the title, measured from
- * the hero in canvas space (CSS px, origin = the hero section's top left).
- * Pure: the controller measures the boxes, this turns them into zones and
- * home spots. Never over the logo, the text column or the face in the art.
+ * Where the woodsprites live (art direction, Dec 9 2026): each has a loose
+ * home patch (a circle about 14% of the hero's width across) spread over the
+ * whole empty hero, and wanders it. Goals are never on the face (right of
+ * 0.66 w on desktop; they may cross the dark cheek, never the eye) and never
+ * on the logo, the meta row or the buttons (crossing them mid-stroke is
+ * fine). Canvas space: CSS px from the hero's top left. Pure: the controller
+ * measures the boxes.
  */
+
+import type { DepthKind } from "./wisp";
 
 export interface Box {
   left: number;
   top: number;
   width: number;
   height: number;
-}
-
-export interface Zone {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-  weight: number;
 }
 
 export interface HeroBoxes {
@@ -31,71 +28,141 @@ export interface HeroBoxes {
   image: Box | null;
 }
 
-export interface Home {
+export interface Point {
   x: number;
   y: number;
-  /** 0.55 (far, small, dim) .. 1 (near). */
-  depth: number;
+}
+
+export interface Home extends Point {
+  kind: DepthKind;
+}
+
+export interface RoamMap {
+  width: number;
+  height: number;
+  phone: boolean;
+  /** Goals stay inside this (the face is outside it on desktop). */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** Not to rest on: logo, meta row and buttons, and (phones) the face. */
+  avoid: Box[];
+  /** Patch radius, px. */
+  patch: number;
 }
 
 export const PHONE_WIDTH = 768;
-/** Clear of the desktop navbar (DESIGN.md: navbar h-16) plus a little air. */
-const NAV = 76;
-/** Kept between a home and the logo / text: a woodsprite reaches ~60px out. */
-const MARGIN = 70;
-/** Where the face starts in both Avatar backdrops, as a share of the picture's width. */
-const FACE_AT = 0.42;
 
-function right(b: Box): number {
-  return b.left + b.width;
-}
-function bottom(b: Box): number {
-  return b.top + b.height;
+/**
+ * Desktop homes as shares of the hero (x, y), in the order they are used: a
+ * smaller `count` takes the first ones, so the depths stay mixed.
+ */
+const DESK_HOMES: readonly (readonly [number, number, DepthKind])[] = [
+  [0.5, 0.62, "near"],
+  [0.12, 0.16, "mid"],
+  [0.56, 0.12, "far"],
+  [0.3, 0.82, "mid"],
+  [0.4, 0.2, "mid"],
+  [0.62, 0.42, "mid"],
+];
+/** Phones: one near and two mid, in the picture's dark left and around the title block. */
+const PHONE_HOMES: readonly (readonly [number, number, DepthKind])[] = [
+  [0.2, 0.2, "near"],
+  [0.12, 0.64, "mid"],
+  [0.88, 0.6, "mid"],
+];
+
+function inflate(b: Box, m: number): Box {
+  return { left: b.left - m, top: b.top - m, width: b.width + 2 * m, height: b.height + 2 * m };
 }
 
-function usable(z: Zone, minW: number, minH: number): boolean {
-  return z.x1 - z.x0 >= minW && z.y1 - z.y0 >= minH;
+export function inBox(b: Box, x: number, y: number): boolean {
+  return x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height;
 }
 
-export function zonesFor(boxes: HeroBoxes): Zone[] {
+/**
+ * `reach`: how far the biggest umbrella spreads from its core (px, about half the near
+ * bell); every margin grows with it, so a bigger `size` never lets a bell settle over the
+ * title, the text or the face.
+ */
+export function roamMapFor(boxes: HeroBoxes, reach = 0): RoamMap | null {
   const { width: w, height: h, logo, rest, image } = boxes;
-  if (w < 40 || h < 40) return [];
-  const zones: Zone[] = [];
-
-  if (w >= PHONE_WIDTH) {
-    const logoBox: Box = logo ?? { left: 48, top: h * 0.4, width: w * 0.3, height: h * 0.2 };
-    const columnRight = Math.max(right(logoBox), rest ? right(rest) : 0);
-    const face = image ? image.left + image.width * FACE_AT : w * 0.6;
-    const zoneRight = Math.min(w - 40, Math.max(face, columnRight + MARGIN + 180));
-    // A: the tall gap between the title column and the face.
-    zones.push({ x0: right(logoBox) + MARGIN, y0: NAV, x1: zoneRight, y1: h - 30, weight: 0.6 });
-    // B: the dark band above the logo.
-    zones.push({ x0: logoBox.left + 20, y0: NAV, x1: right(logoBox), y1: logoBox.top - MARGIN * 0.7, weight: 0.2 });
-    // C: right of the badges and Watch row, under the logo.
-    const restRight = rest ? right(rest) : logoBox.left + 200;
-    zones.push({
-      x0: restRight + MARGIN,
-      y0: bottom(logoBox) + MARGIN * 0.8,
-      x1: right(logoBox) + MARGIN,
-      y1: h - 30,
-      weight: 0.2,
-    });
-    return zones.filter((z) => usable(z, 60, 50));
+  if (w < 120 || h < 120) return null;
+  const phone = w < PHONE_WIDTH;
+  const avoid: Box[] = [];
+  if (logo) avoid.push(inflate(logo, phone ? 8 + reach * 0.5 : 26 + reach * 1.1));
+  if (rest) avoid.push(inflate(rest, phone ? 8 + reach * 0.4 : 16 + reach * 0.6));
+  if (phone && image) {
+    // The face fills the picture's right half on a phone: keep to its dark left.
+    const faceLeft = image.left + image.width * 0.5 - reach * 0.7;
+    avoid.push({ left: faceLeft, top: image.top, width: image.left + image.width - faceLeft, height: image.height });
   }
-
-  // Phone: the picture on top (the art's own woodsprites are on its left), the
-  // centred column below.
-  const picBottom = image ? bottom(image) : w * 0.5625;
-  zones.push({ x0: 10, y0: 14, x1: w * 0.46, y1: picBottom - 26, weight: 0.55 });
-  const below = logo ? bottom(logo) + 6 : picBottom + 60;
-  const colLeft = Math.min(rest?.left ?? w, logo ? logo.left + logo.width * 0.25 : w);
-  const colRight = Math.max(rest ? right(rest) : 0, logo ? right(logo) - logo.width * 0.25 : 0);
-  zones.push({ x0: 8, y0: below, x1: colLeft - 30, y1: h - 18, weight: 0.225 });
-  zones.push({ x0: colRight + 30, y0: below, x1: w - 8, y1: h - 18, weight: 0.225 });
-  return zones.filter((z) => usable(z, 34, 40));
+  return {
+    width: w,
+    height: h,
+    phone,
+    x0: phone ? 12 + reach * 0.5 : 30,
+    // Desktop: the umbrella rises above its core; keep it under the 64px navbar.
+    y0: phone ? 18 : 64 + reach * 0.9,
+    // Desktop: the face starts at 0.66 w; the whole umbrella stays left of it.
+    x1: phone ? w - 12 - reach * 0.5 : w * 0.66 - reach * 0.8,
+    y1: h - (phone ? 16 : 24),
+    avoid,
+    patch: w * 0.07,
+  };
 }
 
-/** Small deterministic PRNG: the same title lays out the same way every visit. */
+export function inAvoid(map: RoamMap, x: number, y: number): boolean {
+  return map.avoid.some((b) => inBox(b, x, y));
+}
+
+/** A spot a goal may be: inside the roam area, not on the title, text or face. */
+export function isFree(map: RoamMap, x: number, y: number): boolean {
+  if (x < map.x0 || x > map.x1 || y < map.y0 || y > map.y1) return false;
+  return !inAvoid(map, x, y);
+}
+
+/** Home patches for `count` sprites (phones: at most 3). Moved off the text if a home lands on it. */
+export function homesFor(map: RoamMap, count: number): Home[] {
+  const table = map.phone ? PHONE_HOMES : DESK_HOMES;
+  const n = Math.min(count, table.length);
+  const homes: Home[] = [];
+  for (let i = 0; i < n; i++) {
+    const [fx, fy, kind] = table[i];
+    let x = Math.min(map.x1, Math.max(map.x0, fx * map.width));
+    let y = Math.min(map.y1, Math.max(map.y0, fy * map.height));
+    if (!isFree(map, x, y)) {
+      // Step outward on a spiral until free.
+      for (let k = 1; k < 40; k++) {
+        const a = k * 2.4;
+        const r = k * map.patch * 0.25;
+        const nx = x + Math.cos(a) * r;
+        const ny = y + Math.sin(a) * r;
+        if (isFree(map, nx, ny)) {
+          x = nx;
+          y = ny;
+          break;
+        }
+      }
+    }
+    homes.push({ x, y, kind });
+  }
+  return homes;
+}
+
+/** A goal inside a home patch, not on the title or text (falls back to the home). */
+export function goalInPatch(map: RoamMap, home: Point, random: () => number): Point {
+  for (let i = 0; i < 12; i++) {
+    const a = random() * Math.PI * 2;
+    const r = Math.sqrt(random()) * map.patch;
+    const p = { x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r * 0.8 };
+    if (isFree(map, p.x, p.y)) return p;
+  }
+  return { x: home.x, y: home.y };
+}
+
+/** Small deterministic PRNG: the same title starts the same way every visit. */
 export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -105,52 +172,4 @@ export function rng(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/** Splits `count` over the zones by weight (largest remainder). */
-export function shares(zones: readonly Zone[], count: number): number[] {
-  const total = zones.reduce((s, z) => s + z.weight, 0);
-  if (!zones.length || total <= 0) return [];
-  const exact = zones.map((z) => (z.weight / total) * count);
-  const out = exact.map(Math.floor);
-  let left = count - out.reduce((s, n) => s + n, 0);
-  const order = exact.map((e, i) => [e - Math.floor(e), i] as const).sort((a, b) => b[0] - a[0]);
-  for (const [, i] of order) {
-    if (left <= 0) break;
-    out[i] += 1;
-    left -= 1;
-  }
-  return out;
-}
-
-/**
- * `count` homes spread over the zones: a jittered column of cells per zone, so
- * they never bunch. Far ones (small depth) are mixed in among near ones.
- */
-export function homesFor(zones: readonly Zone[], count: number, seed: number): Home[] {
-  const random = rng(seed);
-  const per = shares(zones, count);
-  const homes: Home[] = [];
-  zones.forEach((z, zi) => {
-    const n = per[zi] ?? 0;
-    if (n <= 0) return;
-    const zw = z.x1 - z.x0;
-    const zh = z.y1 - z.y0;
-    // Cells along the zone's long side, two lanes across when it is wide enough.
-    const lanes = Math.min(n, zw > zh ? Math.max(1, Math.round(zh / 140)) : Math.max(1, Math.round(zw / 140)));
-    const along = Math.ceil(n / lanes);
-    for (let i = 0; i < n; i++) {
-      const a = Math.floor(i / lanes);
-      const b = i % lanes;
-      // Stagger alternate lanes by half a cell.
-      const u = (a + 0.5 + (b % 2) * 0.35 + (random() - 0.5) * 0.5) / along;
-      const v = (b + 0.5 + (random() - 0.5) * 0.6) / lanes;
-      const fu = Math.min(0.97, Math.max(0.03, u));
-      const fv = Math.min(0.95, Math.max(0.05, v));
-      const x = zw > zh ? z.x0 + fu * zw : z.x0 + fv * zw;
-      const y = zw > zh ? z.y0 + fv * zh : z.y0 + fu * zh;
-      homes.push({ x, y, depth: 0.55 + random() * 0.45 });
-    }
-  });
-  return homes;
 }

@@ -1,9 +1,9 @@
 {
-  "generatedOn": "2026-12-03",
+  "generatedOn": "2026-12-09",
   "routes": [
     {
       "url": "/spotlight",
-      "lastmod": "2026-12-02"
+      "lastmod": "2026-12-09"
     },
     {
       "url": "/year/2026",
@@ -120,6 +120,10 @@
     {
       "url": "/universe/avengers-doomsday",
       "lastmod": "2026-12-01"
+    },
+    {
+      "url": "/universe/interstellar",
+      "lastmod": "2026-12-09"
     },
     {
       "url": "/country/united-states/2026",

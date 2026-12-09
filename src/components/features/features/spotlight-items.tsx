@@ -5,7 +5,7 @@ import type { FeaturePreviewItem } from "@/lib/features/links.generated";
 import type { FeaturePage } from "@/lib/features/registry";
 import { getUniverse } from "@/lib/universes";
 import { cn } from "@/lib/utils";
-import { condensedFace, duneFace, loreFace, loreTitleFace } from "./spotlight-fonts";
+import { condensedFace, duneFace, loreFace, loreTitleFace, scienceFace } from "./spotlight-fonts";
 import styles from "./spotlight-preview.module.css";
 
 /**
@@ -19,6 +19,7 @@ export function spotlightTheme(feature: FeaturePage): string {
   const template = getUniverse(feature.source.slug)?.template;
   if (template === "prep") return cn(styles.prep, condensedFace.variable);
   if (template === "guide") return cn(styles.dune, duneFace.variable);
+  if (template === "science") return cn(styles.science, scienceFace.variable);
   return cn(styles.lore, loreFace.variable, loreTitleFace.variable);
 }
 

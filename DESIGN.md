@@ -678,6 +678,7 @@ own art direction. What they MAY do, and nothing else may:
   | Middle-earth | `--me-` | `gold #c8a24a` (+ `-hi #f7e7a6`, `-lo #6f5216`), `vellum #ece3cc`, `ember #ff6a2b`, `river #2f5568`, `burnish` (the lettering gradient `#fbecbc` → `#e7c573` → `#c99a43` → `#e9c97c` → `#b8873a`) |
   | Avengers: Doomsday | `--pd-` | `green #39b56a` (+ `-hi #a4f2c3`, `-lo #0d3b22`), `steel #c5ced1` |
   | Year in review | `--yr-` | `bulb #ffcf4a`, `paper #f3ecdf`, `celluloid #1b1510`, plus the dock's layout offsets |
+  | Interstellar (science page) | `--is-` | `disk #f6cf96` (controls, equations), `frost #a8c8e6` (Earth's time, the dilation figures); display face Lexend Exa 200/300 (`--font-science-display`), equations in STIX Two Text (`--font-science-math`) |
 
   A new page adds a row here before it adds the tokens.
 

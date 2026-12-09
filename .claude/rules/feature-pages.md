@@ -2,6 +2,7 @@
 paths:
   - "src/lib/features/**"
   - "src/lib/universes/**"
+  - "src/lib/interstellar/**"
   - "src/app/spotlight/**"
   - "src/app/universe/**"
   - "src/app/year/**"
@@ -706,6 +707,50 @@ light". Engineering notes:
 - Known exception: the journey stills are TMDB `w1280` shown full-bleed (2634px at
   2174 wide with the settle scale). They are graded dark and soft; `original` would
   cost several MB a page. Revisit if the stills ever become the subject.
+
+## Interstellar: the science template (9 Dec 2026)
+
+`/universe/interstellar` is a universe with a fourth template, `"science"`
+(`ScienceUniverse` in `src/lib/universes/types.ts`, data in `interstellar.ts`): one
+film explained with the title page's live black hole. Page:
+`components/features/universe/science/`; credits and figures:
+`server/services/universes/film.ts`; the time-dilation maths: `src/lib/interstellar/`
+(tested). Every `kind`/template switch has a branch: the route, `SpotlightPanel`
+(`SciencePanel`, the still SVG `HoleDrawing` + the wordmark, no WebGL),
+`spotlightTheme` (`.science`, `scienceFace`), `featureActionLabel` ("Explore the
+black hole") and the snapshot script.
+- **The renderer is another owner's** (`title-theme/black-hole/`). Import ONLY from its
+  public entry, `@/components/features/title-theme/black-hole` (`index.ts`: renderer,
+  camera rig, inputs; no React, no CSS). Never import that folder's React wrapper (it is
+  tied to the title hero's logo band and scroll fade). `science/hole-canvas.tsx` is the
+  page's own driver.
+- **ONE canvas, ONE renderer** behind the hero and all five steps (a sticky pin; the step
+  crossing the middle of the screen aims the camera and sets the switches). Toggles go
+  through `renderer.setParams` (beam, shift, gravRedshift, disk, loopedOnly): uniforms
+  only, no rebuild, no blank frame. A step's own toggle (hide the disk, looped-only)
+  applies only while that step is in view; beaming and colour stay as the reader left
+  them. The hole is placed per step with `FrameInput.center` (eased), never by moving
+  the canvas; on phones it is fitted into the band above the step's pinned card
+  (`holePlace` + the measured `band`). Only the SVG fallback drawing moves with CSS.
+- **The first frame waits for the shader compile.** On a cold browser shader cache
+  (the first load after the shader changes) the hero showed the SVG drawing for ~6 s;
+  warm it is ~0.7 to 2.5 s from DOMContentLoaded. The renderer starts on the first
+  animation frame (no idle wait). Screenshot scripts must wait for
+  `[data-hole-canvas][data-ready]` before judging the hero, or they shoot the fallback.
+- **Phone step cards pin to the bottom** (`position: sticky`) for a 155svh step, with a
+  40svh gap between steps, and fade out as they unpin (the step's view timeline,
+  `exit 0%` to `exit 16%`), so a card does not slide over the hole.
+- **ONE TMDB call.** `getFilmData` sends exactly the endpoint, params, namespace and
+  TTL `hydrateEntries` sends, so `assertUniverseData` fills the cache it reads. Keep
+  them identical or the page doubles its calls.
+- Facts on the page are paraphrased from the 2015 CQG paper and Thorne's book and
+  listed under Sources. The model is NON-spinning; the copy says so wherever it
+  matters. Do not describe it as the film's render.
+- Font advance widths for the panel word (`science/science-type.ts`) were measured in
+  the browser with canvas `measureText` (no fontTools needed): load the page, read
+  the wordmark's computed `font-family`, measure at 1000px.
+- Panel figure labels must not contain an apostrophe: `spotlight-preview.test.tsx`
+  compares the snapshot string with the HTML, where `'` is escaped.
 
 ## Dev-only switch: `DEV_DISABLE_SCRAPER_SHED`
 

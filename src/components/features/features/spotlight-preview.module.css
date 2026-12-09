@@ -701,3 +701,40 @@
     grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
   }
 }
+
+/* ───────────── Interstellar (science page): the still hole, the word across it ───────────── */
+
+.science {
+  --spot-accent: #f6cf96;
+  --figure-font: var(--font-spot-science);
+  /* Lexend Exa is a hairline and very wide: fine for the wordmark, wrong for names
+     in a narrow card ("Christoph / er Nolan"). The cards use the body face. */
+  --item-font: var(--font-montserrat), ui-sans-serif, system-ui;
+}
+
+.scienceScene {
+  position: relative;
+  overflow: clip;
+  background: #000;
+}
+
+.scienceDrawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The capitals are 20% of the art's height (SCIENCE_WORD), centred on the shadow. */
+.scienceWord {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  height: 20%;
+  width: auto;
+  overflow: visible;
+  transform: translateX(-50%);
+  font-family: var(--font-spot-science), sans-serif;
+  font-weight: 200;
+  fill: #fff;
+}

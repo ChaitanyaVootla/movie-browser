@@ -30,6 +30,51 @@ export interface BlackHoleParams {
   /** Doppler beaming power (physical value is 3-4; the film's render used far less). */
   beam: number;
   bloom: number;
+  /** Draw the accretion disk (and its photon-ring halo). Default true. */
+  disk?: boolean;
+  /**
+   * Colour-shift exponent: the disk's colour temperature follows g^shift, g the
+   * frequency shift. Default 0.15 (the film kept colour nearly flat); 1 = physical.
+   */
+  shift?: number;
+  /** Include gravitational redshift in g (else only the orbit's Doppler). Default true. */
+  gravRedshift?: boolean;
+  /**
+   * Only light that looped round the hole: disk images of order k >= 1 (the
+   * photon ring), the halo and the far-side star twins. Default false.
+   */
+  loopedOnly?: boolean;
+}
+
+/** The title page's colour-shift exponent (see `BlackHoleParams.shift`). */
+export const DEFAULT_SHIFT = 0.15;
+
+/** The params that can change on a live renderer (`setParams`): everything but the camera. */
+export type LiveParams = Partial<Omit<BlackHoleParams, "elevationDeg" | "rollDeg" | "space">>;
+
+export type ResolvedParams = Required<BlackHoleParams>;
+
+/** Params with every optional switch filled in and every number made safe. Pure. */
+export function resolveParams(p: BlackHoleParams): ResolvedParams {
+  const fin = (v: number, d: number) => (Number.isFinite(v) ? v : d);
+  const d = DEFAULT_PARAMS;
+  const rIn = Math.max(1.5, fin(p.rIn, d.rIn));
+  return {
+    elevationDeg: fin(p.elevationDeg, d.elevationDeg),
+    rollDeg: fin(p.rollDeg, d.rollDeg),
+    rIn,
+    rOut: Math.max(rIn + 0.5, fin(p.rOut, d.rOut)),
+    spin: p.spin < 0 ? -1 : 1,
+    exposure: Math.max(0, fin(p.exposure, d.exposure)),
+    stars: Math.max(0, fin(p.stars, d.stars)),
+    space: fin(p.space, d.space),
+    beam: Math.max(0, fin(p.beam, d.beam)),
+    bloom: Math.max(0, fin(p.bloom, d.bloom)),
+    disk: p.disk ?? true,
+    shift: Math.min(4, Math.max(0, fin(p.shift ?? DEFAULT_SHIFT, DEFAULT_SHIFT))),
+    gravRedshift: p.gravRedshift ?? true,
+    loopedOnly: p.loopedOnly ?? false,
+  };
 }
 
 export const DEFAULT_PARAMS: BlackHoleParams = {
@@ -110,6 +155,13 @@ export interface BlackHoleRenderer {
   /** True once the shaders are linked; throws if they failed. Never blocks. */
   ready(): boolean;
   draw(frame: FrameInput): void;
+  /**
+   * Changes params on the live renderer (uniforms only: no rebuild, no blank
+   * frame); applies from the next draw. Camera params are per frame (`FrameInput.camera`).
+   */
+  setParams(next: LiveParams): void;
+  /** The params in effect (defaults filled in). */
+  params(): ResolvedParams;
   dispose(): void;
 }
 
@@ -138,6 +190,10 @@ const SCENE_UNIFORMS = [
   "uStars",
   "uBeam",
   "uBand",
+  "uDisk",
+  "uShift",
+  "uGrav",
+  "uLooped",
   "uSamples",
   "uSky",
   "uBandN",
@@ -281,6 +337,8 @@ export function createBlackHoleRenderer(
   gl.disable(gl.DEPTH_TEST);
 
   let lastCam = "";
+  let live: ResolvedParams = resolveParams(params);
+  let dirty = true;
 
   let L: Locations<(typeof SCENE_UNIFORMS)[number]> | null = null;
   let C: Locations<(typeof COMPOSITE_UNIFORMS)[number]> | null = null;
@@ -300,11 +358,6 @@ export function createBlackHoleRenderer(
     gl.uniform1f(sl.uBMax, TABLE_SPEC.bMax);
     gl.uniform1f(sl.uPhiMax, TABLE_SPEC.phiMax);
     gl.uniform2f(sl.uTableSize, nPhi, nB);
-    gl.uniform1f(sl.uRIn, params.rIn);
-    gl.uniform1f(sl.uROut, params.rOut);
-    gl.uniform1f(sl.uSpin, params.spin);
-    gl.uniform1f(sl.uExposure, params.exposure);
-    gl.uniform1f(sl.uStars, params.stars);
     // The Milky Way band: a great circle crossing the dark side of the view
     // diagonally, through a point left of the hole (so the lens bends it round
     // the hole's upper left), set from the authored camera so it is in frame
@@ -315,12 +368,30 @@ export function createBlackHoleRenderer(
       const t = norm(add(scale(right, Math.cos(BAND_TILT)), scale(up, Math.sin(BAND_TILT))));
       gl.uniform3fv(sl.uBandN, norm(cross(p, t)));
     }
-    gl.uniform1f(sl.uBeam, params.beam);
     gl.useProgram(comp.prog);
     gl.uniform1i(cl.uScene, 3);
-    gl.uniform1f(cl.uBloom, params.bloom);
     L = sl;
     C = cl;
+    dirty = true;
+  }
+
+  /** Uploads the live params (both programs). Runs at the start of a draw when they changed. */
+  function uploadParams(sl: Locations<(typeof SCENE_UNIFORMS)[number]>, cl: Locations<(typeof COMPOSITE_UNIFORMS)[number]>) {
+    const p = live;
+    gl.useProgram(scene.prog);
+    gl.uniform1f(sl.uRIn, p.rIn);
+    gl.uniform1f(sl.uROut, p.rOut);
+    gl.uniform1f(sl.uSpin, p.spin);
+    gl.uniform1f(sl.uExposure, p.exposure);
+    gl.uniform1f(sl.uStars, p.stars);
+    gl.uniform1f(sl.uBeam, p.beam);
+    gl.uniform1f(sl.uDisk, p.disk ? 1 : 0);
+    gl.uniform1f(sl.uShift, p.shift);
+    gl.uniform1f(sl.uGrav, p.gravRedshift ? 1 : 0);
+    gl.uniform1f(sl.uLooped, p.loopedOnly ? 1 : 0);
+    gl.useProgram(comp.prog);
+    gl.uniform1f(cl.uBloom, p.bloom);
+    dirty = false;
   }
 
   const lin = (v: number) => Math.pow(Math.min(255, Math.max(0, v)) / 255, 2.2);
@@ -343,6 +414,7 @@ export function createBlackHoleRenderer(
     },
     draw(frame) {
       if (gl.isContextLost() || !L || !C) return;
+      if (dirty) uploadParams(L, C);
       const { width, height } = frame;
       if (width !== sceneW || height !== sceneH) {
         sceneW = width;
@@ -393,6 +465,13 @@ export function createBlackHoleRenderer(
       gl.uniform4f(C.uBand, frame.band[0], frame.band[1], frame.band[2], frame.band[3]);
       gl.uniform1f(C.uFade, Math.min(1, Math.max(0, frame.fade ?? 1)));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+    setParams(next) {
+      live = resolveParams({ ...live, ...next });
+      dirty = true;
+    },
+    params() {
+      return { ...live };
     },
     dispose() {
       if (!gl.isContextLost()) {

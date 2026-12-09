@@ -35,6 +35,7 @@ have no `.md` twin, so fetch the URL as written.
 - [Dune](https://themoviebrowser.com/universe/dune): every Dune film and series in release order and story order, and what to watch before Dune: Part Three
 - [Middle-earth](https://themoviebrowser.com/universe/middle-earth): the One Ring's journey, who held it and for how long, and the film or series that shows each part
 - [Avengers: Doomsday](https://themoviebrowser.com/universe/avengers-doomsday): the cast and characters, who else has played each one, and the films and series that lead to it
+- [Interstellar](https://themoviebrowser.com/universe/interstellar): the film's black hole explained with a live ray-traced model (lensing, the photon ring, Doppler beaming), time on Miller's planet, and who made the film
 - [2026 in film and TV](https://themoviebrowser.com/year/2026): the year in review, still in progress
 - [2025 in film and TV](https://themoviebrowser.com/year/2025): the year in review
 - [2024 in film and TV](https://themoviebrowser.com/year/2024): the year in review

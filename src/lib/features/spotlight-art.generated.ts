@@ -1,6 +1,6 @@
 /**
  * GENERATED FILE. Do not edit by hand.
- * Written by scripts/lib/spotlight-art-compose.ts on 2026-12-03.
+ * Written by scripts/lib/spotlight-art-compose.ts on 2026-12-09.
  * Regenerate: npx tsx scripts/compose-spotlight-art.ts (or the full snapshot).
  *
  * Per feature id: the pre-composed image wall behind its panel's knockout word,
@@ -15,8 +15,8 @@ export interface SpotlightArt {
 }
 
 export const SPOTLIGHT_ART: Readonly<Record<string, SpotlightArt>> = {
-  "universe:avengers-doomsday": { key: "9bcd0de1", width: 702, height: 144 },
-  "year:2024": { key: "f4a3db18", width: 315, height: 144 },
-  "year:2025": { key: "bb854d06", width: 313, height: 144 },
-  "year:2026": { key: "612b9e12", width: 312, height: 144 },
+  "universe:avengers-doomsday": { key: "8b2fc312", width: 702, height: 144 },
+  "year:2024": { key: "61d7a26b", width: 315, height: 144 },
+  "year:2025": { key: "79029b45", width: 313, height: 144 },
+  "year:2026": { key: "2bcfb17a", width: 312, height: 144 },
 };

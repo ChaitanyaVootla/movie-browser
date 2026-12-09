@@ -1,4 +1,4 @@
-import { Big_Shoulders, Cinzel, Cinzel_Decorative, Gruppo } from "next/font/google";
+import { Big_Shoulders, Cinzel, Cinzel_Decorative, Gruppo, Lexend_Exa } from "next/font/google";
 
 /**
  * Display faces for the home Spotlight panels: the same families the pages
@@ -43,5 +43,17 @@ export const loreTitleFace = Cinzel_Decorative({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-spot-lore-title",
+  preload: false,
+});
+
+/**
+ * The Interstellar wordmark, as on its page (science/science-fonts.ts): Lexend Exa
+ * 200, SIL Open Font License 1.1. The panel sets only the word in it.
+ */
+export const scienceFace = Lexend_Exa({
+  weight: "200",
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-spot-science",
   preload: false,
 });

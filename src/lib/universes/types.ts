@@ -170,4 +170,86 @@ export interface PrepUniverse extends UniverseBase {
   intro: string;
 }
 
-export type Universe = GuideUniverse | LoreUniverse | PrepUniverse;
+/** A camera pose on the live black hole, as the explainer asks for it. */
+export interface HolePose {
+  /** Height above the disk plane, degrees (the renderer clamps to -14..34). */
+  elevationDeg: number;
+  /** Orbit round the spin axis, degrees. */
+  azimuthDeg: number;
+  /** Image roll, degrees. */
+  rollDeg: number;
+  /** Narrower field of view = larger hole. 1 = the hero framing. */
+  zoom: number;
+}
+
+/**
+ * A control a reader can use at a step: the camera height, Doppler beaming,
+ * the colour shift (with gravity's part), hiding the disk, or showing only the
+ * light that looped round the hole.
+ */
+export type ScienceControl = "height" | "beaming" | "colour" | "hide-disk" | "looped";
+
+/** One step of the scroll explainer: a pose for the camera and the words beside it. */
+export interface ScienceStep {
+  id: string;
+  heading: string;
+  /** Short paragraphs. Plain text: every sentence is in the server HTML. */
+  body: string[];
+  pose: HolePose;
+  /** A control the reader can use at this step. */
+  control?: ScienceControl;
+  /** An equation, shown under the text (rendered as text, not an image). */
+  equation?: { text: string; caption: string };
+}
+
+/** A person the film section names, matched against TMDB's credits by name and job. */
+export interface SciencePerson {
+  name: string;
+  /** Job as TMDB lists it, to pick the right credit. */
+  job: string;
+  /** What the page says they did (curated, one line). */
+  role: string;
+}
+
+/** A source the page relies on, cited at the foot. */
+export interface ScienceSource {
+  label: string;
+  detail: string;
+  url?: string;
+}
+
+/**
+ * One film's science, explained with a live model: the black hole on the
+ * Interstellar page. Facts and copy are curated here; credits, photos and the
+ * film's figures come from TMDB at render time.
+ */
+export interface ScienceUniverse extends UniverseBase {
+  template: "science";
+  /** The wide-set wordmark on the hero, e.g. "INTERSTELLAR". */
+  wordmark: string;
+  /** What the banner action points at, e.g. "the black hole". */
+  subject: string;
+  /** The single film the page is about (also `entries[0]`). */
+  film: { tmdbId: number };
+  hero: { lead: string };
+  steps: ScienceStep[];
+  /** Time on the near planet: the film's own ratio and the physics behind it. */
+  dilation: {
+    planet: string;
+    /** The film's ratio: one hour there is this many years here. */
+    yearsPerHour: number;
+    /** Paragraphs under the calculator. */
+    body: string[];
+    /** A hand-picked textless TMDB still for the section. */
+    stillPath: string;
+  };
+  /** The people the film section introduces first, in order. */
+  makers: SciencePerson[];
+  /** Short paragraphs on how the science reached the screen. */
+  making: { heading: string; body: string[] }[];
+  sources: ScienceSource[];
+  /** Hand-picked textless stills for the film section, TMDB file paths. */
+  stills: { path: string; alt: string }[];
+}
+
+export type Universe = GuideUniverse | LoreUniverse | PrepUniverse | ScienceUniverse;

@@ -1,43 +1,49 @@
 /**
- * The Avatar hero: woodsprites (atokirina', seeds of the Tree of Souls) drift
- * in the dark beside the title, notice the visitor's pointer and float to it;
- * a few settle around it and cling, pulsing brighter, like the seeds that
- * settle on Jake. A fast move scatters them (they contract and dart off), and
- * they come back. Scrolling lifts them away and fades them out.
+ * The Avatar hero: five woodsprites (atokirina', seeds of the Tree of Souls;
+ * three on phones) swim about the hero like tiny jellyfish, in strokes
+ * (`wisp.ts`), each wandering its own patch of the empty hero (`layout.ts`)
+ * and reacting to the visitor the way the seeds react to Jake
+ * (`behaviour.ts`): they come to a still pointer and settle on it; a swat
+ * startles them; a click scatters them all; scrolling leaves them behind for
+ * a moment, and they fade with the hero.
  *
- * Phone: a held finger (or a tap, for a few seconds) calls them the same way;
- * scrolling lifts them; tilting the phone drifts them (where the browser gives
- * orientation without a permission prompt).
+ * Phone: a resting finger calls the nearest, a flick startles, a tap on empty
+ * space scatters. Never on a control; scrolling is never blocked.
  *
  * Cost model:
- * - 30 fps while they just drift, 60 fps while the visitor plays with them;
- *   the simulation itself always steps at 60 Hz;
- * - one 2D canvas at most 1.5x device pixels, drawn additively with baked
- *   halo sprites (no shadowBlur, no gradients per frame);
- * - nothing in the frame loop or in the event handlers reads layout: the hero
- *   is measured on resize and cached;
- * - stops off screen, in a hidden tab, once scrolled fully away, and at the
- *   frame governor's level 3; level 2 drops the glow strokes and half of them.
+ * - bodies step at a fixed 60 Hz, filaments once per drawn frame;
+ * - 60 fps while anything moves quickly (a snap, a startle, the visitor
+ *   playing, a scroll), 30 fps for the slow glides and sinking between;
+ * - one 2D canvas at most 1.5x device pixels, additive, baked halo sprites;
+ * - no layout reads in the frame loop or the event handlers;
+ * - stops off screen, in a hidden tab, scrolled away, and at the frame
+ *   governor's level 3 (a still frame); level 2 drops the soft pass and the
+ *   canvas goes to 1x.
  */
 
+import {
+  CURIOUS_SPEED,
+  STARTLE_SPEED,
+  direct,
+  makeMind,
+  scatterAll,
+  startleNear,
+  type Mind,
+  type PointerState,
+} from "./behaviour";
 import { bakeInk, drawWisp } from "./draw";
-import { homesFor, rng, zonesFor, type Box, type Home } from "./layout";
+import { PHONE_WIDTH, homesFor, inAvoid, rng, roamMapFor, type RoamMap } from "./layout";
+import { measureHero } from "./measure";
 import { phoneCount, type EywaParams } from "./params";
-import { createWisp, settleWisp, stepWisp, type Steer, type Wisp, type WispStyle } from "./wisp";
+import { DEPTHS, createWisp, nudgeWisp, settleWisp, stepWisp, type Steer, type Wisp, type WispStyle } from "./wisp";
 
-const PHONE = 768;
 const STEP_MS = 1000 / 60;
 const AMBIENT_MS = 1000 / 30;
-/** Pointer speed (CSS px per ms) that scatters them. */
-const SCATTER_SPEED = 2.3;
-const SCATTER_RADIUS = 260;
-const SCATTER_COOLDOWN_MS = 450;
-/** A tap on a phone calls them for this long. */
-const TAP_HOLD_MS = 3800;
-const TOUCH_HOLD_MS = 180;
-/** How many settle on the pointer, and how many hover near it. */
-const CLINGERS = 3;
-const FOLLOWERS = 3;
+/** Scroll lag: the most a sprite is left behind, px (near; less for the far ones). */
+const LAG_PX = 30;
+const LAG_TAU_S = 0.28;
+/** A touch shorter than this is a tap (scatter), longer a resting finger (curious). */
+const TAP_MS = 260;
 const CONTROLS = "a, button, input, select, textarea, label, [role=button], [role=link], [role=dialog]";
 
 export interface EywaParts {
@@ -55,42 +61,7 @@ interface EywaDebug {
   wisps: number;
   mode: string;
   scatters: number;
-}
-
-function relBox(el: Element | null, origin: DOMRect): Box | null {
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  if (r.width < 1 || r.height < 1) return null;
-  return { left: r.left - origin.left, top: r.top - origin.top, width: r.width, height: r.height };
-}
-
-/** Text runs and controls in the hero's column, except the logo: their union. */
-function restBox(column: Element | null, logo: Element | null, origin: DOMRect): Box | null {
-  if (!column) return null;
-  let l = Infinity;
-  let t = Infinity;
-  let r = -Infinity;
-  let b = -Infinity;
-  const take = (rect: DOMRect) => {
-    if (rect.width < 1 || rect.height < 1) return;
-    l = Math.min(l, rect.left);
-    t = Math.min(t, rect.top);
-    r = Math.max(r, rect.right);
-    b = Math.max(b, rect.bottom);
-  };
-  const walker = document.createTreeWalker(column, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.textContent?.trim() || logo?.contains(node)) continue;
-    range.selectNodeContents(node);
-    for (const rect of Array.from(range.getClientRects())) take(rect);
-  }
-  for (const el of Array.from(column.querySelectorAll("a, button, img, svg"))) {
-    if (logo?.contains(el)) continue;
-    take(el.getBoundingClientRect());
-  }
-  if (!Number.isFinite(l)) return null;
-  return { left: l - origin.left, top: t - origin.top, width: r - l, height: b - t };
+  state?: () => { kind: string; x: number; y: number; mode: string; phase: string; bw: number }[];
 }
 
 export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: EywaParts): () => void {
@@ -102,39 +73,37 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
   const ink = bakeInk(params.tint);
   const hero = layer.parentElement ?? layer;
   const article = layer.closest<HTMLElement>("[data-title-theme]");
-  const seed = (params.tint === "sea" ? 76600 : 19995) + params.count * 7919;
+  const random = rng((params.tint === "sea" ? 76600 : 19995) + params.count * 7919);
 
-  // Cached geometry (CSS px).
   let width = 0;
   let height = 0;
-  let originX = 0; // layer's page position
+  let originX = 0;
   let originY = 0;
   let dpr = 1;
-  let phone = false;
-
+  let map: RoamMap | null = null;
   let wisps: Wisp[] = [];
-  let style: WispStyle = { ribs: 18, tendrils: 3, drift: params.drift, sea: params.tint === "sea" };
+  let minds: Mind[] = [];
+  let lags: number[] = [];
+  const style: WispStyle = { drift: params.drift, sea: params.tint === "sea", lean: false };
   let quality = 0;
 
-  // Pointer (client coords; converted to canvas space each frame).
+  // Pointer, client coords (converted to canvas space when used).
   let clientX = 0;
   let clientY = 0;
   let pointerOn = false;
-  let rolesSet = false;
   let lastMoveAt = 0;
-  let lastMoveX = 0;
-  let lastMoveY = 0;
-  let restX = 0;
-  let restY = 0;
-  let speed = 0;
-  let lastScatter = 0;
+  let speed = 0; // px/s
+  let stillSince = 0;
   let touchDownAt = 0;
   let touchHeld = false;
-  let tapUntil = 0;
+  let touchOnControl = false;
   let holdTimer = 0;
-  let windX = 0;
+  // Parallax: the pointer's place in the hero, -1..1, smoothed.
+  let parX = 0;
+  let parY = 0;
 
   let lastScroll = window.scrollY;
+  let smoothScroll = window.scrollY;
   let lastScrollAt = 0;
   let fadeAlpha = 1;
 
@@ -142,7 +111,7 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
   let raf = 0;
   let lastFrame = 0;
   let lastSim = 0;
-  const started = performance.now();
+  let simT = 0;
   let onScreen = true;
 
   function readQuality(): number {
@@ -157,31 +126,6 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     return 1 - u * u * (3 - 2 * u);
   }
 
-  /** Lift factor: near ones rise faster than far ones (parallax). */
-  function liftOf(w: Wisp): number {
-    return 0.35 + 0.45 * w.depth;
-  }
-
-  function measure(): Home[] {
-    const rect = layer.getBoundingClientRect();
-    width = Math.round(rect.width);
-    height = Math.round(rect.height);
-    originX = rect.left + window.scrollX;
-    originY = rect.top + window.scrollY;
-    phone = width < PHONE;
-    const logoEl = hero.querySelector('[data-testid="hero-logo"]');
-    const logoImg = logoEl?.querySelector("img");
-    const logo = relBox(logoImg && logoImg.getBoundingClientRect().width > 0 ? logoImg : logoEl, rect);
-    const column = logoEl?.parentElement?.parentElement ?? null;
-    const image =
-      Array.from(hero.querySelectorAll("img[data-hero-backdrop]"))
-        .map((img) => relBox(img, rect))
-        .find((b) => b !== null) ?? null;
-    const zones = zonesFor({ width, height, logo, rest: restBox(column, logoEl, rect), image });
-    const count = phone ? phoneCount(params.count) : params.count;
-    return homesFor(zones, count, seed);
-  }
-
   function resizeCanvas() {
     dpr = Math.min(window.devicePixelRatio || 1, quality >= 2 ? 1 : 1.5);
     const w = Math.max(1, Math.round(width * dpr));
@@ -192,54 +136,66 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     }
   }
 
-  function build(homes: Home[]) {
-    const random = rng(seed ^ 0x9e3779b9);
-    style = {
-      ribs: phone ? 14 : 18,
-      tendrils: phone ? 2 : 3,
-      drift: params.drift,
-      sea: params.tint === "sea",
-    };
-    const base = (phone ? 34 : 58) * params.size;
-    const scroll = window.scrollY;
-    wisps = homes
-      .map((h) => {
-        const w = createWisp(h, base, style, random);
-        // They arrive floating down into place, like the seeds in the film.
-        if (!reducedMotion) w.y -= (60 + random() * 80) * h.depth;
-        // Already scrolled (a reload mid-page): start lifted.
-        const dy = -scroll * liftOf(w);
-        w.y += dy;
-        w.homeY += dy;
-        if (reducedMotion) {
-          w.fade = 1;
-          w.phase = 0.55 + random() * 0.3;
-        }
-        settleWisp(w, style);
-        return w;
-      })
-      // Far ones first, so near ones draw over them.
-      .sort((a, b) => a.depth - b.depth);
-    rolesSet = false;
-    if (debug) debug.wisps = wisps.length;
+  function build() {
+    if (!map) return;
+    style.lean = map.phone;
+    const count = map.phone ? phoneCount(params.count) : params.count;
+    // Bell widths are shares of the hero's height (desktop ~540px; a phone's hero is shorter, keep a floor).
+    const ref = Math.max(map.phone ? 380 : 420, height) * params.size;
+    wisps = [];
+    minds = [];
+    homesFor(map, count).forEach((home, i) => {
+      const bw = DEPTHS[home.kind].bell * ref;
+      // They rise into place as they fade in (still: right at home).
+      const start = { x: home.x, y: home.y + (reducedMotion ? 0 : 24 + random() * 30) };
+      const w = createWisp(start, home.kind, bw, style, random);
+      w.goalX = home.x;
+      w.goalY = home.y;
+      if (reducedMotion) w.fade = 1;
+      else w.untilSnap = 0.2 + i * 0.45 + random() * 0.5;
+      settleWisp(w);
+      wisps.push(w);
+      minds.push(makeMind({ x: home.x, y: home.y }));
+    });
+    lags = wisps.map(() => 0);
+    if (debug) {
+      debug.wisps = wisps.length;
+      debug.state = () =>
+        wisps.map((w) => ({
+          kind: w.kind,
+          x: Math.round(w.x),
+          y: Math.round(w.y),
+          mode: w.mode,
+          phase: w.phase,
+          bw: Math.round(w.bw),
+        }));
+    }
   }
 
   function layout() {
-    const homes = measure();
+    const m = measureHero(layer, hero);
+    width = m.width;
+    height = m.height;
+    originX = m.originX;
+    originY = m.originY;
+    const before = map;
+    // Margins grow with the biggest umbrella (size param included).
+    const reach = DEPTHS.near.bell * Math.max(m.width < PHONE_WIDTH ? 380 : 420, m.height) * params.size * 0.5;
+    map = roamMapFor(m.boxes, reach);
     resizeCanvas();
-    if (homes.length !== wisps.length) {
-      build(homes);
+    if (!map) {
+      wisps = [];
       return;
     }
-    // Same group: only move their homes; they drift over.
-    const scroll = window.scrollY;
-    const sorted = [...homes].sort((a, b) => a.depth - b.depth);
-    wisps.forEach((w, i) => {
-      const h = sorted[i];
-      if (!h) return;
-      w.homeX = h.x;
-      w.homeY = h.y - scroll * liftOf(w);
-    });
+    if (!wisps.length || !before || before.phone !== map.phone || Math.abs(before.width - map.width) > 40) {
+      build();
+    } else {
+      // Same group, new geometry: move their homes, they swim over.
+      const homes = homesFor(map, wisps.length);
+      minds.forEach((mind, i) => {
+        if (homes[i]) mind.home = { x: homes[i].x, y: homes[i].y };
+      });
+    }
   }
 
   function draw() {
@@ -249,80 +205,36 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalCompositeOperation = "lighter";
     const cheap = quality >= 2;
-    const shown = cheap ? Math.ceil(wisps.length * 0.5) : wisps.length;
-    // Cheap mode keeps the near half (they are sorted far to near).
-    for (let i = wisps.length - shown; i < wisps.length; i++) {
-      drawWisp(ctx, wisps[i], ink, { alpha: fadeAlpha, cheap });
+    // Far first, near last.
+    for (const kind of ["far", "mid", "near"] as const) {
+      for (const w of wisps) {
+        if (w.kind !== kind) continue;
+        // Parallax by depth, none for one sitting on the pointer.
+        const p = w.mode === "settle" || w.mode === "curious" ? 0 : DEPTHS[kind].parallax;
+        drawWisp(ctx, w, ink, { alpha: fadeAlpha, cheap, dx: -parX * p, dy: -parY * p });
+      }
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     if (debug) debug.mode = cheap ? "cheap" : "full";
   }
 
-  /** Pointer in canvas space, or null when it is not over the hero. */
-  function pointerInCanvas(now: number): { x: number; y: number } | null {
-    const touchActive = touchHeld || now < tapUntil;
-    if (!pointerOn && !touchActive) return null;
-    const x = clientX + window.scrollX - originX;
-    const y = clientY + window.scrollY - originY;
-    if (x < -20 || x > width + 20 || y < -20 || y > height + 20) return null;
-    return { x, y };
+  function toCanvas(x: number, y: number): { x: number; y: number } {
+    return { x: x + window.scrollX - originX, y: y + window.scrollY - originY };
   }
 
-  function assignRoles(x: number, y: number) {
-    const order = wisps
-      .map((w, i) => ({ i, d: Math.hypot(w.x - x, w.y - y) }))
-      .sort((a, b) => a.d - b.d);
-    const clingers = Math.min(CLINGERS, wisps.length);
-    order.forEach(({ i }, rank) => {
-      const w = wisps[i];
-      if (rank < clingers) {
-        w.role = 2;
-        w.slotAngle = (rank / clingers) * Math.PI * 2 - Math.PI / 2 + 0.4;
-        w.slotRadius = (phone ? 20 : 30) + rank * (phone ? 7 : 10);
-      } else if (rank < clingers + FOLLOWERS) {
-        w.role = 1;
-        w.slotAngle = ((rank - clingers) / FOLLOWERS) * Math.PI * 2 + 1.1;
-        w.slotRadius = (phone ? 70 : 110) + (rank - clingers) * (phone ? 18 : 30);
-      } else {
-        w.role = 0;
-      }
-    });
-    rolesSet = true;
+  /** The pointer (or a resting finger) over the hero, in canvas space, or null. */
+  function pointerState(now: number): PointerState | null {
+    if (!pointerOn && !touchHeld) return null;
+    const p = toCanvas(clientX, clientY);
+    if (p.x < -20 || p.x > width + 20 || p.y < -20 || p.y > height + 20) return null;
+    const sp = touchHeld ? 0 : speed;
+    return { x: p.x, y: p.y, speed: sp, stillFor: (now - stillSince) / 1000 };
   }
 
-  function releaseRoles() {
-    for (const w of wisps) w.role = 0;
-    rolesSet = false;
-  }
-
-  /**
-   * A flick from (x0, y0) to (x1, y1): everything near its path is blown away
-   * from the path and along the flick, contracts at once, and ignores the
-   * pointer for a moment.
-   */
-  function scatter(x0: number, y0: number, x1: number, y1: number, now: number) {
-    if (debug) debug.scatters += 1;
-    const fx = x1 - x0;
-    const fy = y1 - y0;
-    const len = Math.hypot(fx, fy) || 1;
-    const ux = fx / len;
-    const uy = fy / len;
-    for (const w of wisps) {
-      // Nearest point on the flick's path.
-      const u = Math.max(0, Math.min(1, ((w.x - x0) * fx + (w.y - y0) * fy) / (len * len)));
-      const dx = w.x - (x0 + fx * u);
-      const dy = w.y - (y0 + fy * u);
-      const d = Math.hypot(dx, dy);
-      if (d > SCATTER_RADIUS) continue;
-      const f = (1 - d / SCATTER_RADIUS) * 8 + 2.5;
-      const nx = d > 1 ? dx / d : -uy;
-      const ny = d > 1 ? dy / d : ux;
-      w.vx += (nx * 0.75 + ux * 0.6) * f;
-      w.vy += (ny * 0.75 + uy * 0.6) * f - 1.4;
-      w.startledUntil = now + 1300 + Math.random() * 900;
-      w.phase = 0; // a startled one contracts at once
-    }
+  /** A calm stroke must not end over the title, the text, a face, or up in the navbar band. */
+  function blocked(x: number, y: number): boolean {
+    return !!map && (inAvoid(map, x, y) || y < map.y0 * 0.8);
   }
 
   function tick(now: number) {
@@ -330,56 +242,57 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     raf = window.requestAnimationFrame(tick);
     const scroll = window.scrollY;
     if (scroll !== lastScroll) lastScrollAt = now;
-    const pointer = pointerInCanvas(now);
-    const lively =
-      pointer !== null ||
-      now - lastScrollAt < 700 ||
-      now - started < 3500 ||
-      wisps.some((w) => now < w.startledUntil);
-    const minGap = lively && quality < 2 ? STEP_MS : AMBIENT_MS;
+    // No move events while the mouse rests: its speed decays to zero.
+    if (now - lastMoveAt > 100) speed = 0;
+    const busy =
+      pointerOn ||
+      touchHeld ||
+      now - lastScrollAt < 900 ||
+      wisps.some((w) => w.phase !== "glide" || w.mode === "flee" || w.mode === "settle" || Math.hypot(w.vx, w.vy) > 25);
+    const minGap = busy && quality < 2 ? STEP_MS : AMBIENT_MS;
     if (now - lastFrame < minGap - 2) return;
+    const frameDt = Math.min(0.1, (now - lastFrame) / 1000);
     lastFrame = now;
     const t0 = debug ? performance.now() : 0;
 
-    // Scroll: they rise faster than the page and fade.
-    const dScroll = scroll - lastScroll;
-    if (dScroll !== 0) {
-      lastScroll = scroll;
-      for (const w of wisps) {
-        const dy = -dScroll * liftOf(w);
-        w.y += dy;
-        w.homeY += dy;
-      }
-    }
+    // Scroll: the page leaves them behind for a moment (near most), then they catch up.
+    lastScroll = scroll;
+    smoothScroll += (scroll - smoothScroll) * (1 - Math.exp(-frameDt / LAG_TAU_S));
+    const behind = Math.max(-LAG_PX, Math.min(LAG_PX, scroll - smoothScroll));
+    wisps.forEach((w, i) => {
+      const lag = behind * DEPTHS[w.kind].lag;
+      nudgeWisp(w, lag - lags[i]);
+      lags[i] = lag;
+    });
     fadeAlpha = scrollFade(scroll);
 
-    if (pointer && !rolesSet) assignRoles(pointer.x, pointer.y);
-    if (!pointer && rolesSet) releaseRoles();
+    // Parallax eases after the pointer.
+    const pointer = pointerState(now);
+    const tx = pointer ? Math.max(-1, Math.min(1, (pointer.x / Math.max(1, width)) * 2 - 1)) : 0;
+    const ty = pointer ? Math.max(-1, Math.min(1, (pointer.y / Math.max(1, height)) * 2 - 1)) : 0;
+    const ease = 1 - Math.exp(-frameDt / 0.5);
+    parX += (tx - parX) * ease;
+    parY += (ty - parY) * ease;
 
-    // The simulation steps at 60 Hz whatever the frame rate.
+    if (map) direct(wisps, minds, map, pointer, simT, random);
+
+    // Fixed 60 Hz steps for the bodies; the filaments once, covering them all.
     const gap = now - lastSim;
     let steps = Math.round(gap / STEP_MS);
     lastSim = now;
     if (steps < 1) steps = 1;
-    // Slow frames catch up (at most 4 steps); back from a real pause, no burst.
     if (gap > 250) steps = 1;
     else if (steps > 4) steps = 4;
-    const steer: Steer = {
-      t: (now - started) / 1000,
-      now,
-      px: pointer?.x ?? null,
-      py: pointer?.y ?? null,
-      windX,
-    };
-    // Bodies step at 60 Hz; their chains once per frame, covering all the steps.
-    for (let s = 0; s < steps; s++) for (const w of wisps) stepWisp(w, style, steer, s === steps - 1 ? steps : 0);
+    for (let s = 0; s < steps; s++) {
+      simT += 1 / 60;
+      const steer: Steer = { t: simT, random, blocked };
+      for (const w of wisps) stepWisp(w, style, steer, s === steps - 1 ? steps : 0);
+    }
     draw();
     if (debug) {
       debug.frames += 1;
       debug.workMs += performance.now() - t0;
     }
-
-    // Scrolled fully away: nothing to show; the scroll handler wakes it.
     if (fadeAlpha <= 0.003) stop();
   }
 
@@ -388,6 +301,7 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     if (scrollFade(window.scrollY) <= 0.003 && fadeAlpha <= 0.003) return;
     running = true;
     lastSim = performance.now();
+    lastFrame = lastSim - STEP_MS;
     raf = window.requestAnimationFrame(tick);
   }
 
@@ -403,72 +317,81 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
   }
 
   // ---- events --------------------------------------------------------------
-  function onPointerMove(e: PointerEvent) {
-    if (e.pointerType === "mouse") {
-      const now = e.timeStamp || performance.now();
-      const dt = now - lastMoveAt;
-      if (dt < 200) {
-        // High-rate mice (and coalesced events) deliver moves under a frame apart:
-        // a floor on dt keeps one jittery pair from reading as a flick.
-        const v = Math.hypot(e.clientX - lastMoveX, e.clientY - lastMoveY) / Math.max(dt, 12);
-        speed = speed * 0.4 + v * 0.6;
-      } else if (dt >= 200) {
-        speed = 0;
-      }
-      // Where the pointer last rested: the start of a flick.
-      if (speed < 0.8) {
-        restX = e.clientX;
-        restY = e.clientY;
-      }
-      lastMoveAt = now;
-      lastMoveX = e.clientX;
-      lastMoveY = e.clientY;
-      clientX = e.clientX;
-      clientY = e.clientY;
-      pointerOn = true;
-      const p = pointerInCanvas(performance.now());
-      if (p && speed > SCATTER_SPEED && performance.now() - lastScatter > SCATTER_COOLDOWN_MS) {
-        lastScatter = performance.now();
-        scatter(restX + window.scrollX - originX, restY + window.scrollY - originY, p.x, p.y, performance.now());
-        restX = e.clientX;
-        restY = e.clientY;
-      }
-      if (p) start();
-    } else if (touchHeld) {
-      clientX = e.clientX;
-      clientY = e.clientY;
-    }
+  function onControl(target: EventTarget | null): boolean {
+    return target instanceof Element && !!target.closest(CONTROLS);
   }
-  // A finger on a control (Trailer, Watch, a link) is using the page, not calling them.
-  let touchOnControl = false;
-  function onControl(e: PointerEvent): boolean {
-    return e.target instanceof Element && !!e.target.closest(CONTROLS);
+
+  function insideHero(x: number, y: number): boolean {
+    const p = toCanvas(x, y);
+    return p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height;
+  }
+
+  function onPointerMove(e: PointerEvent) {
+    if (e.pointerType !== "mouse") {
+      if (touchHeld) {
+        clientX = e.clientX;
+        clientY = e.clientY;
+      }
+      return;
+    }
+    const now = performance.now();
+    const dt = now - lastMoveAt;
+    const px = clientX;
+    const py = clientY;
+    if (dt < 200 && pointerOn) {
+      // A floor on dt: high-rate mice send moves under a frame apart.
+      const v = (Math.hypot(e.clientX - px, e.clientY - py) / Math.max(dt, 12)) * 1000;
+      speed = speed * 0.4 + v * 0.6;
+    } else {
+      speed = 0;
+    }
+    if (speed >= CURIOUS_SPEED) stillSince = now;
+    lastMoveAt = now;
+    clientX = e.clientX;
+    clientY = e.clientY;
+    const inside = insideHero(e.clientX, e.clientY);
+    if (inside && !pointerOn) stillSince = now;
+    pointerOn = inside;
+    if (inside && speed > STARTLE_SPEED) {
+      const a = toCanvas(px, py);
+      const b = toCanvas(e.clientX, e.clientY);
+      const n = startleNear(wisps, minds, a.x, a.y, b.x, b.y, simT);
+      if (debug && n > 0) debug.scatters += 1;
+    }
+    if (inside) start();
+  }
+  function onClick(e: MouseEvent) {
+    // A tap already scattered them (onPointerUp); this is its synthetic click.
+    if (e instanceof PointerEvent && e.pointerType !== "" && e.pointerType !== "mouse") return;
+    if (onControl(e.target) || !insideHero(e.clientX, e.clientY)) return;
+    const p = toCanvas(e.clientX, e.clientY);
+    scatterAll(wisps, minds, p.x, p.y, width, simT);
+    if (debug) debug.scatters += 1;
+    start();
   }
   function onPointerDown(e: PointerEvent) {
     if (e.pointerType === "mouse") return;
-    touchOnControl = onControl(e);
+    touchOnControl = onControl(e.target);
     if (touchOnControl) return;
     touchDownAt = performance.now();
     clientX = e.clientX;
     clientY = e.clientY;
     window.clearTimeout(holdTimer);
     holdTimer = window.setTimeout(() => {
+      // A resting finger: curious, like a still pointer.
       touchHeld = true;
-      rolesSet = false;
+      stillSince = performance.now() - 600;
       start();
-    }, TOUCH_HOLD_MS);
+    }, TAP_MS);
   }
   function onPointerUp(e: PointerEvent) {
     if (e.pointerType === "mouse") return;
     window.clearTimeout(holdTimer);
-    const quick = performance.now() - touchDownAt < 320;
+    const tap = performance.now() - touchDownAt < TAP_MS;
     touchHeld = false;
-    if (quick && !touchOnControl && !onControl(e)) {
-      // A tap calls them to that spot for a few seconds.
-      clientX = e.clientX;
-      clientY = e.clientY;
-      tapUntil = performance.now() + TAP_HOLD_MS;
-      rolesSet = false;
+    if (tap && !touchOnControl && !onControl(e.target) && insideHero(e.clientX, e.clientY)) {
+      const p = toCanvas(e.clientX, e.clientY);
+      scatterAll(wisps, minds, p.x, p.y, width, simT);
       start();
     }
   }
@@ -477,6 +400,28 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     // The finger became a scroll: let go.
     window.clearTimeout(holdTimer);
     touchHeld = false;
+  }
+  // A flick on a phone is a scroll gesture, so it is read from passive touchmoves:
+  // a fast finger startles whatever it sweeps past.
+  let touchX = 0;
+  let touchY = 0;
+  let touchAt = 0;
+  function onTouchMove(e: TouchEvent) {
+    const t = e.touches[0];
+    if (!t) return;
+    const now = performance.now();
+    const dt = now - touchAt;
+    if (dt > 0 && dt < 120) {
+      const v = (Math.hypot(t.clientX - touchX, t.clientY - touchY) / Math.max(dt, 12)) * 1000;
+      if (v > STARTLE_SPEED && insideHero(t.clientX, t.clientY)) {
+        const a = toCanvas(touchX, touchY);
+        const b = toCanvas(t.clientX, t.clientY);
+        startleNear(wisps, minds, a.x, a.y, b.x, b.y, simT);
+      }
+    }
+    touchX = t.clientX;
+    touchY = t.clientY;
+    touchAt = now;
   }
   function onPointerOut(e: PointerEvent) {
     if (e.pointerType === "mouse" && !e.relatedTarget) pointerOn = false;
@@ -490,10 +435,6 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
   function onVisibility() {
     if (document.hidden) stop();
     else start();
-  }
-  function onOrientation(e: DeviceOrientationEvent) {
-    const g = e.gamma ?? 0;
-    windX = Math.max(-1, Math.min(1, g / 40)) * 0.006;
   }
 
   const io = new IntersectionObserver((entries) => {
@@ -544,16 +485,12 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("pointerup", onPointerUp, { passive: true });
     window.addEventListener("pointercancel", onPointerCancel, { passive: true });
+    window.addEventListener("click", onClick, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
     document.addEventListener("pointerout", onPointerOut, { passive: true });
     window.addEventListener("blur", onBlur);
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
-    const coarse = window.matchMedia("(pointer: coarse)").matches;
-    const DOE = window.DeviceOrientationEvent as (typeof DeviceOrientationEvent & { requestPermission?: unknown }) | undefined;
-    // iOS asks for permission first; we never prompt, so tilt is Android-only.
-    if (coarse && DOE && typeof DOE.requestPermission !== "function") {
-      window.addEventListener("deviceorientation", onOrientation, { passive: true });
-    }
     start();
   }
 
@@ -569,10 +506,11 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     window.removeEventListener("pointerdown", onPointerDown);
     window.removeEventListener("pointerup", onPointerUp);
     window.removeEventListener("pointercancel", onPointerCancel);
+    window.removeEventListener("click", onClick);
+    window.removeEventListener("touchmove", onTouchMove);
     document.removeEventListener("pointerout", onPointerOut);
     window.removeEventListener("blur", onBlur);
     window.removeEventListener("scroll", onScroll);
     document.removeEventListener("visibilitychange", onVisibility);
-    window.removeEventListener("deviceorientation", onOrientation);
   };
 }

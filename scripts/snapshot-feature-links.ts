@@ -187,6 +187,9 @@ async function main(): Promise<void> {
         }
       : null;
   const { getPrepData } = await import("../src/server/services/universes/prep");
+  const { getFilmData } = await import("../src/server/services/universes/film");
+  type FilmPerson = NonNullable<Awaited<ReturnType<typeof getFilmData>>>["cast"][number];
+  const { dilationFactor, formatFactor } = await import("../src/lib/interstellar/time-dilation");
 
   const links: Links = { movie: new Map(), series: new Map(), person: new Map() };
   const previews = new Map<string, Preview>();
@@ -297,6 +300,45 @@ async function main(): Promise<void> {
         images: [],
         figures,
         items: interleave([bearers, titles]),
+      });
+    } else if (universe.template === "science") {
+      // One film: the page shows its makers and cast, all from the one cached
+      // credits call the page itself makes.
+      const film = await getFilmData(universe);
+      if (!film || film.cast.length === 0) fail(`${featureId}: TMDB returned no cast`);
+      const people = film ? [...film.makers, ...film.cast] : [];
+      for (const person of people) add(links.person, person.id, featureId);
+      notes.push(`${featureId}: ${people.length} people`);
+
+      // Preview: the drawn hole needs no images. The figure is the page's own
+      // headline number; the tiles are the film, then makers and cast in turn.
+      const figures: Preview["figures"] = [
+        {
+          value: `${formatFactor(dilationFactor(universe.dilation.yearsPerHour))}×`,
+          label: "slower time near Gargantua",
+        },
+        { value: String(universe.steps.length), label: "ideas, shown on a live model" },
+      ];
+      const entries = await hydrateEntries(universe);
+      const toItem = (person: FilmPerson): PreviewItem | null =>
+        person.profilePath
+          ? {
+              type: "person",
+              id: person.id,
+              name: person.name,
+              image: person.profilePath,
+              lead: person.name,
+              note: person.role,
+            }
+          : null;
+      previews.set(featureId, {
+        images: [],
+        figures,
+        items: interleave([
+          entries.map(entryItem),
+          (film?.makers ?? []).map(toItem),
+          (film?.cast ?? []).map(toItem),
+        ]),
       });
     } else {
       const data = await getPrepData(universe);
