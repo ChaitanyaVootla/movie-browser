@@ -1,0 +1,122 @@
+import type { ControlSetEntry } from "./control-set";
+
+/**
+ * The atmosphere base (batch 12): titles outside the top 100 whose looks teach
+ * the recipe's atmosphere half. Hand-kept (the top-100 file is generated), so
+ * the review page at /design/title-fx/top can list them. Rank 0.
+ *
+ * Five more atmosphere-base titles are already in the top 100 (Se7en, The
+ * Godfather, Finding Nemo, Mad Max: Fury Road, Peaky Blinders) and are listed
+ * there, not here: the review list keys rows by title key.
+ * Votes and averages: TMDB, read from the dev database on Dec 9 2026.
+ */
+export const ATMOSPHERE_BASE: ControlSetEntry[] = [
+  {
+    key: "movie:281957",
+    rank: 0,
+    title: "The Revenant",
+    year: 2015,
+    votes: 20047,
+    voteAverage: 7.5,
+    posterPath: "/ji3ecJphATlVgWNY0B0RVXZizdf.jpg",
+    tier: "top",
+    customCandidate: false,
+    why: "atmosphere base: fine wind-driven snow on a snow still",
+  },
+  {
+    key: "movie:78",
+    rank: 0,
+    title: "Blade Runner",
+    year: 1982,
+    votes: 15740,
+    voteAverage: 7.9,
+    posterPath: "/63N9uy8nd9j7Eog2axPQ8lbr3Wj.jpg",
+    tier: "top",
+    customCandidate: false,
+    why: "atmosphere base: thin blue-white rain over the night city",
+  },
+  {
+    key: "movie:4348",
+    rank: 0,
+    title: "Pride & Prejudice",
+    year: 2005,
+    votes: 9104,
+    voteAverage: 8,
+    posterPath: "/o8UhmEbWPHmTUxP0lMuCoqNkbB3.jpg",
+    tier: "top",
+    customCandidate: false,
+    why: "atmosphere base: nothing, the misty still needs no fog",
+  },
+  {
+    key: "movie:639",
+    rank: 0,
+    title: "When Harry Met Sally...",
+    year: 1989,
+    votes: 4877,
+    voteAverage: 7.4,
+    posterPath: "/rFOiFUhTMtDetqCGClC9PIgnC1P.jpg",
+    tier: "top",
+    customCandidate: false,
+    why: "atmosphere base: a few autumn leaves drifting beside the title",
+  },
+  {
+    key: "movie:11216",
+    rank: 0,
+    title: "Cinema Paradiso",
+    year: 1988,
+    votes: 5090,
+    voteAverage: 8.4,
+    posterPath: "/aRgPnx4aPS96f7CnhJH7IG5dN1A.jpg",
+    tier: "top",
+    customCandidate: false,
+    why: "atmosphere base: dust in the lamp beam plus projector flicker",
+  },
+  {
+    key: "movie:49047",
+    rank: 0,
+    title: "Gravity",
+    year: 2013,
+    votes: 16988,
+    voteAverage: 7.2,
+    posterPath: "/kZ2nZw8D681aphje8NJi8EfbL1U.jpg",
+    tier: "top",
+    customCandidate: false,
+    why: "atmosphere base: nothing, the emptiness of space is the film",
+  },
+  {
+    key: "movie:857",
+    rank: 0,
+    title: "Saving Private Ryan",
+    year: 1998,
+    votes: 18212,
+    voteAverage: 8.2,
+    posterPath: "/uqx37cS8cpHg8U35f9U5IBlrCV3.jpg",
+    tier: "top",
+    customCandidate: false,
+    why: "atmosphere base: nothing but coarse grain; the still carries the smoke",
+  },
+  {
+    key: "movie:38757",
+    rank: 0,
+    title: "Tangled",
+    year: 2010,
+    votes: 12958,
+    voteAverage: 7.6,
+    posterPath: "/ym7Kst6a4uodryxqbGOxmewF235.jpg",
+    tier: "top",
+    customCandidate: false,
+    why: "atmosphere base: nothing; the painted sky of lanterns beats ours",
+  },
+  {
+    key: "movie:12477",
+    rank: 0,
+    title: "Grave of the Fireflies",
+    year: 1988,
+    votes: 7033,
+    voteAverage: 8.5,
+    posterPath: "/k9tv1rXZbOhH7eiCk378x61kNQ1.jpg",
+    tier: "top",
+    customCandidate: false,
+    why: "atmosphere base: a few slow pulsing fireflies beside the title",
+  },
+];

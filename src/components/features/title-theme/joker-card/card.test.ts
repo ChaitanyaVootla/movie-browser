@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+import { aeroFor, createRng } from "./aero";
+import { bat, createCard, poseOf, restingCard, scrollWind, spawn, stepCard, wrapAngle, type CardTraits } from "./card";
+import { cardScene } from "./layout";
+import { JOKER_CARD_DEFAULTS } from "./params";
+import { lightFor, lowestY, rotation } from "./pose";
+
+const scene = cardScene(1425, 540, false, JOKER_CARD_DEFAULTS, 540, [{ left: 48, top: 467, right: 305, bottom: 507 }]);
+const traits: CardTraits = { restMs: 5000, burnMs: 1600, smokeMs: 1500, gapMinMs: 8000, gapMaxMs: 15000 };
+
+/** Runs a card at 60 fps until `stop` or `maxMs`; returns the elapsed ms. */
+function run(seed: number, stop: (mode: string) => boolean, maxMs = 30000) {
+  const rng = createRng(seed);
+  const aero = aeroFor(scene.L);
+  const c = createCard(scene, rng, 0, 0);
+  let now = 0;
+  let maxX = -Infinity;
+  let minX = Infinity;
+  while (now < maxMs) {
+    now += 1000 / 60;
+    stepCard(c, 1 / 60, now, scene, traits, rng, aero);
+    if (c.mode === "fall") {
+      maxX = Math.max(maxX, c.x);
+      minX = Math.min(minX, c.x);
+    }
+    if (stop(c.mode)) break;
+  }
+  return { c, now, rng, minX, maxX };
+}
+
+describe("card life", () => {
+  it("falls in 5 to 8 s and lands in the landing band, on the floor, face on", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const { c, now } = run(seed, (m) => m === "rest");
+      expect(c.mode).toBe("rest");
+      // From spawn above the top to lying still, settle included.
+      expect(now).toBeGreaterThan(4500);
+      expect(now).toBeLessThan(9000);
+      const pose = poseOf(c, scene, now);
+      expect(pose.x).toBeGreaterThanOrEqual(scene.land.l - 0.5);
+      expect(pose.x).toBeLessThanOrEqual(scene.land.r + 0.5);
+      expect(lowestY(pose, rotation(pose), scene.W, scene.L)).toBeCloseTo(scene.groundY, 3);
+      expect(lightFor(rotation(pose)).face).toBe(true);
+    }
+  });
+
+  it("stays roughly inside its band while it falls", () => {
+    for (const seed of [11, 12, 13, 14]) {
+      const { minX, maxX } = run(seed, (m) => m === "settle");
+      expect(minX).toBeGreaterThan(scene.band.l - scene.L * 2);
+      expect(maxX).toBeLessThan(scene.band.r + scene.L * 2.5);
+    }
+  });
+
+  it("lies there, burns, smokes, then waits 8 to 15 s for the next card", () => {
+    const { c, now, rng } = run(3, (m) => m === "rest");
+    const aero = aeroFor(scene.L);
+    const seen: string[] = [];
+    let t = now;
+    let waitStart = 0;
+    while (t < now + 40000) {
+      t += 1000 / 60;
+      const before = c.mode;
+      stepCard(c, 1 / 60, t, scene, traits, rng, aero);
+      if (c.mode !== before) {
+        seen.push(c.mode);
+        if (c.mode === "wait") waitStart = t;
+        if (c.mode === "fall") break;
+      }
+    }
+    expect(seen).toEqual(["burn", "smoke", "wait", "fall"]);
+    expect(t - waitStart).toBeGreaterThanOrEqual(8000);
+    expect(t - waitStart).toBeLessThanOrEqual(15100);
+  });
+
+  it("the next card comes from somewhere else", () => {
+    const rng = createRng(9);
+    const c = createCard(scene, rng, 0, 0);
+    let close = 0;
+    for (let i = 0; i < 30; i++) {
+      const prev = c.lastSpawnX;
+      spawn(c, scene, rng, 0);
+      if (prev >= 0 && Math.abs(c.x - prev) < (scene.band.r - scene.band.l) * 0.3) close++;
+    }
+    expect(close).toBeLessThan(3);
+  });
+
+  it("a fast pointer through a falling card bats it: more spin, pushed along", () => {
+    const rng = createRng(4);
+    const c = createCard(scene, rng, 0, 0);
+    spawn(c, scene, rng, 0);
+    c.y = 200;
+    const om = Math.abs(c.plate.om);
+    const u = c.plate.u;
+    expect(bat(c, 1000, c.x - 10, c.y + 5, 1500, 0, scene)).toBe(true);
+    expect(Math.abs(c.plate.om)).toBeGreaterThan(om + 3);
+    expect(c.plate.u).toBeGreaterThan(u);
+    // A slow pointer, a far pointer, or a second bat at once does nothing.
+    expect(bat(c, 1100, c.x, c.y, 1500, 0, scene)).toBe(false);
+    expect(bat(c, 2000, c.x, c.y, 100, 0, scene)).toBe(false);
+    expect(bat(c, 3000, c.x + 400, c.y, 1500, 0, scene)).toBe(false);
+  });
+
+  it("scrolling down is a wind that takes the falling card up and back", () => {
+    const rng = createRng(4);
+    const aero = aeroFor(scene.L);
+    const c = createCard(scene, rng, 0, 0);
+    spawn(c, scene, rng, 0);
+    c.y = 300;
+    c.z = 0;
+    const y0 = c.y;
+    scrollWind(c, 120, scene);
+    for (let i = 0; i < 30; i++) stepCard(c, 1 / 60, i * 16, scene, traits, rng, aero);
+    expect(c.y).toBeLessThan(y0);
+    expect(c.z).toBeLessThan(0);
+  });
+
+  it("a resting card (reduced motion) lies face on at the foot of the hero, bottom left of its band", () => {
+    const c = restingCard(scene, createRng(1), 0);
+    const pose = poseOf(c, scene, 0);
+    expect(c.mode).toBe("rest");
+    expect(lightFor(rotation(pose)).face).toBe(true);
+    expect(lowestY(pose, rotation(pose), scene.W, scene.L)).toBeCloseTo(scene.groundY, 3);
+    expect(pose.x).toBeLessThan((scene.land.l + scene.land.r) / 2);
+  });
+
+  it("wrapAngle folds into [-PI, PI]", () => {
+    expect(Math.abs(wrapAngle(3 * Math.PI))).toBeCloseTo(Math.PI);
+    expect(wrapAngle(-0.5)).toBeCloseTo(-0.5);
+    expect(Math.abs(wrapAngle(7))).toBeLessThanOrEqual(Math.PI);
+  });
+});

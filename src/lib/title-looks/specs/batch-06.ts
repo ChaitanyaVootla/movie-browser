@@ -213,25 +213,24 @@ export const BATCH_06: TitleLook[] = [
   },
   {
     key: "movie:76341",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Mad Max: Fury Road: Max beside the Interceptor under the teal sky, the film's own orange-and-teal. Chrome orange accent, sky teal secondary; the Fury Road sandstorm's orange grit streams through the dark by the title, away from Max.",
+      "Mad Max: Fury Road: Max beside the wrecked Interceptor on the orange flat under a teal storm sky. Desert orange accent, storm teal secondary, the sky's dark edge as the ground; grit streams right to left along the ground, the dust kind with wind (sand never read).",
     images: {
-      // Max and the Interceptor on the right; the hill and sky open to the left.
-      backdrop: { tmdbPath: "/uT895WNwm0aIJRtGizcQhrejWUo.jpg", focal: { x: 0.6, y: 0.55 } },
-      logo: { tmdbPath: "/uiXCDDtRTsB18nIes9IEyZglP3m.png" },
+      backdrop: { tmdbPath: "/9hdEQmLC14EbBVnGSjI4WM1ElZB.jpg", focal: { x: 0.62, y: 0.5 } },
+      logo: { tmdbPath: "/iuQ4XVqH8S6ztJopadow5QgEpod.png" },
     },
     palette: {
-      accent: { l: 0.8, c: 0.15, h: 65 },
-      secondary: { l: 0.78, c: 0.09, h: 200 },
-      base: null,
+      accent: { l: 0.8, c: 0.16, h: 65 },
+      secondary: { l: 0.74, c: 0.1, h: 205 },
+      base: { l: 0.14, c: 0.03, h: 215 },
     },
     layers: {
-      air: [{ kind: "dust", intensity: 1.3, density: 1.6, speed: 2, scale: 1.1, wind: 175, color: "accent", seed: 76341 }],
+      air: [{ kind: "dust", zone: "stage", intensity: 1.25, density: 1.4, speed: 2, scale: 1.1, wind: 180, color: "warm", band: { from: 0.35, to: 0.7 }, seed: 76341 }],
       light: null,
-      film: { kind: "grain", intensity: 0.8 },
+      film: { kind: "grain", intensity: 0.5 },
       skin: null,
     },
   },

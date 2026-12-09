@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the joker-card prop is being built. Renders nothing. */
-export function LazyJokerCard(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the card's physics, drawing and burn live in
+ * their own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyJokerCard = dynamic(() => import("./joker-card-layer"), {
+  ssr: false,
+  loading: () => null,
+});

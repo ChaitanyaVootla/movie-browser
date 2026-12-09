@@ -107,8 +107,10 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   "one-ring": 5,
   doodles: 8,
   hud: 8,
-  "joker-card": 8,
-  mixtape: 8,
+  // ~1.3-1.8% at 4x while falling, ~3-4% for the 3 s burn, 0 between cards (dev build).
+  "joker-card": 6,
+  // 0 JS at rest (compositor animations), ~2-3 ms/frame at 4x while winding (dev build).
+  mixtape: 5,
   tesseract: 8,
   // Bursty: ~0 at rest, ~15 in the worst 5 s snap window at 4x, ~2-3 averaged (dev build).
   "snap-dust": 10,

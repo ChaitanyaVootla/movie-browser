@@ -1,0 +1,148 @@
+/* Guardians of the Galaxy: Quill's mixtape, over the whole hero section (art and
+   text), never catching a click. A real 3D box (CSS preserve-3d): the face, the
+   four edges, the recessed inside with the reels; the compositor does the turning. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+/* Zero-g lag: the cassette hangs back while the page scrolls under it, so the
+   visitor gets to watch it wind (the page-scroll timeline, compositor only). */
+.drift {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.anchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.ready {
+  visibility: visible;
+}
+.float,
+.tilt {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+  backface-visibility: hidden;
+}
+.spin {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.spin canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.blur {
+  opacity: 0;
+}
+.glass {
+  overflow: hidden;
+}
+/* The glint: a narrow bright streak with a soft companion, slid across by the tilt. */
+.glint {
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: 0;
+  width: 70%;
+  background: linear-gradient(
+    105deg,
+    rgb(255 255 255 / 0) 26%,
+    rgb(255 255 255 / 0.16) 36%,
+    rgb(255 255 255 / 0.6) 43%,
+    rgb(255 255 255 / 0.95) 46%,
+    rgb(255 255 255 / 0.3) 49%,
+    rgb(255 255 255 / 0) 53%,
+    rgb(255 255 255 / 0.4) 58%,
+    rgb(255 255 255 / 0) 63%
+  );
+  will-change: transform, opacity;
+}
+.sheen {
+  background: radial-gradient(60% 70% at 30% 25%, rgb(255 252 240 / 0.28), rgb(255 252 240 / 0) 70%);
+  will-change: transform, opacity;
+}
+/* The four edges: moulded cream plastic, lit from the upper left. */
+.edgeTop {
+  background:
+    linear-gradient(90deg, transparent 10%, rgb(40 28 14 / 0.75) 10%, rgb(40 28 14 / 0.75) 17%, transparent 17%,
+      transparent 83%, rgb(40 28 14 / 0.75) 83%, rgb(40 28 14 / 0.75) 90%, transparent 90%) 0 0 / 100% 42% no-repeat,
+    linear-gradient(180deg, #d9cba9, #f1e7cf 70%, #e8dcc0);
+}
+.edgeBottom {
+  background:
+    linear-gradient(90deg, transparent 30%, #4a2a18 30%, #5c341f 70%, transparent 70%) 0 30% / 100% 40% no-repeat,
+    linear-gradient(90deg, transparent 28%, #1c130c 28%, #1c130c 72%, transparent 72%) 0 0 / 100% 100% no-repeat,
+    linear-gradient(180deg, #a8956d, #bfac83);
+}
+.edgeLeft {
+  background:
+    repeating-linear-gradient(180deg, rgb(255 250 236 / 0) 0 3px, rgb(120 96 60 / 0.16) 3px 4px),
+    linear-gradient(90deg, #d8caa8, #ece1c6);
+}
+.edgeRight {
+  background:
+    repeating-linear-gradient(180deg, rgb(255 250 236 / 0) 0 3px, rgb(60 44 22 / 0.2) 3px 4px),
+    linear-gradient(90deg, #b9a67f, #a3906a);
+}
+.shadowFloat {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.shadow {
+  position: absolute;
+  inset: 6%;
+  border-radius: 6%;
+  background: rgb(0 0 0 / 0.55);
+  filter: blur(14px);
+  will-change: transform;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page (the same
+   page-scroll timeline as the title's other effects). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: mixtape-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 160px 760px;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .drift {
+      animation: mixtape-drift linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+/* --mt-dx / --mt-dy are set per layout (desktop: hang back at 0.7 of the scroll). */
+@keyframes mixtape-drift {
+  to {
+    transform: translate(var(--mt-dx, 0px), var(--mt-dy, 0px));
+  }
+}
+@keyframes mixtape-out {
+  to {
+    opacity: 0.2;
+  }
+}

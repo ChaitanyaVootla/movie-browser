@@ -127,26 +127,22 @@ export const BATCH_10: TitleLook[] = [
   },
   {
     key: "series:60574",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Peaky Blinders: Tommy's silhouette, cigarette lit, at a railing over Small Heath's foundry smoke. Foundry-fire amber accent on a soot-blue ground; smoke curls up through the dark beside the title, continuing the still's own, with a few foundry sparks rising in it.",
+      "Peaky Blinders: Tommy in cap and coat, the street behind him lost in smoke and steam. Furnace amber accent, steel grey-blue secondary; grey smoke drifts out of the still's own smoke, held off the Watch row. The embers are dropped.",
     images: {
-      // Tommy in silhouette on the right; smoke and the foundry yard to his left.
-      backdrop: { tmdbPath: "/dzq83RHwQcnP6WGJ6YkenIqeaa5.jpg", focal: { x: 0.55, y: 0.4 } },
+      backdrop: { tmdbPath: "/aKy57ZG61xTOk7ho9Rn82drz4PS.jpg", focal: { x: 0.8, y: 0.3 } },
       logo: { tmdbPath: "/eKsi6bSHYJp6pGABTFjTp2uG8Ux.png" },
     },
     palette: {
-      accent: { l: 0.8, c: 0.12, h: 65 },
-      secondary: { l: 0.74, c: 0.04, h: 240 },
-      base: { l: 0.155, c: 0.02, h: 235 },
+      accent: { l: 0.78, c: 0.13, h: 65 },
+      secondary: { l: 0.72, c: 0.04, h: 240 },
+      base: { l: 0.15, c: 0.01, h: 240 },
     },
     layers: {
-      air: [
-        { kind: "smoke", intensity: 0.9, density: 1.3, seed: 60574 },
-        { kind: "embers", intensity: 0.9, density: 0.35, seed: 1919 },
-      ],
+      air: [{ kind: "smoke", zone: "stage", intensity: 0.9, density: 1.3, speed: 0.5, band: { from: 0, to: 0.7 }, seed: 60574 }],
       light: null,
       film: { kind: "grain", intensity: 0.8 },
       skin: null,

@@ -8,6 +8,7 @@ import { COST_CAP, lookCost } from "./cost";
 import { SPECS } from "./specs";
 import { tmdbFallbackArt } from "./fallback-art";
 import { CONTROL_SET, CONTROL_SET_EXTRAS } from "./control-set";
+import { ATMOSPHERE_BASE } from "./control-set-base";
 import { ATMOSPHERE_ZONE } from "@/lib/title-fx/catalog";
 
 const base = {
@@ -40,7 +41,7 @@ describe("registry", () => {
     expect(dupes).toEqual([]);
   });
   it("every spec in SPECS passes the strict schema and is in the control set", () => {
-    const known = new Set<string>([...CONTROL_SET, ...CONTROL_SET_EXTRAS].map((e) => e.key));
+    const known = new Set<string>([...CONTROL_SET, ...CONTROL_SET_EXTRAS, ...ATMOSPHERE_BASE].map((e) => e.key));
     for (const s of SPECS) {
       expect(strictTitleLookSchema.safeParse(s).success, s.key).toBe(true);
       expect(known.has(s.key), s.key).toBe(true);

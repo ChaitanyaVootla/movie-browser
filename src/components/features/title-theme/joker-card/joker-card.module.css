@@ -1,0 +1,95 @@
+/* The Dark Knight's calling card: over the whole hero section, never catching
+   a click. Per frame only transforms and opacities change (compositor). */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* One card: two sides back to back, and its edge for when it is seen edge on. */
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+  will-change: transform;
+  visibility: hidden;
+}
+.side {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  /* No filter here: a drop-shadow on a 3D-turning side measured as a worse scroll p95. */
+}
+.back {
+  transform: rotateX(180deg);
+}
+.side canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+/* Light on the side that shows: a darkening, and a warm glint from the street lights. */
+.shade,
+.glint {
+  position: absolute;
+  inset: 0;
+  border-radius: 6%/4.3%;
+  opacity: 0;
+  will-change: opacity;
+}
+.shade {
+  background: rgb(6 10 20);
+}
+.glint {
+  background: linear-gradient(135deg, rgb(255 205 130 / 0.9), rgb(255 170 90 / 0.25) 60%, rgb(255 170 90 / 0));
+  mix-blend-mode: screen;
+}
+.edge {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 1.6px;
+  margin-top: -0.8px;
+  background: linear-gradient(90deg, #b9ae99, #e2d9c6 40%, #cbbfa8);
+  transform: rotateX(90deg);
+}
+
+/* The landed card's contact shadow. */
+.shadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.25) 60%, rgb(0 0 0 / 0));
+  will-change: transform, opacity;
+}
+
+/* The fire's glow, sparks and smoke, around the landed card only while it burns. */
+.fx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: joker-card-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes joker-card-out {
+  to {
+    opacity: 0.15;
+  }
+}

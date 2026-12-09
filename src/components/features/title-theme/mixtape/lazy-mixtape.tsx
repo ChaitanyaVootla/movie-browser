@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the mixtape prop is being built. Renders nothing. */
-export function LazyMixtape(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the cassette's drawing, reels and 3D box live in
+ * their own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyMixtape = dynamic(() => import("./mixtape-layer"), {
+  ssr: false,
+  loading: () => null,
+});

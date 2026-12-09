@@ -4,6 +4,7 @@ import {
   CONTROL_SET_EXTRAS,
   type ControlSetEntry,
 } from "@/lib/title-looks/control-set";
+import { ATMOSPHERE_BASE } from "@/lib/title-looks/control-set-base";
 import { getTitleLook } from "@/lib/title-looks/registry";
 import { getTitleSkin } from "@/lib/title-theme/skins";
 import { getMediaPath } from "@/lib/utils";
@@ -44,6 +45,6 @@ function toRow(e: ControlSetEntry): Row {
 /** Review tool, not linked from the site: list on the left, the real page on the right. */
 export default function TopControlSetPage() {
   return (
-    <ControlSetBrowser rows={CONTROL_SET.map(toRow)} extras={CONTROL_SET_EXTRAS.map(toRow)} />
+    <ControlSetBrowser rows={CONTROL_SET.map(toRow)} extras={[...CONTROL_SET_EXTRAS, ...ATMOSPHERE_BASE].map(toRow)} />
   );
 }
