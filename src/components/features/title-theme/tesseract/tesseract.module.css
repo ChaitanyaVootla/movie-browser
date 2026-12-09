@@ -1,0 +1,66 @@
+/* The Tesseract: over the whole hero section (art and text), never catching a
+   click. Only the small canvas, the cool light round it and (for a moment)
+   the portal ring are painted; all move by transform. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas,
+.light {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+/* The cool light the cube casts on the hero and the back of the logo. */
+.light {
+  opacity: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(110 185 255 / 0.2),
+    rgb(80 160 255 / 0.09) 40%,
+    rgb(60 140 255 / 0.03) 70%,
+    rgb(60 140 255 / 0) 100%
+  );
+  will-change: transform, opacity;
+}
+/* The portal opening: one thin blue-white ring that widens as it travels. */
+.ring {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(
+    closest-side,
+    rgb(70 150 255 / 0) 0%,
+    rgb(70 150 255 / 0.04) 62%,
+    rgb(90 170 255 / 0.14) 88%,
+    rgb(150 210 255 / 0.6) 95%,
+    rgb(230 246 255 / 1) 98%,
+    rgb(150 210 255 / 0.5) 99.2%,
+    rgb(150 210 255 / 0) 100%
+  );
+  will-change: transform, opacity;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page (the same
+   page-scroll timeline as the title's other effects). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: tesseract-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes tesseract-out {
+  to {
+    opacity: 0.2;
+  }
+}

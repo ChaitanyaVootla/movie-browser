@@ -15,7 +15,7 @@ export const BATCH_03: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "The Avengers: the six together on the right, clean teal on the left for the steel title. Tesseract blue accent, Iron Man red secondary, the still's teal edge as the ground. Its prop (the Tesseract) is not built yet: until then nothing but the still.",
+      "The Avengers: the six together on the right, clean teal on the left for the steel title. Tesseract blue accent, Iron Man red secondary, the still's teal edge as the ground. The prop: the Tesseract floats beside the title, a glass cube with blue-white energy turning inside; it brightens and throws arcs toward the pointer, and a click opens a portal ring.",
     images: {
       // The team on the right, the only still where they are not under the title (1920 wide).
       backdrop: { tmdbPath: "/7QTdhc1OoYItyQFFf6qNmFG6ro6.jpg", focal: { x: 0.7, y: 0.25 } },

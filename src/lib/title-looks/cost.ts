@@ -113,7 +113,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   "joker-card": 6,
   // 0 JS at rest (compositor animations), ~2-3 ms/frame at 4x while winding (dev build).
   mixtape: 5,
-  tesseract: 8,
+  // ~1.2-1.4% at 4x idle (25 fps), 30 fps while scrolling, DPR capped 1.5 (dev build).
+  tesseract: 6,
   // Bursty: ~0 at rest, ~15 in the worst 5 s snap window at 4x, ~2-3 averaged (dev build).
   "snap-dust": 10,
   // Own frame work 0.18-0.33 ms at 4x on the dev build; re-measure on the beta.
