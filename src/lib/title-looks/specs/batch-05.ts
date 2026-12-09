@@ -33,7 +33,7 @@ export const BATCH_05: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Deadpool: finger to the mask, the city on fire behind him and he does not care. Suit red accent, warm white secondary. Its prop (his crayon doodles on our page) is not built yet: until then nothing but the still.",
+      "Deadpool: finger to the mask, the city on fire behind him and he does not care. Suit red accent, warm white secondary. The prop: he breaks the fourth wall and scribbles on our page in red crayon (a heart round the logo, an arrow at the Trailer button, a stick figure of himself on the logo), boiling like hand-drawn animation; a click draws a heart.",
     images: {
       // Deadpool, finger to the mask, centre-right; the burning city behind.
       backdrop: { tmdbPath: "/en971MEXui9diirXlogOrPKmsEn.jpg", focal: { x: 0.52, y: 0.35 } },

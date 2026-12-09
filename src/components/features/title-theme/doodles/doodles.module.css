@@ -1,0 +1,36 @@
+/* Deadpool's crayon doodles: over the whole hero section (art and text), never
+   catching a click. Each doodle is its own small canvas; only its transform
+   (the hover grow and shake) and opacity (fade out) change outside a redraw.
+   overflow stays visible: the arrow reaches the Trailer button just under the hero. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.doodle {
+  position: absolute;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  transition:
+    transform 0.14s ease-out,
+    opacity 0.32s ease-out;
+}
+
+/* Scrolling away from the hero: the ink eases out with the page (the same
+   page-scroll timeline as the title's other effects), late enough that the
+   figure covering his eyes is still seen mid-scroll. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: doodles-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 140px 760px;
+    }
+  }
+}
+@keyframes doodles-out {
+  to {
+    opacity: 0.12;
+  }
+}

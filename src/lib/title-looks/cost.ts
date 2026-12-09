@@ -106,7 +106,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   feather: 4,
   // ~1.15% main thread at 4x (30 fps idle) on the dev build; re-measure on the beta.
   "one-ring": 5,
-  doodles: 8,
+  // ~0.2-0.3% at 4x boiling, ~2% while a doodle draws (dev build).
+  doodles: 4,
   hud: 8,
   // ~1.3-1.8% at 4x while falling, ~3-4% for the 3 s burn, 0 between cards (dev build).
   "joker-card": 6,

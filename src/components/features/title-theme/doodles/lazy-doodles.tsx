@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the doodles prop is being built. Renders nothing. */
-export function LazyDoodles(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the doodles' drawing and timing live in their own
+ * chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyDoodles = dynamic(() => import("./doodles-layer"), {
+  ssr: false,
+  loading: () => null,
+});
