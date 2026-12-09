@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the feather prop is being built. Renders nothing. */
-export function LazyFeather(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the feather's physics and drawing live in their
+ * own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyFeather = dynamic(() => import("./feather-layer"), {
+  ssr: false,
+  loading: () => null,
+});

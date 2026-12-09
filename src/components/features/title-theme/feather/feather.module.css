@@ -1,0 +1,45 @@
+/* Forrest Gump's feather: over the whole hero section (art and text), never
+   catching a click. Only transforms change per frame (compositor). */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sprite {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+  visibility: hidden;
+}
+/* The soft shadow on the ground, only when it is down there. */
+.shadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(14 26 48 / 0.5), rgb(14 26 48 / 0.2) 55%, rgb(14 26 48 / 0));
+  will-change: transform, opacity;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page (the same
+   page-scroll timeline as the title's other effects). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: feather-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes feather-out {
+  to {
+    opacity: 0.2;
+  }
+}

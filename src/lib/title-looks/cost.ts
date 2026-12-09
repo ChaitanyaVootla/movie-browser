@@ -100,7 +100,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   tumbleweed: 8,
   // Placeholder until the prop is measured.
   "code-rain": 8,
-  feather: 8,
+  // Drawn once, moved with CSS transforms: ~0.9% main thread at 4x on the dev build.
+  feather: 4,
   "one-ring": 8,
   "snap-dust": 8,
   // Own frame work 0.18-0.33 ms at 4x on the dev build; re-measure on the beta.
