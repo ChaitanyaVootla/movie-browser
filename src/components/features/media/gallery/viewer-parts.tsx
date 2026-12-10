@@ -76,6 +76,7 @@ export const StageShot = forwardRef<
       }}
     >
       <img
+        data-stage-preview
         src={shotUrl(shot, previewSize(shot))}
         alt=""
         aria-hidden
@@ -97,6 +98,34 @@ export const StageShot = forwardRef<
     </div>
   );
 });
+
+/**
+ * The ambilight behind the stage: the current image, blurred. A new one fades in
+ * OVER the last one, which stays until the fade ends, so the background never
+ * drops to black between images.
+ */
+export function Ambient({ src }: { src: string | null }) {
+  const [layers, setLayers] = useState<{ src: string; id: number }[]>(() => (src ? [{ src, id: 0 }] : []));
+  const top = layers[layers.length - 1];
+  // Derived during render (not in an effect): a new src joins on top at once.
+  if ((src ?? null) !== (top?.src ?? null)) {
+    setLayers(src ? [...layers.slice(-1), { src, id: (top?.id ?? 0) + 1 }] : []);
+  }
+  return (
+    <>
+      {layers.map((l, i) => (
+        <img
+          key={l.id}
+          src={l.src}
+          alt=""
+          onAnimationEnd={i === layers.length - 1 ? () => setLayers((all) => all.slice(-1)) : undefined}
+          // Every layer keeps the class: the fill holds a finished fade, and the key never replays it.
+          className={cn("absolute inset-0 size-full scale-125 object-cover opacity-45 blur-3xl", styles.fadeIn)}
+        />
+      ))}
+    </>
+  );
+}
 
 const THUMB_H = 56;
 

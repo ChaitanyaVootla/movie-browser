@@ -89,4 +89,15 @@ describe("FilmReel", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Posters/ }));
     expect(screen.getByRole("img", { name: "Dune: Part Two, poster 1" }).getAttribute("src")).toContain("/w342/poster1.jpg");
   });
+
+  it("eases the focus zoom: the transition names `scale`, the property Tailwind v4's scale-* sets", () => {
+    // Listing `transform` instead made the zoom jump in one frame while only the brightness eased.
+    render(<FilmReel set={SET} onOpen={vi.fn()} />);
+    const cls = screen.getByRole("img", { name: "Dune: Part Two, still 1" }).className;
+    expect(cls).toContain("group-hover/frame:scale-[1.045]");
+    expect(cls).toContain("transition-[scale,filter]");
+    expect(cls).not.toMatch(/transition-\[transform/);
+    // Kept on its own layer, so no re-raster snap where the transition starts and ends.
+    expect(cls).toContain("[will-change:scale,filter]");
+  });
 });

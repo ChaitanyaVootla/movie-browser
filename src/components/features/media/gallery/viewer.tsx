@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- TMDB art, pre-sized by URL */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -30,7 +29,8 @@ import {
 } from "./img";
 import type { GallerySet, OpenRequest, Shot, ShotKind } from "./types";
 import { SavePanel } from "./save-panel";
-import { Filmstrip, StageShot, ViewerButton } from "./viewer-parts";
+import { Ambient, Filmstrip, StageShot, ViewerButton } from "./viewer-parts";
+import { slideAnimations, warmImage, whenDecoded } from "./slide-transition";
 import styles from "./gallery.module.css";
 
 const SLIDE_MS = 5000;
@@ -67,7 +67,9 @@ export function GalleryViewer({
   onNavigate?: (to: { kind: ShotKind; index: number; dir: number }) => void;
 }) {
   const [view, setView] = useState<View>({ kind: request.kind, index: request.index, dir: 0, serial: 0 });
-  const [prev, setPrev] = useState<{ shot: Shot; serial: number } | null>(null);
+  // The image on its way out. `id` is the serial it was shown under, so its layer keeps
+  // the same React key (and DOM node, decoded pixels, drag offset) while it leaves.
+  const [prev, setPrev] = useState<{ shot: Shot; id: number; serial: number } | null>(null);
   const [stage, setStage] = useState<{ w: number; h: number } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [zoom, setZoom] = useState<Zoom>(null);
@@ -83,8 +85,18 @@ export function GalleryViewer({
 
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const curLayerRef = useRef<HTMLDivElement>(null);
-  const prevLayerRef = useRef<HTMLDivElement>(null);
+  // One layer per shown image, keyed by the serial it arrived under.
+  const layersRef = useRef(new Map<number, HTMLDivElement>());
+  const layerRef = useCallback(
+    (id: number) => (el: HTMLDivElement | null) => {
+      if (el) layersRef.current.set(id, el);
+      else layersRef.current.delete(id);
+    },
+    []
+  );
+  const slideAnimsRef = useRef<Animation[]>([]);
+  /** Px the current layer was dragged by a finger when a swipe let go (read by the next slide). */
+  const dragXRef = useRef(0);
   const shotRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const openedRef = useRef(false);
@@ -122,10 +134,14 @@ export function GalleryViewer({
       if (list.length === 0) return;
       const index = ((to.index % list.length) + list.length) % list.length;
       if (kind === view.kind && index === view.index) return;
+      // A move during a move: land the running one first, so no half-revealed
+      // image jumps back into view as the new outgoing one.
+      for (const a of slideAnimsRef.current) a.finish();
+      slideAnimsRef.current = [];
       setZoom(null);
       const leaving = listOf(set, view.kind)[view.index];
       const serial = view.serial + 1;
-      setPrev(leaving ? { shot: leaving, serial } : null);
+      setPrev(leaving ? { shot: leaving, id: view.serial, serial } : null);
       setView({ kind, index, dir: to.dir, serial });
       onNavigate?.({ kind, index, dir: to.dir });
     },
@@ -171,44 +187,30 @@ export function GalleryViewer({
   }, [box, request.from]);
 
   // --- slide transition: the new image wipes in from the side it came from ---
+  // Runs before paint, so the first frame already shows the incoming layer closed and
+  // the outgoing one where it was; both start once the incoming image is decoded.
+  const prevId = prev?.id;
   useLayoutEffect(() => {
     if (view.serial === 0) return;
-    const cur = curLayerRef.current;
-    const old = prevLayerRef.current;
-    const reduce = prefersReducedMotion();
-    const d = view.dir;
-    const opts: KeyframeAnimationOptions = {
-      duration: reduce ? 160 : d === 0 ? 380 : 640,
-      easing: "cubic-bezier(0.65, 0, 0.35, 1)",
+    const incoming = layersRef.current.get(view.serial) ?? null;
+    const outgoing = prevId === undefined ? null : (layersRef.current.get(prevId) ?? null);
+    const dragX = dragXRef.current;
+    dragXRef.current = 0;
+    const anims = slideAnimations({ incoming, outgoing, dir: view.dir, dragX, reduce: prefersReducedMotion() });
+    slideAnimsRef.current = anims;
+    const serial = view.serial;
+    const leave = outgoing ? anims[anims.length - 1] : null;
+    if (leave) leave.onfinish = () => setPrev((p) => (p && p.serial === serial ? null : p));
+    let live = true;
+    void whenDecoded(incoming?.querySelector<HTMLImageElement>("img[data-stage-preview]")).then(() => {
+      if (live) for (const a of anims) if (a.playState === "paused") a.play();
+    });
+    return () => {
+      live = false;
     };
-    if (cur) {
-      cur.animate(
-        reduce || d === 0
-          ? [
-              { opacity: 0, transform: reduce ? "none" : "scale(0.98)" },
-              { opacity: 1, transform: "none" },
-            ]
-          : [
-              { clipPath: d > 0 ? "inset(0 0 0 100%)" : "inset(0 100% 0 0)", transform: `translateX(${d * 8}%)` },
-              { clipPath: "inset(0 0 0 0)", transform: "translateX(0)" },
-            ],
-        opts
-      );
-    }
-    if (old) {
-      const a = old.animate(
-        reduce || d === 0
-          ? [{ opacity: 1 }, { opacity: 0 }]
-          : [
-              { transform: "translateX(0) scale(1)", filter: "brightness(1)" },
-              { transform: `translateX(${-d * 14}%) scale(0.94)`, filter: "brightness(0.35)" },
-            ],
-        { ...opts, fill: "forwards" }
-      );
-      const serial = view.serial;
-      a.onfinish = () => setPrev((p) => (p && p.serial === serial ? null : p));
-    }
-  }, [view.serial, view.dir]);
+    // One go() sets view.serial and prev together; prevId needs no run of its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.serial]);
 
   // --- keyboard, focus, scroll lock ---------------------------------------------
   useEffect(() => {
@@ -275,11 +277,11 @@ export function GalleryViewer({
     return () => window.removeEventListener("keydown", onKey);
   }, [next, previous, go, shots.length, zoom, close, toggleZoom, download, saveOpen]);
 
-  // Warm the neighbours so the next wipe has pixels to show.
+  // Warm (fetch and decode) the neighbours so the next wipe has pixels at once.
   useEffect(() => {
     for (const d of [1, -1]) {
       const s = shots[(view.index + d + shots.length) % shots.length];
-      if (s) new Image().src = shotUrl(s, previewSize(s));
+      if (s) warmImage(shotUrl(s, previewSize(s)));
     }
     const n = shots[(view.index + 1) % shots.length];
     if (n) new Image().src = shotUrl(n, "original");
@@ -311,10 +313,11 @@ export function GalleryViewer({
     if (!t.mode && Math.hypot(dx, dy) > 8) {
       t.mode = zoom ? "pan" : Math.abs(dx) > Math.abs(dy) ? "x" : dy > 0 ? "down" : null;
     }
-    if (t.mode === "x" && curLayerRef.current) {
-      curLayerRef.current.style.transform = `translateX(${dx}px)`;
-    } else if (t.mode === "down" && curLayerRef.current && rootRef.current) {
-      curLayerRef.current.style.transform = `translateY(${dy}px) scale(${1 - Math.min(dy, 400) / 1600})`;
+    const cur = layersRef.current.get(view.serial);
+    if (t.mode === "x" && cur) {
+      cur.style.transform = `translateX(${dx}px)`;
+    } else if (t.mode === "down" && cur && rootRef.current) {
+      cur.style.transform = `translateY(${dy}px) scale(${1 - Math.min(dy, 400) / 1600})`;
       rootRef.current.style.backgroundColor = `rgb(0 0 0 / ${1 - Math.min(dy, 400) / 500})`;
     } else if (t.mode === "pan" && t.z) {
       setZoom({ ...t.z, ox: clamp(t.z.ox - dx / 4), oy: clamp(t.z.oy - dy / 4) });
@@ -327,7 +330,7 @@ export function GalleryViewer({
     if (!t) return;
     const dx = e.clientX - t.x;
     const dy = e.clientY - t.y;
-    const layer = curLayerRef.current;
+    const layer = layersRef.current.get(view.serial);
     const reset = () => {
       if (layer) {
         layer.animate([{ transform: layer.style.transform || "none" }, { transform: "none" }], {
@@ -340,9 +343,11 @@ export function GalleryViewer({
     };
     if (t.mode === "x") {
       const fast = Math.abs(dx) / (performance.now() - t.t) > 0.5;
-      if (layer) layer.style.transform = "";
-      if (Math.abs(dx) > 70 || (fast && Math.abs(dx) > 24)) (dx < 0 ? next : previous)();
-      else reset();
+      if (shots.length > 1 && (Math.abs(dx) > 70 || (fast && Math.abs(dx) > 24))) {
+        // The dragged image leaves from where the finger let go, not from the centre.
+        dragXRef.current = dx;
+        (dx < 0 ? next : previous)();
+      } else reset();
     } else if (t.mode === "down") {
       if (dy > 110) close();
       else reset();
@@ -375,14 +380,7 @@ export function GalleryViewer({
     >
       {/* Ambilight: the current image, blurred, lit behind everything. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        {view.kind !== "logo" && (
-          <img
-            key={shot.path}
-            src={shotUrl(shot, "w300")}
-            alt=""
-            className={cn("absolute inset-0 size-full scale-125 object-cover opacity-45 blur-3xl", styles.fadeIn)}
-          />
-        )}
+        <Ambient src={view.kind !== "logo" ? shotUrl(shot, "w300") : null} />
         <div className="absolute inset-0 bg-black/45" />
       </div>
 
@@ -465,15 +463,19 @@ export function GalleryViewer({
         onPointerCancel={() => (touch.current = null)}
         onClick={onStageClick}
       >
+        {/* One key per shown image, kept while it leaves: the leaving layer is the very
+            node that was on screen (no remount, no reload, no jump back to the centre). */}
         {prev && box && stage && (
-          <div ref={prevLayerRef} aria-hidden className="absolute inset-0 grid place-items-center">
-            <StageShot key={`p-${prev.shot.path}`} shot={prev.shot} box={fitShot(plateFor(prev.shot), stage, dpr)} alt="" zoom={null} plate={plate} />
+          <div key={`l${prev.id}`} ref={layerRef(prev.id)} aria-hidden className="absolute inset-0 grid place-items-center">
+            <div>
+              <StageShot shot={prev.shot} box={fitShot(plateFor(prev.shot), stage, dpr)} alt="" zoom={null} plate={plate} />
+            </div>
           </div>
         )}
         {box && (
-          <div ref={curLayerRef} className="absolute inset-0 grid place-items-center">
+          <div key={`l${view.serial}`} ref={layerRef(view.serial)} className="absolute inset-0 grid place-items-center">
             <div className={cn(!zoom && "cursor-zoom-in")}>
-              <StageShot key={shot.path} ref={shotRef} shot={shot} box={box} alt={`${set.title}, ${label}`} zoom={zoom} plate={plate} />
+              <StageShot ref={shotRef} shot={shot} box={box} alt={`${set.title}, ${label}`} zoom={zoom} plate={plate} />
             </div>
           </div>
         )}

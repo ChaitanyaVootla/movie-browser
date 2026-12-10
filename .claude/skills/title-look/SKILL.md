@@ -70,8 +70,11 @@ Reuse other props' pure helpers read-only (e.g. joker-card's burn/fx, feather's 
 - The controller looks at one still before shipping (Read the PNG). If something is off, send
   a short numbered fix list back to the same agent.
 - Remove the id from `SKINS_IN_PROGRESS`, set the weight, then
-  `bash D/tools/ship-beta.sh -m "<message>" <paths…>` (copies to `C:/dev/mb-beta`, strips CR,
-  runs tsc/vitest/eslint, commits, pushes `beta`). Include `kit` when the prop imports it.
+  `bash D/tools/ship-beta.sh [--prod] -m "<message>" <paths…>` (copies to `C:/dev/mb-beta`, strips
+  CR, runs tsc/vitest/eslint, commits, pushes `beta`; with `--prod` it skips `beta` and
+  fast-forwards `next`, i.e. deploys prod). Since Dec 10 2026 the owner wants polish straight to
+  prod (`--prod`); use the beta only to preview new feature work. It copies but never deletes:
+  `git rm` removed files in `C:/dev/mb-beta` yourself. Include `kit` when the prop imports it.
   **Never run two ships at once** (git collides): wait for one to print its commit.
 
 ## 6. Running it with agents (efficiency)

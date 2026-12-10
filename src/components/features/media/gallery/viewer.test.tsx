@@ -20,20 +20,38 @@ import type { GallerySet, Shot } from "./types";
 beforeAll(() => {
   // The save panel asks TMDB for the file size; never let a test reach the network.
   vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
-  // happy-dom has no Web Animations API; a finished, inert stand-in.
-  if (typeof Element.prototype.animate !== "function") {
-    Object.defineProperty(Element.prototype, "animate", {
-      configurable: true,
-      value: () => ({ onfinish: null, cancel() {}, finished: Promise.resolve() }),
-    });
-  }
+  // happy-dom has no Web Animations API: an inert stand-in that records play state.
+  Object.defineProperty(Element.prototype, "animate", {
+    configurable: true,
+    value: function (this: Element) {
+      const a = {
+        target: this,
+        playState: "running",
+        onfinish: null,
+        pause: () => void (a.playState = "paused"),
+        play: () => void (a.playState = "running"),
+        finish: () => void (a.playState = "finished"),
+        cancel: () => void (a.playState = "idle"),
+        finished: Promise.resolve(),
+      };
+      animations.push(a);
+      return a;
+    },
+  });
 });
+
+const animations: { target: Element; playState: string }[] = [];
 
 afterEach(() => {
   cleanup();
   historyDismiss.mockClear();
   vi.useRealTimers();
+  animations.length = 0;
+  Reflect.deleteProperty(HTMLImageElement.prototype, "decode");
 });
+
+const original = (n: number) =>
+  Array.from(document.querySelectorAll<HTMLImageElement>("img")).find((i) => i.src.includes(`/original/s${n}.jpg`));
 
 const shot = (i: number): Shot => ({ path: `/s${i}.jpg`, width: 3840, height: 2160, ratio: 16 / 9, lang: null, kind: "still" });
 const SET: GallerySet = {
@@ -87,5 +105,50 @@ describe("GalleryViewer", () => {
     act(() => vi.advanceTimersByTime(400));
     expect(screen.queryByRole("dialog", { name: "Save image" })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("moves the same on-screen node out (no remount, no reload, no jump back)", () => {
+    open();
+    const shown = original(1);
+    expect(shown).toBeDefined();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    // The leaving image is the very element that was on screen, not a fresh copy.
+    expect(original(1)).toBe(shown);
+    expect(original(2)).toBeDefined();
+  });
+
+  it("starts the move only once the incoming image is decoded", async () => {
+    const pending: (() => void)[] = [];
+    Object.defineProperty(HTMLImageElement.prototype, "decode", {
+      configurable: true,
+      value: () => new Promise<void>((r) => pending.push(r)),
+    });
+    open();
+    animations.length = 0;
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(animations).toHaveLength(2);
+    expect(animations.every((a) => a.playState === "paused")).toBe(true);
+    await act(async () => pending.forEach((r) => r()));
+    expect(animations.every((a) => a.playState === "running")).toBe(true);
+  });
+
+  it("lands a running move before starting the next", () => {
+    Object.defineProperty(HTMLImageElement.prototype, "decode", { configurable: true, value: () => new Promise(() => {}) });
+    open();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    const first = animations.slice(-2);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(first.every((a) => a.playState === "finished")).toBe(true);
+  });
+
+  it("keeps the old ambilight under the new one until the new one has faded in", () => {
+    open();
+    const ambient = () => Array.from(document.querySelectorAll<HTMLImageElement>("img")).filter((i) => i.className.includes("blur-3xl"));
+    expect(ambient()).toHaveLength(1);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    const both = ambient();
+    expect(both.map((i) => i.src.split("/").pop())).toEqual(["s1.jpg", "s2.jpg"]);
+    fireEvent.animationEnd(both[1]);
+    expect(ambient().map((i) => i.src.split("/").pop())).toEqual(["s2.jpg"]);
   });
 });

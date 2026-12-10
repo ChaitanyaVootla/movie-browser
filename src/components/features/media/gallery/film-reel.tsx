@@ -267,8 +267,14 @@ function Frame({
             className={cn(
               // Focus on the frame under the pointer (or keyboard focus): the
               // image eases in a little, like a lens pulling focus. Neighbours stay as they are.
-              // A gentle ease-in-out over 0.9s (an expo-out curve did most of the zoom in its first 100ms and read as a jump).
-              "transition-[transform,filter] duration-[900ms] ease-[cubic-bezier(0.4,0,0.2,1)] [backface-visibility:hidden] motion-reduce:transition-none",
+              // Tailwind v4's scale-* sets the standalone `scale` property, not `transform`:
+              // the transition must name `scale`, or the zoom jumps in one frame while only
+              // the brightness eases (the "jerky" focus, Dec 2026). Both run on the compositor.
+              // will-change keeps the image on its own layer for good: frames sit at fractional
+              // x (width = height × ratio), and a layer created at hover start and dropped at the
+              // end re-rasters the image there, a visible sharpness snap at both ends.
+              "transition-[scale,filter] duration-[900ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
+              "motion-safe:[@media(hover:hover)]:[will-change:scale,filter]",
               "[@media(hover:hover)]:group-hover/frame:scale-[1.045] [@media(hover:hover)]:group-hover/frame:brightness-110",
               "group-has-[:focus-visible]/frame:scale-[1.045] motion-reduce:!scale-100",
               logo ? "absolute inset-[16%] size-[68%] object-contain" : "size-full object-cover"
