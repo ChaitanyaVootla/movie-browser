@@ -128,7 +128,7 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   compass: 4,
   diary: 5,
   frost: 6,
-  "goblet-fire": 8,
+  "goblet-fire": 6,
   // Bursty: ~0 at rest, ~15 in the worst 5 s snap window at 4x, ~2-3 averaged (dev build).
   "snap-dust": 10,
   // Own frame work 0.18-0.33 ms at 4x on the dev build; re-measure on the beta.

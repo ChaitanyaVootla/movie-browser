@@ -1,0 +1,66 @@
+/* The Goblet of Fire: over the whole hero section (art and text), never
+   catching a click. Per frame only the small flame canvas is drawn; the rest
+   moves by transform and opacity. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas,
+.scrap,
+.glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.canvas {
+  will-change: transform;
+}
+.scrap {
+  visibility: hidden;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+}
+/* The flame's cool light on the logo's top edge and the air round the cup;
+   the red one takes over while the Goblet chooses. */
+.glow {
+  opacity: 0;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    closest-side,
+    rgb(130 180 255 / 0.36),
+    rgb(100 160 255 / 0.15) 45%,
+    rgb(80 140 255 / 0.04) 75%,
+    rgb(80 140 255 / 0) 100%
+  );
+  will-change: opacity;
+}
+.red {
+  background: radial-gradient(
+    closest-side,
+    rgb(255 110 80 / 0.36),
+    rgb(255 70 50 / 0.15) 45%,
+    rgb(255 60 40 / 0.04) 75%,
+    rgb(255 60 40 / 0) 100%
+  );
+}
+
+/* Scrolling away from the hero: the layer eases out with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: goblet-fire-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes goblet-fire-out {
+  to {
+    opacity: 0.2;
+  }
+}
