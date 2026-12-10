@@ -271,6 +271,27 @@ the fixed clamp height to `auto`, and the content flows at natural height (`md:p
 to clear the navbar; mobile `pt-[calc(env(safe-area-inset-top,0px)+2.5rem)]` — the
 inset covers the iOS standalone status bar). The with-backdrop layout is unchanged.
 
+### Hero fades (the picture always ends in exactly the base colour)
+
+Every edge where hero imagery meets a solid colour must reach that colour at
+**full opacity, on an eased ramp** (smoothstep alpha stops: zero slope at both ends,
+so neither a step nor a Mach band shows under a bright still). Recipes live in
+`globals.css`, not inline:
+
+- **Mobile bottom** (`.hero-bottom-fade`): the content block (`bg-hero-base`) is
+  pulled up over the image by `-mt-*`, so the fade is solid `--hero-base` for that
+  overlap (`--hero-fade-overlap`, default `2rem`; `MediaBackdrop` sets `3rem` for its
+  `-mt-12`) and eases to transparent over the next `5rem`. A fade that is still
+  translucent where the block's top edge cuts it leaves a hard lightness step
+  (~0.05 OKLch L under grass, sea or snow). If you change the shell's `-mt-*`, change
+  the overlap with it.
+- **Mobile top** (`.hero-top-scrim`): solid at y=0, see System bars below.
+- **Desktop bottom** (`.hero-bottom-fade-desktop`, height `h-[8%]` / `h-[12%]` /
+  `h-[20%]` by overlay strength): ends in a fully opaque `--background`, the colour
+  of whatever sits under the hero (the page, or the title afterglow, which starts at
+  the hero base).
+- **Desktop left edge**: the shell's left-edge gradient starts at solid `--hero-base`.
+
 Viewport rules: use `dvh`/`svh`, never `vh`, for anything full-height (mobile Safari).
 Respect `env(safe-area-inset-*)` on fixed/sticky top and bottom elements. Touch
 targets ≥ 40px on mobile.

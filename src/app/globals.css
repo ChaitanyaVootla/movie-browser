@@ -564,6 +564,66 @@ body {
     );
   }
 
+  /* Mobile hero bottom fade — the 16:9 image dissolves into the solid content
+     block below it. That block (bg-hero-base) is pulled UP over the image by
+     --hero-fade-overlap (the shell's -mt-*), so the fade must already be fully
+     opaque where the block's top edge starts, or the block cuts the ramp short
+     and a bright still (grass, sea, snow) leaves a hard lightness step there.
+     Solid for the overlap, then an eased (smoothstep, zero slope at both ends)
+     ramp to transparent over the rest: no step and no Mach band at either end.
+     DESIGN.md → Layout → Hero fades. */
+  .hero-bottom-fade {
+    pointer-events: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(var(--hero-fade-overlap, 2rem) + 5rem);
+    background: linear-gradient(
+      to top,
+      rgb(var(--hero-base-rgb)) 0,
+      rgb(var(--hero-base-rgb)) var(--hero-fade-overlap, 2rem),
+      rgb(var(--hero-base-rgb) / 0.972) calc(var(--hero-fade-overlap, 2rem) + 0.5rem),
+      rgb(var(--hero-base-rgb) / 0.896) calc(var(--hero-fade-overlap, 2rem) + 1rem),
+      rgb(var(--hero-base-rgb) / 0.784) calc(var(--hero-fade-overlap, 2rem) + 1.5rem),
+      rgb(var(--hero-base-rgb) / 0.648) calc(var(--hero-fade-overlap, 2rem) + 2rem),
+      rgb(var(--hero-base-rgb) / 0.5) calc(var(--hero-fade-overlap, 2rem) + 2.5rem),
+      rgb(var(--hero-base-rgb) / 0.352) calc(var(--hero-fade-overlap, 2rem) + 3rem),
+      rgb(var(--hero-base-rgb) / 0.216) calc(var(--hero-fade-overlap, 2rem) + 3.5rem),
+      rgb(var(--hero-base-rgb) / 0.104) calc(var(--hero-fade-overlap, 2rem) + 4rem),
+      rgb(var(--hero-base-rgb) / 0.028) calc(var(--hero-fade-overlap, 2rem) + 4.5rem),
+      rgb(var(--hero-base-rgb) / 0) 100%
+    );
+  }
+
+  /* Desktop hero bottom fade — the image's bottom edge IS the hero's bottom edge,
+     and the page under it (or the title's afterglow, which starts at exactly the
+     hero base) is solid --background. The fade must therefore reach a fully opaque
+     --background at the last row; the old 70% stop left 30% of the picture at the
+     edge, a hard step under a bright still. Same eased ramp as the mobile fade.
+     Height per overlay strength is set by the shell (h-[8%] / h-[12%] / h-[20%]). */
+  .hero-bottom-fade-desktop {
+    pointer-events: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(
+      to top,
+      var(--background) 0%,
+      color-mix(in oklab, var(--background) 97.2%, transparent) 10%,
+      color-mix(in oklab, var(--background) 89.6%, transparent) 20%,
+      color-mix(in oklab, var(--background) 78.4%, transparent) 30%,
+      color-mix(in oklab, var(--background) 64.8%, transparent) 40%,
+      color-mix(in oklab, var(--background) 50%, transparent) 50%,
+      color-mix(in oklab, var(--background) 35.2%, transparent) 60%,
+      color-mix(in oklab, var(--background) 21.6%, transparent) 70%,
+      color-mix(in oklab, var(--background) 10.4%, transparent) 80%,
+      color-mix(in oklab, var(--background) 2.8%, transparent) 90%,
+      transparent 100%
+    );
+  }
+
   @media (min-width: 768px) {
     .hero-container {
       height: clamp(var(--hero-height-min), var(--hero-height-target), var(--hero-height-max));

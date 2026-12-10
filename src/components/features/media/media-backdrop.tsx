@@ -89,20 +89,10 @@ export function MediaBackdrop({
             />
             {/* Top scrim: blends the image into the system status bar (DESIGN.md → System bars) */}
             <div className="hero-top-scrim" />
-            {/* Bottom gradient - fade to black for content below */}
-            {overlay !== "none" && (
-              <div
-                className="absolute inset-x-0 bottom-0 h-28 pointer-events-none"
-                style={{
-                  background: `linear-gradient(to top,
-                    rgb(var(--hero-base-rgb)) 0%,
-                    rgb(var(--hero-base-rgb) / 0.95) 20%,
-                    rgb(var(--hero-base-rgb) / 0.7) 45%,
-                    rgb(var(--hero-base-rgb) / 0.3) 70%,
-                    transparent 100%)`,
-                }}
-              />
-            )}
+            {/* Bottom fade: solid --hero-base where the content block's -mt-12 overlaps
+                the image (overlap 3rem), so the block never cuts the ramp short
+                (DESIGN.md → Hero fades) */}
+            {overlay !== "none" && <div className="hero-bottom-fade [--hero-fade-overlap:3rem]" />}
           </div>
 
           {/* Desktop: Aspect-ratio preserving image aligned right, fills container */}
@@ -166,13 +156,13 @@ export function MediaBackdrop({
         <>
           {/* Top gradient - for navbar readability */}
           <div className="absolute inset-x-0 top-0 h-16 bg-linear-to-b from-hero-base/25 to-transparent hidden md:block" />
-          {/* Bottom gradient - subtle fade to background */}
+          {/* Bottom fade: ends in solid --background, what sits under the hero (DESIGN.md → Hero fades) */}
           <div
             className={cn(
-              "absolute inset-x-0 bottom-0 bg-linear-to-t to-transparent hidden md:block",
-              overlay === "light" && "h-[8%] from-background/70 via-background/5",
-              overlay === "medium" && "h-[12%] from-background/80 via-background/15",
-              overlay === "heavy" && "h-[20%] from-background via-background/30"
+              "hero-bottom-fade-desktop hidden md:block",
+              overlay === "light" && "h-[8%]",
+              overlay === "medium" && "h-[12%]",
+              overlay === "heavy" && "h-[20%]"
             )}
           />
         </>

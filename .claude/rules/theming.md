@@ -128,16 +128,16 @@ background: `linear-gradient(to right,
   transparent 35%)`
 ```
 
-### Bottom Gradient (Mobile)
-Fades from solid at bottom to transparent at top:
-```javascript
-background: `linear-gradient(to top,
-  rgb(var(--hero-base-rgb)) 0%,
-  rgb(var(--hero-base-rgb) / 0.95) 20%,
-  rgb(var(--hero-base-rgb) / 0.7) 45%,
-  rgb(var(--hero-base-rgb) / 0.3) 70%,
-  transparent 100%)`
-```
+### Bottom fades (mobile + desktop) — use the classes, never an inline gradient
+`.hero-bottom-fade` (mobile) and `.hero-bottom-fade-desktop` (desktop) in
+`globals.css`. Both END in the fully opaque colour beneath them on an eased
+(smoothstep) ramp. The mobile one is solid `--hero-base` for
+`--hero-fade-overlap` (default 2rem = the shell content block's `-mt-8`;
+`MediaBackdrop` sets 3rem for its `-mt-12`), because that block is opaque and
+cuts any ramp still translucent at its top edge. Dec 2026: the old inline ramp was
+cut at ~86% and the desktop one stopped at 70%, a 0.03-0.26 OKLch L step under
+bright stills (Breaking Bad's desert, Gladiator's wheat). Pinned by
+`media/hero-fade.test.tsx`; recipe in DESIGN.md → Hero fades.
 
 ## Tailwind Utilities
 
