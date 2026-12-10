@@ -24,8 +24,9 @@ export const BATCH_10: TitleLook[] = [
     // itself: the fog and lightning that rode with it (36.8) are dropped.
     layers: {
       // The moving fog it had before (owner, Dec 10): the lights now blink on the compositor, so it fits.
-      air: [{ kind: "fog" }],
-      light: null,
+      air: [{ kind: "fog", intensity: 0.55 }],
+      // The Upside Down's storm: thunder flashes over the fog (owner, Dec 10).
+      light: { kind: "lightning" },
       film: null,
       skin: { id: "christmas-lights" },
     },
