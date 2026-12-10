@@ -1,6 +1,6 @@
 /* Gladiator's wheat (run-wheat.ts): inside the hero's text layer, under the logo
    and text (z -1 in that layer's stacking context) and over the picture. It
-   covers the whole hero on desktop and the text block under the picture on a
+   covers the whole hero on desktop and the picture plus the text block on a
    phone. Input is read on window, so this never takes a click. */
 .layer {
   position: absolute;
@@ -8,6 +8,15 @@
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
+}
+
+/* A phone: the text layer starts under the 16:9 picture (pulled up 2rem), so
+   the layer reaches back up to the picture's top; the field stands in the
+   picture's own wheat, above the logo, never across the buttons (layout.ts). */
+@media (max-width: 767.98px) {
+  .layer {
+    top: calc(-56.25vw + 2rem);
+  }
 }
 
 /* The band the field stands in; its box is set from the measured layout, and a

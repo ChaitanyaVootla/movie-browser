@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import type { LayerSettings } from "@/lib/title-looks/types";
 import { ATMOSPHERES, type Atmosphere, type AtmosphereZone } from "@/lib/title-fx/catalog";
 import { atmosphereBlend, bandMask, readFxColors, resolveBand, startAtmosphere } from "@/lib/title-fx/particles";
@@ -87,16 +87,25 @@ export default function AtmosphereCanvas({
   }, [kind, zone, settingsKey]);
   // A look's band: a CSS mask on the canvas (no per-frame cost; the compositor applies it).
   const mask = bandMask(resolveBand(settings?.band));
+  // Fog places itself on the stacked phone hero (low in the picture, feathered
+  // out below it: kinds/fog.ts phoneFogBand), so its band applies from 768px up.
+  // A band in hero-height shares would otherwise cut it (fog-low's 0.7-1 is the fold on a phone).
+  const deskOnly = kind === "fog";
+  const maskStyle = mask
+    ? deskOnly
+      ? ({ "--fx-band": mask } as CSSProperties)
+      : { maskImage: mask, WebkitMaskImage: mask }
+    : null;
   return (
     <canvas
       ref={ref}
       aria-hidden="true"
       data-zone={zone}
-      className={styles.canvas}
+      className={mask && deskOnly ? `${styles.canvas} ${styles.bandDesk}` : styles.canvas}
       style={{
         mixBlendMode: atmosphereBlend(kind),
         transition: "opacity 1.4s ease-out",
-        ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : null),
+        ...maskStyle,
       }}
     />
   );

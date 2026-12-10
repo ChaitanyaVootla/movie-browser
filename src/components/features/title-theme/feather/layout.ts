@@ -22,7 +22,8 @@ export function featherScene(
   face: Circle | null,
   picture: Rect | null = null
 ): FeatherScene {
-  const length = Math.round(Math.min(phone ? 76 : 112, Math.max(phone ? 50 : 64, height * (phone ? 0.14 : 0.165))) * params.size);
+  // A phone's feather is ~90px (owner, Dec 10 2026: the ~60px one did not read on the small picture).
+  const length = Math.round(Math.min(phone ? 96 : 112, Math.max(phone ? 72 : 64, height * (phone ? 0.2 : 0.165))) * params.size);
   if (phone) {
     const top = 20 + length * 0.5;
     // The phone's text block is centred and busy: the feather keeps to the

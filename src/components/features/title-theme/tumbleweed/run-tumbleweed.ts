@@ -52,6 +52,8 @@ const FRONT_MS = 5;
 const MODEL_SEEDS = [1396, 2008, 505] as const;
 /** First crossing: soon after the page settles, so the prop is seen. */
 const FIRST_SPAWN_MS = 900;
+/** The quiet spell between crossings on a phone, as a share of the desktop one. */
+const PHONE_GAP = 0.35;
 const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role='button'], [role='link'], [contenteditable='true']";
 
 export interface TumbleweedParts {
@@ -187,7 +189,7 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
       ground: near.ground,
       nearR: near.r,
       ppm: pxPerMetre(near),
-      hazeScale: layout.phone ? 0.65 : 1,
+      hazeScale: layout.phone ? 0.9 : 1,
       drift: quality < 2,
     };
     wind.frontSpeed = FRONT_MS * floor.ppm;
@@ -275,7 +277,10 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
    * (and its cost) rests in between.
    */
   function nextGap(): number {
-    return (params.minGap + rand() * (params.maxGap - params.minGap)) * 600;
+    // A phone's picture is small and seen briefly: shorter quiet spells, so a
+    // tumbleweed or its dust is on the floor most of the time.
+    const k = layout?.phone ? PHONE_GAP : 1;
+    return (params.minGap + rand() * (params.maxGap - params.minGap)) * 600 * k;
   }
 
   // ---- particles ----------------------------------------------------------------------

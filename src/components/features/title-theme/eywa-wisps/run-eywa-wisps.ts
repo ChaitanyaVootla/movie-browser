@@ -46,10 +46,11 @@ const FRAME_MS = 14;
 const CHEAP_MS = 1000 / 30;
 /**
  * Filament length of the nearest sprite, CSS px. Its open bell is 1.5x that across: about
- * 86px on desktop and 62px on a phone (v1: about 60 and 36).
+ * 86px on desktop and 90px on a phone (v1: about 60 and 36; the 62px phone bell read as
+ * tiny on the phone's dark left, owner Dec 10 2026).
  */
 const DESK_SIZE = 56;
-const PHONE_SIZE = 40;
+const PHONE_SIZE = 60;
 /** Scroll lag: the most a sprite is left behind, px (near; less for the far ones). */
 const LAG_PX = 24;
 const LAG_TAU_S = 0.28;

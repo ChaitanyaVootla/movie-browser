@@ -118,7 +118,8 @@ function letterNear(letters: readonly Point[], logo: Rect, share: number, taken:
 export function webScene(input: WebSceneInput): WebScene {
   const { width, height, phone, logo, nav, face, params } = input;
   const letters = logo ? (input.perch && input.perch.length >= 4 ? [...input.perch] : fallbackLetters(logo)) : [];
-  const lineWidth = (phone ? 1.6 : 2) * params.width;
+  // A phone's lines are thicker than its share of the screen: a 1.6px strand vanished on the busy picture.
+  const lineWidth = (phone ? 2.4 : 2) * params.width;
   const navOut = nav.map((rc) => inflateRect(rc, 10));
   const plan: StrandPlan[] = [];
   const empty = { width, height, phone, letters, logo, nav: navOut, face, plan, lineWidth };
@@ -143,6 +144,17 @@ export function webScene(input: WebSceneInput): WebScene {
     tryAdd(0.03, { x: 0, y: Math.max(20, logo.top * 0.62) }, params.sag);
     tryAdd(0.17, { x: 0, y: Math.max(12, logo.top * 0.2) }, params.sag);
     tryAdd(0.33, { x: Math.min(width * 0.2, logo.left + logo.width * 0.02), y: 0 }, params.sag * 0.9);
+    // A phone's picture is small and busy (owner, Dec 10 2026: "not visible on
+    // phone"): two more lines to the right edge frame the logo from both sides
+    // (each dropped if it would cross the face), and the hyphen's tie.
+    if (params.strands >= 4) tryAdd(0.97, { x: width, y: Math.max(16, logo.top * 0.42) }, params.sag);
+    if (params.strands >= 5) tryAdd(0.8, { x: width, y: Math.max(8, logo.top * 0.08) }, params.sag * 0.9);
+    if (params.strands >= 5 && input.gap) {
+      const [l, r] = input.gap;
+      const li = letters.push(l) - 1;
+      const ri = letters.push(r) - 1;
+      plan.push({ a: { kind: "letter", i: li }, b: { kind: "letter", i: ri }, sag: 0.2 });
+    }
     zone = { left: 0, top: 0, width, height: Math.max(20, logoBottom) };
     canvas = { left: 0, top: 0, width, height: Math.min(height, logoBottom + 40) };
   } else {

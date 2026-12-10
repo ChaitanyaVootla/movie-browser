@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createBreach, forgetWorm, stepRings, thump, wormHitsSand, type BreachScene } from "./breach";
 import { addLift, addWave, composeSurface, createFloor, groundAt, relaxFloor, reshaped } from "./floor";
 import { grainSet, stepSet, type Forces, type WormBody } from "./grains";
+import { phoneWormRegion } from "./hero-layout";
 import { near, reaches } from "./reach";
 import { DUST, GRAIN, createSpray, emit, stepSpray, type SprayEnv } from "./spray";
 import { APPROACH_AT_MS, APPROACH_MS, PASS_MS, THUMPS_MS, passAt } from "./thumper";
@@ -375,5 +376,20 @@ describe("reach", () => {
     expect(reaches(box, 0, 125, 150, 250)).toBe(true);
     expect(reaches(box, 0, 125, 320, 400)).toBe(false); // gone past
     expect(reaches(null, 0, 0, 0, 100)).toBe(false);
+  });
+});
+
+describe("phoneWormRegion", () => {
+  it("puts the worm's sand in the picture, above the logo, the full width, with a drift", () => {
+    // A 390px phone: the canvas top is the picture's top, the picture is 219px tall, the logo under it.
+    const logo = { left: 60, top: 200, width: 270, height: 30 };
+    const r = phoneWormRegion(390, logo);
+    const sandLine = r.top + r.height * 0.9;
+    expect(sandLine).toBeLessThan(logo.top);
+    expect(sandLine).toBeGreaterThan(219 * 0.7);
+    expect(r.top).toBeGreaterThanOrEqual(0);
+    expect(r.height).toBeGreaterThanOrEqual(120);
+    expect(r.width).toBe(390);
+    expect(r.drifts.length).toBe(1);
   });
 });

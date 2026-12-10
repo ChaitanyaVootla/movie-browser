@@ -11,7 +11,7 @@
  * - drift 0.3..1.6 [forest 1, sea 0.85]: liveliness: how fast they pulse and
  *   how keenly they swim to a new spot.
  * - size 0.6..1.5 [1]: scales the sprites (the nearest one's bell is about 86px
- *   across on desktop, 62px on a phone); the avoid margins scale too.
+ *   across on desktop, 90px on a phone); the avoid margins scale too.
  */
 
 import type { SkinParams } from "../skin-params";

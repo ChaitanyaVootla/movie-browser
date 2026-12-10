@@ -59,6 +59,17 @@ export interface WheatScene {
 /** The awns (beard) reach this many ear lengths above the ear's base. */
 export const AWN_REACH = 2.05;
 
+/**
+ * Where a phone's field is rooted, in layer space (the layer's top is the
+ * picture's top on a phone): the foot of the 16:9 picture, raised to the
+ * logo's upper part when the logo starts higher, so the roots hide behind it
+ * and no stalk stands down by the buttons.
+ */
+export function phoneArtBottom(width: number, logo: Rect | null): number {
+  const art = Math.round((width * 9) / 16) - 14;
+  return logo ? Math.min(art, Math.round(logo.top + logo.height * 0.35)) : art;
+}
+
 /** Pure: the field for a hero of this size. `logo` keeps the tallest ears just under it. */
 export function wheatScene(
   width: number,
@@ -70,20 +81,21 @@ export function wheatScene(
   seed: number
 ): WheatScene {
   const rng = createRng(seed);
-  const groundY = height + 4;
+  // A phone (owner, Dec 10 2026: "the wheat runs across the Watch pill row"):
+  // the layer reaches up over the 16:9 picture (wheat.module.css), and the
+  // field stands IN the picture's own wheat, rooted at the picture's foot
+  // behind the logo's top, never down at the buttons. Desktop: rooted just
+  // under the layer's bottom edge.
+  const art = phone ? phoneArtBottom(width, logo) : 0;
+  const groundY = phone ? art : height + 4;
   const right = phone ? width : Math.max(120, width * params.reach);
   // Short and dense (owner, v2): the ears stay ear-sized while the stems are short.
-  const typical = phone ? clamp(height * 0.19, 30, 46) : clamp(height * params.height, 44, 230);
-  const ear = phone ? clamp(typical * 0.34, 12, 16) : clamp(typical * 0.3, 18, 30);
+  const typical = phone ? clamp(art * 0.26, 40, 60) : clamp(height * params.height, 44, 230);
+  const ear = phone ? clamp(typical * 0.32, 13, 18) : clamp(typical * 0.3, 18, 30);
   const n = phone ? Math.max(10, Math.round(params.stalks / 2)) : params.stalks;
-  // The heads reach up to just under the logo, never into it. On a phone the
-  // rows are centred over the whole width: the band stays behind the Watch row.
-  let ceiling = logo ? logo.top + logo.height + 10 : -Infinity;
-  const lowest = phone && boxes.length ? boxes.reduce((a, b) => (b.top + b.height > a.top + a.height ? b : a)) : null;
-  // The beards just clear the Watch row's top edge.
-  if (lowest) ceiling = Math.max(ceiling, lowest.top - ear * 1.5);
-  // Either side of the phone's centred Watch row, where the field is seen whole.
-  const sides = lowest ? [Math.max(0, lowest.left - 4), Math.max(0, width - lowest.left - lowest.width - 4)] : [0, 0];
+  // The heads reach up to just under the logo, never into it (desktop). On a
+  // phone the logo is below the field: nothing above caps it but the picture.
+  const ceiling = !phone && logo ? logo.top + logo.height + 10 : -Infinity;
   const spacing = right / n;
   // A field grows in clumps: most stalks gather round a few centres.
   const clumps = Array.from({ length: Math.max(3, Math.round(n / 5)) }, () => between(rng, 0, right));
@@ -91,17 +103,13 @@ export function wheatScene(
   for (let i = 0; i < n; i++) {
     const even = (i + 0.5 + between(rng, -0.45, 0.45)) * spacing;
     const clump = clumps[Math.floor(rng() * clumps.length)] + (rng() + rng() + rng() - 1.5) * spacing * 1.6;
-    let x = clamp(rng() < 0.45 ? clump : even, 2, right - 2);
-    if (lowest && sides[0] + sides[1] > 20 && rng() < 0.5) {
-      const r = rng() * (sides[0] + sides[1]);
-      x = r < sides[0] ? r : width - (r - sides[0]);
-    }
+    const x = clamp(rng() < 0.45 ? clump : even, 2, right - 2);
     const depth: 0 | 1 = rng() < 0.42 ? 0 : 1;
     // Mostly an even top with a few heads standing proud and some short ones.
     const u = rng();
     const spread = u < 0.12 ? between(rng, 1.2, 1.38) : u > 0.85 ? between(rng, 0.62, 0.78) : between(rng, 0.82, 1.16);
     let length = typical * (depth ? spread : spread * between(rng, 0.78, 0.92));
-    const underLogo = phone || (logo && x > logo.left - 30 && x < logo.left + logo.width + 30);
+    const underLogo = !phone && logo && x > logo.left - 30 && x < logo.left + logo.width + 30;
     if (underLogo) length = Math.min(length, groundY - ceiling - ear * AWN_REACH);
     length = Math.max(typical * 0.45, length);
     // Sharp in the middle, out of focus at the two ends.
@@ -135,7 +143,8 @@ export function wheatScene(
     left: 0,
     top: Math.round(top),
     width: Math.round(Math.min(width, right + lean * (phone ? 0 : 1))),
-    height: Math.round(height - top),
+    // A phone's field ends at its roots (the canvas need not cover the text block).
+    height: Math.round((phone ? Math.min(height, groundY + 6) : height) - top),
   };
   return { width, height, phone, band, groundY, right, ear, stalks, boxes, dim: params.dim };
 }

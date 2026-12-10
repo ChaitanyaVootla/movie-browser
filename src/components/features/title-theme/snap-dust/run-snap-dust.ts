@@ -72,6 +72,9 @@ const SNAP_EVERY_MS: readonly [number, number] = [30000, 45000];
 const CLICK_SNAP_MS = 6000;
 const RING_EVERY_MS = 1700;
 const SIGN_OF_LIFE_MS: readonly [number, number] = [40000, 60000];
+/** A phone: a beat (the ring, or lifted flakes) every 4-6 s, the first soon after the intro. */
+const PHONE_LIFE_MS: readonly [number, number] = [4000, 6000];
+const PHONE_FIRST_LIFE_MS = 4200;
 const LOGO_WAIT_MS = 20000;
 
 function quality(article: HTMLElement | null): number {
@@ -317,18 +320,30 @@ export function runSnapDust(parts: SnapDustParts): () => void {
     }, delay);
   }
 
-  /** Endgame: every 40 to 60 s, three or four flakes off one letter. */
-  function scheduleSignOfLife() {
+  /**
+   * Endgame: every 40 to 60 s, three or four flakes off one letter. A phone has
+   * no hover to bring the snap out (owner, Dec 10 2026: "not visible on phone at
+   * rest"), so there the logo keeps living by itself: Tony's snap (the ring)
+   * every 8-12 s, a few flakes lifting off a letter in between.
+   */
+  let lifeBeat = 0;
+  function scheduleSignOfLife(delay?: number) {
     if (variant !== "return" || disposed) return;
     window.clearTimeout(lifeTimer);
+    const onPhone = phone();
     lifeTimer = window.setTimeout(() => {
       if (disposed) return;
       if (scene && running() && window.scrollY < 200 && level < 2) {
-        scene.liftSomewhere(performance.now());
-        start();
+        const now = performance.now();
+        if (onPhone && lifeBeat++ % 2 === 0) tryRing(true);
+        else {
+          scene.liftSomewhere(now);
+          if (onPhone) scene.liftSomewhere(now);
+          start();
+        }
       }
       scheduleSignOfLife();
-    }, between(SIGN_OF_LIFE_MS));
+    }, delay ?? (onPhone ? between(PHONE_LIFE_MS) : between(SIGN_OF_LIFE_MS)));
   }
 
   // ---- taking over the logo ------------------------------------------------------------
@@ -351,7 +366,7 @@ export function runSnapDust(parts: SnapDustParts): () => void {
         scene.intro(performance.now());
       }
       markReady();
-      scheduleSignOfLife();
+      scheduleSignOfLife(phone() ? PHONE_FIRST_LIFE_MS : undefined);
       start();
       return;
     }

@@ -65,11 +65,11 @@ const DESK_HOMES: readonly (readonly [number, number, number])[] = [
   [0.38, 0.22, 0.62],
   [0.47, 0.88, 0.68],
 ];
-/** Phones: in the picture's dark left and either side of the title block. */
+/** Phones: in the picture's dark left, and beside the logo (never by the buttons). */
 const PHONE_HOMES: readonly (readonly [number, number, number])[] = [
   [0.2, 0.22, 1],
-  [0.88, 0.62, 0.8],
-  [0.12, 0.66, 0.7],
+  [0.86, 0.5, 0.8],
+  [0.12, 0.5, 0.7],
 ];
 
 function inflate(b: Box, m: number): Box {
@@ -94,7 +94,8 @@ export function roamMapFor(boxes: HeroBoxes, reach = 0): RoamMap | null {
   if (rest) avoid.push(inflate(rest, phone ? 6 + reach * 0.35 : 12 + reach * 0.6));
   if (phone && image) {
     // The face fills the picture's right half on a phone: keep to its dark left.
-    const faceLeft = image.left + image.width * 0.5 - reach * 0.5;
+    // The whole bell (not just its seed) stays off the face: the phone's bells are big.
+    const faceLeft = image.left + image.width * 0.5 - reach * 0.85;
     avoid.push({ left: faceLeft, top: image.top, width: image.left + image.width - faceLeft, height: image.height });
   }
   return {
@@ -106,7 +107,9 @@ export function roamMapFor(boxes: HeroBoxes, reach = 0): RoamMap | null {
     y0: phone ? 16 + reach * 0.6 : 64 + reach * 0.9,
     // Desktop: the face starts at 0.66 w; the whole bell stays left of it.
     x1: phone ? w - 10 - reach * 0.5 : w * 0.66 - reach * 0.7,
-    y1: h - (phone ? 14 : 20) - reach * 0.3,
+    // A phone: the bigger bells stay above the meta row and the buttons (the
+    // picture's dark left and beside the logo), never down by the Watch row.
+    y1: phone && rest ? Math.max(16 + reach * 0.6 + 40, rest.top - reach * 0.45) : h - (phone ? 14 : 20) - reach * 0.3,
     avoid,
     reach,
   };

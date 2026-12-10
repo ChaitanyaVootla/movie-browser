@@ -125,7 +125,9 @@ export function measureLayout(skin: HTMLElement, hero: HTMLElement, p: Tumblewee
   // The bottom of the picture fades out (desktop: 8% of the hero; phone: the
   // last quarter darkens under the logo). The near ground sits just inside.
   const visibleBottom = phone ? picBottom - 54 : heroBottom - heroH * 0.08;
-  const rNear = phone ? Math.min(24, Math.max(15, width * 0.055)) : Math.min(50, Math.max(26, heroH * 0.075));
+  // A phone's near tumbleweed is a real presence in the small picture (owner,
+  // Dec 10 2026: "nothing visible on phone"): ~66px across on a 390px screen.
+  const rNear = phone ? Math.min(38, Math.max(24, width * 0.085)) : Math.min(50, Math.max(26, heroH * 0.075));
   const horizon = map.y(p.horizon);
   const nearGround = Math.max(
     horizon + rNear * 0.8,

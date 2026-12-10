@@ -79,10 +79,31 @@ function pictureLeft(hero: Element, origin: DOMRect): { left: number; width: num
 }
 
 /**
+ * A phone (owner, Dec 10 2026: "not visible on phone"): the worm's patch is the
+ * picture's own desert, above the logo. The canvas's top is the picture's top
+ * on a phone (title-skin.module.css `.dune`), so the 16:9 picture is
+ * [0, canvasW * 9/16]. The sand line sits low in the picture, a little above the
+ * logo; a low drift runs along it the whole width; the worm rises out of it and
+ * arcs across the sky of the still, never down into the logo or the buttons.
+ */
+export function phoneWormRegion(canvasW: number, logo: Box): WormRegion {
+  const picture = (canvasW * 9) / 16;
+  const sand = Math.min(Math.round(picture * 0.84), Math.round(logo.top - 6));
+  const height = Math.round(Math.min(190, Math.max(120, sand * 0.92)));
+  return {
+    left: 0,
+    top: Math.round(sand - height * 0.9),
+    width: canvasW,
+    height,
+    direction: 1,
+    floor: { left: 0, width: canvasW },
+    drifts: [[0, 1]],
+  };
+}
+
+/**
  * Desktop: low in the dark band between the content column and the picture,
- * under the logo. Phones: a band across the logo row whose two ends dip into
- * the empty gutters beside the centred column; the worm only crosses it once
- * scrolling has blown the logo's sand away.
+ * under the logo. Phones: the picture's desert above the logo (`phoneWormRegion`).
  */
 export function wormRegion(
   canvasW: number,
@@ -93,22 +114,7 @@ export function wormRegion(
   skip: readonly Element[],
   origin: DOMRect
 ): WormRegion | null {
-  if (window.innerWidth < PHONE_WIDTH) {
-    const centre = logo.top + logo.height / 2;
-    // Rise (0.5 H) from the logo's middle down to ~50px under its bottom.
-    const height = Math.min(180, Math.max(110, (logo.height / 2 + 50) * 2));
-    return {
-      left: 0,
-      top: centre - height * 0.4,
-      width: canvasW,
-      height,
-      direction: 1,
-      floor: { left: 0, width: canvasW },
-      // The ends dip beside the badges; a drift there would sit next to them
-      // all the time, so on phones the worm rises out of the dark instead.
-      drifts: [],
-    };
-  }
+  if (window.innerWidth < PHONE_WIDTH) return phoneWormRegion(canvasW, logo);
 
   const extent = contentExtent(container, skip, origin);
   // The floor starts a little clear of the content; the patch starts further in.

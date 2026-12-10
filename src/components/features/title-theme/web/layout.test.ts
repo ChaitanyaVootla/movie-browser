@@ -53,7 +53,7 @@ describe("web scene", () => {
     expect(210 - Math.min(...ys)).toBeGreaterThan(540 * 0.2);
   });
 
-  it("strings three on a phone, from the letters to the picture's top-left, clear of the mask", () => {
+  it("strings five on a phone (three to the picture's top-left, two to its right edge) plus the hyphen's tie, none across the face", () => {
     const s = webScene({
       ...desk,
       width: 390,
@@ -64,7 +64,11 @@ describe("web scene", () => {
       nav: [],
       face: { x: 205, y: 50, r: 45 },
     });
-    expect(s.plan).toHaveLength(3);
+    // five edge lines and the hyphen's tie
+    expect(s.plan).toHaveLength(6);
+    const outer = s.plan.map((p) => anchorPoint(s, p.a));
+    expect(outer.filter((p) => p && p.x === 390)).toHaveLength(2);
+    expect(s.lineWidth).toBeGreaterThan(2);
     for (const p of s.plan) {
       const a = anchorPoint(s, p.a);
       const b = anchorPoint(s, p.b);

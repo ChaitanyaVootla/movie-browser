@@ -558,7 +558,8 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
     restoreTransition = logoImg.style.transition;
     // The image and the sand swap within one frame: no fade.
     logoImg.style.transition = "none";
-    if (!phone() && window.scrollY < 4) {
+    // The worm's own pass, on a phone too (its patch is the picture's desert there).
+    if (window.scrollY < 4) {
       ambientTimer = window.setTimeout(() => {
         if (!disposed) startPass();
       }, AMBIENT_DELAY_MS);
@@ -678,7 +679,7 @@ export function runDuneSand({ canvas, ctx, skin, container, hero, grainCap }: Du
   }
   /** A press on the open sand is a thumper: the worm comes. */
   function onDown(event: PointerEvent) {
-    if (!built || phone() || drift.count === 0) return;
+    if (!built || drift.count === 0) return;
     if (event.target instanceof Element && event.target.closest(INTERACTIVE)) return;
     const x = event.clientX + window.scrollX - pageX;
     const y = event.clientY + window.scrollY - pageY;

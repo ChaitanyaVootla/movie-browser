@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AWN_REACH, sceneKey, wheatScene } from "./layout";
+import { AWN_REACH, phoneArtBottom, sceneKey, wheatScene } from "./layout";
 import { WHEAT_DEFAULTS } from "./params";
 
 const logo = { left: 48, top: 276, width: 600, height: 55 };
@@ -50,6 +50,19 @@ describe("wheatScene", () => {
     expect(s.stalks).toHaveLength(60);
     expect(s.right).toBe(390);
     expect(s.band.width).toBeLessThanOrEqual(390);
+  });
+
+  it("on a phone stands in the picture above the logo, never down at the Watch row", () => {
+    // Layer space on a phone starts at the picture's top (wheat.module.css); the logo sits under the picture.
+    const phoneLogo = { left: 40, top: 185, width: 310, height: 40 };
+    const watchRow = { left: 55, top: 320, width: 280, height: 40 };
+    const s = wheatScene(390, 430, true, WHEAT_DEFAULTS, [phoneLogo, watchRow], phoneLogo, 5);
+    expect(s.groundY).toBe(phoneArtBottom(390, phoneLogo));
+    expect(s.groundY).toBeLessThanOrEqual(phoneLogo.top + phoneLogo.height * 0.35);
+    expect(s.band.top + s.band.height).toBeLessThan(watchRow.top);
+    // Plainly visible at 1x: stalks of 40px and more, ears included the field is ~45px+ tall.
+    const mean = s.stalks.reduce((m, st) => m + st.length, 0) / s.stalks.length;
+    expect(mean + s.ear * AWN_REACH).toBeGreaterThan(45);
   });
 
   it("is reproducible from its seed, and its key ignores the text rows", () => {
