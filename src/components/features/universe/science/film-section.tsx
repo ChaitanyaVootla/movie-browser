@@ -11,9 +11,10 @@ import { SeenTag } from "../../spotlight/viewer-state";
 import styles from "./science.module.css";
 
 /**
- * The film itself: its figures from TMDB, the people who made it and the cast
- * (photos from TMDB, links to their pages), how the science got to the
- * screen, and the sources. Server component, no client JavaScript.
+ * The film itself, under the divider the page draws (which holds the h2): its
+ * figures from TMDB, how the science got to the screen, then the people who
+ * made it and the cast (photos from TMDB, links to their pages). Server
+ * component, no client JavaScript.
  */
 
 const focusRing =
@@ -45,7 +46,7 @@ function PersonCard({ person }: { person: FilmPerson }) {
               src={photo}
               alt=""
               fill
-              sizes="(min-width: 1024px) 12rem, 40vw"
+              sizes="(min-width: 1024px) 9rem, 30vw"
               unoptimized
               loading="lazy"
               className="object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
@@ -103,9 +104,6 @@ export function FilmSection({ universe, film }: { universe: ScienceUniverse; fil
           </Link>
         )}
         <div className="min-w-0 space-y-5">
-          <h2 id="film-heading" className={styles.sectionTitle}>
-            The film
-          </h2>
           <dl className={styles.facts}>
             {facts.map((fact) => (
               <div key={fact.label}>
@@ -134,17 +132,6 @@ export function FilmSection({ universe, film }: { universe: ScienceUniverse; fil
         </div>
       </div>
 
-      {film.makers.length > 0 && (
-        <div className="space-y-4">
-          <h3 className={styles.subTitle}>Who made it</h3>
-          <ul className={styles.people}>
-            {film.makers.map((person) => (
-              <PersonCard key={`${person.id}-${person.role}`} person={person} />
-            ))}
-          </ul>
-        </div>
-      )}
-
       <div className={styles.making}>
         {universe.making.map((block, index) => {
           const still = index === 0 ? firstStill : moreStills[index - 1];
@@ -153,7 +140,7 @@ export function FilmSection({ universe, film }: { universe: ScienceUniverse; fil
             <article key={block.heading} className={styles.makingBlock}>
               {src && still && (
                 <div className={styles.makingStill}>
-                  <Image src={src} alt={still.alt} fill sizes="(min-width: 1024px) 40vw, 100vw" unoptimized loading="lazy" className="object-cover" />
+                  <Image src={src} alt={still.alt} fill sizes="(min-width: 900px) 30vw, 100vw" unoptimized loading="lazy" className="object-cover" />
                 </div>
               )}
               <div className="space-y-3">
@@ -169,6 +156,17 @@ export function FilmSection({ universe, film }: { universe: ScienceUniverse; fil
         })}
       </div>
 
+      {film.makers.length > 0 && (
+        <div className="space-y-4">
+          <h3 className={styles.subTitle}>Who made it</h3>
+          <ul className={styles.people}>
+            {film.makers.map((person) => (
+              <PersonCard key={`${person.id}-${person.role}`} person={person} />
+            ))}
+          </ul>
+        </div>
+      )}
+
       {film.cast.length > 0 && (
         <div className="space-y-4">
           <h3 className={styles.subTitle}>Cast</h3>
@@ -180,21 +178,6 @@ export function FilmSection({ universe, film }: { universe: ScienceUniverse; fil
         </div>
       )}
 
-      <div className="space-y-3">
-        <h3 className={styles.subTitle}>Sources</h3>
-        <ul className="max-w-3xl space-y-2 text-sm">
-          {universe.sources.map((source) => (
-            <li key={source.label}>
-              <span className="font-medium">{source.label}.</span>{" "}
-              <span className="text-muted-foreground">{source.detail}.</span>
-            </li>
-          ))}
-        </ul>
-        <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
-          The model on this page was written from the equations in these papers. It is a
-          non-spinning black hole with softened beaming, not the renderer used for the film.
-        </p>
-      </div>
     </section>
   );
 }

@@ -35,7 +35,8 @@ export async function generateMetadata({
   const universe = getUniverse(slug);
   // Metadata resolves before anything is sent, so this is a real 404.
   if (!universe) notFound();
-  const title = `${universe.name}: ${universe.headline}`;
+  // The science page's name is already a full title ("The Science of Black Holes, ft. Interstellar").
+  const title = universe.template === "science" ? universe.name : `${universe.name}: ${universe.headline}`;
   const url = `${SITE_URL}/universe/${universe.slug}`;
   return {
     title,

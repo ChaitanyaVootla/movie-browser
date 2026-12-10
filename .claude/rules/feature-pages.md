@@ -724,22 +724,23 @@ black hole") and the snapshot script.
   camera rig, inputs; no React, no CSS). Never import that folder's React wrapper (it is
   tied to the title hero's logo band and scroll fade). `science/hole-canvas.tsx` is the
   page's own driver.
-- **ONE canvas, ONE renderer** behind the hero and all five steps (a sticky pin; the step
-  crossing the middle of the screen aims the camera and sets the switches). Toggles go
-  through `renderer.setParams` (beam, shift, gravRedshift, disk, loopedOnly): uniforms
-  only, no rebuild, no blank frame. A step's own toggle (hide the disk, looped-only)
-  applies only while that step is in view; beaming and colour stay as the reader left
-  them. The hole is placed per step with `FrameInput.center` (eased), never by moving
-  the canvas; on phones it is fitted into the band above the step's pinned card
-  (`holePlace` + the measured `band`). Only the SVG fallback drawing moves with CSS.
-- **The first frame waits for the shader compile.** On a cold browser shader cache
-  (the first load after the shader changes) the hero showed the SVG drawing for ~6 s;
-  warm it is ~0.7 to 2.5 s from DOMContentLoaded. The renderer starts on the first
-  animation frame (no idle wait). Screenshot scripts must wait for
-  `[data-hole-canvas][data-ready]` before judging the hero, or they shoot the fallback.
-- **Phone step cards pin to the bottom** (`position: sticky`) for a 155svh step, with a
-  40svh gap between steps, and fade out as they unpin (the step's view timeline,
-  `exit 0%` to `exit 16%`), so a card does not slide over the hole.
+- **Rebuilt 10 Dec 2026 as "The Science of Black Holes, ft. Interstellar"** (owner
+  ask; report `.superpowers/sdd/2026-12-07-title-looks/science-page-report.md`). The
+  first section is the live model as a labelled diagram (`science/explorer.tsx`): seven
+  markings placed from `science/markings.ts` (shadow, event horizon, photon ring/far side
+  of the disk, disk inner edge, Einstein ring, ergosphere, Miller's planet), one card per
+  marking (prev/next), and three controls: Spin (none / 0.6 the film's images / near-max
+  Gargantua; spin is drawn as overlay lines, the live model stays NON-spinning), Light (as
+  filmed vs Doppler + gravitational shift), Orbit (a slider with live time dilation from
+  `src/lib/interstellar/kerr.ts`), plus a scale comparison. The film section follows,
+  then Sources. The old five-step scroll explainer (`hole-stage`, `stage-controls`,
+  `stage-target`, `dilation-calculator`, `equation`) is gone.
+- **Spin figure:** the page solves the circular-orbit formula for the film's 61,362x
+  (1 h = 7 y) and labels the result (about 1.33e-14 below maximal) as its own
+  calculation. "0.6 x 10^-14" is NOT the right input, and 0.6 is the spin of the film's
+  images, a different number.
+- **The first frame waits for the shader compile.** Screenshot scripts must wait for
+  `[data-hole-canvas][data-ready]` before judging the model, or they shoot the fallback.
 - **ONE TMDB call.** `getFilmData` sends exactly the endpoint, params, namespace and
   TTL `hydrateEntries` sends, so `assertUniverseData` fills the cache it reads. Keep
   them identical or the page doubles its calls.

@@ -1,14 +1,17 @@
 /*
- * The Interstellar Spotlight page. Always dark (the wrapper carries `dark`).
- * Scoped tokens (DESIGN.md -> Feature pages, prefix --is-):
- *   disk   #f6cf96  the disk's warm light: controls, equations, small figures
- *   frost  #a8c8e6  Earth's time and Miller's water: the dilation figures
+ * The Science of Black Holes, ft. Interstellar. Always dark (the wrapper carries
+ * `dark`). Scoped tokens (DESIGN.md -> Feature pages, prefix --is-):
+ *   disk   #f6cf96  the disk's warm light: controls, true-size lines, small figures
+ *   frost  #a8c8e6  time and Miller's water: the planet, the spinning shadow, the clock
  * Display face: Lexend Exa (--font-science-display), hairline weights.
- * Equations: STIX Two Text (--font-science-math).
+ * Figures in sentences: STIX Two Text (--font-science-math).
  *
- * The page is one pinned stage (hero + explainer steps over ONE live canvas),
- * then two plain sections. The stage uses `overflow: clip`, never `hidden`, so
- * the sticky pin keeps the page as its scroller.
+ * Section 1 is the explorer: the live model with its markings, a readout and
+ * three controls. Phones: the model and the readout stick to the top while the
+ * controls scroll under them. Wide screens (1024px up): one screen, the model
+ * full-bleed, the readout and the controls in a column on the right.
+ * Wrappers use `overflow: clip`, never `hidden`, so sticky keeps the page as
+ * its scroller.
  */
 
 .page {
@@ -17,41 +20,72 @@
   background: #000;
 }
 
-.wordmark,
-.stepTitle,
+.title,
+.cardTitle,
 .sectionTitle,
 .subTitle,
-.bigFigureValue,
-.calcResult,
+.dilationValue,
+.scaleValue,
 .faceInitials {
   font-family: var(--font-science-display), var(--font-montserrat), sans-serif;
 }
 
-/* ───────────── The stage ───────────── */
+/* ───────────── The explorer ───────────── */
 
-.stage {
+.explorer {
   position: relative;
-  overflow: clip;
 }
 
-.pin {
+.head {
+  padding: calc(env(safe-area-inset-top, 0px) + 1rem) 1rem 0.75rem;
+}
+
+.title {
+  color: #fff;
+  font-size: clamp(1.2rem, 5.6vw, 1.6rem);
+  font-weight: 300;
+  line-height: 1.15;
+}
+
+.titleFt {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--is-disk);
+  font-size: 0.62em;
+  font-weight: 200;
+  letter-spacing: 0.2em;
+}
+
+.lead {
+  max-width: 24rem;
+  color: rgb(255 255 255 / 0.8);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.head .lead {
+  display: none;
+}
+
+.sticky {
   position: sticky;
   top: 0;
-  z-index: 0;
-  height: 100svh;
-  margin-bottom: -100svh;
+  z-index: 2;
+  background: #000;
+  box-shadow: 0 0.75rem 1rem -0.25rem #000;
+}
+
+.stage {
+  /* Before the script measures the box: the same rule as stagePlace(). */
+  --cx: 50%;
+  --cy: 50%;
+  --k: calc(100vw / 16.2);
+  position: relative;
+  height: clamp(17rem, 42svh, 24rem);
   overflow: clip;
-  pointer-events: none;
 }
 
-/* The canvas fills the pin and never moves: the renderer places the hole per
-   step (FrameInput.center, eased; see stage-target.ts holePlace). */
-.frame {
-  position: absolute;
-  inset: 0;
-}
-
-.frame canvas {
+.stage canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -60,36 +94,23 @@
   transition: opacity 0.8s ease;
 }
 
-.frame canvas[data-ready] {
+.stage canvas[data-ready] {
   opacity: 1;
 }
 
-/* The still drawing (before the first frame, or without WebGL2) follows the same
-   places with a transform: centre 42% / 14% from the top on phones (60% size in a step), 47% / 67% across on wide screens. */
+/* The still drawing (before the first frame, or without WebGL2), at the model's
+   place and scale: its shadow is 158.5 of 1600 units wide for 2.56 r. */
 .drawing {
   position: absolute;
-  inset: 0;
-  transform: translate3d(0, -8%, 0);
-  transition:
-    opacity 0.6s ease,
-    transform 1.1s cubic-bezier(0.2, 0.7, 0.2, 1);
+  top: var(--cy);
+  left: var(--cx);
+  width: calc(var(--k) * 25.88);
+  aspect-ratio: 1.6;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.6s ease;
 }
 
-.stage:not([data-step="hero"]) .drawing {
-  transform: translate3d(0, -36%, 0) scale(0.6);
-}
-
-@media (min-width: 1024px) {
-  .drawing {
-    transform: translate3d(0, -3%, 0);
-  }
-
-  .stage:not([data-step="hero"]) .drawing {
-    transform: translate3d(17%, 0, 0);
-  }
-}
-
-.frameLive .drawing {
+.stageLive .drawing {
   opacity: 0;
 }
 
@@ -99,314 +120,290 @@
   height: 100%;
 }
 
-/* Legibility: a shade under the words, never over the hole. Two layers so the
-   swap between hero and steps fades instead of jumping. */
-.scrim,
-.scrim::after {
+.overlay {
   position: absolute;
   inset: 0;
-  transition: opacity 0.6s ease;
-}
-
-.scrim {
-  background: linear-gradient(to top, rgb(0 0 0 / 0.88) 0%, rgb(0 0 0 / 0.4) 26%, transparent 48%);
-}
-
-.scrim::after {
-  content: "";
-  opacity: 0;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.92) 0%, rgb(0 0 0 / 0.7) 38%, transparent 62%);
-}
-
-.stage:not([data-step="hero"]) .scrim::after {
-  opacity: 1;
-}
-
-@media (min-width: 1024px) {
-  .scrim::after {
-    background: linear-gradient(
-      to right,
-      rgb(0 0 0 / 0.9) 0%,
-      rgb(0 0 0 / 0.62) 30%,
-      transparent 52%
-    );
-  }
-}
-
-/* ───────────── Hero ───────────── */
-
-.hero {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  min-height: 100svh;
-  align-items: flex-end;
-  /* Clears the mobile bottom nav (h-14 + safe area) and the chat pill above it. */
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7.5rem);
-}
-
-@media (min-width: 768px) {
-  .hero {
-    padding-bottom: 4rem;
-  }
-}
-
-/* A held press falls into the hole: it must not start a text selection. */
-.heroInner {
-  user-select: none;
-  -webkit-user-select: none;
-  display: grid;
   width: 100%;
-  gap: 1rem;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
 }
 
-.wordmark {
-  display: block;
-  margin-right: -0.32em;
-  color: #fff;
-  font-size: clamp(1.45rem, 6.7vw, 7rem);
-  font-weight: 200;
-  letter-spacing: 0.32em;
-  line-height: 1;
-  text-shadow: 0 0 2rem rgb(0 0 0 / 0.6);
+.overlay * {
+  fill: none;
+  vector-effect: non-scaling-stroke;
 }
 
-.heroLead {
-  max-width: 34rem;
-  color: rgb(255 255 255 / 0.86);
-  font-size: 1rem;
-  line-height: 1.6;
+/* Solid: something you can see in the picture. */
+.lineSeen,
+.lineSeenBold {
+  stroke: rgb(255 255 255 / 0.9);
+  stroke-width: 1.25;
 }
 
-@media (min-width: 768px) {
-  .heroLead {
-    font-size: 1.125rem;
-  }
+.lineSeenBold {
+  stroke-width: 2;
 }
 
-.hint {
-  color: var(--is-disk);
-  font-size: 0.875rem;
+/* Dashed: the true size of something bent light hides. */
+.lineTrue,
+.lineTrueFill {
+  stroke: var(--is-disk);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 4;
 }
 
-.hint span {
+.overlay .lineTrueFill {
+  fill: rgb(246 207 150 / 0.14);
+}
+
+.lineSpin {
+  stroke: var(--is-frost);
+  stroke-width: 1.5;
+  stroke-dasharray: 7 5;
+}
+
+.overlay .lineSpin {
+  fill: rgb(0 0 0 / 0.35);
+}
+
+.linePlanet {
+  stroke: rgb(168 200 230 / 0.4);
+  stroke-width: 1;
+}
+
+.linePlanetOn {
+  stroke: var(--is-frost);
+}
+
+.overlay .planet {
+  fill: var(--is-frost);
+  stroke: #000;
+  stroke-width: 1;
+  transition: r 0.15s ease;
+}
+
+.overlay .planetOn {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+/* A marking: a 44px target round a small dot, at its place on the model. */
+.marker {
+  position: absolute;
+  top: calc(var(--cy) - var(--k) * var(--my));
+  left: calc(var(--cx) + var(--k) * var(--mx));
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  transform: translate(-50%, -50%);
+  place-items: center;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.marker:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -4px;
+}
+
+.markerDot {
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 1.5px solid #fff;
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.55);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.marker:hover .markerDot {
+  transform: scale(1.2);
+}
+
+.marker[aria-pressed="true"] .markerDot {
+  border-color: #000;
+  background: var(--is-disk);
+  box-shadow: 0 0 0 1.5px var(--is-disk);
+  transform: scale(1.15);
+}
+
+.marker[data-marking="miller"] .markerDot {
+  border-color: var(--is-frost);
+}
+
+.marker[data-marking="miller"][aria-pressed="true"] .markerDot {
+  border-color: #000;
+  background: var(--is-frost);
+  box-shadow: 0 0 0 1.5px var(--is-frost);
+}
+
+/* Phones: the name is in the readout; on the model it is for screen readers. */
+.markerLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ───────────── The readout ───────────── */
+
+.readout {
+  position: relative;
+  padding: 0.6rem 1rem 0.6rem;
+}
+
+.readoutCards {
+  min-height: 7.5rem;
+}
+
+/* Phones: the stepper sits beside the card's title. */
+.cardTitle {
+  min-height: 2.5rem;
+  padding-right: 8.25rem;
+}
+
+.card {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.card[hidden] {
   display: none;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .hint [data-hint="pointer"] {
-    display: inline;
-  }
-}
-
-@media (hover: none), (pointer: coarse) {
-  .hint [data-hint="touch"] {
-    display: inline;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hint [data-hint] {
-    display: none;
-  }
-
-  .hint [data-hint="still"] {
-    display: inline;
-  }
-}
-
-/* ───────────── Explainer steps ───────────── */
-
-.step {
-  position: relative;
-  z-index: 1;
+.cardTitle {
   display: flex;
-  /* Phones: the card pins to the bottom for the length of its step; the margin
-     above each step is a stretch with the hole alone in view between two cards.
-     An exiting card fades out instead of sliding over the hole (below). */
-  min-height: 155svh;
-  margin-top: 40svh;
-  align-items: flex-end;
-  /* Above the bottom nav and the chat pill, so a control is never under them. */
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7.5rem);
-}
-
-/* Phones: the card pins to the bottom while its step scrolls, so the hole stays
-   in view above it; it only crosses the hole on its way out. */
-.stepCard {
-  position: sticky;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 7.5rem);
-  display: grid;
-  max-width: 30rem;
-  gap: 0.875rem;
-  padding: 1.25rem;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 0.75rem;
-  background: rgb(0 0 0 / 0.6);
-  backdrop-filter: blur(10px);
-}
-
-@media (min-width: 1024px) {
-  .step {
-    min-height: 100svh;
-    margin-top: 0;
-    align-items: center;
-    padding-bottom: 0;
-  }
-
-  .stepCard {
-    position: static;
-    max-width: 28rem;
-    padding: 0;
-    border: 0;
-    background: none;
-    backdrop-filter: none;
-  }
-}
-
-/*
- * Phones: once a step's end reaches the bottom of the screen its pinned card
- * starts to scroll up, straight over the hole. It fades out over the first
- * stretch of that exit instead (the step's own view timeline: exit 0% is the
- * moment the card unpins). Static fallback: no fade, the card scrolls away.
- */
-@media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .step {
-      view-timeline: --hole-step block;
-    }
-
-    .stepCard {
-      animation: card-leave linear both;
-      animation-timeline: --hole-step;
-      animation-range: exit 0% exit 16%;
-    }
-  }
-}
-
-@keyframes card-leave {
-  to {
-    opacity: 0;
-    transform: translateY(-1.5rem);
-  }
-}
-
-.stepTitle {
-  color: #fff;
-  font-size: clamp(1.35rem, 1.4vw + 0.95rem, 2.1rem);
-  font-weight: 300;
-  line-height: 1.18;
-}
-
-.equation {
-  display: grid;
-  gap: 0.125rem;
-  padding: 0.75rem 1rem 0.25rem;
-  border-radius: 0.5rem;
-  background: rgb(246 207 150 / 0.07);
-}
-
-.equationText {
-  color: var(--is-disk);
-  font-family: var(--font-science-math), "Times New Roman", serif;
-  font-size: 1.3rem;
-  line-height: 1.3;
-}
-
-.equationNote summary {
-  display: inline-flex;
-  min-height: 2.5rem;
   align-items: center;
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: rgb(255 255 255 / 0.3);
-  text-underline-offset: 3px;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 300;
+  line-height: 1.25;
 }
 
-.equationNote summary:focus-visible {
+.cardBody {
+  color: rgb(255 255 255 / 0.88);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.cardNote {
+  display: none;
+  color: var(--is-disk);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.readoutNav {
+  position: absolute;
+  top: 0.6rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.navButton {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 9999px;
+  color: #fff;
+}
+
+.navButton:hover {
+  border-color: rgb(255 255 255 / 0.45);
+}
+
+.navButton:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-.equation sub {
-  font-size: 0.65em;
+/* The line key, in the model's corner. */
+.key {
+  position: absolute;
+  bottom: 0.4rem;
+  left: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: rgb(255 255 255 / 0.7);
+  font-size: 0.6875rem;
+  pointer-events: none;
+  text-shadow: 0 0 4px #000;
+}
+
+.keySeen,
+.keyTrue {
+  width: 1.1rem;
+  border-top: 1.5px solid rgb(255 255 255 / 0.9);
+}
+
+.keyTrue {
+  margin-left: 0.4rem;
+  border-top: 1.5px dashed var(--is-disk);
 }
 
 /* ───────────── Controls ───────────── */
 
+.controls {
+  display: grid;
+  gap: 1.75rem;
+  padding: 1.5rem 1rem 2.5rem;
+}
+
 .control {
   display: grid;
   min-width: 0;
-  gap: 0.75rem;
-  padding-top: 0.25rem;
+  gap: 0.6rem;
+}
+
+.controlTitle {
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+legend.controlTitle {
+  margin-bottom: 0.5rem;
+}
+
+.controlText {
+  color: rgb(255 255 255 / 0.72);
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
 
 .controlValue {
   color: var(--is-disk);
 }
 
-.range {
-  width: 100%;
-  height: 2.5rem;
-  accent-color: var(--is-disk);
-  background: transparent;
-  cursor: pointer;
-}
-
-.range:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.chip {
-  display: inline-flex;
-  min-height: 2.5rem;
-  align-items: center;
-  padding: 0 0.95rem;
-  border: 1px solid rgb(255 255 255 / 0.2);
-  border-radius: 9999px;
-  color: var(--foreground);
-  font-size: 0.875rem;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.chip:hover {
-  border-color: rgb(255 255 255 / 0.4);
-}
-
-.chip[aria-pressed="true"] {
-  border-color: transparent;
-  background: var(--is-disk);
-  color: #000;
-}
-
-.chip:focus-visible,
-.segment:has(input:focus-visible) {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-.chip:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 .segments {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 0.4rem;
+}
+
+.segments[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .segment {
   display: grid;
-  min-height: 3.25rem;
+  min-height: 3rem;
   align-content: center;
-  padding: 0.5rem 0.75rem;
+  padding: 0.4rem 0.7rem;
   border: 1px solid rgb(255 255 255 / 0.18);
   border-radius: 0.5rem;
   cursor: pointer;
+  line-height: 1.25;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease;
@@ -417,134 +414,443 @@
   background: rgb(246 207 150 / 0.14);
 }
 
+.segment:has(input:focus-visible),
+.chip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 fieldset:disabled .segment {
   cursor: not-allowed;
   opacity: 0.5;
 }
 
-/* ───────────── One hour, seven years ───────────── */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.figures dt {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+}
+
+.figures dd {
+  color: var(--is-frost);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.range {
+  width: 100%;
+  height: 2.5rem;
+  accent-color: var(--is-frost);
+  background: transparent;
+  cursor: pointer;
+}
 
 .dilation {
-  position: relative;
-  overflow: clip;
-  padding-block: 6rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
 }
 
-.dilationStill {
-  position: absolute;
-  inset: 0;
-}
-
-.dilationStill img {
-  filter: brightness(0.32) saturate(0.75);
-}
-
-.dilationStill::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-  background: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.35) 22%, rgb(0 0 0 / 0.5) 70%, #000 100%);
-}
-
-.dilationInner {
-  position: relative;
-  display: grid;
-  max-width: 76rem;
-  gap: 1.75rem;
-}
-
-.sectionTitle {
-  color: #fff;
-  font-size: clamp(1.75rem, 2.4vw + 1rem, 3.25rem);
-  font-weight: 300;
-  line-height: 1.1;
-}
-
-.bigFigure {
-  display: grid;
-  max-width: 40rem;
-  gap: 0.5rem;
-}
-
-.bigFigureValue {
+.dilationValue {
+  flex: none;
   color: var(--is-frost);
-  font-size: clamp(3.25rem, 11vw, 8.5rem);
+  font-size: 1.6rem;
   font-weight: 200;
-  letter-spacing: 0.02em;
-  line-height: 0.95;
+  line-height: 1;
 }
 
-.calc {
-  display: grid;
-  max-width: 52rem;
-  gap: 0.75rem;
+.dilationText {
+  color: rgb(255 255 255 / 0.88);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.dilationText strong {
+  color: var(--is-frost);
+  font-weight: 600;
+}
+
+.chip {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-self: start;
+  padding: 0 0.95rem;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 9999px;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.chip:hover {
+  border-color: rgb(255 255 255 / 0.5);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--is-disk);
+  color: #000;
+}
+
+.foot {
+  display: none;
 }
 
 @media (min-width: 768px) {
-  .calc {
-    grid-template-columns: 1fr 1fr;
+  .head {
+    padding: 5.25rem 2rem 1rem;
+  }
+
+  .sticky {
+    top: 4rem;
+  }
+
+  .readout,
+  .controls {
+    padding-inline: 2rem;
+  }
+
+  .cardNote {
+    display: block;
   }
 }
 
-.calcSide {
+/* Wide: one screen. The model fills it; words sit in its corners and in a
+   column on the right. */
+@media (min-width: 1024px) {
+  .explorer {
+    display: grid;
+    min-height: max(100svh, 40rem);
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: minmax(0, 1fr) 27rem;
+    column-gap: 2rem;
+  }
+
+  .sticky {
+    display: contents;
+  }
+
+  .stage {
+    --cx: calc((100vw - 28rem) / 2);
+    --cy: 53%;
+    --k: min(calc((100vw - 28rem) / 16.8), calc(max(100svh, 40rem) / 17.64));
+    /* Pinned for as long as the column beside it is taller than the screen. */
+    position: sticky;
+    top: 0;
+    grid-row: 1 / -1;
+    grid-column: 1 / -1;
+    align-self: start;
+    height: 100svh;
+    min-height: 40rem;
+  }
+
+  .head,
+  .foot {
+    position: relative;
+    z-index: 1;
+    grid-column: 1;
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .head {
+    grid-row: 1 / span 3;
+    align-self: start;
+    margin: 5.75rem 0 0 3rem;
+  }
+
+  /* Pinned to the bottom of the screen, like the model above it. */
+  .foot {
+    position: sticky;
+    bottom: 2.25rem;
+    display: grid;
+    grid-row: 1 / -1;
+    align-self: end;
+    gap: 0.4rem;
+    margin: 0 0 2.25rem 3rem;
+  }
+
+  .title {
+    font-size: clamp(1.6rem, 2.1vw, 2.3rem);
+    text-shadow: 0 0 1.5rem #000;
+  }
+
+  .readout,
+  .controls {
+    position: relative;
+    z-index: 1;
+    grid-column: 2;
+    margin-right: 3rem;
+    padding: 0;
+  }
+
+  .key {
+    right: 31rem;
+    bottom: 2.25rem;
+    left: auto;
+  }
+
+  .cardTitle {
+    min-height: 0;
+    padding-right: 0;
+  }
+
+  .readoutNav {
+    position: static;
+    margin-top: 0.5rem;
+  }
+
+  .readout {
+    grid-row: 1;
+    margin-top: 5.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  }
+
+  .readoutCards {
+    min-height: 10.25rem;
+  }
+
+  .cardTitle {
+    font-size: 1.25rem;
+  }
+
+  .cardBody {
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+
+  .controls {
+    grid-row: 2;
+    gap: 1.1rem;
+    padding-block: 1rem 1.5rem;
+  }
+
+  /* The names sit on the model. */
+  .markerLabel {
+    top: 50%;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+    text-shadow:
+      0 0 4px #000,
+      0 0 10px #000,
+      0 0 2px #000;
+    transform: translateY(-50%);
+  }
+
+  .marker[data-side="right"] .markerLabel {
+    left: 2.1rem;
+  }
+
+  .marker[data-side="left"] .markerLabel {
+    right: 2.1rem;
+  }
+
+  .marker[data-side="top"] .markerLabel {
+    top: auto;
+    bottom: 2.05rem;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .marker[aria-pressed="true"] .markerLabel {
+    font-weight: 700;
+  }
+}
+
+/* ───────────── How big ───────────── */
+
+.scale {
   display: grid;
-  align-content: start;
-  gap: 0.75rem;
-  padding: 1.25rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  gap: 1.25rem;
+  padding-block: 3rem;
+}
+
+.scaleGrid {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 900px) {
+  .scaleGrid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 3rem;
+  }
+}
+
+.scaleFigure {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: clip;
+  border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 0.75rem;
-  background: rgb(0 0 0 / 0.6);
+  background: radial-gradient(circle at 50% 50%, #0b0d12 0%, #000 70%);
 }
 
-.calcEarth {
-  border-color: rgb(168 200 230 / 0.35);
-  background: rgb(14 22 30 / 0.7);
+.scaleFigure svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.calcResult {
-  color: var(--is-frost);
-  font-size: clamp(1.6rem, 2.4vw + 0.8rem, 2.75rem);
-  font-weight: 200;
-  line-height: 1.15;
+/* The drawing's origin is the Sun (the viewBox is centred on 0 0), and an SVG
+   element's transform-origin defaults to that origin. */
+.scaleZoom {
+  transition: transform 1.1s cubic-bezier(0.6, 0, 0.2, 1);
 }
 
-.input,
-.select {
-  height: 3rem;
-  border: 1px solid rgb(255 255 255 / 0.2);
+.scaleFigure svg * {
+  vector-effect: non-scaling-stroke;
+}
+
+.scaleOrbit {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.32);
+  stroke-width: 1;
+}
+
+.scaleHole {
+  fill: #000;
+  stroke: var(--is-disk);
+  stroke-width: 1.5;
+}
+
+.scaleSun {
+  fill: #ffd98a;
+}
+
+.scaleLabels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.scaleLabel {
+  position: absolute;
+  color: rgb(255 255 255 / 0.85);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  text-shadow: 0 0 4px #000, 0 0 8px #000;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  animation: scale-label-in 0.5s 0.9s both;
+}
+
+.scaleLabel[data-kind="hole"] {
+  color: var(--is-disk);
+  font-weight: 600;
+}
+
+@keyframes scale-label-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.scaleText {
+  display: grid;
+  gap: 1rem;
+}
+
+.scaleRows {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.scaleRow {
+  display: grid;
+  width: 100%;
+  min-height: 3.25rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.15rem 1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
   border-radius: 0.5rem;
-  background: rgb(255 255 255 / 0.06);
-  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.input {
-  width: 8.5rem;
-  padding: 0 0.75rem;
-  font-size: 1.25rem;
+.scaleRow[aria-pressed="true"] {
+  border-color: var(--is-disk);
+  background: rgb(246 207 150 / 0.12);
 }
 
-.select {
-  padding: 0 0.75rem;
-  font-size: 1rem;
-}
-
-.input:focus-visible,
-.select:focus-visible {
+.scaleRow:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
+.scaleValue {
+  color: var(--is-disk);
+  font-size: 1rem;
+  font-weight: 300;
+  white-space: nowrap;
+}
+
+/* ───────────── Section headings and the divider ───────────── */
+
+.sectionTitle {
+  color: #fff;
+  font-size: clamp(1.5rem, 2vw + 1rem, 2.5rem);
+  font-weight: 300;
+  line-height: 1.12;
+}
+
+.divider {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 3.5rem;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.dividerStill {
+  position: relative;
+  aspect-ratio: 21 / 9;
+  max-height: 40svh;
+  width: 100%;
+  overflow: clip;
+}
+
+.dividerStill::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(to bottom, #000 0%, transparent 30%, transparent 55%, #000 100%);
+}
+
 .figureInline {
   color: var(--is-disk);
-  font-weight: 600;
+  font-family: var(--font-science-math), "Times New Roman", serif;
+  font-size: 1.08em;
 }
 
 /* ───────────── The film ───────────── */
 
 .film {
   display: grid;
-  gap: 3.5rem;
-  padding-block: 5rem 3rem;
+  gap: 3rem;
+  padding-block: 2rem 3rem;
 }
 
 .filmHead {
@@ -604,7 +910,7 @@ fieldset:disabled .segment {
 
 .people {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(clamp(9.5rem, 11vw, 13rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(clamp(5.75rem, 6.6vw, 8.5rem), 1fr));
   gap: 1.5rem 1rem;
 }
 
@@ -626,24 +932,20 @@ fieldset:disabled .segment {
 
 .making {
   display: grid;
-  gap: 3rem;
+  gap: 2rem;
+}
+
+@media (min-width: 900px) {
+  .making {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem;
+  }
 }
 
 .makingBlock {
   display: grid;
-  gap: 1.25rem;
-}
-
-@media (min-width: 1024px) {
-  .makingBlock {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 3rem;
-  }
-
-  .makingBlock:nth-child(even) > :first-child {
-    order: 2;
-  }
+  align-content: start;
+  gap: 1rem;
 }
 
 .makingStill {
@@ -653,15 +955,45 @@ fieldset:disabled .segment {
   border-radius: 0.75rem;
 }
 
+.sources {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 2.5rem 1.5rem;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.sources a {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.35);
+  text-underline-offset: 3px;
+}
+
+.sources a:hover {
+  text-decoration-color: var(--is-disk);
+}
+
+.sources a:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 /* ───────────── Motion off ───────────── */
 
 @media (prefers-reduced-motion: reduce) {
-  .frame canvas,
+  .stage canvas,
   .drawing,
-  .scrim,
-  .scrim::after,
+  .markerDot,
   .chip,
-  .segment {
+  .segment,
+  .scaleRow,
+  .scaleZoom,
+  .overlay .planet {
     transition: none;
+  }
+
+  .scaleLabel {
+    animation: none;
   }
 }
