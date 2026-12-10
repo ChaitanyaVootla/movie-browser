@@ -1,0 +1,66 @@
+/* Thor's Mjolnir: over the whole hero section, art AND text (z 11: the title
+   block is z 10, and the hammer stands on its letters, shades and lights them),
+   never catching a click. Only transforms and opacity change per frame (compositor); the two
+   light canvases repaint only while light is on them. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+.layer[data-ready] {
+  opacity: 1;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+/* The contact shadow on the letter. */
+.shadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(4 5 8 / 0.75), rgb(4 5 8 / 0.35) 55%, rgb(4 5 8 / 0));
+  will-change: transform, opacity;
+}
+/* The faint streak behind it in flight (scaled along its length). */
+.streak {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 0 50%;
+  border-radius: 50%;
+  background: linear-gradient(90deg, rgb(176 218 255 / 0.55), rgb(176 218 255 / 0.18) 45%, rgb(176 218 255 / 0));
+  will-change: transform, opacity;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page (the same
+   page-scroll timeline as the title's other effects). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer[data-ready] {
+      animation: mjolnir-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes mjolnir-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.2;
+  }
+}

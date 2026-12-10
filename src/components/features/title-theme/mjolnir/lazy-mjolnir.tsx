@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the mjolnir prop is being built. Renders nothing. */
-export function LazyMjolnir(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: Mjolnir's painting, motion and light live in
+ * their own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyMjolnir = dynamic(() => import("./mjolnir-layer"), {
+  ssr: false,
+  loading: () => null,
+});

@@ -121,7 +121,7 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   tesseract: 6,
   // Dec 10 unique props: provisional until measured.
   "memory-orbs": 5,
-  mjolnir: 8,
+  mjolnir: 5,
   web: 6,
   "sling-ring": 7,
   wheat: 8,
