@@ -113,27 +113,26 @@ export const BATCH_02: TitleLook[] = [
   },
   {
     key: "movie:98",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Gladiator: Elysium. Maximus walking into the wheat at dusk; wheat gold and Roman crimson over a dusk-blue ground, large golden chaff motes drifting on a slow wind beside the title, the field's seed heads in the last light.",
+      "Gladiator: Maximus walking into the wheat at dusk; wheat gold and Roman crimson over a dusk-blue ground. Its prop is the wheat band along the bottom of the hero.",
     images: {
-      // Maximus walking into the wheat on the right; the field and the road open to the left.
+      // Maximus walking into the wheat on the right; runner-up /Ar7QuJ7sJEiC0oP3I8fKBKIQD9u.jpg.
       backdrop: { tmdbPath: "/hND7xAaxxBgaIspp9iMsaEXOSTz.jpg", focal: { x: 0.68, y: 0.5 } },
       logo: { tmdbPath: "/liF6t2gp6C5JTCvfF3biCCqFDx9.png", scale: 1.2 },
     },
     palette: {
       accent: { l: 0.82, c: 0.11, h: 80 },
       secondary: { l: 0.64, c: 0.16, h: 27 },
-      // The Elysium still is graded dusk-blue: a blue-black ground, so the gold reads as the wheat.
       base: { l: 0.155, c: 0.03, h: 245 },
     },
     layers: {
-      air: [{ kind: "dust", intensity: 1.15, density: 1.2, scale: 1.2, wind: 10, color: "warm", seed: 98 }],
+      air: [],
       light: null,
       film: { kind: "grain", intensity: 0.8 },
-      skin: null,
+      skin: { id: "wheat" },
     },
   },
   {

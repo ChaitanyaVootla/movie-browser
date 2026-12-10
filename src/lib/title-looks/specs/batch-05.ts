@@ -78,4 +78,28 @@ export const BATCH_05: TitleLook[] = [
       skin: null,
     },
   },
+  {
+    key: "movie:49026",
+    version: 1,
+    frozenAt: "2026-12-07",
+    tier: "top",
+    notes:
+      "The Dark Knight Rises: Bane in the shearling coat, Gotham's lights out of focus, snow in the frame. Steel white-blue accent, city teal secondary; slow sparse snow carried past the still's edge, shot on film.",
+    images: {
+      // 1920 wide. Runner-up /y2DB71C4nyIdMrANijz8mzvQtk6.jpg (smoke, grain only).
+      backdrop: { tmdbPath: "/d354XqicJ7vi48YnPDr1vRk5uhZ.jpg", focal: { x: 0.82, y: 0.3 } },
+      logo: { tmdbPath: "/tG9khwtatR3LxibeVqj34PXLL29.png" },
+    },
+    palette: {
+      accent: { l: 0.86, c: 0.04, h: 235 },
+      secondary: { l: 0.72, c: 0.08, h: 200 },
+      base: { l: 0.11, c: 0.02, h: 245 },
+    },
+    layers: {
+      air: [{ kind: "snow", zone: "full", intensity: 0.85, density: 0.45, speed: 0.6, scale: 0.8, wind: 15, color: "cool", seed: 49026 }],
+      light: null,
+      film: { kind: "grain", intensity: 0.7 },
+      skin: null,
+    },
+  },
 ];

@@ -26,15 +26,20 @@ export const SKIN_IDS = [
   "golden-snitch",
   "hud",
   "joker-card",
+  "memory-orbs",
   "mixtape",
+  "mjolnir",
   "one-ring",
   "saber",
+  "sling-ring",
   "snap-dust",
   "soot-sprites",
   "tesseract",
   "time-turner",
   "totem",
   "tumbleweed",
+  "web",
+  "wheat",
 ] as const;
 export type SkinId = (typeof SKIN_IDS)[number];
 
@@ -43,7 +48,7 @@ export type SkinId = (typeof SKIN_IDS)[number];
  * The review page (/design/title-fx/top) lists their titles as "in progress"
  * instead of under the live props. Remove an id when its prop ships.
  */
-export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>([]);
+export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>(["memory-orbs", "mjolnir", "web", "sling-ring", "wheat"]);
 
 export interface TitleSkinDef {
   id: SkinId;
@@ -134,18 +139,28 @@ const SKINS: Record<string, TitleSkinDef> = {
   "movie:11": { id: "saber", slot: "overlay" },
   // Prisoner of Azkaban: the Time-Turner; scroll runs time forward and back.
   "movie:673": { id: "time-turner", slot: "overlay" },
-  // Goblet of Fire: the Goblet's blue flame leans from the pointer, turns red and throws a burning scrap.
-  "movie:674": { id: "goblet-fire", slot: "overlay" },
-  // Chamber of Secrets: Riddle's diary; write with the pointer, the ink soaks in and it writes back.
-  "movie:672": { id: "diary", slot: "overlay" },
   // Spirited Away: a shy crowd of soot sprites carrying coal; they swarm to thrown candy.
   "movie:129": { id: "soot-sprites", slot: "overlay" },
   // Back to the Future: the flux capacitor; its light chase follows pointer and scroll speed until it fires.
   "movie:105": { id: "flux", slot: "overlay" },
   // Pirates: Jack's compass; the needle hunts, overshoots and settles on what you want.
   "movie:22": { id: "compass", slot: "overlay" },
+  // Chamber of Secrets: Riddle's diary; write with the pointer, the ink soaks in and it writes back.
+  "movie:672": { id: "diary", slot: "overlay" },
   // Frozen: fern frost grows in from the edge and where the pointer rests, then melts back.
   "movie:109445": { id: "frost", slot: "overlay" },
+  // Goblet of Fire: the Goblet's blue flame leans from the pointer, turns red and throws a burning scrap.
+  "movie:674": { id: "goblet-fire", slot: "overlay" },
+  // Inside Out: glowing memory orbs roll along the letter tops and turn blue under a resting pointer.
+  "movie:150540": { id: "memory-orbs", slot: "overlay" },
+  // Thor: Mjolnir stands on the logo, will not be dragged, flies to a click and back.
+  "movie:10195": { id: "mjolnir", slot: "overlay" },
+  // Spider-Man: Homecoming: elastic web strands strung from the letters; a click shoots a new line.
+  "movie:315635": { id: "web", slot: "overlay" },
+  // Doctor Strange: circle the pointer and a ring of sparks opens.
+  "movie:284052": { id: "sling-ring", slot: "overlay" },
+  // Gladiator: wheat stalks behind the text that part under the passing hand.
+  "movie:98": { id: "wheat", slot: "overlay" },
   // Breaking Bad: a tumbleweed blowing across the desert floor.
   "series:1396": { id: "tumbleweed", slot: "behind-title" },
 };

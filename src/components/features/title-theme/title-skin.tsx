@@ -23,6 +23,11 @@ import { LazyCompass } from "./compass/lazy-compass";
 import { LazyDiary } from "./diary/lazy-diary";
 import { LazyFrost } from "./frost/lazy-frost";
 import { LazyGobletFire } from "./goblet-fire/lazy-goblet-fire";
+import { LazyMemoryOrbs } from "./memory-orbs/lazy-memory-orbs";
+import { LazyMjolnir } from "./mjolnir/lazy-mjolnir";
+import { LazyWeb } from "./web/lazy-web";
+import { LazySlingRing } from "./sling-ring/lazy-sling-ring";
+import { LazyWheat } from "./wheat/lazy-wheat";
 import { LazyGoldenSnitch } from "./golden-snitch/lazy-golden-snitch";
 import { LazyTumbleweed } from "./tumbleweed/lazy-tumbleweed";
 import type { SkinParams } from "./skin-params";
@@ -96,6 +101,16 @@ export function TitleSkin({ skin, params }: { skin: SkinId; params?: SkinParams 
       return <LazyFrost params={params} />;
     case "goblet-fire":
       return <LazyGobletFire params={params} />;
+    case "memory-orbs":
+      return <LazyMemoryOrbs params={params} />;
+    case "mjolnir":
+      return <LazyMjolnir params={params} />;
+    case "web":
+      return <LazyWeb params={params} />;
+    case "sling-ring":
+      return <LazySlingRing params={params} />;
+    case "wheat":
+      return <LazyWheat params={params} />;
     case "tumbleweed":
       return <LazyTumbleweed params={params} />;
   }

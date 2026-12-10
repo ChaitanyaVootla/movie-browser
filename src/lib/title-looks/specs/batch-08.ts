@@ -54,4 +54,52 @@ export const BATCH_08: TitleLook[] = [
       skin: { id: "soot-sprites" },
     },
   },
+  {
+    key: "movie:150540",
+    version: 1,
+    frozenAt: "2026-12-07",
+    tier: "top",
+    notes:
+      "Inside Out: the five emotions grouped on deep blue. Joy yellow accent, Sadness blue secondary; its prop is the memory orbs rolling on the title.",
+    images: {
+      // The five emotions right of centre, empty dark left. Runner-up /jJKZaTBNenlFclQyjrnvzkRmvWE.jpg.
+      backdrop: { tmdbPath: "/msaXOnTOSYN1LXWb4OoJe3jsu1G.jpg", focal: { x: 0.66, y: 0.35 } },
+      logo: { tmdbPath: "/u3GITN2zRM9p2yzFVzvU6UbYaU2.png" },
+    },
+    palette: {
+      accent: { l: 0.88, c: 0.15, h: 98 },
+      secondary: { l: 0.7, c: 0.13, h: 250 },
+      base: { l: 0.12, c: 0.05, h: 270 },
+    },
+    layers: {
+      air: [],
+      light: null,
+      film: null,
+      skin: { id: "memory-orbs" },
+    },
+  },
+  {
+    key: "movie:354912",
+    version: 1,
+    frozenAt: "2026-12-07",
+    tier: "top",
+    notes:
+      "Coco: Miguel, Hector and Dante on the bridge of glowing marigold petals over the city of the dead. Marigold orange accent, city violet secondary. Atmosphere-led, but the engine's petals are fixed pink (only a pink-mixed accent leaks through), so none are added: the still carries its own marigolds. No grain.",
+    images: {
+      // Runner-up /gqk6fLXiJnuHRF3IC2sNAfnRJo6.jpg.
+      backdrop: { tmdbPath: "/bnkf3C2ZMF6i7MLOemWqEHDMqfh.jpg", focal: { x: 0.62, y: 0.32 } },
+      logo: { tmdbPath: "/piI1AMDUzJTZVcIjcJiJzdbzd4A.png" },
+    },
+    palette: {
+      accent: { l: 0.8, c: 0.17, h: 65 },
+      secondary: { l: 0.62, c: 0.16, h: 295 },
+      base: { l: 0.13, c: 0.05, h: 285 },
+    },
+    layers: {
+      air: [],
+      light: null,
+      film: null,
+      skin: null,
+    },
+  },
 ];
