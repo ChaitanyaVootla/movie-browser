@@ -124,7 +124,7 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   "soot-sprites": 6,
   flux: 5,
   compass: 4,
-  diary: 8,
+  diary: 5,
   frost: 6,
   "goblet-fire": 8,
   // Bursty: ~0 at rest, ~15 in the worst 5 s snap window at 4x, ~2-3 averaged (dev build).

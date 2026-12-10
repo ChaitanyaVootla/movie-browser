@@ -59,7 +59,7 @@ export const BATCH_01: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.6 },
-      skin: { id: "golden-snitch", params: { mood: 0.1 } },
+      skin: { id: "diary" },
     },
   },
   {

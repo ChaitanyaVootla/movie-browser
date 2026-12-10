@@ -43,7 +43,7 @@ export type SkinId = (typeof SKIN_IDS)[number];
  * The review page (/design/title-fx/top) lists their titles as "in progress"
  * instead of under the live props. Remove an id when its prop ships.
  */
-export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>(["diary", "goblet-fire"]);
+export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>(["goblet-fire"]);
 
 export interface TitleSkinDef {
   id: SkinId;
@@ -101,7 +101,6 @@ const SKINS: Record<string, TitleSkinDef> = {
   // behind the title. Palettes are authored; the specs set a darker `mood`
   // for the later films.
   "movie:671": { id: "golden-snitch", slot: "overlay" },
-  "movie:672": { id: "golden-snitch", slot: "overlay" },
   "movie:674": { id: "golden-snitch", slot: "overlay" },
   "movie:675": { id: "golden-snitch", slot: "overlay" },
   "movie:767": { id: "golden-snitch", slot: "overlay" },
@@ -136,6 +135,8 @@ const SKINS: Record<string, TitleSkinDef> = {
   "movie:11": { id: "saber", slot: "overlay" },
   // Prisoner of Azkaban: the Time-Turner; scroll runs time forward and back.
   "movie:673": { id: "time-turner", slot: "overlay" },
+  // Chamber of Secrets: Riddle's diary; write with the pointer, the ink soaks in and it writes back.
+  "movie:672": { id: "diary", slot: "overlay" },
   // Spirited Away: a shy crowd of soot sprites carrying coal; they swarm to thrown candy.
   "movie:129": { id: "soot-sprites", slot: "overlay" },
   // Back to the Future: the flux capacitor; its light chase follows pointer and scroll speed until it fires.

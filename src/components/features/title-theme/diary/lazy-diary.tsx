@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the diary prop is being built. Renders nothing. */
-export function LazyDiary(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the diary's drawing and ink live in their own
+ * chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyDiary = dynamic(() => import("./diary-layer"), {
+  ssr: false,
+  loading: () => null,
+});
