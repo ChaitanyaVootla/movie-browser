@@ -11,7 +11,7 @@
 
 import type { HudScene } from "./layout";
 import { drawText } from "./text-sprites";
-import { BOOT_MS, DOWN_MS, PULSE_MS, RING_PERIODS, easeInOut, easeOutCubic, type Hud } from "./motion";
+import { BOOT_MS, DOWN_MS, blastPhase, PULSE_MS, RING_PERIODS, easeInOut, easeOutCubic, type Hud } from "./motion";
 
 const TAU = Math.PI * 2;
 const CYAN = [206, 243, 255] as const;
@@ -118,7 +118,11 @@ export function drawHud(ctx: CanvasRenderingContext2D, h: Hud, scene: HudScene, 
   const faint = new Path2D();
   const gauge = new Path2D();
 
-  const ringScale = 1 - 0.55 * k;
+  // A blast: the rings squeeze in while it charges, then kick out with the recoil.
+  const bp = h.blast ? blastPhase(now - h.blast.at) : null;
+  const squeeze = bp ? easeOutCubic(bp.charge) : 0;
+  const recoil = bp && bp.impact > 0 ? Math.pow(1 - bp.impact, 2) : 0;
+  const ringScale = (1 - 0.55 * k) * (1 - 0.22 * squeeze + 0.14 * recoil);
   const ringAlpha = 1 - k;
   const arc = (path: Path2D, r: number, a0: number, span: number, frac: number) => {
     if (frac <= 0 || r <= 0) return;
@@ -212,7 +216,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, h: Hud, scene: HudScene, 
   const fb = rv("brackets");
   const bx = h.bx + bLagX * (1 - k);
   const by = h.by + bLagY * (1 - k);
-  const slide = (1 - easeOutCubic(fb)) * R * 0.6;
+  const slide = (1 - easeOutCubic(fb)) * R * 0.6 + R * 0.2 * recoil - R * 0.08 * squeeze;
   const bw = h.bw + slide;
   const bh = h.bh + slide;
   if (fb > 0) {

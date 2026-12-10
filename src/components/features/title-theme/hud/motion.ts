@@ -117,6 +117,53 @@ export interface Hud {
   lastPingAt: number;
   /** Was the visitor driving it last frame (pointer or touch)? */
   driven: boolean;
+  /** A repulsor blast in flight (a click while locked on), or null. */
+  blast: Blast | null;
+}
+
+/** A repulsor blast at a locked target (layer space). `seed` scatters its sparks. */
+export interface Blast {
+  at: number;
+  x: number;
+  y: number;
+  seed: number;
+}
+
+/** The blast's beats, ms from the click: charge, the beam reaching the target, the beam gone, the end. */
+export const BLAST = { charge: 150, hit: 210, beamEnd: 340, end: 620 } as const;
+
+/** Where a blast is at `age` ms: each part 0..1 (0 = not started or over). */
+export function blastPhase(age: number): { charge: number; head: number; tail: number; impact: number } {
+  const c01 = (v: number) => Math.min(1, Math.max(0, v));
+  return {
+    charge: age < BLAST.hit ? c01(age / BLAST.charge) : 0,
+    head: c01((age - BLAST.charge) / (BLAST.hit - BLAST.charge)),
+    tail: c01((age - (BLAST.hit + 30)) / (BLAST.beamEnd - BLAST.hit - 30)),
+    impact: age >= BLAST.hit && age < BLAST.end ? (age - BLAST.hit) / (BLAST.end - BLAST.hit) : 0,
+  };
+}
+
+/** Locked on: rested on a point, or framing a control. */
+export function isTargeted(h: Hud): boolean {
+  return h.power === "on" && ((h.lockOn && h.lock > 0.6) || (h.ctrl !== null && h.ctrlT > 0.6));
+}
+
+/**
+ * A click or tap. Locked on (or a tap, which targets what it touches): a repulsor
+ * blast at the target. Otherwise the ring ping. Returns what fired, or null.
+ */
+export function fire(h: Hud, now: number, tap: Pt | null, seed: number): "blast" | "ping" | null {
+  if (h.power !== "on") return null;
+  if (h.blast && now - h.blast.at < BLAST.end - 180) return null;
+  let target: Pt | null = tap;
+  if (!target && isTargeted(h)) {
+    const c = h.ctrl && h.ctrlT > 0.6 ? h.ctrl : null;
+    target = c ? { x: c.left + c.width / 2, y: c.top + c.height / 2 } : { x: h.tx, y: h.ty };
+  }
+  if (!target) return ping(h, now) ? "ping" : null;
+  h.blast = { at: now, x: target.x, y: target.y, seed: seed >>> 0 };
+  h.lastPingAt = now;
+  return "blast";
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -153,6 +200,7 @@ export function createHud(scene: HudScene, now: number, rng: Rng, glideEvery: nu
     pulses: [],
     lastPingAt: -1e9,
     driven: false,
+    blast: null,
   };
 }
 
@@ -274,6 +322,7 @@ export function stepHud(h: Hud, dt: number, now: number, scene: HudScene, input:
   if (h.power === "boot" && now - h.powerAt >= BOOT_MS) h.power = "on";
   if (h.power === "down" && now - h.powerAt >= DOWN_MS) h.power = "off";
   h.pulses = h.pulses.filter((p) => now - p.at < PULSE_MS[p.kind]);
+  if (h.blast && (now - h.blast.at >= BLAST.end || h.power !== "on")) h.blast = null;
 
   const want = h.power === "on" || h.power === "boot" ? intent(now, scene, input) : null;
   if (want) {
@@ -344,6 +393,7 @@ export function isCalm(h: Hud, now: number): boolean {
     h.power === "on" &&
     !h.driven &&
     h.pulses.length === 0 &&
+    h.blast === null &&
     Math.hypot(h.vx, h.vy) < 1.5 &&
     Math.hypot(h.tx - h.x, h.ty - h.y) < 0.6 &&
     (h.lock === 0 || h.lock === 1) &&

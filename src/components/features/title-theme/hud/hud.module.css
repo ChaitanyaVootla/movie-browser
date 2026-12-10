@@ -19,3 +19,11 @@
   pointer-events: none;
   will-change: transform;
 }
+/* The repulsor blast: the layer's size, only while a blast is in flight. */
+.fx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  visibility: hidden;
+}

@@ -121,7 +121,7 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   balloons: 7,
   saber: 4,
   "time-turner": 7,
-  "soot-sprites": 8,
+  "soot-sprites": 6,
   flux: 8,
   compass: 8,
   diary: 8,

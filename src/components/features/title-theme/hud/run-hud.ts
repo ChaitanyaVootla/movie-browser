@@ -14,13 +14,14 @@
  * control is found by hit-testing the measured rects, so the buttons keep working.
  */
 
+import { drawBlast } from "./blast";
 import { drawHud } from "./draw";
 import { hitControl, measureHudScene, PHONE_WIDTH, type HudScene } from "./layout";
 import {
   createHud,
   createRng,
+  fire,
   isCalm,
-  ping,
   powerDown,
   powerUp,
   powerWanted,
@@ -37,6 +38,8 @@ export interface HudParts {
   /** The title's <article> (carries `data-fx-quality`). */
   article: HTMLElement | null;
   canvas: HTMLCanvasElement;
+  /** The blast's own canvas, the size of the layer only while a blast is in flight. */
+  fx: HTMLCanvasElement;
   params: HudParams;
   reducedMotion: boolean;
   /** Development: a fixed seed. */
@@ -70,7 +73,10 @@ function quality(article: HTMLElement | null): number {
 }
 
 export function runHud(parts: HudParts): () => void {
-  const { layer, section, article, canvas, params, reducedMotion } = parts;
+  const { layer, section, article, canvas, fx, params, reducedMotion } = parts;
+  const fxCtx = fx.getContext("2d");
+  let fxDpr = 0;
+  let blasts = 0;
   const rng = createRng(parts.seed ?? (Math.random() * 2 ** 32) >>> 0);
   const ctx = canvas.getContext("2d");
   if (!ctx) return () => {};
@@ -148,6 +154,7 @@ export function runHud(parts: HudParts): () => void {
       oy: h.y - top,
       cheap: level >= 2,
     });
+    renderBlast(now);
     lastDraw = now;
     if (debug) {
       debug.power = h.power;
@@ -156,6 +163,30 @@ export function runHud(parts: HudParts): () => void {
       debug.lock = h.lock;
       debug.ctrl = h.ctrl?.label ?? "";
     }
+  }
+
+  /** The blast canvas: allocated when a blast starts, drawn while it runs, emptied after (0 cost at rest). */
+  function renderBlast(now: number): void {
+    if (!fxCtx || !scene || !h) return;
+    if (!h.blast) {
+      if (fxDpr) {
+        fx.width = 0;
+        fx.height = 0;
+        fx.style.visibility = "hidden";
+        fxDpr = 0;
+      }
+      return;
+    }
+    if (!fxDpr) {
+      // Soft light needs few pixels: about 1.3 M at most.
+      fxDpr = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(1.3e6 / Math.max(1, scene.width * scene.height)));
+      fx.width = Math.round(scene.width * fxDpr);
+      fx.height = Math.round(scene.height * fxDpr);
+      fx.style.width = `${scene.width}px`;
+      fx.style.height = `${scene.height}px`;
+      fx.style.visibility = "visible";
+    }
+    drawBlast(fxCtx, h.blast, scene, now, fxDpr);
   }
 
   function measure(): void {
@@ -299,7 +330,7 @@ export function runHud(parts: HudParts): () => void {
   function onPointerDown(e: PointerEvent): void {
     if (e.pointerType === "touch" || e.button !== 0 || !h || !scene) return;
     if (!inside(toLayer(e.clientX, e.clientY))) return;
-    if (ping(h, performance.now())) start();
+    if (fire(h, performance.now(), null, ++blasts * 2654435761)) start();
   }
 
   function onTouchStart(): void {
@@ -314,7 +345,8 @@ export function runHud(parts: HudParts): () => void {
     const now = performance.now();
     input.pointer = null;
     input.touch = { x: p.x, y: p.y, ctrl: hitControl(scene.controls, p.x, p.y), at: now };
-    if (ping(h, now, p)) start();
+    // The tap targets what it touched: lock on and fire there.
+    if (fire(h, now, p, ++blasts * 2654435761)) start();
     start();
   }
 
