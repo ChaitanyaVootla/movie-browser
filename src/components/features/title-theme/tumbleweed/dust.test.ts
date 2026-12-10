@@ -60,7 +60,7 @@ describe("desert dust", () => {
     for (let i = 0; i < 5; i++) addFront(w, floor.left - 40, 1, 4, 3);
     for (let i = 0; i < 30; i++) scrollWind(w, 200);
     run(w, d, 3);
-    expect(d.haze.length).toBeLessThanOrEqual(56);
+    expect(d.haze.length).toBeLessThanOrEqual(44);
     expect(d.grit.length).toBeLessThanOrEqual(170);
     expect(d.streaks.length).toBeLessThanOrEqual(12);
   });
@@ -75,7 +75,7 @@ describe("desert dust", () => {
     }
     expect(d.grit.length).toBe(0);
     expect(d.streaks.length).toBe(0);
-    expect(d.haze.length).toBeLessThanOrEqual(16);
+    expect(d.haze.length).toBeLessThanOrEqual(14);
   });
 
   it("a swipe or click raises a burst under the pointer", () => {

@@ -177,7 +177,9 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
     layout = next;
     if (!layout) return;
     const near = layout.layers[0];
-    const left = layout.phone ? 0 : layout.fadeFrom;
+    // Desktop: the wind starts at the page's left edge and crosses the dark title
+    // area (at half strength, see fadeAt) before it reaches the picture.
+    const left = 0;
     floor = {
       left,
       right: layout.width,
@@ -328,7 +330,9 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
   function fadeAt(x: number, y: number): number {
     if (!layout) return 0;
     let a = 1 - smooth(layout.bottomFadeFrom, layout.bottomFadeTo, y);
-    if (!layout.phone) a *= smooth(layout.fadeFrom, layout.fadeTo, x);
+    // Desktop: full strength over the picture, half over the dark title area,
+    // fading out just before the page's left edge.
+    if (!layout.phone) a *= Math.max(smooth(layout.fadeFrom, layout.fadeTo, x), 0.5 * smooth(8, 170, x));
     // Thin around the figure: from his shoes up the dust fades over his legs, so
     // it swirls past them instead of hiding them.
     const r = layout.layers[0].r;
@@ -367,7 +371,7 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
     }
     const depth = floor.ground - floor.horizon;
     drawVeil(g, sprites, dust.veil, fade, {
-      left: layout.phone ? -layout.width * 0.25 : floor.left,
+      left: layout.phone ? -layout.width * 0.25 : layout.fadeFrom,
       right: floor.right,
       top: floor.horizon - depth * 0.6,
       bottom: floor.ground + floor.nearR * 0.25,

@@ -73,7 +73,7 @@ export interface Dust {
 }
 
 const CAP = {
-  haze: [56, 16],
+  haze: [44, 14],
   grit: [170, 0],
   streaks: [12, 0],
   puffs: 90,
@@ -136,7 +136,7 @@ export function addHaze(
     grow: r * (0.15 + rand() * 0.25),
     life: 0,
     max: 1.6 + rand() * 1.8,
-    alpha: Math.min(0.9, (0.4 + rand() * 0.25) * boost),
+    alpha: Math.min(0.6, (0.26 + rand() * 0.16) * boost),
     ppm: f.ppm * scale,
     variant: Math.floor(rand() * 3),
   });
@@ -262,7 +262,7 @@ function spawnFromWind(d: Dust, w: Wind, f: Floor, dt: number, lite: boolean, ra
     if (rand() < 0.55) addHaze(d, f, x, depth, v * f.ppm * (1 - depth * 0.5), 1, lite, rand);
     else if (!lite) addGrit(d, f, x, depth * 0.7, 2 + Math.floor(rand() * 4), v * f.ppm * (1 - depth * 0.5), lite, rand);
     // Hard wind (a scroll, a big gust): wisps race low over the ground.
-    if (!lite && s > 0.3 && rand() < 0.25) addStreak(d, f, f.left + rand() * span, v * f.ppm * (1.3 + rand() * 0.4), rand);
+    if (!lite && s > 0.3 && rand() < 0.15) addStreak(d, f, f.left + rand() * span, v * f.ppm * (1.3 + rand() * 0.4), rand);
   }
 
   // The dust front: a rolling wall of dust at each gust's leading edge.
@@ -272,7 +272,7 @@ function spawnFromWind(d: Dust, w: Wind, f: Floor, dt: number, lite: boolean, ra
     const power = Math.min(1.6, Math.abs(fr.amp) / 2.5);
     const sign = Math.sign(fr.speed);
     // A rolling wall: several clumps a frame, thrown up higher the stronger the gust.
-    let n = dt * 26 * power * (lite ? 0.5 : 1);
+    let n = dt * 16 * power * (lite ? 0.5 : 1);
     while (n > 0) {
       if (rand() < n) {
         // The wall leans into the wind: its top runs ahead, its foot drags behind.
@@ -287,7 +287,7 @@ function spawnFromWind(d: Dust, w: Wind, f: Floor, dt: number, lite: boolean, ra
     if (!lite && rand() < dt * 22 * power) {
       addGrit(d, f, lead - sign * rand() * 30, rand() * 0.6, 3, fr.speed * 0.9, lite, rand);
     }
-    if (!lite && rand() < dt * 12 * power) addStreak(d, f, lead - sign * rand() * 120, fr.speed * (1.1 + rand() * 0.3), rand, 1.2);
+    if (!lite && rand() < dt * 7 * power) addStreak(d, f, lead - sign * rand() * 120, fr.speed * (1.1 + rand() * 0.3), rand, 1.2);
   }
 }
 
@@ -301,9 +301,9 @@ function spawnDrift(d: Dust, w: Wind, f: Floor, dt: number, rand: () => number):
   const span = f.right - f.left;
   const x = w.dir > 0 ? f.left - 60 + Math.pow(rand(), 1.4) * span : f.right + 60 - Math.pow(rand(), 1.4) * span;
   const v = windAt(w, x) * f.ppm;
-  if (rand() < k * 10) addHaze(d, f, x, Math.pow(rand(), 2) * 0.6, v * 1.1, 1, false, rand);
-  if (rand() < k * 9) addGrit(d, f, x, Math.pow(rand(), 1.5) * 0.5, 3, v * 1.2, false, rand);
-  if (rand() < k * 5) addStreak(d, f, x, v * (1.4 + rand() * 0.4), rand, 0.9);
+  if (rand() < k * 6) addHaze(d, f, x, Math.pow(rand(), 2) * 0.6, v * 1.1, 1, false, rand);
+  if (rand() < k * 6) addGrit(d, f, x, Math.pow(rand(), 1.5) * 0.5, 3, v * 1.2, false, rand);
+  if (rand() < k * 3) addStreak(d, f, x, v * (1.4 + rand() * 0.4), rand, 0.9);
 }
 
 /** True when only the drift is left (no gust dust to finish): the runner then steps at a lower rate. */

@@ -509,6 +509,6 @@ export function drawVeil(
   box: { left: number; right: number; top: number; bottom: number }
 ): void {
   if (veil <= 0.005) return;
-  ctx.globalAlpha = alpha * Math.min(1, veil * 2) * 0.5;
+  ctx.globalAlpha = alpha * Math.min(1, veil * 2) * 0.32;
   ctx.drawImage(sprites.veil, box.left, box.top, box.right - box.left, box.bottom - box.top);
 }
