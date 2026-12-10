@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { devQuery, heroOf, prefersReducedMotion } from "../kit/hero-dom";
 import type { SkinParams } from "../skin-params";
 import { parseFeatherParams } from "./params";
 import { runFeather } from "./run-feather";
@@ -27,18 +28,18 @@ export default function FeatherLayer({ params }: { params?: SkinParams }) {
     const top = topRef.current;
     const under = underRef.current;
     const shadow = shadowRef.current;
-    const section = layer?.closest("section");
-    if (!layer || !top || !under || !shadow || !(section instanceof HTMLElement)) return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hero = layer ? heroOf(layer) : null;
+    if (!layer || !top || !under || !shadow || !hero) return;
+    const reducedMotion = prefersReducedMotion();
     // Development only: ?feather=off leaves it out (the cost check's baseline);
     // ?feather=land starts it coming down; ?featherSeed=N replays one fall.
-    const q = process.env.NODE_ENV !== "production" ? new URLSearchParams(window.location.search) : null;
+    const q = devQuery();
     if (q?.get("feather") === "off") return;
     const seed = q?.get("featherSeed");
     return runFeather({
       layer,
-      section,
-      article: layer.closest<HTMLElement>("[data-title-theme]"),
+      section: hero.section,
+      article: hero.article,
       top,
       under,
       shadow,

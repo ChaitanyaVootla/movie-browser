@@ -14,7 +14,16 @@
  * Input never blocks the page: the layer is `pointer-events: none`, every
  * listener is passive on window, nothing calls preventDefault, and a click on
  * a control stays the control's (no puff).
+ *
+ * The loop, the governor, visibility, layout watching and pointer tracking
+ * come from the shared kit (`../kit`); this file is the feather's own logic.
  */
+
+import { pageOrigin, isInteractiveTarget, watchHeroLayout } from "../kit/hero-dom";
+import { isTapClick, listenPassive, trackPointer } from "../kit/input";
+import { createPropLoop } from "../kit/loop";
+import { propDpr } from "../kit/canvas";
+import { randomSeed } from "../kit/rng";
 
 import { measureFeatherScene, PHONE_WIDTH } from "./layout";
 import type { FeatherParams } from "./params";
@@ -64,21 +73,10 @@ interface FeatherDebug {
   rest: () => void;
 }
 
-const INTERACTIVE =
-  "a, button, input, select, textarea, label, summary, [role='button'], [role='link'], [role='tab'], [contenteditable='true']";
-const FRAME_MS = 1000 / 60;
-const CHEAP_FRAME_MS = 1000 / 30;
-
-function quality(article: HTMLElement | null): number {
-  const raw = article?.dataset.fxQuality ?? document.documentElement.dataset.fxQuality;
-  const n = raw ? Number(raw) : 0;
-  return Number.isFinite(n) ? n : 0;
-}
-
 export function runFeather(parts: FeatherParts): () => void {
   const { layer, section, article, top, under, shadow, params, reducedMotion } = parts;
   const traits: FeatherTraits = { landEveryMs: params.landEvery * 1000, gusts: params.gusts };
-  const rng = createRng(parts.seed ?? (Math.random() * 2 ** 32) >>> 0);
+  const rng = createRng(parts.seed ?? randomSeed());
   const debug: FeatherDebug | null =
     process.env.NODE_ENV !== "production"
       ? {
@@ -91,7 +89,7 @@ export function runFeather(parts: FeatherParts): () => void {
           scene: () => scene,
           land: () => {
             if (f) f.landAt = 0;
-            start();
+            loop.start();
           },
           rest: () => {
             if (!scene) return;
@@ -109,11 +107,6 @@ export function runFeather(parts: FeatherParts): () => void {
   let spriteKey = "";
   let pageLeft = 0;
   let pageTop = 0;
-  let level = quality(article);
-  let visible = true;
-  let frame = 0;
-  let wake = 0;
-  let last = 0;
   let disposed = false;
   let pointer: PointerAir | null = null;
   let lastScrollY = window.scrollY;
@@ -125,7 +118,7 @@ export function runFeather(parts: FeatherParts): () => void {
 
   function paint(): void {
     if (!scene) return;
-    const dpr = level >= 2 ? 1 : Math.min(2, window.devicePixelRatio || 1);
+    const dpr = propDpr(loop.level());
     const key = `${scene.length}@${dpr}`;
     if (key === spriteKey) return;
     spriteKey = key;
@@ -143,9 +136,9 @@ export function runFeather(parts: FeatherParts): () => void {
   function measure(): void {
     if (disposed) return;
     const next = measureFeatherScene(layer, section, params);
-    const rect = layer.getBoundingClientRect();
-    pageLeft = rect.left + window.scrollX;
-    pageTop = rect.top + window.scrollY;
+    const page = pageOrigin(layer);
+    pageLeft = page.x;
+    pageTop = page.y;
     const old = scene;
     scene = next;
     paint();
@@ -209,82 +202,50 @@ export function runFeather(parts: FeatherParts): () => void {
     }
   }
 
-  function running(): boolean {
-    return !disposed && visible && !document.hidden && level < 3 && !reducedMotion;
-  }
-
-  function start(): void {
-    if (frame || !running()) return;
-    window.clearTimeout(wake);
-    wake = 0;
-    last = 0;
-    frame = window.requestAnimationFrame(tick);
-  }
-
-  function stop(): void {
-    if (frame) window.cancelAnimationFrame(frame);
-    frame = 0;
-  }
+  // ---- the loop ----------------------------------------------------------------------
+  const loop = createPropLoop({
+    section,
+    article,
+    reducedMotion,
+    ready: () => !!f && !!scene,
+    stats: debug,
+    // Repaint at 1x from governor level 2 (not at 3: the feather stays as it is, stopped).
+    onLevel: (next, previous) => {
+      if (next < 3 && (next >= 2) !== (previous >= 2)) paint();
+    },
+    frame: (now, dt) => {
+      if (!f || !scene) return false;
+      if (scrollDelta !== 0) {
+        scrollWind(f, now, scrollDelta, scene, traits, rng);
+        scrollDelta = 0;
+      }
+      stepFeather(f, dt, now, scene, traits, rng, pointer, phone());
+      apply();
+      if (isIdle(f)) {
+        if (f.mode === "rest") sleepUntil(f.restUntil - now);
+        else if (window.scrollY <= 150) sleepUntil(1400);
+        return false;
+      }
+      return true;
+    },
+  });
 
   function sleepUntil(ms: number): void {
-    window.clearTimeout(wake);
-    wake = window.setTimeout(() => {
-      wake = 0;
+    loop.sleepFor(ms, () => {
       if (f?.mode === "away" && scene) {
-        if (window.scrollY > 150) return; // comes back when the visitor scrolls back up
+        if (window.scrollY > 150) return false; // comes back when the visitor scrolls back up
         reenter(f, performance.now(), scene, rng);
       }
-      start();
-    }, Math.max(50, ms));
-  }
-
-  function tick(now: number): void {
-    frame = 0;
-    if (!running() || !f || !scene) return;
-    const budget = level >= 2 ? CHEAP_FRAME_MS : FRAME_MS;
-    if (last && now - last < budget - 1.5) {
-      frame = window.requestAnimationFrame(tick);
-      return;
-    }
-    const t0 = debug ? performance.now() : 0;
-    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
-    last = now;
-    if (scrollDelta !== 0) {
-      scrollWind(f, now, scrollDelta, scene, traits, rng);
-      scrollDelta = 0;
-    }
-    stepFeather(f, dt, now, scene, traits, rng, pointer, phone());
-    apply();
-    if (debug) {
-      debug.frames++;
-      debug.workMs += performance.now() - t0;
-    }
-    if (isIdle(f)) {
-      if (f.mode === "rest") sleepUntil(f.restUntil - now);
-      else if (window.scrollY <= 150) sleepUntil(1400);
-      return;
-    }
-    frame = window.requestAnimationFrame(tick);
+    });
   }
 
   // ---- input --------------------------------------------------------------------------
   function track(clientX: number, clientY: number): void {
-    const now = performance.now();
     const x = clientX + window.scrollX - pageLeft;
     const y = clientY + window.scrollY - pageTop;
-    if (pointer) {
-      const dt = (now - pointer.movedAt) / 1000;
-      if (dt > 0.004) {
-        const k = dt > 0.25 ? 1 : 0.5;
-        pointer.vx += ((x - pointer.x) / dt - pointer.vx) * k;
-        pointer.vy += ((y - pointer.y) / dt - pointer.vy) * k;
-      }
-      pointer.x = x;
-      pointer.y = y;
-      pointer.movedAt = now;
-    } else pointer = { x, y, vx: 0, vy: 0, movedAt: now };
+    pointer = trackPointer(pointer, x, y, performance.now());
     // Lying on the ground or between frames: wake up if the wind comes near.
-    if (!frame && f && f.mode === "rest" && Math.hypot(x - f.x, y - f.y) < 280) start();
+    if (!loop.queued() && f && f.mode === "rest" && Math.hypot(x - f.x, y - f.y) < 280) loop.start();
   }
 
   function onPointerMove(e: PointerEvent): void {
@@ -303,16 +264,16 @@ export function runFeather(parts: FeatherParts): () => void {
   }
 
   function puffAt(clientX: number, clientY: number, target: EventTarget | null): void {
-    if (!f || !scene || reducedMotion || !running()) return;
+    if (!f || !scene || reducedMotion || !loop.running()) return;
     // A click meant for a control stays the control's.
-    if (target instanceof Element && target.closest(INTERACTIVE)) return;
+    if (isInteractiveTarget(target)) return;
     const x = clientX + window.scrollX - pageLeft;
     const y = clientY + window.scrollY - pageTop;
     if (y < 0 || y > scene.height || x < 0 || x > scene.width) return;
     const s = puff(f, performance.now(), x, y, scene, traits, rng, phone());
     if (s > 0) {
       if (debug) debug.puffs++;
-      start();
+      loop.start();
     }
   }
 
@@ -323,7 +284,7 @@ export function runFeather(parts: FeatherParts): () => void {
 
   function onClick(e: MouseEvent): void {
     // A tap (not a scroll: a scroll gesture fires no click).
-    if (performance.now() - lastTouch > 700) return;
+    if (!isTapClick(lastTouch, performance.now())) return;
     puffAt(e.clientX, e.clientY, e.target);
   }
 
@@ -331,78 +292,35 @@ export function runFeather(parts: FeatherParts): () => void {
     const y = window.scrollY;
     scrollDelta += y - lastScrollY;
     lastScrollY = y;
-    if (!f || !running()) return;
+    if (!f || !loop.running()) return;
     if (f.mode === "away") {
-      if (y <= 150 && !wake) sleepUntil(700);
+      if (y <= 150 && !loop.sleeping()) sleepUntil(700);
       return;
     }
-    if (!frame && (f.mode === "fly" || (scrollDelta > 6 && f.mode === "rest"))) start();
+    if (!loop.queued() && (f.mode === "fly" || (scrollDelta > 6 && f.mode === "rest"))) loop.start();
   }
 
   // ---- lifecycle ----------------------------------------------------------------------
-  const io = new IntersectionObserver((entries) => {
-    visible = entries.some((e) => e.isIntersecting);
-    if (visible) start();
-    else stop();
-  });
-  io.observe(section);
-
-  const ro = new ResizeObserver(() => measure());
-  ro.observe(section);
-
-  const governor = new MutationObserver(() => {
-    const next = quality(article);
-    if (next === level) return;
-    const dprChanged = (next >= 2) !== (level >= 2);
-    level = next;
-    if (level >= 3) {
-      stop();
-      return;
-    }
-    if (dprChanged) paint();
-    start();
-  });
-  if (article) governor.observe(article, { attributes: true, attributeFilter: ["data-fx-quality"] });
-  governor.observe(document.documentElement, { attributes: true, attributeFilter: ["data-fx-quality"] });
-
-  function onVisibility(): void {
-    if (document.hidden) stop();
-    else start();
-  }
-
   // The hero's content streams in after first paint: measure again as it lands.
-  const remeasure = [700, 2000, 4500].map((ms) => window.setTimeout(measure, ms));
-  const imgs = Array.from(section.querySelectorAll<HTMLImageElement>("img[data-hero-backdrop]"));
-  imgs.forEach((img) => img.addEventListener("load", measure));
-
+  const unwatch = watchHeroLayout(section, measure);
   measure();
-  if (!reducedMotion) {
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerdown", onPointerDown, { passive: true });
-    window.addEventListener("click", onClick, { passive: true });
-    window.addEventListener("touchstart", onTouch, { passive: true });
-    window.addEventListener("touchmove", onTouch, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
-    document.addEventListener("visibilitychange", onVisibility);
-    start();
-  }
+  const unlisten = reducedMotion
+    ? () => undefined
+    : listenPassive({
+        pointermove: onPointerMove,
+        pointerdown: onPointerDown,
+        click: onClick,
+        touchstart: onTouch,
+        touchmove: onTouch,
+        scroll: onScroll,
+      });
+  loop.start();
 
   return () => {
     disposed = true;
-    stop();
-    window.clearTimeout(wake);
-    remeasure.forEach((t) => window.clearTimeout(t));
-    io.disconnect();
-    ro.disconnect();
-    governor.disconnect();
-    imgs.forEach((img) => img.removeEventListener("load", measure));
-    window.removeEventListener("pointermove", onPointerMove);
-    window.removeEventListener("pointerdown", onPointerDown);
-    window.removeEventListener("click", onClick);
-    window.removeEventListener("touchstart", onTouch);
-    window.removeEventListener("touchmove", onTouch);
-    window.removeEventListener("scroll", onScroll);
-    document.removeEventListener("visibilitychange", onVisibility);
+    loop.dispose();
+    unwatch();
+    unlisten();
     if (debug) delete (window as unknown as { __feather?: FeatherDebug }).__feather;
   };
 }

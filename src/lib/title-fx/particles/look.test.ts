@@ -12,6 +12,7 @@ import {
   rainSpawnSpan,
   resolveBand,
   slantVector,
+  petalColors,
 } from "./look";
 import { kindLook, kindWind, resolveSettings, settingsColors } from "./settings";
 import { KINDS } from "./kinds";
@@ -193,5 +194,18 @@ describe("confetti palette", () => {
     for (const c of [undefined, "warm", "cool", "white", "accent", "secondary"] as const) {
       expect(confettiColors(c, colors).length).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+describe("petalColors", () => {
+  const c = { accent: [200, 40, 40] as const, secondary: [40, 40, 200] as const } as unknown as Parameters<typeof petalColors>[1];
+  it("keeps today's pinks with no color", () => {
+    expect(petalColors(undefined, c)[0]).toEqual([255, 192, 212]);
+  });
+  it("warm is marigold orange, no pink", () => {
+    for (const col of petalColors("warm", c)) expect(col[0] > col[2] + 150).toBe(true);
+  });
+  it("always gives three colours", () => {
+    for (const k of [undefined, "warm", "white", "cool", "accent", "secondary"] as const) expect(petalColors(k, c)).toHaveLength(3);
   });
 });

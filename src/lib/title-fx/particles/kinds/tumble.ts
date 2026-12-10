@@ -2,7 +2,7 @@
 
 import { createNoise, curl, signal } from "../noise";
 import { makeCanvas, softened } from "../sprites";
-import { confettiColors } from "../look";
+import { confettiColors, petalColors } from "../look";
 import type { KindSpec, Rgb3 } from "../types";
 import { drawRot, mix, rand, random, rgba, WHITE, wrapX, zoneX } from "../util";
 
@@ -66,8 +66,9 @@ export const petals: KindSpec = {
   min: 10,
   max: 56,
   zDist: (r) => r ** 1.3,
-  create(c) {
-    const cols: Rgb3[] = [[255, 192, 212], [255, 222, 232], mix(c.accent, [255, 200, 220], 0.6)];
+  create(c, _env0, look) {
+    // Blossom pinks by default; a look's color replaces them (look.ts petalColors).
+    const cols: Rgb3[] = petalColors(look.color, c);
     const faces = cols.flatMap((col) => [petal(col, false), petal(col, true)]);
     const blurred = [softened(faces[0], 5), softened(faces[1], 5)];
     const n = createNoise(67);

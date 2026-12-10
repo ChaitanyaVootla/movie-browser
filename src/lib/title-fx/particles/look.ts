@@ -230,3 +230,29 @@ export function bandAlpha(band: Band | null, y: number): number {
   const bottom = band.to < 1 ? clamp((band.to - y) / f, 0, 1) : y <= 1 ? 1 : 0;
   return Math.min(top, bottom);
 }
+
+// ---------------------------------------------------------------- petals
+
+/**
+ * Petal colours for a look's `color`. No color: today's blossom pinks (one tinted by
+ * the page accent). A color REPLACES the pinks: "warm" is marigold orange and gold
+ * (Coco), "white" white blossom, "cool" pale lilac, "accent"/"secondary" that page
+ * color in three tints. Always three entries (each gets a front and a paler back face).
+ */
+export function petalColors(color: LayerSettings["color"], c: FxColors): Rgb3[] {
+  switch (color) {
+    case "warm":
+      return [[255, 140, 24], [255, 176, 52], [236, 112, 18]];
+    case "white":
+      return [[255, 252, 246], [246, 240, 236], [236, 232, 240]];
+    case "cool":
+      return [[214, 206, 255], [232, 226, 255], [196, 206, 246]];
+    case "accent":
+    case "secondary": {
+      const k = color === "accent" ? c.accent : c.secondary;
+      return [k, mix(k, WHITE, 0.25), mix(k, WHITE, 0.5)];
+    }
+    default:
+      return [[255, 192, 212], [255, 222, 232], mix(c.accent, [255, 200, 220], 0.6)];
+  }
+}

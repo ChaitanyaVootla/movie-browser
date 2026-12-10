@@ -7,16 +7,12 @@
 
 import { compassBounds, compassGeometry, type CompassGeometry } from "./geometry";
 import type { CompassParams } from "./params";
+import { backdropPoint, measureBackdrop, measureLogo, NAVBAR_PX as NAVBAR, PHONE_WIDTH } from "../kit/hero-dom";
+import type { Rect } from "../kit/geometry";
 
-export const PHONE_WIDTH = 768;
-const NAVBAR = 64;
-
-export interface Rect {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
+export { PHONE_WIDTH, type Rect };
+/** Re-exported from the kit (the layout tests pin it here). */
+export { imagePoint } from "../kit/geometry";
 
 export interface CompassScene {
   width: number;
@@ -88,46 +84,14 @@ function finish(
   };
 }
 
-/** Where image point (u, v) lands inside its <img> box, for fill / cover / contain. */
-export function imagePoint(
-  box: Rect,
-  natural: { w: number; h: number },
-  fit: string,
-  focal: { x: number; y: number },
-  u: number,
-  v: number
-): { x: number; y: number } {
-  if (fit === "fill" || natural.w <= 0 || natural.h <= 0) return { x: box.left + u * box.width, y: box.top + v * box.height };
-  const s =
-    fit === "contain" ? Math.min(box.width / natural.w, box.height / natural.h) : Math.max(box.width / natural.w, box.height / natural.h);
-  const w = natural.w * s;
-  const h = natural.h * s;
-  return { x: box.left + (box.width - w) * focal.x + u * w, y: box.top + (box.height - h) * focal.y + v * h };
-}
-
-function parseFocal(img: HTMLImageElement): { x: number; y: number } {
-  const m = img.style.objectPosition.match(/(-?[\d.]+)%\s+(-?[\d.]+)%/);
-  return m ? { x: Number(m[1]) / 100, y: Number(m[2]) / 100 } : { x: 0.5, y: 0.5 };
-}
-
 /** Measures the hero. Reads layout: call on resize and while content streams in, never per frame. */
 export function measureCompassScene(layer: HTMLElement, section: HTMLElement, params: CompassParams): CompassScene {
   const origin = layer.getBoundingClientRect();
   const width = Math.max(1, origin.width);
   const height = Math.max(1, origin.height);
   const phone = window.innerWidth < PHONE_WIDTH;
-  const toRect = (r: DOMRect): Rect => ({ left: r.left - origin.left, top: r.top - origin.top, width: r.width, height: r.height });
-  const logoEl = section.querySelector("[data-testid='hero-logo'] img") ?? section.querySelector("[data-testid='hero-logo']");
-  const lr = logoEl?.getBoundingClientRect();
-  const logo = lr && lr.width > 2 && lr.height > 2 ? toRect(lr) : null;
-  let picture: Rect | null = null;
-  let want: { x: number; y: number } | null = null;
-  for (const img of Array.from(section.querySelectorAll<HTMLImageElement>("img[data-hero-backdrop]"))) {
-    const r = img.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1 || img.naturalWidth === 0) continue;
-    picture = toRect(r);
-    want = imagePoint(picture, { w: img.naturalWidth, h: img.naturalHeight }, getComputedStyle(img).objectFit, parseFocal(img), params.wantX, params.wantY);
-    break;
-  }
-  return compassScene(width, height, phone, params, logo, picture, want);
+  const logo = measureLogo(section, origin);
+  const backdrop = measureBackdrop(section, origin);
+  const p = backdrop ? backdropPoint(backdrop, params.wantX, params.wantY) : null;
+  return compassScene(width, height, phone, params, logo, backdrop?.rect ?? null, p ? { x: p.x, y: p.y } : null);
 }

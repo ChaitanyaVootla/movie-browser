@@ -96,7 +96,8 @@ export const BATCH_08: TitleLook[] = [
       base: { l: 0.13, c: 0.05, h: 285 },
     },
     layers: {
-      air: [],
+      // Marigold petals lifting off the bridge and drifting left past the picture (petals take `color` since Dec 10).
+      air: [{ kind: "petals", zone: "stage", intensity: 1.2, density: 1.4, speed: 0.5, wind: 200, color: "warm", band: { from: 0.35, to: 0.9 }, seed: 354912 }],
       light: null,
       film: null,
       skin: null,

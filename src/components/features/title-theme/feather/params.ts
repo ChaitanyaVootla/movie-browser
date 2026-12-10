@@ -4,6 +4,7 @@
  * non-finite value takes the default.
  */
 
+import { defaultsOf, parseNumbers, type ParamSpec } from "../kit/params";
 import type { SkinParams } from "../skin-params";
 
 export interface FeatherParams {
@@ -22,31 +23,18 @@ export interface FeatherParams {
   faceR: number;
 }
 
-export const FEATHER_DEFAULTS: FeatherParams = {
-  size: 1,
-  gusts: 1,
-  landEvery: 60,
-  landX: 0.45,
-  faceX: 0.7,
-  faceY: 0.12,
-  faceR: 0.09,
-};
+const SPEC = {
+  size: { default: 1, min: 0.6, max: 1.6 },
+  gusts: { default: 1, min: 0, max: 2 },
+  landEvery: { default: 60, min: 20, max: 240 },
+  landX: { default: 0.45, min: 0, max: 1 },
+  faceX: { default: 0.7, min: 0, max: 1 },
+  faceY: { default: 0.12, min: 0, max: 1 },
+  faceR: { default: 0.09, min: 0, max: 0.4 },
+} satisfies ParamSpec<keyof FeatherParams>;
 
-function num(raw: number | string | undefined, fallback: number, min: number, max: number): number {
-  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
-}
+export const FEATHER_DEFAULTS: FeatherParams = defaultsOf(SPEC);
 
 export function parseFeatherParams(params: SkinParams): FeatherParams {
-  const d = FEATHER_DEFAULTS;
-  return {
-    size: num(params?.size, d.size, 0.6, 1.6),
-    gusts: num(params?.gusts, d.gusts, 0, 2),
-    landEvery: num(params?.landEvery, d.landEvery, 20, 240),
-    landX: num(params?.landX, d.landX, 0, 1),
-    faceX: num(params?.faceX, d.faceX, 0, 1),
-    faceY: num(params?.faceY, d.faceY, 0, 1),
-    faceR: num(params?.faceR, d.faceR, 0, 0.4),
-  };
+  return parseNumbers(SPEC, params);
 }

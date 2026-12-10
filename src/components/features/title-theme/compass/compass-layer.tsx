@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { devQuery, heroOf, prefersReducedMotion } from "../kit/hero-dom";
 import type { SkinParams } from "../skin-params";
 import { parseCompassParams } from "./params";
 import { runCompass } from "./run-compass";
@@ -45,7 +46,7 @@ export default function CompassLayer({ params }: { params?: SkinParams }) {
     const lidEdgeSide = edgeSideRef.current;
     const lidInside = lidInsideRef.current;
     const lidOutside = lidOutsideRef.current;
-    const section = layer?.closest("section");
+    const hero = layer ? heroOf(layer) : null;
     if (
       !layer ||
       !anchor ||
@@ -59,19 +60,19 @@ export default function CompassLayer({ params }: { params?: SkinParams }) {
       !lidEdgeSide ||
       !lidInside ||
       !lidOutside ||
-      !(section instanceof HTMLElement)
+      !hero
     )
       return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = prefersReducedMotion();
     // Development only: ?compass=off leaves it out (the cost check's baseline);
     // ?compassSeed=N replays one sequence of wanderings.
-    const q = process.env.NODE_ENV !== "production" ? new URLSearchParams(window.location.search) : null;
+    const q = devQuery();
     if (q?.get("compass") === "off") return;
     const seed = q?.get("compassSeed");
     return runCompass({
       layer,
-      section,
-      article: layer.closest<HTMLElement>("[data-title-theme]"),
+      section: hero.section,
+      article: hero.article,
       anchor,
       base,
       needleShadow,

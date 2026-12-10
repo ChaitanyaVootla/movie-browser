@@ -12,7 +12,16 @@
  * Input never blocks the page: the layer is `pointer-events: none`, every
  * listener is passive on window, nothing calls preventDefault, and a click on
  * a control stays the control's.
+ *
+ * The loop, the governor, visibility, layout watching and passive listeners
+ * come from the shared kit (`../kit`); this file is the compass's own logic.
  */
+
+import { CONTROL_SELECTOR as CONTROL, isInteractiveTarget, pageOrigin, watchHeroLayout } from "../kit/hero-dom";
+import { isTapClick, listenPassive } from "../kit/input";
+import { createPropLoop } from "../kit/loop";
+import { propDpr } from "../kit/canvas";
+import { randomSeed } from "../kit/rng";
 
 import { cssMatrix, lidAffine, lidEdgeAffines, lidFace, needleAffine, pivotScreen } from "./geometry";
 import { measureCompassScene, type CompassScene } from "./layout";
@@ -67,11 +76,6 @@ interface CompassDebug {
   aimAt: (x: number, y: number) => void;
 }
 
-const CONTROL = "a, button, [role='button'], [data-title-cta]";
-const INTERACTIVE =
-  "a, button, input, select, textarea, label, summary, [role='button'], [role='link'], [role='tab'], [contenteditable='true']";
-const FRAME_MS = 1000 / 60;
-const CHEAP_FRAME_MS = 1000 / 30;
 /** How long the needle keeps pointing at the last touch before it wanders again. */
 const TOUCH_HOLD_MS = 7000;
 const POINTER_LEAVE_MS = 1400;
@@ -79,15 +83,9 @@ const GLINT_MS = 720;
 
 type Mode = "wander" | "pointer" | "control";
 
-function quality(article: HTMLElement | null): number {
-  const raw = article?.dataset.fxQuality ?? document.documentElement.dataset.fxQuality;
-  const n = raw ? Number(raw) : 0;
-  return Number.isFinite(n) ? n : 0;
-}
-
 export function runCompass(parts: CompassParts): () => void {
   const { layer, section, article, anchor, params, reducedMotion } = parts;
-  const rng = createRng(parts.seed ?? (Math.random() * 2 ** 32) >>> 0);
+  const rng = createRng(parts.seed ?? randomSeed());
   const traits: NeedleTraits = { zeta: params.damping, period: 1.05 / params.swing };
 
   let scene: CompassScene | null = null;
@@ -99,12 +97,7 @@ export function runCompass(parts: CompassParts): () => void {
   let paintedKey = "";
   let pageLeft = 0;
   let pageTop = 0;
-  let level = quality(article);
-  let visible = true;
   let disposed = false;
-  let frame = 0;
-  let wake = 0;
-  let last = 0;
   let mode: Mode = "wander";
   let pointer: { x: number; y: number } | null = null; // client coords
   let control: { x: number; y: number; el: Element } | null = null; // page coords of its centre
@@ -133,7 +126,7 @@ export function runCompass(parts: CompassParts): () => void {
           aimAt: (x: number, y: number) => {
             const a = angleToLayerPoint(x, y);
             if (a !== null) setGoal(needle, a, 0.3);
-            start();
+            loop.start();
           },
         }
       : null;
@@ -145,7 +138,7 @@ export function runCompass(parts: CompassParts): () => void {
     const sc = scene;
     if (!sc) return;
     const geo = sc.geometry;
-    const dpr = level >= 2 ? 1 : Math.min(2, window.devicePixelRatio || 1);
+    const dpr = propDpr(loop.level());
     const key = `${geo.W}@${dpr}`;
     if (key === paintedKey) return;
     paintedKey = key;
@@ -170,12 +163,12 @@ export function runCompass(parts: CompassParts): () => void {
   function measure(): void {
     if (disposed) return;
     scene = measureCompassScene(layer, section, params);
-    const rect = layer.getBoundingClientRect();
-    pageLeft = rect.left + window.scrollX;
-    pageTop = rect.top + window.scrollY;
+    const page = pageOrigin(layer);
+    pageLeft = page.x;
+    pageTop = page.y;
     if (lid.phi === 0 && lid.phase === "open") lid.phi = scene.geometry.lidOpen;
     paint();
-    if (reducedMotion || level >= 3) compose();
+    if (reducedMotion || loop.level() >= 3) compose();
     apply(performance.now());
   }
 
@@ -274,7 +267,7 @@ export function runCompass(parts: CompassParts): () => void {
     lastClose = now;
     lid.phase = "closing";
     lid.t0 = now;
-    start();
+    loop.start();
   }
 
   function stepLid(now: number): void {
@@ -311,77 +304,43 @@ export function runCompass(parts: CompassParts): () => void {
     }
   }
 
-  // ---- the loop -----------------------------------------------------------------------
-  function running(): boolean {
-    return !disposed && visible && !document.hidden && level < 3 && !reducedMotion;
-  }
-
-  function start(): void {
-    if (frame || !running()) return;
-    window.clearTimeout(wake);
-    wake = 0;
-    last = 0;
-    frame = window.requestAnimationFrame(tick);
-  }
-
-  function stop(): void {
-    if (frame) window.cancelAnimationFrame(frame);
-    frame = 0;
-  }
-
-  function sleepUntil(ms: number, then: () => void): void {
-    window.clearTimeout(wake);
-    wake = window.setTimeout(() => {
-      wake = 0;
-      if (disposed) return;
-      then(); // the state moves on even while paused; the loop picks it up on resume
-      start();
-    }, Math.max(30, ms));
-  }
-
-  function tick(now: number): void {
-    frame = 0;
-    if (!running() || !scene) return;
-    const budget = level >= 2 ? CHEAP_FRAME_MS : FRAME_MS;
-    if (last && now - last < budget - 1.5) {
-      frame = window.requestAnimationFrame(tick);
-      return;
-    }
-    const t0 = debug ? performance.now() : 0;
-    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
-    last = now;
-    stepLid(now);
-    if (lid.phase !== "shut") stepNeedle(needle, dt, traits);
-    // The heel: a soft spring back to level.
-    if (heelX !== 0 || heelV !== 0) {
-      const w = (Math.PI * 2) / 1.3;
-      heelV += (-w * w * heelX - 2 * 0.34 * w * heelV) * dt;
-      heelX = Math.max(-8, Math.min(8, heelX + heelV * dt));
-      if (Math.abs(heelX) < 0.05 && Math.abs(heelV) < 0.3) heelX = heelV = 0;
-    }
-    // Steadied on a control: the glass catches the light once.
-    if (mode === "control" && !glintDone && Math.abs(wrap(needle.a - needle.goal)) < 0.06 && Math.abs(needle.v) < 0.5) {
-      glintDone = true;
-      glintAt = now;
-      if (debug) debug.glints++;
-    }
-    apply(now);
-    if (debug) {
-      debug.frames++;
-      debug.workMs += performance.now() - t0;
-    }
-    const lidMoving = lid.phase === "closing" || lid.phase === "opening";
-    const busy = !needle.still || lidMoving || heelX !== 0 || glintAt >= 0 || (mode === "control" && !glintDone);
-    if (busy) {
-      frame = window.requestAnimationFrame(tick);
-      return;
-    }
-    if (lid.phase === "shut") {
-      sleepUntil((reopensAt(lid) ?? now) - now, () => undefined);
-      return;
-    }
-    if (mode === "wander") sleepUntil(restMs(rng), () => aimWander());
-  }
+  // ---- the loop ----------------------------------------------------------------------
+  const loop = createPropLoop({
+    section,
+    article,
+    reducedMotion,
+    minSleepMs: 30,
+    ready: () => !!scene,
+    stats: debug,
+    onLevel: () => paint(), // keyed on size and pixel ratio: repaints only when the ratio changes
+    frame: (now, dt) => {
+      stepLid(now);
+      if (lid.phase !== "shut") stepNeedle(needle, dt, traits);
+      // The heel: a soft spring back to level.
+      if (heelX !== 0 || heelV !== 0) {
+        const w = (Math.PI * 2) / 1.3;
+        heelV += (-w * w * heelX - 2 * 0.34 * w * heelV) * dt;
+        heelX = Math.max(-8, Math.min(8, heelX + heelV * dt));
+        if (Math.abs(heelX) < 0.05 && Math.abs(heelV) < 0.3) heelX = heelV = 0;
+      }
+      // Steadied on a control: the glass catches the light once.
+      if (mode === "control" && !glintDone && Math.abs(wrap(needle.a - needle.goal)) < 0.06 && Math.abs(needle.v) < 0.5) {
+        glintDone = true;
+        glintAt = now;
+        if (debug) debug.glints++;
+      }
+      apply(now);
+      const lidMoving = lid.phase === "closing" || lid.phase === "opening";
+      const busy = !needle.still || lidMoving || heelX !== 0 || glintAt >= 0 || (mode === "control" && !glintDone);
+      if (busy) return true;
+      if (lid.phase === "shut") {
+        loop.sleepFor((reopensAt(lid) ?? now) - now);
+        return false;
+      }
+      if (mode === "wander") loop.sleepFor(restMs(rng), () => aimWander());
+      return false;
+    },
+  });
 
   // ---- input --------------------------------------------------------------------------
   function inHero(clientX: number, clientY: number): boolean {
@@ -397,12 +356,12 @@ export function runCompass(parts: CompassParts): () => void {
     if (mode === "control") return;
     window.clearTimeout(leaveTimer);
     leaveTimer = 0;
-    if (mode === "wander") window.clearTimeout(wake);
+    if (mode === "wander") loop.cancelSleep();
     mode = "pointer";
     needle.steady = 0;
     pointer = { x: clientX, y: clientY };
     retarget();
-    start();
+    loop.start();
   }
 
   function leave(after: number): void {
@@ -414,7 +373,7 @@ export function runCompass(parts: CompassParts): () => void {
       pointer = null;
       needle.steady = 0;
       aimWander();
-      start();
+      loop.start();
     }, after);
   }
 
@@ -442,7 +401,7 @@ export function runCompass(parts: CompassParts): () => void {
     mode = "control";
     needle.steady = 1;
     retarget();
-    start();
+    loop.start();
   }
 
   function onPointerOver(e: PointerEvent): void {
@@ -483,8 +442,8 @@ export function runCompass(parts: CompassParts): () => void {
 
   function hitCompass(clientX: number, clientY: number, target: EventTarget | null): void {
     const sc = scene;
-    if (!sc || !running()) return;
-    if (target instanceof Element && target.closest(INTERACTIVE)) return;
+    if (!sc || !loop.running()) return;
+    if (isInteractiveTarget(target)) return;
     const x = clientX + window.scrollX - pageLeft;
     const y = clientY + window.scrollY - pageTop;
     const h = sc.hit;
@@ -498,7 +457,7 @@ export function runCompass(parts: CompassParts): () => void {
   }
 
   function onClick(e: MouseEvent): void {
-    if (performance.now() - lastTouch > 700) return; // a tap
+    if (!isTapClick(lastTouch, performance.now())) return; // a tap
     hitCompass(e.clientX, e.clientY, e.target);
   }
 
@@ -506,82 +465,38 @@ export function runCompass(parts: CompassParts): () => void {
     const y = window.scrollY;
     const d = y - lastScrollY;
     lastScrollY = y;
-    if (!running() || !scene || d === 0) return;
+    if (!loop.running() || !scene || d === 0) return;
     const c = Math.max(-120, Math.min(120, d));
     heelV += c * 0.26;
     if (lid.phase !== "shut") kick(needle, -c * 0.028);
     if (mode !== "wander") retarget();
-    start();
+    loop.start();
   }
 
   // ---- lifecycle ----------------------------------------------------------------------
-  const io = new IntersectionObserver((entries) => {
-    visible = entries.some((e) => e.isIntersecting);
-    if (visible) start();
-    else stop();
-  });
-  io.observe(section);
-
-  const ro = new ResizeObserver(() => measure());
-  ro.observe(section);
-
-  const governor = new MutationObserver(() => {
-    const next = quality(article);
-    if (next === level) return;
-    level = next;
-    paint();
-    if (level >= 3) {
-      stop();
-      return;
-    }
-    start();
-  });
-  if (article) governor.observe(article, { attributes: true, attributeFilter: ["data-fx-quality"] });
-  governor.observe(document.documentElement, { attributes: true, attributeFilter: ["data-fx-quality"] });
-
-  function onVisibility(): void {
-    if (document.hidden) stop();
-    else start();
-  }
-
-  const remeasure = [700, 2000, 4500].map((ms) => window.setTimeout(measure, ms));
-  const imgs = Array.from(section.querySelectorAll<HTMLImageElement>("img[data-hero-backdrop]"));
-  imgs.forEach((img) => img.addEventListener("load", measure));
-
+  const unwatch = watchHeroLayout(section, measure);
   measure();
-  if (!reducedMotion) {
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerover", onPointerOver, { passive: true });
-    window.addEventListener("pointerout", onPointerOut, { passive: true });
-    window.addEventListener("pointerdown", onPointerDown, { passive: true });
-    window.addEventListener("click", onClick, { passive: true });
-    window.addEventListener("touchstart", onTouch, { passive: true });
-    window.addEventListener("touchmove", onTouch, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
-    document.addEventListener("visibilitychange", onVisibility);
-    // First thing: after a beat it goes looking, and finds the ship.
-    sleepUntil(900, () => aimWander(true));
-  }
+  const unlisten = reducedMotion
+    ? () => undefined
+    : listenPassive({
+        pointermove: onPointerMove,
+        pointerover: onPointerOver,
+        pointerout: onPointerOut,
+        pointerdown: onPointerDown,
+        click: onClick,
+        touchstart: onTouch,
+        touchmove: onTouch,
+        scroll: onScroll,
+      });
+  // First thing: after a beat it goes looking, and finds the ship.
+  if (!reducedMotion) loop.sleepFor(900, () => aimWander(true));
 
   return () => {
     disposed = true;
-    stop();
-    window.clearTimeout(wake);
+    loop.dispose();
     window.clearTimeout(leaveTimer);
-    remeasure.forEach((t) => window.clearTimeout(t));
-    io.disconnect();
-    ro.disconnect();
-    governor.disconnect();
-    imgs.forEach((img) => img.removeEventListener("load", measure));
-    window.removeEventListener("pointermove", onPointerMove);
-    window.removeEventListener("pointerover", onPointerOver);
-    window.removeEventListener("pointerout", onPointerOut);
-    window.removeEventListener("pointerdown", onPointerDown);
-    window.removeEventListener("click", onClick);
-    window.removeEventListener("touchstart", onTouch);
-    window.removeEventListener("touchmove", onTouch);
-    window.removeEventListener("scroll", onScroll);
-    document.removeEventListener("visibilitychange", onVisibility);
+    unwatch();
+    unlisten();
     if (debug) delete (window as unknown as { __compass?: CompassDebug }).__compass;
   };
 }

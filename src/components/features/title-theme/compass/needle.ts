@@ -10,6 +10,8 @@
  * -pi/2 = away = "north", straight up on the screen).
  */
 
+import type { Rng } from "../kit/rng";
+
 export const TAU = Math.PI * 2;
 /** Straight up on the screen: north on the chart under the box. */
 export const NORTH = -Math.PI / 2;
@@ -129,19 +131,8 @@ export function awayFromNorth(a: number): number {
   return wrap(NORTH + (d >= 0 ? NORTH_KEEP_OUT : -NORTH_KEEP_OUT));
 }
 
-export type Rng = () => number;
-
-/** mulberry32: small, seeded, good enough for motion. */
-export function createRng(seed: number): Rng {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/** Seeded randomness lives in the shared kit (same mulberry32 the prop was tuned with). */
+export { createRng, type Rng } from "../kit/rng";
 
 /**
  * The next heading while it wanders on its own: a turn of 40 to 140 degrees
