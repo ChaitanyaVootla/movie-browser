@@ -63,3 +63,18 @@ export const DUNE_DEFAULTS: DuneSkinParams = { grainCap: 10000 };
 export function parseDuneParams(params: SkinParams): DuneSkinParams {
   return { grainCap: Math.round(num(params?.grainCap, DUNE_DEFAULTS.grainCap, 1000, 20000)) };
 }
+
+const BULB_COLORS = ["#ff3b30", "#ffd60a", "#34c759", "#0a84ff", "#ff9f0a", "#f5f5f5", "#bf5af2"];
+const BULBS = 22;
+
+/**
+ * String-lights params (christmas-lights skin; the `string-lights` preset): `count`
+ * 6..40 bulbs [22], `colors` "#rrggbb,#rrggbb,..." [Stranger Things' seven-colour
+ * string]. Bad values take the default.
+ */
+export function parseStringLightsParams(params: SkinParams): { count: number; colors: string[] } {
+  const count = Math.round(num(params?.count, BULBS, 6, 40));
+  const list = typeof params?.colors === "string" ? params.colors.split(",").map((c) => c.trim()) : [];
+  const colors = list.length > 0 && list.every((c) => /^#[0-9a-fA-F]{6}$/.test(c)) ? list : BULB_COLORS;
+  return { count, colors };
+}

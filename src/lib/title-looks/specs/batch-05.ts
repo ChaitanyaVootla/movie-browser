@@ -96,10 +96,12 @@ export const BATCH_05: TitleLook[] = [
       base: { l: 0.11, c: 0.02, h: 245 },
     },
     layers: {
-      air: [{ kind: "snow", zone: "full", intensity: 0.85, density: 0.45, speed: 0.6, scale: 0.8, wind: 15, color: "cool", seed: 49026 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      // Presets (Dec 10): expands to exactly the raw layers it had (snow full 0.85 / 0.45, speed 0.6,
+      // scale 0.8, wind 15, cool, seed = id; grain 0.7; no light, no skin). Pinned in presets.test.ts.
+      presets: [
+        { id: "snow", intensity: 0.85, density: 0.45, scale: 0.8, wind: 15 },
+        { id: "film-grain", amount: 0.7 },
+      ],
     },
   },
 ];

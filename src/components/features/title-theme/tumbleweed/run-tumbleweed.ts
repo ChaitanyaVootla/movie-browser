@@ -89,7 +89,7 @@ function smooth(a: number, b: number, x: number): number {
 
 export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, params, reducedMotion }: TumbleweedParts): () => void {
   const rand = rng((Date.now() ^ 0x5bd1e995) >>> 0);
-  const sprites = makeSprites();
+  const sprites = makeSprites(params.tint);
   const fullModels: TumbleweedModel[] = MODEL_SEEDS.map((s) => buildTumbleweed(s, MODEL_FULL));
   let liteModels: TumbleweedModel[] | null = null;
   const article = hero.closest<HTMLElement>("[data-title-theme]");

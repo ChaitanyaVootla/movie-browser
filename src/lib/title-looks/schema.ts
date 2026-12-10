@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ATMOSPHERES, LIGHTS, TEXTURES } from "@/lib/title-fx/catalog";
 import { SKIN_IDS } from "@/lib/title-theme/skins";
+import { HEX_COLOR, HEX_COLOR_LIST, PRESET_IDS } from "./presets";
 
 const lch = z.object({
   l: z.number().min(0).max(1),
@@ -50,8 +51,39 @@ const skin = z
   .object({
     id: z.enum(SKIN_IDS),
     params: z.record(z.string(), z.union([z.number(), z.string()])).optional(),
+    slot: z.enum(["overlay", "behind-title"]).optional(),
   })
   .strict();
+
+/** Preset knobs (presets.ts `PresetKnobs`): the spec must be in range; expansion clamps again. */
+const knobShape = {
+  intensity: z.number().min(0).max(1.5).optional(),
+  density: z.number().min(0).max(2).optional(),
+  speed: z.number().min(0.25).max(2).optional(),
+  scale: z.number().min(0.5).max(2).optional(),
+  wind: z.number().min(-360).max(360).optional(),
+  color: z.enum(["accent", "secondary", "white", "warm", "cool"]).optional(),
+  zone: z.enum(["stage", "full"]).optional(),
+  band: bandSchema.optional(),
+  mist: z.boolean().optional(),
+  seed: z.number().int().optional(),
+  tint: z.string().regex(HEX_COLOR).optional(),
+  amount: z.number().min(0).max(1.5).optional(),
+  count: z.number().int().min(6).max(40).optional(),
+  colors: z.string().regex(HEX_COLOR_LIST).optional(),
+  faceX: unit.optional(),
+  faceR: z.number().min(0).max(0.5).optional(),
+};
+export const presetKnobsSchema = z.object(knobShape).strict();
+export const presetUseSchema = z.object({ id: z.enum(PRESET_IDS), ...knobShape }).strict();
+const presetFields = {
+  preset: z.enum(PRESET_IDS).optional(),
+  quality: presetKnobsSchema.optional(),
+  presets: z.array(presetUseSchema).min(1).max(4).optional(),
+};
+const qualityNeedsPreset = (l: { preset?: unknown; quality?: unknown }) => l.quality === undefined || l.preset !== undefined;
+const qualityMessage = { message: "quality needs a preset" };
+const usesPreset = (l: { preset?: unknown; presets?: unknown }) => l.preset !== undefined || l.presets !== undefined;
 
 const head = {
   key: z.string().regex(/^(movie|series):\d+$/),
@@ -83,8 +115,10 @@ export const titleLookSchema = z
         light: light.nullable().optional(),
         film: film.nullable().optional(),
         skin: skin.nullable().optional(),
+        ...presetFields,
       })
       .strict()
+      .refine(qualityNeedsPreset, qualityMessage)
       .optional(),
   })
   .strict();
@@ -97,13 +131,27 @@ export const strictTitleLookSchema = z
     palette: z
       .object({ accent: lch.nullable(), secondary: lch.nullable(), base: lch.nullable() })
       .strict(),
-    layers: z
-      .object({
-        air: z.array(air).max(2),
-        light: light.nullable(),
-        film: film.nullable(),
-        skin: skin.nullable(),
-      })
-      .strict(),
+    // Every slot present, or a look built from presets (unfilled slots are none).
+    layers: z.union([
+      z
+        .object({
+          air: z.array(air).max(2),
+          light: light.nullable(),
+          film: film.nullable(),
+          skin: skin.nullable(),
+        })
+        .strict(),
+      z
+        .object({
+          air: z.array(air).max(2).optional(),
+          light: light.nullable().optional(),
+          film: film.nullable().optional(),
+          skin: skin.nullable().optional(),
+          ...presetFields,
+        })
+        .strict()
+        .refine(usesPreset, { message: "a partial layers object needs a preset" })
+        .refine(qualityNeedsPreset, qualityMessage),
+    ]),
   })
   .strict();

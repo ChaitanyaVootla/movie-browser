@@ -2,6 +2,7 @@ import type { FxCombo } from "@/lib/title-fx/catalog";
 import type { Lch } from "@/lib/title-theme/color";
 import type { TitlePalette } from "@/lib/title-theme/palette";
 import { getTitleSkin, type TitleSkinDef } from "@/lib/title-theme/skins";
+import { expandLook } from "./presets";
 import type { FxSettings, LayerSettings, ResolvedLook, TitleLook } from "./types";
 
 const TMDB = "https://image.tmdb.org/t/p";
@@ -51,7 +52,11 @@ export function skinTraits(
 ): { slot: "behind-title" | "overlay" | null; hideAmbience: boolean } {
   if (!resolved) return { slot: null, hideAmbience: false };
   const auto = getTitleSkin(mediaType, id);
-  if (auto && auto.id === resolved.id) return { slot: auto.slot, hideAmbience: auto.hideAmbience ?? false };
+  const same = auto !== null && auto.id === resolved.id;
+  const hideAmbience = same ? (auto.hideAmbience ?? false) : false;
+  // An authored slot (presets set one) wins; else the registry's for this title, else behind the title.
+  if (resolved.slot) return { slot: resolved.slot, hideAmbience };
+  if (same) return { slot: auto.slot, hideAmbience };
   return { slot: "behind-title", hideAmbience: false };
 }
 
@@ -59,7 +64,9 @@ export function resolveLook(args: {
   look: TitleLook | null;
   auto: { palette: TitlePalette | null; combo: FxCombo; skin: TitleSkinDef | null };
 }): ResolvedLook {
-  const { look, auto } = args;
+  const { auto } = args;
+  // Presets expand to raw layers here (a no-op for a look without presets).
+  const look = args.look ? expandLook(args.look) : null;
   const autoSkin = auto.skin ? { id: auto.skin.id, params: {} } : null;
   if (!look) {
     return {
@@ -95,7 +102,11 @@ export function resolveLook(args: {
     layers.skin === undefined
       ? autoSkin
       : layers.skin
-        ? { id: layers.skin.id, params: layers.skin.params ?? {} }
+        ? {
+            id: layers.skin.id,
+            params: layers.skin.params ?? {},
+            ...(layers.skin.slot ? { slot: layers.skin.slot } : {}),
+          }
         : null;
 
   const palette = look.palette?.accent ? paletteFromLook(look.palette) : auto.palette;

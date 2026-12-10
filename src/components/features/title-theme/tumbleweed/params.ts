@@ -28,6 +28,8 @@ export interface TumbleweedParams {
   /** Seconds between crossings: a random gap in [minGap, maxGap]. */
   minGap: number;
   maxGap: number;
+  /** "#rrggbb": recolours the straw and dust to this hue at the same lightness (the desert-wind preset); null = the pilot's ochre. */
+  tint: string | null;
 }
 
 export const TUMBLEWEED_DEFAULTS: TumbleweedParams = {
@@ -41,6 +43,7 @@ export const TUMBLEWEED_DEFAULTS: TumbleweedParams = {
   strength: 1,
   minGap: 8,
   maxGap: 20,
+  tint: null,
 };
 
 function num(raw: number | string | undefined, fallback: number, min: number, max: number): number {
@@ -57,6 +60,7 @@ function num(raw: number | string | undefined, fallback: number, min: number, ma
  *   subjectFoot 0.5..1 [0.925].
  * - wind: negative = -1, anything else = 1 [1]. strength 0.5..2 [1].
  * - minGap 4..40 s [8]; maxGap 5..60 s [20], at least minGap + 1.
+ * - tint "#rrggbb" [none]; anything else = none.
  */
 export function parseTumbleweedParams(params: SkinParams): TumbleweedParams {
   const d = TUMBLEWEED_DEFAULTS;
@@ -72,5 +76,6 @@ export function parseTumbleweedParams(params: SkinParams): TumbleweedParams {
   const minGap = num(params?.minGap, d.minGap, 4, 40);
   let maxGap = num(params?.maxGap, d.maxGap, 5, 60);
   if (maxGap < minGap + 1) maxGap = minGap + 1;
-  return { horizon, ground, subjectLeft, subjectRight, subjectFoot, wind, strength, minGap, maxGap };
+  const tint = typeof params?.tint === "string" && /^#[0-9a-fA-F]{6}$/.test(params.tint) ? params.tint.toLowerCase() : null;
+  return { horizon, ground, subjectLeft, subjectRight, subjectFoot, wind, strength, minGap, maxGap, tint };
 }

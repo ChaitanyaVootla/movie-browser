@@ -2,6 +2,7 @@ import type { Atmosphere, FxCombo, Light, Texture } from "@/lib/title-fx/catalog
 import type { Lch } from "@/lib/title-theme/color";
 import type { TitlePalette } from "@/lib/title-theme/palette";
 import type { SkinId } from "@/lib/title-theme/skins";
+import type { PresetId, PresetKnobs, PresetUse } from "./presets";
 
 export type LookKey = `${"movie" | "series"}:${number}`;
 
@@ -70,7 +71,20 @@ export interface TitleLook {
     /** null = force none, undefined = auto. */
     light?: LayerSpec<Light> | null;
     film?: LayerSpec<Texture> | null;
-    skin?: { id: SkinId; params?: Record<string, number | string> } | null;
+    /**
+     * `slot` overrides where the skin sits (unset = the registry's slot for this
+     * title, else behind the title). Presets set it for skins used off their title.
+     */
+    skin?: { id: SkinId; params?: Record<string, number | string>; slot?: "overlay" | "behind-title" } | null;
+    /**
+     * A named, tuned recipe (presets.ts) and its knobs. Raw slots above win; a
+     * slot no preset and no raw layer fills is none. See `expandLook`.
+     */
+    preset?: PresetId;
+    /** Knobs for `preset`. */
+    quality?: PresetKnobs;
+    /** Several presets, assembled in order (after `preset`). */
+    presets?: PresetUse[];
   };
 }
 
@@ -84,7 +98,7 @@ export interface ResolvedLook {
   palette: TitlePalette | null;
   combo: FxCombo;
   settings: FxSettings;
-  skin: { id: SkinId; params: Record<string, number | string> } | null;
+  skin: { id: SkinId; params: Record<string, number | string>; slot?: "overlay" | "behind-title" } | null;
   images: {
     backdropSrc: string | null;
     logoSrc: string | null;

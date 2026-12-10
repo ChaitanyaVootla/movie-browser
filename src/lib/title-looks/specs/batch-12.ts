@@ -25,10 +25,12 @@ export const BATCH_12: TitleLook[] = [
       // Render Dec 9: at density 0.45 only a scatter of flakes on the left; 0.8 / 1.0 reads as
       // falling snow across the frame and into the picture. The snow kind's few near-field
       // bokeh discs stay at any scale (fixed share of the flakes); faint, accepted.
-      air: [{ kind: "snow", zone: "full", intensity: 1, density: 0.8, speed: 0.7, scale: 0.75, wind: 30, color: "cool", seed: 281957 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.6 },
-      skin: null,
+      // Presets (Dec 10): expands to exactly the raw layers it had (snow full, scale 0.75, cool,
+      // seed = id; grain 0.6; no light, no skin). Pinned in presets.test.ts.
+      presets: [
+        { id: "snow", intensity: 1, density: 0.8, speed: 0.7, wind: 30 },
+        { id: "film-grain", amount: 0.6 },
+      ],
     },
   },
   {

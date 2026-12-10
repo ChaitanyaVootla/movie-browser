@@ -30,7 +30,7 @@ import { LazySlingRing } from "./sling-ring/lazy-sling-ring";
 import { LazyWheat } from "./wheat/lazy-wheat";
 import { LazyGoldenSnitch } from "./golden-snitch/lazy-golden-snitch";
 import { LazyTumbleweed } from "./tumbleweed/lazy-tumbleweed";
-import type { SkinParams } from "./skin-params";
+import { parseStringLightsParams, type SkinParams } from "./skin-params";
 import styles from "./title-skin.module.css";
 
 /**
@@ -45,7 +45,8 @@ export function TitleSkinSlot({ mediaType, id }: { mediaType: "movie" | "series"
   if (authored === null) return null;
   const skinId = authored?.id ?? auto?.id;
   if (!skinId) return null;
-  const slot = auto?.id === skinId ? auto.slot : "behind-title";
+  // An authored slot (presets set one) wins; else the registry's for this title.
+  const slot = authored?.id === skinId && authored.slot ? authored.slot : auto?.id === skinId ? auto.slot : "behind-title";
   if (slot !== "behind-title") return null;
   return <TitleSkin skin={skinId} params={authored?.id === skinId ? authored.params : undefined} />;
 }
@@ -56,7 +57,7 @@ export function TitleSkin({ skin, params }: { skin: SkinId; params?: SkinParams 
     case "black-hole":
       return <BlackHole params={params} />;
     case "christmas-lights":
-      return <StringLights />;
+      return <StringLights params={params} />;
     case "code-rain":
       return <LazyCodeRain params={params} />;
     case "dune":
@@ -151,18 +152,16 @@ function DuneSand({ params }: { params?: SkinParams }) {
   );
 }
 
-const BULB_COLORS = ["#ff3b30", "#ffd60a", "#34c759", "#0a84ff", "#ff9f0a", "#f5f5f5", "#bf5af2"];
-const BULBS = 22;
-
-function StringLights() {
+function StringLights({ params }: { params?: SkinParams }) {
+  const { count, colors } = parseStringLightsParams(params);
   // A wire that sags between three hooks. Deterministic positions (cached HTML).
-  const bulbs = Array.from({ length: BULBS }, (_, i) => {
-    const t = i / (BULBS - 1);
+  const bulbs = Array.from({ length: count }, (_, i) => {
+    const t = i / (count - 1);
     const sag = Math.abs(Math.sin(t * Math.PI * 2)) * 34; // two sags
     return {
       left: `${2 + t * 96}%`,
       top: `${10 + sag}px`,
-      color: BULB_COLORS[(i * 3) % BULB_COLORS.length],
+      color: colors[(i * 3) % colors.length],
       // Each bulb blinks on its own beat; a few stay dark longer, like a real string.
       delay: `${((i * 0.37) % 2.6).toFixed(2)}s`,
       duration: `${(1.6 + ((i * 7) % 5) * 0.35).toFixed(2)}s`,

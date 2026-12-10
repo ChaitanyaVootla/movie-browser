@@ -14,6 +14,9 @@ import { resolveLook, paletteFromLook } from "@/lib/title-looks/resolve";
 import { lookCost, COST_CAP } from "@/lib/title-looks/cost";
 import { FxLab, type LabTitle } from "./lab";
 import { ControlSet, type ControlItem } from "./lab-control-set";
+import { PresetGallery, type PresetTile } from "./lab-presets";
+import { PRESET_IDS, PRESETS, type PresetUse } from "@/lib/title-looks/presets";
+import type { TitleLook } from "@/lib/title-looks/types";
 
 /**
  * TITLE EFFECTS LAB: /design/title-fx
@@ -106,6 +109,39 @@ async function loadControl(spec: (typeof SPECS)[number]): Promise<ControlItem | 
   };
 }
 
+/** Breaking Bad's pinned desert still, for the desert-wind tile (it needs a floor to roll on). */
+const DESERT_KEY = "series:1396";
+/** Breaking Bad's measured floor and Walt, so the tile shows the preset on a real desert. */
+const DESERT_KNOBS: Omit<PresetUse, "id"> = { band: { from: 0.685, to: 0.935 }, faceX: 0.505, faceR: 0.135 };
+
+function presetTiles(desert: LabTitle | null): PresetTile[] {
+  return PRESET_IDS.map((id) => {
+    const def = PRESETS[id];
+    const look: TitleLook = {
+      key: "movie:1",
+      version: 1,
+      frozenAt: "2026-12-10",
+      tier: "top",
+      notes: "preset gallery",
+      layers: id === "desert-wind" ? { presets: [{ id, ...DESERT_KNOBS }] } : { preset: id },
+    };
+    const r = resolveLook({ look, auto: { palette: null, combo: {}, skin: null } });
+    return {
+      id,
+      label: def.label,
+      expands: def.expands,
+      knobs: def.knobs,
+      suits: def.suits,
+      avoid: def.avoid,
+      combo: r.combo,
+      settings: r.settings,
+      skin: r.skin,
+      cost: lookCost(r),
+      ...(id === "desert-wind" && desert ? { still: desert } : {}),
+    };
+  });
+}
+
 export default async function TitleFxLabPage() {
   const titles = (await Promise.all(Object.keys(CURATED).map((k) => load(k).catch(() => null)))).filter(
     (t): t is LabTitle => t !== null
@@ -115,5 +151,16 @@ export default async function TitleFxLabPage() {
   const items = (await Promise.all(SPECS.map((sp) => limit(() => loadControl(sp).catch(() => null))))).filter(
     (x): x is ControlItem => x !== null
   );
-  return <FxLab titles={titles} controlSet={<ControlSet items={items} />} />;
+  const desert = items.find((it) => it.title.key === DESERT_KEY)?.title ?? null;
+  return (
+    <FxLab
+      titles={titles}
+      controlSet={
+        <>
+          <PresetGallery tiles={presetTiles(desert)} stills={titles} />
+          <ControlSet items={items} />
+        </>
+      }
+    />
+  );
 }

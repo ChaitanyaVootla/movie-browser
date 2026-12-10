@@ -11,6 +11,34 @@ import type { Body } from "./physics";
 import { rng } from "./model";
 import type { TumbleweedModel } from "./model";
 
+type Rgb = readonly [number, number, number];
+
+/**
+ * Optional tint (the desert-wind preset's `tint`): every colour below keeps its
+ * lightness and takes the tint's hue. Null = the pilot's ochre, exactly as tuned.
+ * Set by `makeSprites` (one tumbleweed scene per page).
+ */
+let tintRgb: Rgb | null = null;
+const luma = (c: Rgb) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+/** A colour moved to the tint's hue at its own lightness. */
+export function tinted(c: Rgb, tint: Rgb | null = tintRgb): Rgb {
+  if (!tint) return c;
+  const k = luma(c) / Math.max(1, luma(tint));
+  const ch = (i: number) => Math.round(Math.min(255, Math.max(0, tint[i] * k)));
+  return [ch(0), ch(1), ch(2)];
+}
+const rgbTriplet = (c: Rgb) => {
+  const t = tinted(c);
+  return t[0] + "," + t[1] + "," + t[2];
+};
+function parseHex(hex: string | null | undefined): Rgb | null {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return null;
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+/** "rgba(r,g,b,a)" of a tuned colour, through the tint. */
+const rgbaOf = (c: Rgb, a: number) => "rgba(" + rgbTriplet(c) + "," + a + ")";
+
 /** Dry straw, from the shadowed core to the sunlit tips. */
 const TONES: readonly (readonly [number, number, number])[] = [
   [34, 21, 10],
@@ -59,9 +87,11 @@ function radialSprite(size: number, stops: readonly (readonly [number, string])[
  * Sun-bleached ochre: a step darker and warmer than the pale salt flat, so the
  * dust reads against it (and against the blue sky above the horizon).
  */
-const DUST_RGB = "204,158,102";
+const DUST: Rgb = [204, 158, 102];
+let DUST_RGB = "204,158,102";
 /** The shadowed underside of a dust cloud. */
-const DUST_SHADE = "122,84,46";
+const SHADE: Rgb = [122, 84, 46];
+let DUST_SHADE = "122,84,46";
 const dust = (a: number) => "rgba(" + DUST_RGB + "," + a + ")";
 
 function wispSprite(seed: number): HTMLCanvasElement {
@@ -98,7 +128,7 @@ function wispSprite(seed: number): HTMLCanvasElement {
   // Shade the underside: sunlit on top, a soft brown shadow toward the ground.
   g.globalCompositeOperation = "source-atop";
   const shade = g.createLinearGradient(0, 0, 0, H);
-  shade.addColorStop(0, "rgba(255,236,200,0.25)");
+  shade.addColorStop(0, rgbaOf([255, 236, 200], 0.25));
   shade.addColorStop(0.45, "rgba(" + DUST_SHADE + ",0)");
   shade.addColorStop(1, "rgba(" + DUST_SHADE + ",0.75)");
   g.fillStyle = shade;
@@ -157,25 +187,29 @@ function veilSprite(): HTMLCanvasElement {
   return c;
 }
 
-export function makeSprites(): Sprites {
+export function makeSprites(tint: string | null = null): Sprites {
+  tintRgb = parseHex(tint);
+  DUST_RGB = rgbTriplet(DUST);
+  DUST_SHADE = rgbTriplet(SHADE);
+  toneCache.clear();
   return {
     wisps: [wispSprite(11), wispSprite(23), wispSprite(37)],
     veil: veilSprite(),
     streak: streakSprite(),
     dust: radialSprite(64, [
-      [0, "rgba(196,150,96,0.95)"],
-      [0.45, "rgba(206,162,108,0.55)"],
-      [1, "rgba(206,162,108,0)"],
+      [0, rgbaOf([196, 150, 96], 0.95)],
+      [0.45, rgbaOf([206, 162, 108], 0.55)],
+      [1, rgbaOf([206, 162, 108], 0)],
     ]),
     shadow: radialSprite(64, [
-      [0, "rgba(46,30,16,0.7)"],
-      [0.55, "rgba(46,30,16,0.32)"],
-      [1, "rgba(40,24,12,0)"],
+      [0, rgbaOf([46, 30, 16], 0.7)],
+      [0.55, rgbaOf([46, 30, 16], 0.32)],
+      [1, rgbaOf([40, 24, 12], 0)],
     ]),
     core: radialSprite(64, [
-      [0, "rgba(58,38,18,0.5)"],
-      [0.55, "rgba(58,38,18,0.22)"],
-      [1, "rgba(52,36,20,0)"],
+      [0, rgbaOf([58, 38, 18], 0.5)],
+      [0.55, rgbaOf([58, 38, 18], 0.22)],
+      [1, rgbaOf([52, 36, 20], 0)],
     ]),
   };
 }
@@ -190,10 +224,12 @@ let segTone = new Uint8Array(0);
 const toneStart = new Int32Array(TONES.length + 1);
 const toneFill = new Int32Array(TONES.length);
 
-function rgba(t: readonly [number, number, number], haze: number, a: number): string {
-  const r = Math.round(t[0] + (HAZE[0] - t[0]) * haze);
-  const g = Math.round(t[1] + (HAZE[1] - t[1]) * haze);
-  const b = Math.round(t[2] + (HAZE[2] - t[2]) * haze);
+function rgba(raw: Rgb, haze: number, a: number): string {
+  const t = tinted(raw);
+  const hz = tinted(HAZE);
+  const r = Math.round(t[0] + (hz[0] - t[0]) * haze);
+  const g = Math.round(t[1] + (hz[1] - t[1]) * haze);
+  const b = Math.round(t[2] + (hz[2] - t[2]) * haze);
   return `rgba(${r},${g},${b},${a})`;
 }
 const toneCache = new Map<string, string>();
@@ -496,7 +532,7 @@ export function drawGrit(ctx: CanvasRenderingContext2D, grit: readonly Grit[], a
     ctx.rect(g.x - s / 2, g.y - s, s * 1.4, s);
   }
   ctx.globalAlpha = alpha * 0.85;
-  ctx.fillStyle = "rgb(118,86,52)";
+  ctx.fillStyle = "rgb(" + rgbTriplet([118, 86, 52]) + ")";
   ctx.fill();
 }
 

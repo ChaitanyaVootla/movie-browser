@@ -49,10 +49,12 @@ export const BATCH_07: TitleLook[] = [
       // whatever the wind, and lays a grey mist bank behind the Watch row. The still's own rain
       // carries the moment until rain gets a gold tint and a mirrored slant.
       // Backlit gold rain at the still's own slant (streaks 38-42 deg, falling right to left).
-      air: [{ kind: "rain", zone: "full", intensity: 0.9, density: 0.8, speed: 1.1, wind: -40, color: "warm", mist: false, seed: 278 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      // Presets (Dec 10): the rain preset (no lightning: the still is backlit, not a storm sky) expands
+      // to exactly the raw layers it had (seed = id, mist off). Pinned in presets.test.ts.
+      presets: [
+        { id: "rain", intensity: 0.9, density: 0.8, speed: 1.1, wind: -40, color: "warm" },
+        { id: "film-grain", amount: 0.7 },
+      ],
     },
   },
   {

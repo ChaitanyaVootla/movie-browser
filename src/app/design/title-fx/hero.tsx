@@ -23,6 +23,7 @@ export function Hero({
   tall,
   settings,
   logoScale,
+  heroRoot,
   children,
 }: {
   t: LabTitle;
@@ -30,16 +31,24 @@ export function Hero({
   tall?: boolean;
   settings?: FxSettings;
   logoScale?: number | null;
+  /** Mark it as a hero (data-hero-root + data-hero-backdrop) so a measuring skin (tumbleweed) can find the picture. */
+  heroRoot?: boolean;
   children?: ReactNode;
 }) {
   return (
     <div
+      data-hero-root={heroRoot ? "" : undefined}
       className="relative overflow-hidden rounded-xl"
       style={{ ...(t.vars as CSSProperties), background: `rgb(${t.vars["--hero-base-rgb"]})`, aspectRatio: tall ? "16 / 8" : "16 / 9" }}
     >
       {t.backdrop ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={t.backdrop} alt="" className="absolute inset-y-0 right-0 h-full w-[78%] object-cover" />
+        <img
+          src={t.backdrop}
+          alt=""
+          data-hero-backdrop={heroRoot ? "" : undefined}
+          className="absolute inset-y-0 right-0 h-full w-[78%] object-cover"
+        />
       ) : null}
       <div
         className="absolute inset-0"

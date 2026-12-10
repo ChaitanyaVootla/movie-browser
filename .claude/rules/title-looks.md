@@ -28,6 +28,19 @@ working docs live in `.superpowers/sdd/2026-12-07-title-looks/` (`recipe.md` is 
 | The shared prop kit | `src/components/features/title-theme/kit/` (API at the top of `kit/index.ts`) |
 | Catalog effects (air, light, texture, water) and the frame-time governor | `src/lib/title-fx/**`, `src/components/features/title-fx/**` (`fx-governor.tsx`) |
 
+## Presets: assemble an atmosphere instead of hand-tuning it (Dec 10 2026)
+
+`src/lib/title-looks/presets.ts`: 20 named, tuned recipes (`rain`, `storm`, `snow`,
+`film-grain`, `desert-wind` = the tumbleweed skin with params, `string-lights` =
+christmas-lights with `count`/`colors`, ...). A spec writes `layers: { preset, quality }`
+or `layers: { presets: [{ id, ...knobs }] }`. `expandLook` turns them into plain layers
+(in `getTitleLook` and in `resolveLook`, idempotent), so the renderer and `lookCost` see
+nothing new. Rules: raw slots win; with any preset an unfilled slot is NONE (not the
+algorithm's pick); knobs are absolute `LayerSettings` units; seed defaults to the title
+id. A preset skin carries its own `slot` (`layers.skin.slot`, honoured by `skinTraits`
+and `TitleSkinSlot`), so it sits right on a title the registry does not know. Gallery:
+`/design/title-fx` → Presets. Tests: `presets.test.ts` (3 converted titles pinned equal).
+
 ## How a prop plugs in
 
 1. Id in `SKIN_IDS`, the title's `SKINS` entry (slot), the title's spec `layers.skin`
