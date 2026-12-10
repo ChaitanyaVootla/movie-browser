@@ -13,14 +13,15 @@ import styles from "./mjolnir.module.css";
  * thread of light over its head now and then. It cannot be lifted: a press and
  * drag only makes it tip and spark. A click or tap on empty hero space calls
  * it there and back, and it lands on the letter with weight
- * (`run-mjolnir.ts`). Loaded with next/dynamic (ssr: false). Under reduced
- * motion it stands still with the light caught on it.
+ * (`run-mjolnir.ts`). The hammer itself is one WebGL2 canvas (a ray-marched
+ * block of worn metal); the pointer near it turns it a few degrees. Loaded with
+ * next/dynamic (ssr: false). Under reduced motion it stands still with the
+ * light caught on it.
  */
 export default function MjolnirLayer({ params }: { params?: SkinParams }) {
   const layerRef = useRef<HTMLDivElement>(null);
   const hammerRef = useRef<HTMLCanvasElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
-  const strapRef = useRef<HTMLCanvasElement>(null);
   const lightRef = useRef<HTMLCanvasElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
   const streakRef = useRef<HTMLDivElement>(null);
@@ -31,12 +32,11 @@ export default function MjolnirLayer({ params }: { params?: SkinParams }) {
     const layer = layerRef.current;
     const hammer = hammerRef.current;
     const fx = fxRef.current;
-    const strap = strapRef.current;
     const light = lightRef.current;
     const shadow = shadowRef.current;
     const streak = streakRef.current;
     const hero = layer ? heroOf(layer) : null;
-    if (!layer || !hammer || !fx || !strap || !light || !shadow || !streak || !hero) return;
+    if (!layer || !hammer || !fx || !light || !shadow || !streak || !hero) return;
     // Development only: ?mjolnir=off leaves it out (the cost check's baseline); ?mjolnirSeed=N replays.
     const q = devQuery();
     if (q?.get("mjolnir") === "off") return;
@@ -47,7 +47,6 @@ export default function MjolnirLayer({ params }: { params?: SkinParams }) {
       article: hero.article,
       hammer,
       fx,
-      strap,
       light,
       shadow,
       streak,
@@ -62,7 +61,6 @@ export default function MjolnirLayer({ params }: { params?: SkinParams }) {
       <canvas ref={lightRef} className={styles.part} />
       <div ref={shadowRef} className={styles.shadow} />
       <div ref={streakRef} className={styles.streak} />
-      <canvas ref={strapRef} className={styles.part} />
       <canvas ref={hammerRef} className={styles.part} />
       <canvas ref={fxRef} className={styles.part} />
     </div>

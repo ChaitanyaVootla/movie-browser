@@ -10,9 +10,11 @@
  * beat, flies one eased arc back and lands on the letter with weight (the logo
  * dips 2px, light and dust run along the letter tops). Scrolling sways the strap.
  *
- * Cost model: the hammer and the strap are painted once per size and pixel
- * ratio; a frame writes transforms. The two small light canvases (the head's,
- * the logo's) repaint only while light is on them.
+ * The hammer is one small WebGL2 canvas (`shaders.ts`: a ray-marched block of
+ * worn metal, handle, pommel and strap), moved with a transform and redrawn
+ * only on a frame where something about it changed. The pointer near it turns
+ * it a few degrees to be looked at, on a heavy spring. The two small 2D light
+ * canvases (the head's, the logo's) repaint only while light is on them.
  *
  * Input never blocks the page: the layer is `pointer-events: none`, listeners
  * are passive on window, nothing calls preventDefault, a click on a control
@@ -49,8 +51,13 @@ import {
 import { BOLT_S, drawHeadLight, makeBolt, makeSpark, type Bolt, type Spark } from "./fx";
 import { ringLight, sourceLight, type LightSource } from "./edges";
 import { buildEdgeMasks, drawLogoLight, stepMotes, type EdgeMasks, type Mote } from "./logo-light";
-import { paintHammer, paintStrap, type Sprite } from "./paint";
-import { onHammer, strapAnchor } from "./shape";
+import { hammerView, headLight, type MjolnirDebug } from "./hammer-frame";
+import { lookAtRest, lookTarget, spinAt, stepLook, type Look } from "./pose3d";
+import { createHammerRenderer, type HammerRenderer } from "./renderer";
+import { onHammer, spriteBounds, strapAnchor } from "./shape";
+
+/** The GL canvas is a square of this many head widths (the hammer turns freely inside it, strap and all). */
+const CANVAS_HEADS = 3.16;
 
 export interface MjolnirParts {
   layer: HTMLElement;
@@ -58,7 +65,6 @@ export interface MjolnirParts {
   article: HTMLElement | null;
   hammer: HTMLCanvasElement;
   fx: HTMLCanvasElement;
-  strap: HTMLCanvasElement;
   light: HTMLCanvasElement;
   shadow: HTMLElement;
   streak: HTMLElement;
@@ -67,26 +73,13 @@ export interface MjolnirParts {
   seed?: number;
 }
 
-interface MjolnirDebug {
-  frames: number;
-  workMs: number;
-  mode: string;
-  calls: number;
-  bolts: number;
-  scene: () => MjolnirScene | null;
-  /** Shoot hooks: a call to a layer point, a pull from the head by (dx, dy), letting go, a thread of light now. */
-  call: (x: number, y: number) => void;
-  press: (dx: number, dy: number) => void;
-  release: () => void;
-  bolt: () => void;
-  pose: () => { x: number; y: number; angle: number; navTip: number };
-  tops: () => number[];
-}
-
 const RING_S = 0.95;
 
 export function runMjolnir(parts: MjolnirParts): () => void {
-  const { layer, section, article, hammer, fx, strap, light, shadow, streak, params, reducedMotion } = parts;
+  const { layer, section, article, hammer, fx, light, shadow, streak, params, reducedMotion } = parts;
+  let gl: HammerRenderer | null = createHammerRenderer(hammer);
+  // No WebGL2: no hammer (the layer stays hidden, nothing listens).
+  if (!gl) return () => undefined;
   const rng = createRng(parts.seed ?? randomSeed());
   let scene: MjolnirScene | null = null;
   let disposed = false;
@@ -105,9 +98,10 @@ export function runMjolnir(parts: MjolnirParts): () => void {
   let logoTransform = "";
 
   // Sprites.
-  let hs: Sprite | null = null;
-  let ss: Sprite | null = null;
+  let hs: { width: number; height: number; pivotX: number; pivotY: number } | null = null;
   let spriteKey = "";
+  let glSide = 0;
+  let glDpr = 1;
   let lightCtx: CanvasRenderingContext2D | null = null;
   let fxCtx: CanvasRenderingContext2D | null = null;
   let lightKey = "";
@@ -119,6 +113,10 @@ export function runMjolnir(parts: MjolnirParts): () => void {
   const lean: Lean = { angle: 0, vel: 0 };
   const strapState: Strap = { phi: 0, vel: 0 };
   let pose = { x: 0, y: 0, angle: 0 };
+  const look: Look = { yaw: 0, pitch: 0, vYaw: 0, vPitch: 0 };
+  let pointer: { x: number; y: number } | null = null;
+  let spin = 0;
+  let flash = 0;
   let prevAnchor: { x: number; y: number } | null = null;
   let prevAnchorV = { x: 0, y: 0 };
   let prevCentre: { x: number; y: number } | null = null;
@@ -142,6 +140,8 @@ export function runMjolnir(parts: MjolnirParts): () => void {
   let fxDirty = false;
   let navTip = 0;
   let lightDirty = false;
+  let glDirty = true;
+  let glKey = "";
 
   const debug: MjolnirDebug | null =
     process.env.NODE_ENV !== "production"
@@ -151,6 +151,7 @@ export function runMjolnir(parts: MjolnirParts): () => void {
           mode: "rest",
           calls: 0,
           bolts: 0,
+          draws: 0,
           scene: () => scene,
           call: (x, y) => callTo(x, y, true),
           press: (dx, dy) => {
@@ -163,7 +164,11 @@ export function runMjolnir(parts: MjolnirParts): () => void {
             startBolt();
             loop.start();
           },
-          pose: () => ({ ...pose, navTip }),
+          look: (dx, dy = 0) => {
+            pointer = dx === null ? null : { x: pose.x + dx, y: pose.y + dy };
+            loop.start();
+          },
+          pose: () => ({ ...pose, navTip, yaw: look.yaw, pitch: look.pitch, spin }),
           tops: () => (tops ? Array.from(tops) : []),
         }
       : null;
@@ -171,7 +176,6 @@ export function runMjolnir(parts: MjolnirParts): () => void {
 
   const writeHammer = styleWriter(hammer, "transform");
   const writeFx = styleWriter(fx, "transform");
-  const writeStrap = styleWriter(strap, "transform");
   const writeShadowT = styleWriter(shadow, "transform");
   const writeShadowO = styleWriter(shadow, "opacity");
   const writeStreakT = styleWriter(streak, "transform");
@@ -196,22 +200,24 @@ export function runMjolnir(parts: MjolnirParts): () => void {
     const key = `${scene.dims.headW}@${dpr}`;
     if (key !== spriteKey) {
       spriteKey = key;
-      hs = paintHammer(hammer, scene.dims, dpr, 11);
-      ss = paintStrap(strap, scene.dims, dpr);
-      if (hs) {
-        const o = `${hs.pivotX}px ${hs.pivotY}px`;
-        hammer.style.transformOrigin = o;
-        fx.style.transformOrigin = o;
-        const sized = sizeCanvas(fx, hs.width, hs.height, dpr, 1_200_000);
-        fxCtx = sized?.ctx ?? null;
-      }
-      if (ss) strap.style.transformOrigin = `${ss.pivotX}px ${ss.pivotY}px`;
+      const b = spriteBounds(scene.dims);
+      hs = { width: b.width, height: b.height, pivotX: -b.left, pivotY: -b.top };
+      fx.style.transformOrigin = `${hs.pivotX}px ${hs.pivotY}px`;
+      const sized = sizeCanvas(fx, hs.width, hs.height, dpr, 1_200_000);
+      fxCtx = sized?.ctx ?? null;
+      // The GL canvas: a square the hammer turns freely in, at most 1.5x on a big hammer.
+      glSide = Math.ceil(scene.dims.headW * CANVAS_HEADS);
+      glDpr = Math.min(dpr, Math.max(1, 760 / glSide));
+      const px = Math.round(glSide * glDpr);
+      if (hammer.width !== px) hammer.width = hammer.height = px;
+      hammer.style.width = hammer.style.height = `${glSide}px`;
       const W = scene.dims.headW;
       shadow.style.width = `${Math.round(W * 1.2)}px`;
-      shadow.style.height = `${Math.round(Math.max(6, scene.dims.headH * 0.13))}px`;
+      shadow.style.height = `${Math.round(Math.max(7, scene.dims.headH * 0.2))}px`;
       streak.style.height = `${Math.round(scene.dims.headH * 0.62)}px`;
       streak.style.width = "100px";
       fxDirty = true;
+      glDirty = true;
     }
     if (masks && lightBox) {
       const lk = `${masks.width}x${masks.height}@${dpr}`;
@@ -348,25 +354,38 @@ export function runMjolnir(parts: MjolnirParts): () => void {
     return Math.max(0.15, pullStrength(pressed.x - pressed.grabX, pressed.y - pressed.grabY));
   }
 
+  function drawHammer(airborne: number): void {
+    if (!scene || !gl || !glSide) return;
+    const view = hammerView(scene.dims, {
+      pose,
+      lookYaw: look.yaw,
+      lookPitch: look.pitch,
+      spin,
+      strapPhi: strapState.phi,
+      airborne,
+      light: headLight(scene.dims.headW, flight.phase === "rest" ? bolt : null, simT - boltStart, pressed && sparks.length ? strength() : -1, simT - landedAt, flash),
+      size: hammer.width,
+      dpr: glDpr,
+      fast: loop.level() >= 2,
+    });
+    writeHammer(`translate3d(${(view.cx - glSide / 2).toFixed(2)}px, ${(view.cy - glSide / 2).toFixed(2)}px, 0)`);
+    if (view.key === glKey && !glDirty) return;
+    glKey = view.key;
+    glDirty = false;
+    gl.draw(view.frame);
+    if (debug) debug.draws++;
+  }
+
   function apply(): void {
     if (!scene || !hs) return;
-    const t = `translate3d(${(pose.x - hs.pivotX).toFixed(2)}px, ${(pose.y - hs.pivotY).toFixed(2)}px, 0) rotate(${pose.angle.toFixed(4)}rad)`;
-    writeHammer(t);
-    writeFx(t);
-    if (ss) {
-      const a = strapAnchor(scene.dims);
-      const cos = Math.cos(pose.angle);
-      const sin = Math.sin(pose.angle);
-      const ax = pose.x + a.x * cos - a.y * sin;
-      const ay = pose.y + a.x * sin + a.y * cos;
-      writeStrap(`translate3d(${(ax - ss.pivotX).toFixed(2)}px, ${(ay - ss.pivotY).toFixed(2)}px, 0) rotate(${(-strapState.phi).toFixed(4)}rad)`);
-    }
+    writeFx(`translate3d(${(pose.x - hs.pivotX).toFixed(2)}px, ${(pose.y - hs.pivotY).toFixed(2)}px, 0) rotate(${pose.angle.toFixed(4)}rad)`);
     const W = scene.dims.headW;
     const airborne = flight.phase === "rest" ? 0 : (flightPose(flight)?.air ?? 0);
     const sx = scene.rest.x + scene.dims.endD * 0.4 - W * 0.6;
-    const sy = scene.footY + 1 - Math.max(6, scene.dims.headH * 0.13) * 0.5 + dipAt(simT - landedAt);
+    const sy = scene.footY + 1 - Math.max(7, scene.dims.headH * 0.2) * 0.5 + dipAt(simT - landedAt);
     writeShadowT(`translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) scale(${(1 + airborne * 0.6).toFixed(3)}, 1)`);
     writeShadowO((0.9 * (1 - airborne)).toFixed(3));
+    drawHammer(airborne);
   }
 
   function writeStreak(vx: number, vy: number): void {
@@ -398,7 +417,7 @@ export function runMjolnir(parts: MjolnirParts): () => void {
     if (!live) return;
     fxCtx.save();
     fxCtx.translate(hs.pivotX, hs.pivotY);
-    drawHeadLight(fxCtx, scene.dims, bolt, simT - boltStart, sparks, simT, 0.78 + rng() * 0.22);
+    drawHeadLight(fxCtx, scene.dims, bolt, simT - boltStart, sparks, simT, flash);
     fxCtx.restore();
   }
 
@@ -436,6 +455,7 @@ export function runMjolnir(parts: MjolnirParts): () => void {
       if ((next >= 2) !== (previous >= 2)) {
         spriteKey = "";
         lightKey = "";
+        glDirty = true;
         paint();
         apply();
       }
@@ -451,6 +471,9 @@ export function runMjolnir(parts: MjolnirParts): () => void {
       const target = pressed && !pressed.touch && flight.phase === "rest" ? leanFor(pressed.x - pressed.grabX, pressed.y - pressed.grabY) : 0;
       stepLean(lean, target, dt);
       const fp = flightPose(flight);
+      spin = spinAt(flight);
+      flash = 0.78 + rng() * 0.22;
+      stepLook(look, lookWanted(), dt);
       if (fp) {
         // Tipped off the navbar's items: the limit holds at once (its turn simply stops there,
         // continuously), and lets go eased (~45 ms) so it never snaps back.
@@ -476,6 +499,13 @@ export function runMjolnir(parts: MjolnirParts): () => void {
       const cap = 9000;
       stepStrap(strapState, Math.max(-cap, Math.min(cap, acc.x)), Math.max(-cap, Math.min(cap, acc.y)), scene.dims.strapLen, dt);
       if (pressed) strapState.vel += (rng() - 0.5) * strength() * 0.5;
+      // In flight the air drags the strap out behind it.
+      const fast = Math.hypot(vx, vy);
+      if (flight.phase !== "rest" && fast > 200) {
+        let want = Math.atan2(-vx, -vy) - strapState.phi;
+        want = Math.atan2(Math.sin(want), Math.cos(want));
+        strapState.vel += want * 70 * Math.min(1, fast / 1400) * dt;
+      }
       // Sparks while someone strains at it.
       if (pressed && flight.phase === "rest") {
         sparkDebt += (4 + 30 * strength()) * dt;
@@ -488,9 +518,9 @@ export function runMjolnir(parts: MjolnirParts): () => void {
       if (now >= nextBoltAt && flight.phase === "rest" && !(bolt && simT - boltStart <= BOLT_S)) startBolt();
       motes = stepMotes(motes, dt, simT);
       writeLogoDip(dipAt(simT - landedAt));
+      paintFx();
       apply();
       writeStreak(vx, vy);
-      paintFx();
       paintLight();
       if (debug) debug.mode = pressed ? "strain" : flight.phase === "rest" ? (simT - landedAt < RING_S ? "land" : "rest") : flight.phase;
       if (idle()) {
@@ -505,12 +535,19 @@ export function runMjolnir(parts: MjolnirParts): () => void {
     },
   });
 
+  /** Where the pointer asks it to turn (nothing in flight, under a pull or with the pointer away). */
+  function lookWanted(): { yaw: number; pitch: number } {
+    if (!scene || !pointer || pressed || flight.phase !== "rest") return { yaw: 0, pitch: 0 };
+    return lookTarget(pointer.x - scene.rest.x, pointer.y - scene.rest.y, scene.dims.headW * 2.6);
+  }
+
   function idle(): boolean {
     return (
       flight.phase === "rest" &&
       !pressed &&
       Math.abs(lean.angle) < 0.0004 &&
       Math.abs(lean.vel) < 0.004 &&
+      lookAtRest(look, lookWanted()) &&
       strapAtRest(strapState) &&
       sparks.length === 0 &&
       motes.length === 0 &&
@@ -535,6 +572,7 @@ export function runMjolnir(parts: MjolnirParts): () => void {
     bolt = null;
     prevAnchor = null;
     prevCentre = null;
+    spin = 0;
     pose = restPose();
     writeLogoDip(0);
     apply();
@@ -576,8 +614,10 @@ export function runMjolnir(parts: MjolnirParts): () => void {
     bolt = makeBolt(createRng(5), scene.dims);
     boltStart = 0;
     simT = BOLT_S * 0.42;
+    flash = 1;
     paintFx();
     paintLight();
+    apply();
   }
 
   // ---- input ------------------------------------------------------------------------
@@ -631,8 +671,14 @@ export function runMjolnir(parts: MjolnirParts): () => void {
   }
 
   function onPointerMove(e: PointerEvent): void {
-    if (!pressed || pressed.touch) return;
+    if (e.pointerType === "touch" || !scene || !revealed) return;
     const p = toLayer(e.clientX, e.clientY);
+    const near = Math.hypot(p.x - scene.rest.x, p.y - scene.rest.y) < scene.dims.headW * 2.6;
+    if (near || pointer) {
+      pointer = near ? p : null;
+      loop.start();
+    }
+    if (!pressed || pressed.touch) return;
     pressed.x = p.x;
     pressed.y = p.y;
   }
@@ -703,6 +749,14 @@ export function runMjolnir(parts: MjolnirParts): () => void {
   }
 
   // ---- lifecycle --------------------------------------------------------------------
+  const onRestored = (): void => {
+    gl = createHammerRenderer(hammer);
+    glDirty = true;
+    apply();
+  };
+  const onLost = (e: Event): void => e.preventDefault();
+  hammer.addEventListener("webglcontextlost", onLost);
+  hammer.addEventListener("webglcontextrestored", onRestored);
   const unwatch = watchHeroLayout(section, measure);
   measure();
   const unlisten = reducedMotion
@@ -714,7 +768,10 @@ export function runMjolnir(parts: MjolnirParts): () => void {
         pointercancel: onPointerCancel,
         drag: onDrag,
         dragend: () => release(),
-        blur: () => release(),
+        blur: () => {
+          pointer = null;
+          release();
+        },
         click: onClick,
         touchstart: onTouchStart,
         touchmove: onTouchMove,
@@ -729,6 +786,9 @@ export function runMjolnir(parts: MjolnirParts): () => void {
     loop.dispose();
     unwatch();
     unlisten();
+    hammer.removeEventListener("webglcontextlost", onLost);
+    hammer.removeEventListener("webglcontextrestored", onRestored);
+    gl?.dispose();
     if (logoImg && logoTransform !== "") logoImg.style.transform = "";
     if (debug) delete (window as unknown as { __mjolnir?: MjolnirDebug }).__mjolnir;
   };

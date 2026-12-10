@@ -121,7 +121,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   tesseract: 6,
   // Dec 10 unique props: provisional until measured.
   "memory-orbs": 5,
-  mjolnir: 5,
+  // v2 (Dec 10): ray-marched 3D; ~1% idle, ~3.5% active at 4x + unmeasured GPU work.
+  mjolnir: 7,
   web: 6,
   "sling-ring": 7,
   wheat: 8,
