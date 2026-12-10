@@ -114,9 +114,13 @@ function isWarmNeutral(h: number, c: number): boolean {
   return h >= 30 && h <= 80 && c < 0.09;
 }
 
-/** Metallic gold and beige: a title treatment, not a brand color. */
+/**
+ * Metallic gold and beige: a title treatment, not a brand color. Up to hue 110:
+ * a dark brushed gold reads at ~105 (The Force Awakens' logo is 107, chroma 0.12),
+ * while a vivid yellow there has chroma ~0.17 and stays a brand color (Seinfeld).
+ */
 function isMetallic(r: HueRank): boolean {
-  return r.hue >= 65 && r.hue <= 95 && r.chroma < 0.13;
+  return r.hue >= 65 && r.hue <= 110 && r.chroma < 0.13;
 }
 
 /**
@@ -234,14 +238,25 @@ function stepsFor(h: number): { l: number; minC: number } {
   return { l: 0.65, minC: 0.17 }; // reds
 }
 
-/** Above this chroma a 90-110 hue is a yellow, not an olive. Olive art measures ~0.08-0.10. */
-const OLIVE_MAX_CHROMA = 0.13;
+/**
+ * When an ART hue of 90-110 means green, not yellow (measured on 112 titles, Dec 2026):
+ * - muted at any hue there (chroma < 0.10) is olive: The Walking Dead 104/0.073, the Shire 94/0.069;
+ * - at 100-110 anything short of vivid (chroma < 0.14) reads green: Alien's egg glow 106/0.123;
+ * - below 100 and not muted is yellow: Psycho's printed title 97/0.108;
+ * - vivid is yellow anywhere (Simpsons skin ~0.17), and a logo is never snapped (Seinfeld 97/0.174).
+ */
+function readsGreen(r: HueRank): boolean {
+  if (r.hue < 90 || r.hue >= 110) return false;
+  return r.chroma < 0.1 || (r.hue >= 100 && r.chroma < 0.14);
+}
 
-function accentFrom(r0: HueRank, boost: number) {
+function accentFrom(r0: HueRank, boost: number, fromLogo: boolean) {
   // Olive and moss (hue 90-110, MUTED) re-lit at our yellow lightness read as
   // mustard; the art meant green. Snap them to a true moss green. A vivid hue
   // there is a real yellow (Seinfeld's logo, c 0.17): snapping it made neon green.
-  const r = r0.hue >= 90 && r0.hue < 110 && r0.chroma < OLIVE_MAX_CHROMA ? { ...r0, hue: 122 } : r0;
+  // Never for a logo: a logo's colour is drawn on purpose, so it is kept as drawn.
+  const olive = !fromLogo && readsGreen(r0);
+  const r = olive ? { ...r0, hue: 122 } : r0;
   const { l, minC } = stepsFor(r.hue);
   const chroma = Math.min(0.24, Math.max(minC, r.chroma * boost));
   return {
@@ -318,7 +333,7 @@ export function buildPalette({ art, logo, edge }: PaletteInputs): TitlePalette |
   }
 
   // A logo is designed color: trust its chroma more than a photo's.
-  const accent = accentFrom(accentRank, logoRank ? 1.1 : 1.3);
+  const accent = accentFrom(accentRank, logoRank ? 1.1 : 1.3, accentRank === logoRank || accentRank === logoMetallic);
 
   // Second hue: the art's most salient hue at least 45 degrees from the accent.
   const second = (art?.hues ?? []).find((r) => hueDistance(r.hue, accentRank.hue) >= 45);

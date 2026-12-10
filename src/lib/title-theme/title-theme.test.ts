@@ -163,6 +163,28 @@ describe("palette", () => {
     expect(p?.accentDark.h ?? 0).toBeGreaterThanOrEqual(115);
   });
 
+  it("does not let a dark brushed-gold logo set the accent, and never turns it lime (The Force Awakens)", () => {
+    const orange: [number, number, number] = [225, 110, 40];
+    const p = buildPalette({
+      art: art([{ rgb: orange, share: 0.2 }, { rgb: [30, 40, 70], share: 0.4 }, { rgb: [15, 15, 15], share: 0.4 }]),
+      logo: art([{ rgb: [140, 135, 30], share: 0.7 }, { rgb: [118, 112, 10], share: 0.3 }]), // dark brushed gold, hue ~107 (the real logo: 107 / 0.123, 24% spot pixels)
+      edge: null,
+    });
+    expect(p?.source).toBe("art");
+    expect(hueDistance(p?.accentDark.h ?? 0, hueOf(orange))).toBeLessThan(15);
+  });
+
+  it("keeps a muted printed yellow yellow, below hue 100 (Psycho's title)", () => {
+    const p = buildPalette({ art: art([{ rgb: [200, 175, 70], share: 0.2 }, { rgb: [20, 20, 20], share: 0.8 }]), logo: null, edge: null });
+    expect(p?.accentDark.h ?? 0).toBeLessThan(105);
+    expect(p?.accentDark.h ?? 0).toBeGreaterThan(80);
+  });
+
+  it("reads a hue 100-110 glow on black as green (Alien's egg), not mustard", () => {
+    const p = buildPalette({ art: art([{ rgb: [205, 200, 100], share: 0.05 }, { rgb: [10, 10, 10], share: 0.95 }]), logo: null, edge: null });
+    expect(p?.accentDark.h ?? 0).toBeGreaterThanOrEqual(115);
+  });
+
   it("never turns a gold into khaki", () => {
     const p = buildPalette({ art: art([{ rgb: [200, 160, 60], share: 1 }]), logo: null, edge: null });
     expect(p?.accentDark.c ?? 0).toBeGreaterThanOrEqual(0.13);

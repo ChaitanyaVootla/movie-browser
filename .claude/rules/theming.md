@@ -157,3 +157,30 @@ Use `bg-brand`, `text-brand`, `border-brand` for accent-colored elements.
 4. Add option to settings menus (settings-menu.tsx, user-menu.tsx, theme-toggle.tsx)
 5. **For styles**: Ensure `--hero-base` equals `--background` for seamless gradients
 6. **For accents**: Include `--brand-rgb` for glow effects
+
+## Automatic title palette: hand-tuned hue rules (Dec 2026)
+
+The per-title accent for titles without an authored look comes from OUR code, not a
+library: `src/lib/title-theme/palette.ts` (sharp only decodes and resizes the poster,
+backdrop and logo in `server/services/title-theme.ts`). It buckets pixels by OKLch hue,
+prefers the logo's spot colour, then the art's most salient hue, and re-lights the winner
+at a fixed lightness per hue band (`stepsFor`). The hand rules in it are judgement calls,
+and each one can misfire. Seinfeld went neon green (Dec 10 2026) because "olive 90-110 ->
+moss green 122" also caught its vivid yellow ellipse (hue 97, chroma 0.17). The rule is now
+`readsGreen`: art only, never a logo; muted (chroma < 0.10) anywhere in 90-110, or short of
+vivid (< 0.14) at 100-110 (Alien's egg glow); a muted printed yellow below 100 stays yellow
+(Psycho). The metallic band runs to hue 110 (a dark brushed-gold logo, The Force Awakens 107,
+no longer sets the accent). 95-110 is lit at the yellow step.
+
+**Library check (Dec 10 2026): we keep this code.** Google's Material Color Utilities was
+scored against it on 112 titles (`.superpowers/sdd/2026-12-07-title-looks/palette-eval-report.md`):
+ours 82 right / 5 wrong, Material 36 / 19, our selection + Material re-toning 45 / 8. Material's
+scorer is wallpaper-tuned (big areas win: brick over Joker's suit, sky over Barbie's pink), its
+tone-80 re-lighting turns every red pastel salmon, and its quantizer is non-deterministic.
+
+When a title's accent looks wrong: reproduce it with `analyzeArt` + `buildPalette` on the real
+TMDB images (the harness `palette-eval/a-only.mts` runs prod's pipeline over the cached eval
+titles; diff before/after so a fix moves only the titles you meant), pin the case in
+`title-theme.test.ts` (prove the test FAILS on the old rule), fix the rule, and bump
+`PALETTE_VERSION` (cached palettes key on it). A title that one rule cannot fix without moving
+others (Spider-Man 2002: amber city light narrowly beats the red suit) gets an authored look.

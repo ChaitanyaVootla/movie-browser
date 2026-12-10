@@ -8,7 +8,8 @@ import { analyzeArt, analyzeStrip, buildPalette, type TitlePalette } from "@/lib
 
 /** Bump when the palette rules change, so cached palettes are recomputed. */
 // 13 (Dec 10 2026): vivid 90-110 hues stay yellow instead of snapping to moss green (Seinfeld).
-const PALETTE_VERSION = 13;
+// 14 (Dec 10 2026): olive->green only for muted or 100-110 art hues, never a logo; metallic band to hue 110.
+const PALETTE_VERSION = 14;
 const FETCH_TIMEOUT_MS = 2500;
 
 export interface TitleArt {
