@@ -88,11 +88,11 @@ export const BATCH_02: TitleLook[] = [
   },
   {
     key: "series:1399",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Game of Thrones: the Iron Throne in the dark. Winter is coming: slow, sparse snow (a few large soft flakes near, many small far) falls across the whole hero, over the throne too, as in the season 2 vision. Steel-blue accent, dragon-fire secondary. Grain.",
+      "Game of Thrones: the Iron Throne in the dark. Winter is coming: slow, sparse snow (a few large soft flakes near, many small far) falls across the whole hero, over the throne too, as in the season 2 vision. Steel-blue accent, dragon-fire secondary. The one living thing is the three-eyed raven on the logo: it perches on a letter top, turns its head to the pointer, and a click sends it up and round to another letter. The snow stays, thinner (the direction keeps it: the raven sits in the weather).",
     images: {
       // The Iron Throne on black; the throne sits right of the title on desktop and centred on phone.
       backdrop: { tmdbPath: "/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg", focal: { x: 0.5, y: 0.55 } },
@@ -105,10 +105,10 @@ export const BATCH_02: TitleLook[] = [
       base: { l: 0.11, c: 0.01, h: 250 },
     },
     layers: {
-      air: [{ kind: "snow", zone: "full", intensity: 0.9, density: 0.5, speed: 0.6, wind: 20, color: "cool", seed: 1399 }],
+      air: [{ kind: "snow", zone: "full", intensity: 0.9, density: 0.35, speed: 0.6, wind: 20, color: "cool", seed: 1399 }],
       light: null,
-      film: { kind: "grain", intensity: 0.6 },
-      skin: null,
+      film: null,
+      skin: { id: "raven" },
     },
   },
   {

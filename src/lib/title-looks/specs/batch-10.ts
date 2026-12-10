@@ -81,11 +81,11 @@ export const BATCH_10: TitleLook[] = [
   },
   {
     key: "series:93405",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Squid Game: the square-masked guard in pink under the dormitory's cold light. Guard pink accent, tracksuit teal secondary. NEEDS A CUSTOM PROP: nothing in the catalog is this show (its imagery is the circle/triangle/square shapes, the dalgona, the doll, the piggy bank); searchlight and stage spotlight were tried and neither shows on this bright, full-frame still. Grain only until the prop exists.",
+      "Squid Game: the square-masked guard in pink under the dormitory's cold light. Guard pink accent, tracksuit teal secondary. The one living thing is the dalgona in its tin beside the logo, an umbrella pressed into it: the pointer is the needle scoring along the line, a click sends a crack running, three cracks and it snaps. Nothing else in the air.",
     images: {
       // The square guard centred between two circle guards; it sits right of the title on desktop.
       backdrop: { tmdbPath: "/kYd5XcqkoepnZ7MJjtIicfcdTlJ.jpg", focal: { x: 0.5, y: 0.4 } },
@@ -99,8 +99,8 @@ export const BATCH_10: TitleLook[] = [
     layers: {
       air: [],
       light: null,
-      film: { kind: "grain", intensity: 0.6 },
-      skin: null,
+      film: null,
+      skin: { id: "dalgona" },
     },
   },
   {

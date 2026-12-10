@@ -1,0 +1,57 @@
+/* Squid Game's dalgona: beside the logo, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.stage,
+.needle,
+.glintClip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.stage {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.stage[data-on="1"] {
+  opacity: 1;
+}
+.needle {
+  will-change: transform, opacity;
+  opacity: 0;
+}
+/* The wet light on the sugar: it slides as the visitor moves, as on glass. */
+.glintClip {
+  border-radius: 50%;
+  overflow: hidden;
+}
+.glint {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+  background:
+    radial-gradient(ellipse 34% 11% at 34% 22%, rgb(255 252 240 / 0.55), rgb(255 252 240 / 0) 100%),
+    radial-gradient(circle at 36% 26%, rgb(255 244 214 / 0.2), rgb(255 244 214 / 0) 46%);
+  transition: opacity 0.5s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: dalgona-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes dalgona-out {
+  to {
+    opacity: 0.2;
+  }
+}
