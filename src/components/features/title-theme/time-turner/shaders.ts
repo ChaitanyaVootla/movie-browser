@@ -79,69 +79,102 @@ in vec3 vN;
 in vec3 vP;
 in vec3 vL;
 in vec3 vLN;
-uniform float uKind;     // 1 = an engraved ring
+uniform mat3 uRot;
+uniform float uKind;     // 0 fitting, 1 outer ring (inscribed band), 2 inner ring (rope-cut), 3 turned cap / collar
 uniform float uMajor;
 uniform float uHalfW;
-uniform float uDashes;
+uniform float uDashes;   // cells round the ring (glyphs on the outer, cuts on the inner)
 uniform float uSeed;
 uniform float uGlow;
 out vec4 outColor;
 ${COMMON}
 
+// Our own script (not readable, not the film's words): in a glyph cell, u along
+// (0..1) and w across the letter line (-1..1). A handful of hand-cut strokes: a
+// stem, a bowl, an arch, a hook and a crossed stem, joined by a hairline at the
+// foot like a cursive hand. Returns stroke coverage.
+float glyph(float u, float w, float r) {
+  float d = 9.0;
+  float stem = max(abs(u - 0.42) - 0.035, abs(w) - 0.72);
+  if (r < 0.22) d = stem;
+  else if (r < 0.42) d = abs(length(vec2((u - 0.5) * 1.5, w * 0.95)) - 0.6);
+  else if (r < 0.58) d = max(abs(length(vec2((u - 0.5) * 1.4, (w + 0.6) * 0.8)) - 0.95), -w - 0.55);
+  else if (r < 0.74) d = min(stem, max(abs(length(vec2((u - 0.66) * 1.7, (w - 0.25))) - 0.45), w - 0.2));
+  else if (r < 0.88) d = min(stem, max(abs(w - 0.1) - 0.05, abs(u - 0.42) - 0.24));
+  else d = abs(length(vec2((u - 0.5) * 1.6, w * 1.6 - 0.25)) - 0.2);
+  float foot = max(abs(w + 0.72) - 0.035, -0.05);
+  d = min(d, r > 0.15 ? foot : 9.0);
+  return 1.0 - smoothstep(0.055, 0.11, d);
+}
+
 void main() {
   vec3 N = normalize(vN);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(-vP);
-  float nv = clamp(dot(N, V), 0.0, 1.0);
-
-  // Tarnish: soft blotches, darker on the inside of each ring (the recesses).
-  float blot = vnoise(vL.xy * 7.0 + vL.z * 3.0 + uSeed);
-  float tarnish = smoothstep(0.42, 0.9, blot) * 0.55;
   float rho = length(vL.xy);
-  float inward = uKind > 0.5 ? clamp(dot(normalize(vLN.xy + 1e-5), -vL.xy / max(rho, 1e-4)), 0.0, 1.0) : 0.0;
-  tarnish += smoothstep(0.4, 0.9, inward) * 0.4;
+  float ang = atan(vL.y, vL.x);
+  vec2 radialL = vL.xy / max(rho, 1e-4);
+  vec3 radialV = normalize(uRot * vec3(radialL, 0.0));
 
-  // Engraving on both flat faces: a groove of our own dashes and dots between two fine
-  // lines. Darkened (old polish lodged in it) with a lit lip on one side.
-  float groove = 0.0;
+  // Age: soft tarnish blotches; dark in the recesses (inner faces of the rings).
+  float blot = vnoise(vL.xy * 7.0 + vL.z * 3.0 + uSeed);
+  float tarnish = smoothstep(0.42, 0.9, blot) * 0.4;
+  float inward = uKind > 0.5 && uKind < 2.5 ? clamp(dot(normalize(vLN.xy + 1e-5), -radialL), 0.0, 1.0) : 0.0;
+  float ao = 1.0 - smoothstep(0.4, 0.95, inward) * 0.45;
+  float engraved = 0.0;
+  float polish = 0.0;
   float lip = 0.0;
-  if (uKind > 0.5) {
-    float face = smoothstep(0.8, 0.96, abs(vLN.z));
-    float t = (rho - uMajor) / uHalfW;
-    float a = atan(vL.y, vL.x) / 6.2831853 + 0.5;
-    float cell = floor(a * uDashes);
-    float f = fract(a * uDashes);
-    float r1 = hash12(vec2(cell, uSeed));
-    float r2 = hash12(vec2(cell + 17.0, uSeed));
-    float len = r2 > 0.72 ? 0.14 : 0.3 + 0.5 * r1;
-    float along = smoothstep(0.08, 0.14, f) * (1.0 - smoothstep(0.08 + len, 0.14 + len, f));
-    float mid = 1.0 - smoothstep(0.1, 0.2, abs(t));
-    float lines = 1.0 - smoothstep(0.03, 0.08, abs(abs(t) - 0.66));
-    groove = face * max(mid * along, lines * 0.3);
-    lip = face * (1.0 - smoothstep(0.0, 0.1, abs(t - 0.27))) * along * 0.6;
-  }
-  tarnish = clamp(tarnish + groove * 0.6, 0.0, 1.0);
 
-  vec3 F0 = mix(vec3(0.97, 0.62, 0.2), vec3(0.38, 0.25, 0.11), tarnish);
-  float rough = clamp(0.3 + tarnish * 0.45, 0.0, 1.0);
+  float face = smoothstep(0.8, 0.96, abs(vLN.z));
+  float t = (rho - uMajor) / max(uHalfW, 1e-4);
+  if (uKind > 0.5 && uKind < 1.5) {
+    // The outer band: a recessed letter channel between two raised, bevelled rims.
+    float channel = 1.0 - smoothstep(0.56, 0.64, abs(t));
+    float ledge = exp(-pow((abs(t) - 0.6) / 0.05, 2.0));
+    // The rims catch the light on their bevel: lean the normal across the step.
+    N = normalize(N + radialV * sign(t) * ledge * face * 0.55);
+    ao *= 1.0 - face * (0.35 * ledge + 0.18 * channel * smoothstep(0.3, 0.55, abs(t)));
+    polish = face * (1.0 - channel) * 0.6;
+    float cell = ang / 6.2831853 * uDashes;
+    float id = floor(cell);
+    float r = hash12(vec2(id, uSeed));
+    // A word break every few letters.
+    float gap = step(0.86, hash12(vec2(id + 31.0, uSeed)));
+    engraved = face * channel * glyph(fract(cell), t / 0.46, r) * (1.0 - gap);
+    lip = face * channel * glyph(fract(cell), t / 0.46 + 0.09, r) * (1.0 - gap) * (1.0 - engraved);
+  } else if (uKind > 1.5 && uKind < 2.5) {
+    // The inner ring: fine slanting cuts round it, like a twisted wire, and a centre line.
+    float cuts = fract(ang / 6.2831853 * uDashes + t * 0.35);
+    engraved = (1.0 - smoothstep(0.0, 0.16, abs(cuts - 0.5) - 0.32)) * 0.55;
+    engraved = max(engraved, (1.0 - smoothstep(0.06, 0.14, abs(t))) * face * 0.6);
+  } else if (uKind > 2.5) {
+    // Turned fittings: lathe rings, and the dark where they meet the glass and the ring.
+    float rr = length(vL.xy);
+    engraved = (1.0 - smoothstep(0.1, 0.3, abs(fract(rr * 60.0) - 0.5) - 0.2)) * 0.25;
+    ao *= 0.75 + 0.25 * smoothstep(0.0, 0.6, abs(vLN.z));
+  }
+  tarnish = clamp(tarnish + engraved * 0.7, 0.0, 1.0);
+
+  float nv = clamp(dot(N, V), 0.0, 1.0);
+  vec3 F0 = mix(vec3(0.96, 0.66, 0.24), vec3(0.34, 0.22, 0.09), tarnish);
+  float rough = clamp(0.34 + tarnish * 0.4 - polish * 0.2, 0.05, 1.0);
   // A metal tints every reflection by its own colour, grazing ones included (only a
   // little paler there): the sky's reflection is dark gold, never silver-white.
   vec3 F = F0 + (vec3(1.0, 0.86, 0.6) - F0) * pow(1.0 - nv, 5.0) * 0.35;
   vec3 R = reflect(-V, N);
-  vec3 col = mix(env(R, 0.12), env(R, 0.7), rough) * F;
-  // A little diffuse warmth, so the faces turned away are not black.
+  vec3 col = mix(env(R, 0.1), env(R, 0.72), rough) * F;
   col += F0 * 0.07 * (0.5 + 0.5 * N.y);
-  // Fine circular polishing marks round each ring (worn, hand-finished).
-  if (uKind > 0.5) col *= 0.92 + 0.16 * vnoise(vec2(rho * 300.0, atan(vL.y, vL.x) * 3.0 + uSeed));
-  col *= 1.0 - 0.5 * groove;
-  col += vec3(1.0, 0.82, 0.55) * lip * 0.12;
-  // The turn's light catches the metal.
+  // Fine circular polishing marks (worn, hand-finished).
+  if (uKind > 0.5 && uKind < 2.5) col *= 0.93 + 0.14 * vnoise(vec2(rho * 300.0, ang * 3.0 + uSeed));
+  col *= ao * (1.0 - 0.5 * engraved);
+  col += vec3(1.0, 0.8, 0.5) * lip * 0.1 * ao;
   col += vec3(1.0, 0.74, 0.4) * uGlow * 0.08;
   // Old gold keeps its colour in the mids (the filmic curve greys it).
-  vec3 c = toSrgb(col * 0.98);
+  vec3 c = toSrgb(col * 1.15);
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   outColor = vec4(clamp(mix(vec3(l), c, 1.35), 0.0, 1.0), 1.0);
 }`;
+
 
 export const SAND_FS = `#version 300 es
 precision highp float;
@@ -162,7 +195,8 @@ void main() {
   vec3 key = normalize(vec3(-0.55, 0.58, 0.6));
   float lam = max(dot(N, key), 0.0);
   float grain = hash13(floor(vL * 420.0));
-  vec3 sand = vec3(0.86, 0.79, 0.64) * (0.9 + 0.2 * grain);
+  // Golden sand, as in the film prop (not white).
+  vec3 sand = vec3(0.92, 0.62, 0.27) * (0.85 + 0.3 * grain);
   vec3 col = sand * (0.16 + 0.75 * lam) + vec3(0.08, 0.1, 0.14) * max(N.y, 0.0);
   // Seen through the glass: a touch dimmer and cooler at the sides.
   col *= gl_FrontFacing ? 0.85 : 1.0;
@@ -200,7 +234,7 @@ void main() {
   float body = 0.55 + 0.45 * smoothstep(0.3, 0.8, grains);
   float ends = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.9, 1.0, vUv.x));
   float a = core * body * ends * uAlpha;
-  outColor = vec4(toSrgb(vec3(0.82, 0.75, 0.6) * 0.8) * a, a);
+  outColor = vec4(toSrgb(vec3(0.92, 0.62, 0.27) * 0.85) * a, a);
 }`;
 
 export const GLASS_FS = `#version 300 es
@@ -221,8 +255,14 @@ void main() {
   vec3 refl = env(reflect(-V, N), 0.05);
   // The thin rim where the glass is seen edge-on, and a faint cool body.
   float rim = pow(1.0 - nv, 3.0);
-  vec3 col = refl * F * 1.4 + vec3(0.62, 0.72, 0.82) * rim * 0.3;
-  float a = clamp(F * 0.9 + rim * 0.35 + 0.07, 0.0, 0.85);
+  // Thick blown glass: a second, inner edge where the light bends through the wall,
+  // and a long vertical streak of the lamp down each bulb.
+  float inner = exp(-pow((nv - 0.32) / 0.07, 2.0));
+  vec3 key = normalize(vec3(-0.55, 0.58, 0.6));
+  vec3 H = normalize(key + V);
+  float streak = pow(max(dot(N, H), 0.0), 60.0) * 1.6;
+  vec3 col = refl * F * 1.4 + vec3(0.62, 0.72, 0.82) * rim * 0.3 + vec3(0.95, 0.88, 0.72) * (inner * 0.12 + streak);
+  float a = clamp(F * 0.9 + rim * 0.35 + inner * 0.1 + streak * 0.5 + 0.03, 0.0, 0.9);
   float back = gl_FrontFacing ? 1.0 : 0.45;
   outColor = vec4(toSrgb(col) * a * back, a * back);
 }`;

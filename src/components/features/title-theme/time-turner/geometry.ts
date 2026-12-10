@@ -91,11 +91,19 @@ function grid(segU: number, segV: number): Uint16Array {
 }
 
 /** The parts' dimensions (pendant units). */
-export const OUTER = { major: 0.925, halfW: 0.075, halfT: 0.036 } as const;
-export const INNER = { major: 0.745, halfW: 0.06, halfT: 0.032 } as const;
+/**
+ * Proportions after the film prop (Dec 2026 v3): a broad, flat outer band carrying the
+ * engraved inscription between raised rims, a narrower rounder inner ring, and an
+ * hourglass nearly as long as the inner ring is wide.
+ */
+export const OUTER = { major: 0.9, halfW: 0.1, halfT: 0.052 } as const;
+export const INNER = { major: 0.735, halfW: 0.05, halfT: 0.042 } as const;
 /** End caps of the glass (gold discs), at y = +-CAP_Y. */
 export const CAP_Y = GLASS_H + 0.03;
-export const CAP = { major: 0.105, halfW: 0.105, halfT: 0.03 } as const;
+export const CAP = { major: 0.12, halfW: 0.12, halfT: 0.028 } as const;
+/** The turned collar on each cap that pivots in the inner ring. */
+export const KNOB_Y = CAP_Y + 0.05;
+export const KNOB = { major: 0.055, halfW: 0.05, halfT: 0.05 } as const;
 /** The bail the chain goes through, on top of the outer ring. */
 export const BAIL_Y = 1.0 + 0.055;
 export const BAIL = { major: 0.062, halfW: 0.017, halfT: 0.017 } as const;
@@ -104,6 +112,7 @@ export interface TurnerMeshes {
   outer: Mesh;
   inner: Mesh;
   cap: Mesh;
+  knob: Mesh;
   pin: Mesh;
   bail: Mesh;
   glass: Mesh;
@@ -112,9 +121,11 @@ export interface TurnerMeshes {
 
 export function buildMeshes(): TurnerMeshes {
   return {
-    outer: torus(OUTER.major, OUTER.halfW, OUTER.halfT, 5, 128, 20),
-    inner: torus(INNER.major, INNER.halfW, INNER.halfT, 5, 112, 20),
+    // Squarer section (bevelled band) for the outer ring, rounder for the inner.
+    outer: torus(OUTER.major, OUTER.halfW, OUTER.halfT, 7, 160, 28),
+    inner: torus(INNER.major, INNER.halfW, INNER.halfT, 3, 128, 18),
     cap: torus(CAP.major, CAP.halfW, CAP.halfT, 5, 40, 16),
+    knob: torus(KNOB.major, KNOB.halfW, KNOB.halfT, 2.4, 28, 16),
     // A short cylinder along z (a pivot pin or a bead); placed and turned per use.
     pin: torus(0.018, 0.018, 0.05, 6, 20, 12),
     bail: torus(BAIL.major, BAIL.halfW, BAIL.halfT, 2, 32, 10),

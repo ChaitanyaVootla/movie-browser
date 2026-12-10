@@ -8,7 +8,7 @@
  * CAM_DIST; radius 1 at that depth maps to `diameter / 2` CSS px.
  */
 
-import { buildMeshes, BAIL_Y, CAP_Y, INNER, OUTER, type Mesh } from "./geometry";
+import { buildMeshes, BAIL_Y, CAP_Y, INNER, KNOB_Y, OUTER, type Mesh } from "./geometry";
 import { apply, DEG, mul, rx, ry, rz, type Mat3, type Vec3 } from "./math3";
 import { GLASS_FS, GOLD_FS, HALO_FS, HALO_VS, MESH_VS, SAND_FS, STREAM_FS, STREAM_VS } from "./shaders";
 
@@ -17,7 +17,6 @@ export const CAM_DIST = 6;
 export const CAM_PITCH = 18;
 /** Pins: between the rings on the outer ring's horizontal axis, and at the glass's ends. */
 const PIVOT_X = (OUTER.major - OUTER.halfW + (INNER.major + INNER.halfW)) / 2;
-const END_PIN_Y = (CAP_Y + 0.03 + (INNER.major - INNER.halfW)) / 2;
 
 export interface TurnerFrame {
   /** Canvas size, device px. */
@@ -142,6 +141,7 @@ export function createTurnerRenderer(canvas: HTMLCanvasElement): TurnerRenderer 
     outer: upload(gl, meshes.outer),
     inner: upload(gl, meshes.inner),
     cap: upload(gl, meshes.cap),
+    knob: upload(gl, meshes.knob),
     pin: upload(gl, meshes.pin),
     bail: upload(gl, meshes.bail),
     glass: upload(gl, meshes.glass),
@@ -240,12 +240,13 @@ export function createTurnerRenderer(canvas: HTMLCanvasElement): TurnerRenderer 
     gl.uniform1f(gu.uKind, 1);
     gl.uniform1f(gu.uMajor, OUTER.major);
     gl.uniform1f(gu.uHalfW, OUTER.halfW);
-    gl.uniform1f(gu.uDashes, 30);
+    gl.uniform1f(gu.uDashes, 46);
     gl.uniform1f(gu.uSeed, 3.1);
     drawMesh(gu, g.outer, ro, [0, 0, 0]);
+    gl.uniform1f(gu.uKind, 2);
     gl.uniform1f(gu.uMajor, INNER.major);
     gl.uniform1f(gu.uHalfW, INNER.halfW);
-    gl.uniform1f(gu.uDashes, 22);
+    gl.uniform1f(gu.uDashes, 70);
     gl.uniform1f(gu.uSeed, 7.7);
     drawMesh(gu, g.inner, ri, [0, 0, 0]);
     // Fittings: plain.
@@ -256,8 +257,9 @@ export function createTurnerRenderer(canvas: HTMLCanvasElement): TurnerRenderer 
     drawMesh(gu, g.pin, pinX, apply(ro, [PIVOT_X, 0, 0]));
     drawMesh(gu, g.pin, pinX, apply(ro, [-PIVOT_X, 0, 0]));
     const alongY = mul(ri, QUARTER_X);
-    drawMesh(gu, g.pin, alongY, apply(ri, [0, END_PIN_Y, 0]));
-    drawMesh(gu, g.pin, alongY, apply(ri, [0, -END_PIN_Y, 0]));
+    gl.uniform1f(gu.uKind, 3);
+    drawMesh(gu, g.knob, alongY, apply(ri, [0, KNOB_Y, 0]));
+    drawMesh(gu, g.knob, alongY, apply(ri, [0, -KNOB_Y, 0]));
     drawMesh(gu, g.cap, alongY, apply(ri, [0, CAP_Y, 0]));
     drawMesh(gu, g.cap, alongY, apply(ri, [0, -CAP_Y, 0]));
 

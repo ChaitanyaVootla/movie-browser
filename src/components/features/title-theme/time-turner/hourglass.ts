@@ -14,7 +14,7 @@
 /** Half-length of the glass, neck to the inner face of an end cap. */
 export const GLASS_H = 0.56;
 /** Widest radius of a bulb (outside of the glass). */
-export const BULB_R = 0.25;
+export const BULB_R = 0.28;
 /** Radius of the neck. */
 export const NECK_R = 0.026;
 /** The sand's shell sits this far inside the glass. */
