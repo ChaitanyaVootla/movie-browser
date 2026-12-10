@@ -19,9 +19,10 @@
 import { blotRadius, inkLook, makeCorners, makeDrips, makeStainField, paintStain, penWidth, stepCorners, dripRun } from "./ink";
 import type { Drip, InkTiming, StainField } from "./ink";
 import { drawFrame, INK, INK_RGB, type DrawGroup } from "./draw";
-import { findLogo, loadInkTops, measureLogo, PHONE_WIDTH, placeBook, rotatedHalf, type BookPlacement, type InkTops } from "./layout";
+import { findLogo, loadInkTops, measureLogo, NAVBAR, PHONE_WIDTH, placeBook, rotatedHalf, type BookPlacement, type InkTops } from "./layout";
 import { drawBook, onBook, pageAt, type Side } from "./paper";
 import type { DiaryParams } from "./params";
+import { createQuillRig } from "./quill-rig";
 import { createRng, OWN_LINES, REPLY_LINES, writeScript, type Rng, type Script } from "./script";
 
 export interface DiaryParts {
@@ -30,6 +31,9 @@ export interface DiaryParts {
   /** The title's <article> (carries `data-fx-quality`). */
   article: HTMLElement | null;
   canvas: HTMLCanvasElement;
+  /** The quill and its shadow (moved by transform only). */
+  quill: HTMLCanvasElement;
+  quillShadow: HTMLCanvasElement;
   params: DiaryParams;
   reducedMotion: boolean;
   seed?: number;
@@ -93,6 +97,7 @@ export function runDiary(parts: DiaryParts): () => void {
   const scratch = document.createElement("canvas");
   const corners = makeCorners(rng);
   const groups: Group[] = [];
+  const quill = createQuillRig(parts.quill, parts.quillShadow);
 
   let place: BookPlacement | null = null;
   let ink: InkTops | null = null;
@@ -151,11 +156,13 @@ export function runDiary(parts: DiaryParts): () => void {
     const rect = layer.getBoundingClientRect();
     pageLeft = rect.left + window.scrollX;
     pageTop = rect.top + window.scrollY;
+    const phone = window.innerWidth < PHONE_WIDTH;
+    const logo = measureLogo(layer, section);
     const next = placeBook({
       width: Math.max(1, rect.width),
       height: Math.max(1, rect.height),
-      phone: window.innerWidth < PHONE_WIDTH,
-      logo: measureLogo(layer, section),
+      phone,
+      logo,
       ink,
       params,
     });
@@ -166,6 +173,7 @@ export function runDiary(parts: DiaryParts): () => void {
       Math.abs(place.cy - next.cy) < 0.5 &&
       Math.abs(place.g.W - next.g.W) < 0.5 &&
       nextDpr === dpr;
+    quill.layout(next, logo, ink, phone ? 10 : NAVBAR - 10, rect.width, nextDpr, !!press);
     if (same) return;
     place = next;
     dpr = nextDpr;
@@ -392,12 +400,13 @@ export function runDiary(parts: DiaryParts): () => void {
     frame = 0;
   }
 
+  let quillMoving = false;
   function tick(now: number): void {
     frame = 0;
     if (!running()) return;
     // The pen under the visitor's hand, a fresh stain and the draught run at 60 fps; the diary's own
     // slow hand and ink sinking in read the same at 30, for half the work.
-    const brisk = !!pen || !!press || corners.some((c) => c.lift > 0.002) || groups.some((g) => g.kind === "stain" && now - g.start < 2400);
+    const brisk = quillMoving || !!pen || !!press || corners.some((c) => c.lift > 0.002) || groups.some((g) => g.kind === "stain" && now - g.start < 2400);
     const budget = level >= 2 || !brisk ? 1000 / 30 : 1000 / 60;
     if (last && now - last < budget - 1.5) {
       frame = window.requestAnimationFrame(tick);
@@ -411,6 +420,7 @@ export function runDiary(parts: DiaryParts): () => void {
     draught *= Math.exp(-dt / 0.6);
     const flapping = stepCorners(corners, Math.min(1, draught), now / 1000, dt);
     advance(now);
+    quillMoving = quill.step(dt, now, !!pen || !!press);
     if (replyFor && !pen && !groups.some((g) => g.kind === "pen" && !inkLook(now, g.timing, false).done && now < g.timing.writeEnd + g.timing.hold + g.timing.soak * 0.55)) {
       const side = replyFor;
       replyFor = null;
@@ -425,7 +435,7 @@ export function runDiary(parts: DiaryParts): () => void {
       debug.lift = corners.reduce((m, c) => Math.max(m, c.lift), 0);
       debug.mode = pen ? "pen" : groups.length ? "ink" : flapping ? "draught" : "rest";
     }
-    if (groups.length || flapping || press || pen || replyFor) frame = window.requestAnimationFrame(tick);
+    if (groups.length || flapping || press || pen || replyFor || quillMoving) frame = window.requestAnimationFrame(tick);
     else redraw(now); // a clean last frame, then rest
   }
 
@@ -469,6 +479,7 @@ export function runDiary(parts: DiaryParts): () => void {
     const p = toBook(clientX, clientY);
     if (!p || !onBook(place.g, p.x, p.y)) return;
     press = { x: p.x, y: p.y, cx: clientX, cy: clientY, t: performance.now(), moved: 0 };
+    quill.press(clientX + window.scrollX - pageLeft, clientY + window.scrollY - pageTop);
     holdSelection(true);
     start();
   }
@@ -502,6 +513,7 @@ export function runDiary(parts: DiaryParts): () => void {
     if (!press) return;
     const now = performance.now();
     press.moved = Math.max(press.moved, Math.hypot(clientX - press.cx, clientY - press.cy));
+    quill.move(clientX + window.scrollX - pageLeft, clientY + window.scrollY - pageTop, now);
     if (!pen && press.moved > 3) beginPen(now);
     if (!pen?.pts || !penLast) return;
     const p = toBook(clientX, clientY);
@@ -530,6 +542,7 @@ export function runDiary(parts: DiaryParts): () => void {
     if (!press) return;
     const now = performance.now();
     holdSelection(false);
+    quill.release(now);
     if (pen) {
       pen.timing.writeEnd = now;
       pen.writing = false;
@@ -615,7 +628,8 @@ export function runDiary(parts: DiaryParts): () => void {
       pen = null;
       press = null;
       holdSelection(false);
-      redraw(performance.now()); // the still: the book, pages blank
+      quill.rest();
+      redraw(performance.now()); // the still: the book, pages blank, the quill lying on it
       return;
     }
     if ((was >= 2) !== (level >= 2)) {
@@ -655,6 +669,7 @@ export function runDiary(parts: DiaryParts): () => void {
       writeLine("right", false, -1e7);
       stop();
       advance(1e7);
+      quill.rest();
       redraw(performance.now());
     }, 1600);
     return () => {

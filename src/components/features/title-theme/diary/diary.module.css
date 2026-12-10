@@ -35,3 +35,18 @@
     opacity: 0.2;
   }
 }
+
+/* The quill and its soft shadow: moved by transform (and the shadow's opacity) only. */
+.quill,
+.quillShadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+  visibility: hidden;
+}
+.layer[data-ready] .quill,
+.layer[data-ready] .quillShadow {
+  visibility: visible;
+}
