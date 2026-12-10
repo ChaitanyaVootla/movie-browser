@@ -1,0 +1,41 @@
+/* Alien's egg: over the whole hero section (it stands beside the logo), never
+   catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.layer[data-on="1"] {
+  opacity: 1;
+}
+.egg,
+.mist {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.egg,
+.mist {
+  will-change: transform;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer[data-on="1"] {
+      animation: egg-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes egg-out {
+  to {
+    opacity: 0.2;
+  }
+}

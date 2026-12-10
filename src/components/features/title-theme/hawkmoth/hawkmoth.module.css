@@ -1,0 +1,37 @@
+/* The hawkmoth: over the whole hero section (it stands on the logo
+   and flies above it), never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.moth {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.moth[data-on="1"] {
+  opacity: 1;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: hawkmoth-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes hawkmoth-out {
+  to {
+    opacity: 0.2;
+  }
+}

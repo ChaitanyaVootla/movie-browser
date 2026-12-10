@@ -1,0 +1,40 @@
+/* Batman Begins' bats: over the whole hero section (they hang under the logo
+   and fly across the picture), never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.layer[data-on="1"] {
+  opacity: 1;
+}
+.roost,
+.air {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.roost {
+  will-change: transform;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer[data-on="1"] {
+      animation: bats-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes bats-out {
+  to {
+    opacity: 0.2;
+  }
+}

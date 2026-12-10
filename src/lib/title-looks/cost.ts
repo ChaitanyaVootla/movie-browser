@@ -135,10 +135,14 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   idol: 5,
   // marbles: 0 frames at rest, ~2% own work at 4x while marbles drop and are stirred (dirty-rect redraw, dev build).
   marbles: 4,
-  "alien-egg": 6,
-  hawkmoth: 6,
-  rose: 6,
-  bats: 6,
+  // alien-egg: 0% asleep, ~2.1-2.9% own work at 4x while the lips move (one ~280px canvas recomposed from a sprite, dev build); its mist is painted once.
+  "alien-egg": 5,
+  // hawkmoth: 0% asleep, ~2.0% own work at 4x with a flight and the wings working (one ~230px canvas recomposed from sprites, dev build).
+  hawkmoth: 5,
+  // rose: ~1.4% own work at 4x with a petal falling and the reflections sliding (dev build); +1 for four stacked canvases and the breathing glow.
+  rose: 5,
+  // bats: 0% asleep, ~1.3% own work at 4x with a startle and the whole colony out and back (atlas blits, dev build); +1 for the hero-sized air canvas.
+  bats: 5,
   // Dec 10 batch (Fable builds): provisional until measured.
   // amber: ~0.6% own work at 4x (dev build), painted once; +1 for the masked window it moves.
   amber: 5,

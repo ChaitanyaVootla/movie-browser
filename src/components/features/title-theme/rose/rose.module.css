@@ -1,0 +1,82 @@
+/* The enchanted rose: over the whole hero section (it stands beside the
+   logo), never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.layer[data-on="1"] {
+  opacity: 1;
+}
+.stack {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.stack canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.shine {
+  will-change: transform;
+}
+
+/* The rose's light, breathing: a soft red bloom behind the glass (opacity
+   only, on the compositor). A dropped petal makes it swell once. */
+.glow {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 22%;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 96, 116, 0.42), rgba(226, 50, 78, 0.16) 55%, transparent);
+  opacity: 0.55;
+  animation: rose-breathe 5.2s ease-in-out infinite alternate;
+  transition: transform 0.9s ease;
+}
+.layer[data-pulse="1"] .glow {
+  transform: scale(1.28);
+  transition: transform 0.35s ease-out;
+}
+@keyframes rose-breathe {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+.layer[data-away="1"] .glow,
+.layer[data-still="1"] .glow {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .glow {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+/* Scrolling away from the hero: the layer eases out with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer[data-on="1"] {
+      animation: rose-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes rose-out {
+  to {
+    opacity: 0.2;
+  }
+}
