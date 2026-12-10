@@ -9,8 +9,8 @@ export const CREAM: TitleLook[] = [
     notes:
       "Interstellar: Cooper on the ice, and to his left the still opens onto space: Gargantua with its gold disk lensing a real starfield. Space is black; the gold is in the disk only. Plain white logo, light grain (70mm).",
     images: {
-      // Text-free 16:9 still: Cooper on the right, open ice on the left for the title.
-      backdrop: { tmdbPath: "/vgnoBSVzWAV9sNQUORaDGvDp7wx.jpg", focal: { x: 0.72, y: 0.3 } },
+      // Owner's pick (Dec 10): the Endurance beside Gargantua's disk, deep space on the left.
+      backdrop: { tmdbPath: "/pbrkL804c8yAv3zBZR4QPEafpAR.jpg", focal: { x: 0.62, y: 0.45 } },
       logo: { tmdbPath: "/7bvcepA2rYxDRSkHHIGv8Z2Q2iQ.png" },
     },
     palette: {
@@ -22,7 +22,7 @@ export const CREAM: TitleLook[] = [
     layers: {
       air: [],
       light: null,
-      film: { kind: "grain" },
+      film: { kind: "grain", intensity: 0.5 },
       skin: { id: "black-hole" },
     },
   },
