@@ -36,6 +36,75 @@
 .lit {
   will-change: transform;
 }
+/* The resting glow: a small warm light always behind the stone, so it reads as
+   amber and the insect is just there. It breathes and wanders a little, all on
+   the compositor (no script per frame); the picture inside is moved back by the
+   same keyframes so it stays on the stone. --d is set by the runner (px). */
+.ember {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0.4;
+  overflow: hidden;
+  border-radius: 50%;
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 0%, rgba(0, 0, 0, 0.7) 40%, rgba(0, 0, 0, 0.25) 72%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 0%, rgba(0, 0, 0, 0.7) 40%, rgba(0, 0, 0, 0.25) 72%, transparent 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ember {
+    will-change: transform, opacity;
+    animation:
+      amber-wander 13s ease-in-out infinite,
+      amber-breathe 4.4s ease-in-out infinite;
+  }
+  .emberLit {
+    will-change: transform;
+    animation: amber-wander-back 13s ease-in-out infinite;
+  }
+  .layer[data-off="1"] .ember,
+  .layer[data-off="1"] .emberLit {
+    animation-play-state: paused;
+  }
+}
+@keyframes amber-breathe {
+  0%,
+  100% {
+    opacity: 0.26;
+  }
+  50% {
+    opacity: 0.56;
+  }
+}
+@keyframes amber-wander {
+  0%,
+  100% {
+    transform: translate(calc(var(--d) * -1), calc(var(--d) * 0.3));
+  }
+  30% {
+    transform: translate(calc(var(--d) * 0.5), calc(var(--d) * -0.5));
+  }
+  62% {
+    transform: translate(var(--d), calc(var(--d) * 0.35));
+  }
+  82% {
+    transform: translate(calc(var(--d) * -0.2), calc(var(--d) * 0.6));
+  }
+}
+@keyframes amber-wander-back {
+  0%,
+  100% {
+    transform: translate(var(--d), calc(var(--d) * -0.3));
+  }
+  30% {
+    transform: translate(calc(var(--d) * -0.5), calc(var(--d) * 0.5));
+  }
+  62% {
+    transform: translate(calc(var(--d) * -1), calc(var(--d) * -0.35));
+  }
+  82% {
+    transform: translate(calc(var(--d) * 0.2), calc(var(--d) * -0.6));
+  }
+}
 
 /* Scrolling away from the hero: the layer eases out with the page. */
 @media (prefers-reduced-motion: no-preference) {

@@ -8,7 +8,8 @@
  * shows the lit stone (a masked box moved by transform, the lit picture inside
  * it moved back), the halo and the light's own disc. It stops as soon as the
  * light has arrived; a timer wakes it for the next pass. Nothing in the frame
- * loop reads layout.
+ * loop reads layout. The resting glow (a faint light always behind the stone,
+ * breathing and wandering) is a CSS animation on the compositor: no frames here.
  */
 
 import { isInteractiveTarget, pageOrigin, watchHeroLayout } from "../kit/hero-dom";
@@ -32,6 +33,9 @@ export interface AmberParts {
   dark: HTMLCanvasElement;
   reveal: HTMLElement;
   lit: HTMLCanvasElement;
+  /** The resting glow: a masked box (CSS-animated) and its own copy of the lit picture. */
+  ember: HTMLElement;
+  emberLit: HTMLCanvasElement;
   params: AmberParams;
   reducedMotion: boolean;
   seed?: number;
@@ -124,6 +128,7 @@ export function runAmber(parts: AmberParts): () => void {
     paintedKey = key;
     sprite = paintDark(parts.dark, sc.W, dpr);
     paintLit(parts.lit, sc.W, dpr);
+    paintLit(parts.emberLit, sc.W, dpr);
     haloSize = Math.round(sc.W * 2.7);
     torchSize = Math.round(sc.R * 2.6);
     paintGlow(parts.halo, haloSize, dpr, "halo");
@@ -143,17 +148,27 @@ export function runAmber(parts: AmberParts): () => void {
       parts.dark.style.transform = `translate(${(sc.x - sprite.cx).toFixed(1)}px, ${(sc.y - sprite.cy).toFixed(1)}px)`;
       parts.halo.style.transform = `translate(${(sc.x - haloSize / 2).toFixed(1)}px, ${(sc.y - haloSize / 2).toFixed(1)}px)`;
     }
+    if (sprite) {
+      // The resting glow sits behind the insect; CSS breathes and wanders it (see amber.module.css).
+      const r = sc.W * 0.56;
+      const ex = sc.x - sc.W * 0.02 - r;
+      const ey = sc.y - sc.W * 0.03 - r;
+      const e = parts.ember.style;
+      e.width = e.height = `${(r * 2).toFixed(1)}px`;
+      e.left = `${ex.toFixed(1)}px`;
+      e.top = `${ey.toFixed(1)}px`;
+      e.setProperty("--d", `${(sc.W * 0.13).toFixed(1)}px`);
+      parts.emberLit.style.left = `${(sc.x - sprite.cx - ex).toFixed(1)}px`;
+      parts.emberLit.style.top = `${(sc.y - sprite.cy - ey).toFixed(1)}px`;
+    }
     if (!placed) {
       placed = true;
       light.x = light.tx = sc.x - sc.W * 1.4;
       light.y = light.ty = sc.y + sc.W * 0.3;
     }
     if (reducedMotion) {
-      // One composed still: the light is behind it, the insect shows.
-      light.x = light.tx = sc.x - sc.W * 0.04;
-      light.y = light.ty = sc.y - sc.W * 0.02;
-      light.i = light.ti = 1;
-      light.k = light.tk = 1.3;
+      // One composed still: only the faint resting glow (CSS, not animated), the insect just showing.
+      light.i = light.ti = 0;
     }
     apply();
   }
@@ -340,6 +355,11 @@ export function runAmber(parts: AmberParts): () => void {
   }
 
   // ---- lifecycle ----------------------------------------------------------------------
+  // The resting glow is a compositor animation: pause it while the hero is off screen.
+  const seen = new IntersectionObserver((entries) => {
+    layer.dataset.off = entries.some((en) => en.isIntersecting) ? "0" : "1";
+  });
+  seen.observe(section);
   const unwatch = watchHeroLayout(section, measure);
   measure();
   const unlisten = reducedMotion
@@ -352,6 +372,7 @@ export function runAmber(parts: AmberParts): () => void {
     disposed = true;
     loop.dispose();
     window.clearTimeout(idleTimer);
+    seen.disconnect();
     unwatch();
     unlisten();
     if (debug) delete (window as unknown as { __amber?: AmberDebug }).__amber;
