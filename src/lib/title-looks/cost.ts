@@ -126,6 +126,19 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   web: 6,
   "sling-ring": 7,
   wheat: 8,
+  // Dec 10 batch (Fable builds): provisional until measured.
+  // amber: ~0.6% own work at 4x (dev build), painted once; +1 for the masked window it moves.
+  amber: 5,
+  // briefcase: ~0.35% own work at 4x (dev build), asleep while shut; +1 for two blended layers while open.
+  briefcase: 5,
+  // dalgona: 0% asleep, ~1.6% own work at 4x while the needle scores (dev build); one small canvas recomposed on change + two moved layers.
+  dalgona: 4,
+  // paint-can: ~0.67% own work at 4x (dev build): a pendulum step and two transforms.
+  "paint-can": 4,
+  // raven: ~0.1% at rest (a glance every few seconds), ~3.9% own work at 4x in flight (one ~250px canvas redrawn per frame, dev build).
+  raven: 5,
+  // seedling: ~0.6% own work at 4x over a breeze cycle, ~1.6% while it follows the light (dev build); the boot is painted once.
+  seedling: 4,
   balloons: 7,
   saber: 4,
   "time-turner": 7,

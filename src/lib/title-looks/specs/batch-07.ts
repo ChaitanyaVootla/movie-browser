@@ -63,7 +63,7 @@ export const BATCH_07: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Pulp Fiction: Vincent and Jules, guns up, pointing left straight at the title. Title-card yellow accent, pulp red secondary. Nothing in this film's memory moves (no usable still has the briefcase glow), so only a 1994 print's grain.",
+      "Pulp Fiction: Vincent and Jules, guns up, pointing left straight at the title. Title-card yellow accent, pulp red secondary. The one living thing is the briefcase, closed, beside the logo: a line of gold leaks from its seam, and a click lifts the lid a hand's width so the light spills over the letters before it shuts again. We never see what is inside. Nothing else.",
     images: {
       // Vincent and Jules right of centre, guns pointing left at the title.
       backdrop: { tmdbPath: "/suaEOtk1N1sgg2MTM7oZd2cfVp3.jpg", focal: { x: 0.58, y: 0.35 } },
@@ -76,11 +76,11 @@ export const BATCH_07: TitleLook[] = [
     },
     layers: {
       // Thin warm smoke was tried and removed (render Dec 9): it showed as grey puffs low by
-      // the Watch row, not haze in the doorway light. Grain alone.
+      // the Watch row, not haze in the doorway light. With the prop: no air, light or grain.
       air: [],
       light: null,
-      film: { kind: "grain", intensity: 0.9 },
-      skin: null,
+      film: null,
+      skin: { id: "briefcase" },
     },
   },
   {

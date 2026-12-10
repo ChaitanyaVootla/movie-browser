@@ -10,11 +10,14 @@
 import type { TitlePalette } from "./palette";
 
 export const SKIN_IDS = [
+  "amber",
   "balloons",
   "black-hole",
+  "briefcase",
   "christmas-lights",
   "code-rain",
   "compass",
+  "dalgona",
   "diary",
   "doodles",
   "dune",
@@ -30,7 +33,10 @@ export const SKIN_IDS = [
   "mixtape",
   "mjolnir",
   "one-ring",
+  "paint-can",
+  "raven",
   "saber",
+  "seedling",
   "sling-ring",
   "snap-dust",
   "soot-sprites",
@@ -48,7 +54,11 @@ export type SkinId = (typeof SKIN_IDS)[number];
  * The review page (/design/title-fx/top) lists their titles as "in progress"
  * instead of under the live props. Remove an id when its prop ships.
  */
-export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>([]);
+export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>([
+  "dalgona",
+  "raven",
+  "seedling",
+]);
 
 export interface TitleSkinDef {
   id: SkinId;
@@ -161,6 +171,12 @@ const SKINS: Record<string, TitleSkinDef> = {
   "movie:284052": { id: "sling-ring", slot: "overlay" },
   // Gladiator: wheat stalks behind the text that part under the passing hand.
   "movie:98": { id: "wheat", slot: "behind-title" },
+  "movie:329": { id: "amber", slot: "overlay" }, // Jurassic Park: Dec 10 batch (the builder may change the slot)
+  "movie:680": { id: "briefcase", slot: "overlay" }, // Pulp Fiction: Dec 10 batch (the builder may change the slot)
+  "series:93405": { id: "dalgona", slot: "overlay" }, // Squid Game: Dec 10 batch (the builder may change the slot)
+  "movie:771": { id: "paint-can", slot: "overlay" }, // Home Alone: Dec 10 batch (the builder may change the slot)
+  "series:1399": { id: "raven", slot: "overlay" }, // Game of Thrones: Dec 10 batch (the builder may change the slot)
+  "movie:10681": { id: "seedling", slot: "overlay" }, // WALL·E: Dec 10 batch (the builder may change the slot)
   // Breaking Bad: a tumbleweed blowing across the desert floor.
   "series:1396": { id: "tumbleweed", slot: "behind-title" },
 };

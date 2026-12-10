@@ -1,0 +1,54 @@
+/* The amber: over the whole hero section (art and text), never catching a
+   click. Only transforms and opacity change per frame (compositor). */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+  visibility: hidden;
+}
+.glow {
+  opacity: 0;
+  will-change: transform, opacity;
+}
+/* The window the light opens in the stone: a soft round hole that moves with
+   the light; the lit picture inside it is moved back so it stays on the stone. */
+.reveal {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 0%, #000 34%, rgba(0, 0, 0, 0.55) 62%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 0%, #000 34%, rgba(0, 0, 0, 0.55) 62%, transparent 100%);
+}
+.lit {
+  will-change: transform;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: amber-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes amber-out {
+  to {
+    opacity: 0.15;
+  }
+}

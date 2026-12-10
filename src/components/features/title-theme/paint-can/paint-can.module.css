@@ -1,0 +1,53 @@
+/* Kevin's paint can: over the whole hero section (art and text), never catching
+   a click. Only transforms and opacity change per frame (compositor). */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.swing,
+.hang {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.drop {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #ffe9e5 0 9%, #f0525a 16%, #d21f2b 52%, #96101a 100%);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: paint-can-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes paint-can-out {
+  to {
+    opacity: 0.15;
+  }
+}

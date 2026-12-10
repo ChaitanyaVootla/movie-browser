@@ -1,0 +1,68 @@
+/* The briefcase: over the whole hero section (art and text), never catching a
+   click. Only transforms and opacity change per frame (compositor). */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.anchor,
+.group {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.light {
+  opacity: 0;
+  will-change: opacity;
+}
+.top {
+  will-change: transform;
+}
+/* The light that leaves the case adds to what it falls on. */
+.spill,
+.letters {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  will-change: opacity;
+}
+.spill {
+  transform-origin: 0 0;
+}
+.letters {
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: briefcase-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes briefcase-out {
+  to {
+    opacity: 0.15;
+  }
+}

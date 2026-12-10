@@ -28,6 +28,12 @@ import { LazyMjolnir } from "./mjolnir/lazy-mjolnir";
 import { LazyWeb } from "./web/lazy-web";
 import { LazySlingRing } from "./sling-ring/lazy-sling-ring";
 import { LazyWheat } from "./wheat/lazy-wheat";
+import { LazyAmber } from "./amber/lazy-amber";
+import { LazyBriefcase } from "./briefcase/lazy-briefcase";
+import { LazyDalgona } from "./dalgona/lazy-dalgona";
+import { LazyPaintCan } from "./paint-can/lazy-paint-can";
+import { LazyRaven } from "./raven/lazy-raven";
+import { LazySeedling } from "./seedling/lazy-seedling";
 import { LazyGoldenSnitch } from "./golden-snitch/lazy-golden-snitch";
 import { LazyTumbleweed } from "./tumbleweed/lazy-tumbleweed";
 import { parseStringLightsParams, type SkinParams } from "./skin-params";
@@ -114,6 +120,18 @@ export function TitleSkin({ skin, params }: { skin: SkinId; params?: SkinParams 
       return <LazyWheat params={params} />;
     case "tumbleweed":
       return <LazyTumbleweed params={params} />;
+    case "amber":
+      return <LazyAmber params={params} />;
+    case "briefcase":
+      return <LazyBriefcase params={params} />;
+    case "dalgona":
+      return <LazyDalgona params={params} />;
+    case "paint-can":
+      return <LazyPaintCan params={params} />;
+    case "raven":
+      return <LazyRaven params={params} />;
+    case "seedling":
+      return <LazySeedling params={params} />;
   }
 }
 
