@@ -81,7 +81,11 @@ describe("assembly", () => {
   it("preset + quality and presets[] combine", () => {
     const r = resolve(mk({ preset: "rain", quality: { density: 0.6 }, presets: [{ id: "film-grain" }] }));
     expect(r.settings.air?.[0]?.density).toBe(0.6);
-    expect(r.combo.texture).toBe("grain");
+    // The film-grain preset still expands to a grain layer...
+    expect(expandLook(mk({ preset: "rain", presets: [{ id: "film-grain" }] })).layers?.film?.kind).toBe("grain");
+    // ...but grain is switched off site-wide at resolve time (owner, Dec 10 2026).
+    expect(r.combo.texture).toBeNull();
+    expect(r.settings.film).toBeUndefined();
   });
   it("a look without presets is returned unchanged (same object)", () => {
     for (const s of SPECS) if (!s.layers?.preset && !s.layers?.presets) expect(expandLook(s)).toBe(s);

@@ -79,6 +79,11 @@ the script's tsc on the beta tree fails otherwise.
 
 ## Hard rules (every prop; the owner sent props back for each)
 
+- **No film grain, anywhere** (owner, Dec 10 2026: "looks weird on all titles"). `resolveLook`
+  drops a `grain` texture from both the automatic pick and authored specs (`withoutGrain`,
+  tested in `title-looks.test.ts`). Specs and the `film-grain` preset still name it; they
+  are inert. Do not add grain back to a look.
+
 - **Never blocks the page.** Layer `pointer-events: none`; listeners passive on `window`;
   no `preventDefault`; a click on a control stays the control's (`isInteractiveTarget`);
   on a phone never hijack scrolling (touch + scroll stand in for the pointer).

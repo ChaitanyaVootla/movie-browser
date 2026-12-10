@@ -60,6 +60,19 @@ export function skinTraits(
   return { slot: "behind-title", hideAmbience: false };
 }
 
+/**
+ * Film grain is off everywhere (owner, Dec 10 2026: "looks weird on all titles"). It is
+ * dropped here, the one point every hero's look passes through, so both the automatic
+ * pick (grain was the default texture for live action) and authored specs that still
+ * name it resolve to no texture. Other textures are untouched.
+ */
+function withoutGrain(combo: FxCombo, settings: FxSettings): { combo: FxCombo; settings: FxSettings } {
+  if (combo.texture !== "grain") return { combo, settings };
+  const rest = { ...settings };
+  delete rest.film;
+  return { combo: { ...combo, texture: null }, settings: rest };
+}
+
 export function resolveLook(args: {
   look: TitleLook | null;
   auto: { palette: TitlePalette | null; combo: FxCombo; skin: TitleSkinDef | null };
@@ -71,8 +84,7 @@ export function resolveLook(args: {
   if (!look) {
     return {
       palette: auto.palette,
-      combo: auto.combo,
-      settings: {},
+      ...withoutGrain(auto.combo, {}),
       skin: autoSkin,
       images: lookImages(null),
       authored: false,
@@ -113,8 +125,7 @@ export function resolveLook(args: {
 
   return {
     palette,
-    combo,
-    settings,
+    ...withoutGrain(combo, settings),
     skin,
     images: lookImages(look),
     authored: true,

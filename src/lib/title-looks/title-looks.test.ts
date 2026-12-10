@@ -221,3 +221,19 @@ describe("cost budget", () => {
     expect(lookCost(a)).toBe(lookCost(b));
   });
 });
+
+describe("film grain is off site-wide (owner, Dec 10 2026)", () => {
+  const auto = { palette: null, combo: { atmosphere: "dust", light: null, texture: "grain" }, skin: null } as const;
+  it("drops grain from the automatic look", () => {
+    const r = resolveLook({ look: null, auto: { ...auto, combo: { ...auto.combo } } });
+    expect(r.combo.texture).toBeNull();
+    expect(r.combo.atmosphere).toBe("dust");
+  });
+  it("drops grain from every authored spec", () => {
+    for (const look of SPECS) {
+      const r = resolveLook({ look, auto: { ...auto, combo: { ...auto.combo } } });
+      expect(r.combo.texture).not.toBe("grain");
+      if (r.combo.texture === null) expect(r.settings.film).toBeUndefined();
+    }
+  });
+});
