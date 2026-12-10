@@ -28,7 +28,7 @@ import { clamp, smoothstep, type Point, type Rect } from "../kit/geometry";
 
 import { drawnRadius, inZone, measureSlingScene, placePortal, type SlingScene } from "./layout";
 import type { SlingRingParams } from "./params";
-import { closePortal, createPortal, isLive, lookOf, openNow, stepPortal, type Portal, type PortalLook } from "./portal";
+import { closePortal, createPortal, ENV_COUNT, isLive, lookOf, openNow, stepPortal, type Portal, type PortalLook } from "./portal";
 import { burst, createPool, emit, poolBounds, shedRing, stepPool, type Air } from "./sparks";
 import { curl, detectCircling, prunePath, type PathSample } from "./gesture";
 import { dot, drawEmbers, drawInside, drawRing, drawSparks, paintInterior, STREAK_S, type Interior } from "./draw";
@@ -69,8 +69,8 @@ interface SlingDebug {
   sparks: () => number;
   scene: () => SlingScene | null;
   portals: () => { id: number; phase: string; x: number; y: number; r: number; spin: number; byVisitor: boolean }[];
-  /** Shoot scripts: open one at (x, y) in layer space (home when omitted), already open when `ready`; close all. */
-  open: (x?: number, y?: number, ready?: boolean) => boolean;
+  /** Shoot scripts: open one at (x, y) in layer space (home when omitted), already open when `ready`, showing place `env`; close all. */
+  open: (x?: number, y?: number, ready?: boolean, env?: number) => boolean;
   close: () => void;
   /** Recompose the reduced-motion still. */
   still: () => void;
@@ -100,7 +100,13 @@ export function runSlingRing(parts: SlingRingParts): () => void {
   const seed = parts.seed ?? randomSeed();
   const rng = createRng(seed);
   const pool = createPool(600);
-  const interior: Interior | null = paintInterior(createRng(seed ^ 0x5f3759df));
+  // The places seen through the ring, painted on first use (one per opening, in turn).
+  const interiors: (Interior | null | undefined)[] = [];
+  const interiorOf = (env: number): Interior | null => {
+    if (interiors[env] === undefined) interiors[env] = paintInterior(env, createRng((seed ^ 0x5f3759df) + env * 7919));
+    return interiors[env] ?? null;
+  };
+  let envNext = 0;
   const writeGlowT = styleWriter(glow, "transform");
   const writeGlowO = styleWriter(glow, "opacity");
   const t = () => performance.now() / 1000;
@@ -139,10 +145,11 @@ export function runSlingRing(parts: SlingRingParts): () => void {
           sparks: () => pool.n,
           scene: () => scene,
           portals: () => portals.map((p) => ({ id: p.id, phase: p.phase, x: p.x, y: p.y, r: p.r, spin: p.spin, byVisitor: p.byVisitor })),
-          open: (x, y, ready) => {
+          open: (x, y, ready, env) => {
             if (!scene) return false;
             const c = x === undefined || y === undefined ? scene.home : placePortal(scene, { x, y }, scene.r);
             if (!c) return false;
+            if (env !== undefined) envNext = env;
             const p = openPortal(c.x, c.y, c.r, rng() < 0.5 ? 1 : -1, true, false);
             if (ready) openNow(p, t());
             return true;
@@ -187,7 +194,7 @@ export function runSlingRing(parts: SlingRingParts): () => void {
     const now = t();
     closeAll(now);
     const p = createPortal(
-      { id: nextId++, x, y, r, spin, now, openFor: between(rng, params.openMin, params.openMax), byVisitor, drawn },
+      { id: nextId++, x, y, r, spin, now, openFor: between(rng, params.openMin, params.openMax), byVisitor, drawn, env: envNext++ % ENV_COUNT },
       rng
     );
     portals.push(p);
@@ -223,7 +230,8 @@ export function runSlingRing(parts: SlingRingParts): () => void {
       const look = looks.get(p.id);
       if (!look) continue;
       const s = sizeScale(p.r);
-      if (interior) drawInside(ctx, interior, p, look, now);
+      const inside = look.aperture > 0 ? interiorOf(p.env) : null;
+      if (inside) drawInside(ctx, inside, p, look, now);
       ctx.globalCompositeOperation = "lighter";
       drawRing(ctx, p, look, now, s);
       drawEmbers(ctx, p, look, now, s);

@@ -1,7 +1,8 @@
 /**
  * One sling-ring portal's life, pure and time-driven (seconds):
  *
- *   arc    a short arc of sparks runs round a small circle until it closes (0.8 s)
+ *   arc    a spark arc whips round a small circle 2 to 3 times, faster each turn
+ *          (as the hand circles), throwing sparks off its head, then closes (1.6..2 s)
  *   widen  the closed circle widens to full size, eased, with a soft settle (0.8 s);
  *          the cold place inside opens with it, a beat behind
  *   open   it turns steadily, sheds sparks, its edge wavers (12..18 s)
@@ -17,12 +18,18 @@ import type { Rng } from "../kit/rng";
 
 export type PortalPhase = "arc" | "widen" | "open" | "close" | "point" | "gone";
 
-export const ARC_S = 0.8;
+/** The spin-up's length for a number of turns, s (2 turns 1.6 s, 3 turns 2 s). */
+export function arcDuration(turns: number): number {
+  return 0.8 + 0.4 * turns;
+}
 export const WIDEN_S = 0.8;
 export const CLOSE_S = 0.9;
 export const POINT_S = 0.55;
-/** The arc's circle, a share of the full radius. */
+/** The arc's circle, a share of the full radius (it grows to ARC_END_SHARE over the spin-up). */
 export const ARC_SHARE = 0.3;
+export const ARC_END_SHARE = 0.36;
+/** How many places are seen through the ring (one per opening). */
+export const ENV_COUNT = 3;
 /** Turning speed, rad/s. */
 export const SPIN = 2.4;
 
@@ -60,6 +67,11 @@ export interface Portal {
   a0: number;
   /** The ring's rotation, rad (advanced by `stepPortal`). */
   angle: number;
+  /** Turns of the spin-up (2..3) and its length (s). */
+  turns: number;
+  arcFor: number;
+  /** Which place shows inside (0..ENV_COUNT-1). */
+  env: number;
   embers: Ember[];
   /** Opened by the visitor (a drawn circle, a click, a tap). */
   byVisitor: boolean;
@@ -70,8 +82,10 @@ export interface PortalLook {
   radius: number;
   /** How much of the inside shows (0..1 of the radius). */
   aperture: number;
-  /** The arc drawn so far (2π = a closed ring). */
+  /** The arc drawn, rad, trailing behind `head` (2π = a closed ring). */
   sweep: number;
+  /** The arc's running head, rad (the ring's rotation once closed). */
+  head: number;
   /** The ring's brightness 0..1. */
   heat: number;
   /** A point of light at the centre 0..1 (opening spark and the close). */
@@ -93,15 +107,21 @@ export const easeOutSettle = (u: number): number => {
   return 1 - (1 - x) ** 3 + 0.07 * Math.sin(Math.PI * x) * x * x;
 };
 
-function makeEmbers(rng: Rng, n = 54): Ember[] {
+/**
+ * The embers that make the rim: evenly spaced (a small jitter), even lengths and
+ * near-equal speeds, so the rim keeps a steady thickness and density all the way
+ * round instead of bunching into lumps; the heats interleave for the same reason.
+ */
+export function makeEmbers(rng: Rng, n = 72): Ember[] {
   const out: Ember[] = [];
+  const gap = (Math.PI * 2) / n;
   for (let i = 0; i < n; i++) {
     out.push({
-      phi: (i / n) * Math.PI * 2 + rng() * 0.3,
-      dr: (rng() - 0.5) * 0.13,
-      len: 0.12 + rng() * 0.42,
-      speed: 0.75 + rng() * 0.6,
-      heat: rng() < 0.22 ? 2 : rng() < 0.55 ? 1 : 0,
+      phi: i * gap + (rng() - 0.5) * gap * 0.5,
+      dr: (rng() - 0.5) * 0.06,
+      len: 0.2 + rng() * 0.1,
+      speed: 0.94 + rng() * 0.12,
+      heat: (i + (rng() < 0.25 ? 1 : 0)) % 3,
     });
   }
   return out;
@@ -118,9 +138,12 @@ export interface NewPortal {
   byVisitor: boolean;
   /** A drawn circle skips the arc. */
   drawn?: boolean;
+  /** The place inside [0]. */
+  env?: number;
 }
 
 export function createPortal(o: NewPortal, rng: Rng): Portal {
+  const turns = 2 + rng();
   return {
     id: o.id,
     x: o.x,
@@ -130,10 +153,13 @@ export function createPortal(o: NewPortal, rng: Rng): Portal {
     phase: o.drawn ? "widen" : "arc",
     t0: o.now,
     openFor: o.openFor,
-    from: o.drawn ? 0.8 : ARC_SHARE,
+    from: o.drawn ? 0.8 : ARC_END_SHARE,
     closeFrom: o.r,
     a0: rng() * Math.PI * 2,
     angle: rng() * Math.PI * 2,
+    turns,
+    arcFor: arcDuration(turns),
+    env: (((o.env ?? 0) % ENV_COUNT) + ENV_COUNT) % ENV_COUNT,
     embers: makeEmbers(rng),
     byVisitor: o.byVisitor,
   };
@@ -144,8 +170,17 @@ export function lookOf(p: Portal, now: number): PortalLook {
   const u = (d: number) => clamp((now - p.t0) / d, 0, 1);
   switch (p.phase) {
     case "arc": {
-      const k = u(ARC_S);
-      return { radius: p.r * ARC_SHARE, aperture: 0, sweep: Math.PI * 2 * easeInOutSine(k), heat: 0.65 + 0.35 * k, point: 0.5 * k, shed: 0.45, open: 0.25 * k };
+      const k = u(p.arcFor);
+      return {
+        radius: p.r * (ARC_SHARE + (ARC_END_SHARE - ARC_SHARE) * k),
+        aperture: 0,
+        sweep: arcTail(k),
+        head: arcHead(p, k),
+        heat: 0.7 + 0.3 * k,
+        point: 0.5 * k,
+        shed: 0.55 + 0.45 * k,
+        open: 0.25 * k,
+      };
     }
     case "widen": {
       const k = u(WIDEN_S);
@@ -154,6 +189,7 @@ export function lookOf(p: Portal, now: number): PortalLook {
         radius: p.r * (p.from + (1 - p.from) * e),
         aperture: easeInOutSine((k - 0.12) / 0.88),
         sweep: Math.PI * 2,
+        head: p.angle,
         heat: 1,
         point: 0.5 * (1 - k),
         shed: 0.6 + 0.4 * k,
@@ -162,7 +198,7 @@ export function lookOf(p: Portal, now: number): PortalLook {
     }
     case "open": {
       const t = now - p.t0;
-      return { radius: p.r * (1 + 0.012 * Math.sin(t * 1.3 + p.a0)), aperture: 1, sweep: Math.PI * 2, heat: 1, point: 0, shed: 1, open: 1 };
+      return { radius: p.r * (1 + 0.012 * Math.sin(t * 1.3 + p.a0)), aperture: 1, sweep: Math.PI * 2, head: p.angle, heat: 1, point: 0, shed: 1, open: 1 };
     }
     case "close": {
       const k = u(CLOSE_S);
@@ -171,6 +207,7 @@ export function lookOf(p: Portal, now: number): PortalLook {
         radius: p.closeFrom * (1 - e),
         aperture: 1 - easeInOutSine(k * 1.4),
         sweep: Math.PI * 2,
+        head: p.angle,
         heat: 1,
         point: 0.8 * easeInOutSine((k - 0.5) / 0.5),
         shed: 0.8 * (1 - k),
@@ -179,19 +216,39 @@ export function lookOf(p: Portal, now: number): PortalLook {
     }
     case "point": {
       const k = u(POINT_S);
-      return { radius: 0, aperture: 0, sweep: 0, heat: 0, point: 0.8 * (1 - k) ** 2, shed: 0, open: 0 };
+      return { radius: 0, aperture: 0, sweep: 0, head: p.angle, heat: 0, point: 0.8 * (1 - k) ** 2, shed: 0, open: 0 };
     }
     default:
-      return { radius: 0, aperture: 0, sweep: 0, heat: 0, point: 0, shed: 0, open: 0 };
+      return { radius: 0, aperture: 0, sweep: 0, head: p.angle, heat: 0, point: 0, shed: 0, open: 0 };
   }
+}
+
+/**
+ * The spin-up's head at progress k (0..1): `turns` full turns, accelerating
+ * (angular speed rises from 0.35x to 1.65x the mean), in the spin direction.
+ */
+export function arcHead(p: Pick<Portal, "a0" | "spin" | "turns">, k: number): number {
+  const x = clamp(k, 0, 1);
+  return p.a0 + p.spin * p.turns * Math.PI * 2 * (0.35 * x + 0.65 * x * x);
+}
+
+/** The spin-up's trailing arc at progress k: a short comet tail that grows to close the ring over the last third. */
+export function arcTail(k: number): number {
+  return 0.9 + (Math.PI * 2 - 0.9) * easeInOutSine((k - 0.62) / 0.38);
 }
 
 /** Advances the rotation and the phase. Returns the look for this frame. */
 export function stepPortal(p: Portal, now: number, dt: number): PortalLook {
-  const turn = p.phase === "arc" ? 0 : p.phase === "close" ? 1.6 : 1;
+  // After the spin-up the ring slows from the hand's speed to its steady turn.
+  const widenU = p.phase === "widen" ? clamp((now - p.t0) / WIDEN_S, 0, 1) : 1;
+  const turn = p.phase === "arc" ? 0 : p.phase === "close" ? 1.6 : 1 + 4 * (1 - widenU) ** 2;
   p.angle += p.spin * SPIN * turn * dt;
   const age = now - p.t0;
-  if (p.phase === "arc" && age >= ARC_S) enter(p, "widen", p.t0 + ARC_S);
+  if (p.phase === "arc" && age >= p.arcFor) {
+    // The closed ring keeps turning from where the head stopped.
+    p.angle = arcHead(p, 1);
+    enter(p, "widen", p.t0 + p.arcFor);
+  }
   else if (p.phase === "widen" && age >= WIDEN_S) enter(p, "open", p.t0 + WIDEN_S);
   else if (p.phase === "open" && age >= p.openFor) closePortal(p, p.t0 + p.openFor);
   else if (p.phase === "close" && age >= CLOSE_S) enter(p, "point", p.t0 + CLOSE_S);
@@ -220,9 +277,9 @@ export function isLive(p: Portal): boolean {
 export function wobble(theta: number, t: number, seed: number): number {
   return (
     1 +
-    0.022 * Math.sin(3 * theta + 1.7 * t + seed) +
-    0.016 * Math.sin(5 * theta - 2.3 * t + seed * 1.7) +
-    0.01 * Math.sin(9 * theta + 3.1 * t + seed * 2.3)
+    0.011 * Math.sin(3 * theta + 1.7 * t + seed) +
+    0.008 * Math.sin(5 * theta - 2.3 * t + seed * 1.7) +
+    0.006 * Math.sin(11 * theta + 3.1 * t + seed * 2.3)
   );
 }
 

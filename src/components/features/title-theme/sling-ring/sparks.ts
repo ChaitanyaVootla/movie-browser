@@ -99,7 +99,7 @@ export function shedRing(pool: SparkPool, p: Portal, look: PortalLook, t: number
   let made = 0;
   const scale = Math.max(30, look.radius);
   while (count-- > 0) {
-    const theta = look.sweep < Math.PI * 2 - 1e-3 ? p.a0 + p.spin * look.sweep - p.spin * rng() * 0.35 : rng() * Math.PI * 2;
+    const theta = look.sweep < Math.PI * 2 - 1e-3 ? look.head - p.spin * rng() * 0.45 : rng() * Math.PI * 2;
     const at = ringPoint(p, look, theta, t);
     const tx = -Math.sin(theta) * p.spin;
     const ty = Math.cos(theta) * p.spin;

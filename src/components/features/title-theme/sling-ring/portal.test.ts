@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "../kit/rng";
-import { ARC_S, ARC_SHARE, CLOSE_S, POINT_S, WIDEN_S, closePortal, createPortal, easeOutSettle, isLive, lookOf, stepPortal } from "./portal";
+import { ARC_END_SHARE, ARC_SHARE, CLOSE_S, POINT_S, WIDEN_S, arcHead, closePortal, createPortal, easeOutSettle, isLive, lookOf, makeEmbers, stepPortal } from "./portal";
 
 const make = (drawn = false) =>
   createPortal({ id: 1, x: 100, y: 100, r: 70, spin: 1, now: 0, openFor: 12, byVisitor: drawn, drawn }, createRng(3));
@@ -12,21 +12,30 @@ function run(p: ReturnType<typeof make>, from: number, to: number, dt = 1 / 60) 
 }
 
 describe("portal life", () => {
-  it("opens as an arc that closes into a small circle, then widens to full size", () => {
+  it("whips round 2 to 3 accelerating turns, closes the ring, then widens to full size", () => {
     const p = make();
-    const looks = run(p, 0, ARC_S + WIDEN_S + 0.1);
-    const mid = looks.find((l) => l.t > ARC_S * 0.5 && l.phase === "arc");
-    expect(mid?.sweep).toBeGreaterThan(1);
-    expect(mid?.sweep).toBeLessThan(Math.PI * 2);
-    expect(mid?.radius).toBeCloseTo(70 * ARC_SHARE);
-    expect(mid?.aperture).toBe(0);
+    const arcFor = p.arcFor;
+    expect(p.turns).toBeGreaterThanOrEqual(2);
+    expect(p.turns).toBeLessThanOrEqual(3);
+    const total = (arcHead(p, 1) - arcHead(p, 0)) * p.spin;
+    expect(total / (Math.PI * 2)).toBeCloseTo(p.turns, 6);
+    // Accelerating: the second half turns nearly twice as far as the first.
+    expect((arcHead(p, 1) - arcHead(p, 0.5)) * p.spin).toBeGreaterThan(1.8 * (arcHead(p, 0.5) - arcHead(p, 0)) * p.spin);
+    const looks = run(p, 0, arcFor + WIDEN_S + 0.1);
+    const early = looks.find((l) => l.t > arcFor * 0.3 && l.phase === "arc");
+    expect(early?.sweep).toBeLessThan(1.5);
+    expect(early?.aperture).toBe(0);
+    expect(early?.radius).toBeGreaterThanOrEqual(70 * ARC_SHARE - 1e-6);
+    const last = lookOf(make(), arcFor - 1e-3);
+    expect(last.sweep).toBeGreaterThan(Math.PI * 2 - 0.05);
+    expect(last.radius).toBeLessThanOrEqual(70 * ARC_END_SHARE + 1e-6);
     expect(p.phase).toBe("open");
-    expect(lookOf(p, ARC_S + WIDEN_S + 0.1).radius).toBeGreaterThan(68);
+    expect(lookOf(p, arcFor + WIDEN_S + 0.1).radius).toBeGreaterThan(68);
   });
 
   it("never pops: the radius changes smoothly through every phase", () => {
     const p = make();
-    const looks = run(p, 0, 12 + ARC_S + WIDEN_S + CLOSE_S + POINT_S + 0.2);
+    const looks = run(p, 0, 12 + p.arcFor + WIDEN_S + CLOSE_S + POINT_S + 0.2);
     for (let i = 1; i < looks.length; i++) {
       expect(Math.abs(looks[i].radius - looks[i - 1].radius)).toBeLessThan(6);
       expect(Math.abs(looks[i].aperture - looks[i - 1].aperture)).toBeLessThan(0.08);
@@ -60,9 +69,24 @@ describe("portal life", () => {
 
   it("turns in its spin direction", () => {
     const p = make();
-    run(p, 0, ARC_S + 1);
+    run(p, 0, p.arcFor + 1);
     const a = p.angle;
-    stepPortal(p, ARC_S + 1.1, 0.1);
+    stepPortal(p, p.arcFor + 1.1, 0.1);
     expect(p.angle).toBeGreaterThan(a);
+  });
+});
+
+describe("the rim", () => {
+  it("spaces its embers evenly with even lengths and speeds (no lumps)", () => {
+    const e = makeEmbers(createRng(9));
+    const gap = (Math.PI * 2) / e.length;
+    e.forEach((x, i) => expect(Math.abs(x.phi - i * gap)).toBeLessThanOrEqual(gap * 0.25 + 1e-9));
+    expect(Math.max(...e.map((x) => x.len)) - Math.min(...e.map((x) => x.len))).toBeLessThanOrEqual(0.1);
+    expect(Math.max(...e.map((x) => x.speed)) - Math.min(...e.map((x) => x.speed))).toBeLessThanOrEqual(0.12);
+  });
+
+  it("cycles the place inside through the three environments", () => {
+    const envs = [0, 1, 2, 3, -1].map((env) => createPortal({ id: 1, x: 0, y: 0, r: 70, spin: 1, now: 0, openFor: 12, byVisitor: false, env }, createRng(1)).env);
+    expect(envs).toEqual([0, 1, 2, 0, 2]);
   });
 });
