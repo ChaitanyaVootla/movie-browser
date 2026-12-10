@@ -117,6 +117,16 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   mixtape: 5,
   // ~1.2-1.4% at 4x idle (25 fps), 30 fps while scrolling, DPR capped 1.5 (dev build).
   tesseract: 6,
+  // Dec 10 unique props: provisional until measured.
+  balloons: 7,
+  saber: 4,
+  "time-turner": 7,
+  "soot-sprites": 8,
+  flux: 8,
+  compass: 8,
+  diary: 8,
+  frost: 8,
+  "goblet-fire": 8,
   // Bursty: ~0 at rest, ~15 in the worst 5 s snap window at 4x, ~2-3 averaged (dev build).
   "snap-dust": 10,
   // Own frame work 0.18-0.33 ms at 4x on the dev build; re-measure on the beta.

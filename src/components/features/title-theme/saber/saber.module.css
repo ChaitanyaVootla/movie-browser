@@ -1,0 +1,72 @@
+/* Star Wars: Luke's lightsaber under the title. Two layers over the whole hero
+   section, never catching a click: the light (screened onto the picture and
+   the logo, so it brightens what it falls on) and the solid things (the hilt,
+   the white core, the blade's tint on our logo). Per frame only transforms and
+   opacities change (compositor). */
+.light,
+.solid {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.light {
+  mix-blend-mode: screen;
+}
+
+.sprite {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  pointer-events: none;
+}
+.live {
+  will-change: transform, opacity;
+}
+
+/* The blade's sprites slide out of the emitter: the clip's left edge is the emitter's mouth.
+   No transform on the clip itself (it would isolate the screen blend inside it). */
+.clip {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The light on the dark ground round the blade. */
+.ground {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* The hilt's contact shadow. */
+.shadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.22) 60%, rgb(0 0 0 / 0));
+}
+
+/* Scrolling away from the hero: the hilt eases out with the page (the blade is already in). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .light,
+    .solid {
+      animation: saber-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes saber-out {
+  to {
+    opacity: 0.15;
+  }
+}

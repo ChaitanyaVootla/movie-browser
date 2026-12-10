@@ -163,26 +163,29 @@ export const BATCH_02: TitleLook[] = [
   },
   {
     key: "movie:11",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Star Wars (1977): Luke under Tatooine's twin suns. Binary-sunset amber accent, lightsaber blue secondary; the first stars coming out over the homestead in the dark sky by the title (the still holds its suns, so no added light), 70s film grain.",
+      "Star Wars (1977): Luke under Tatooine's twin suns. Binary-sunset amber accent, lightsaber blue secondary over the dusk ground. Luke's lightsaber lies under the title and ignites, its blue light falling on the logo; it carries the look alone (the stars are dropped), 70s film grain.",
     images: {
       // The binary sunset: Luke and the suns right of centre, the homestead dark on the left.
+      // Runner-up /jBFxXKCrViA88hhO59fDx0Av4P.jpg (Luke on the right, pale desert on the left).
       backdrop: { tmdbPath: "/4qCqAdHcNKeAHcK8tJ8wNJZa9cx.jpg", focal: { x: 0.62, y: 0.45 } },
       logo: { tmdbPath: "/a9snrFoKRQjebd8fbHgV9SefmoO.png" },
     },
     palette: {
       accent: { l: 0.82, c: 0.12, h: 62 },
       secondary: { l: 0.76, c: 0.12, h: 245 },
-      base: null,
+      // The dusk ground.
+      base: { l: 0.14, c: 0.02, h: 40 },
     },
     layers: {
-      air: [{ kind: "stars", intensity: 1.3, density: 1.4, seed: 11 }],
+      // Stars dropped (Dec 10): with a prop, every catalog air layer comes off.
+      air: [],
       light: null,
       film: { kind: "grain", intensity: 0.9 },
-      skin: null,
+      skin: { id: "saber" },
     },
   },
   {

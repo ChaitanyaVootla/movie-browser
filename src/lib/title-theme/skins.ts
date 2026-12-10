@@ -10,20 +10,29 @@
 import type { TitlePalette } from "./palette";
 
 export const SKIN_IDS = [
+  "balloons",
   "black-hole",
   "christmas-lights",
   "code-rain",
+  "compass",
+  "diary",
   "doodles",
   "dune",
   "eywa-wisps",
   "feather",
+  "flux",
+  "frost",
+  "goblet-fire",
   "golden-snitch",
   "hud",
   "joker-card",
   "mixtape",
   "one-ring",
+  "saber",
   "snap-dust",
+  "soot-sprites",
   "tesseract",
+  "time-turner",
   "totem",
   "tumbleweed",
 ] as const;
@@ -34,7 +43,7 @@ export type SkinId = (typeof SKIN_IDS)[number];
  * The review page (/design/title-fx/top) lists their titles as "in progress"
  * instead of under the live props. Remove an id when its prop ships.
  */
-export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>([]);
+export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>(["soot-sprites", "flux", "compass", "diary", "frost", "goblet-fire"]);
 
 export interface TitleSkinDef {
   id: SkinId;
@@ -93,7 +102,6 @@ const SKINS: Record<string, TitleSkinDef> = {
   // for the later films.
   "movie:671": { id: "golden-snitch", slot: "overlay" },
   "movie:672": { id: "golden-snitch", slot: "overlay" },
-  "movie:673": { id: "golden-snitch", slot: "overlay" },
   "movie:674": { id: "golden-snitch", slot: "overlay" },
   "movie:675": { id: "golden-snitch", slot: "overlay" },
   "movie:767": { id: "golden-snitch", slot: "overlay" },
@@ -122,6 +130,20 @@ const SKINS: Record<string, TitleSkinDef> = {
   "movie:1726": { id: "hud", slot: "overlay" },
   // The Avengers: the Tesseract.
   "movie:24428": { id: "tesseract", slot: "overlay" },
+  // Up: the bunch of balloons tied to the logo; drag them and they swing back.
+  "movie:14160": { id: "balloons", slot: "overlay" },
+  // Star Wars: Luke's lightsaber under the title; its blade extends and lights our logo.
+  "movie:11": { id: "saber", slot: "overlay" },
+  // Prisoner of Azkaban: the Time-Turner; scroll runs time forward and back.
+  "movie:673": { id: "time-turner", slot: "overlay" },
+  // Spirited Away: a shy crowd of soot sprites carrying coal; they swarm to thrown candy.
+  "movie:129": { id: "soot-sprites", slot: "overlay" },
+  // Back to the Future: the flux capacitor; its light chase follows pointer and scroll speed until it fires.
+  "movie:105": { id: "flux", slot: "overlay" },
+  // Pirates: Jack's compass; the needle hunts, overshoots and settles on what you want.
+  "movie:22": { id: "compass", slot: "overlay" },
+  // Frozen: fern frost grows in from the edge and where the pointer rests, then melts back.
+  "movie:109445": { id: "frost", slot: "overlay" },
   // Breaking Bad: a tumbleweed blowing across the desert floor.
   "series:1396": { id: "tumbleweed", slot: "behind-title" },
 };

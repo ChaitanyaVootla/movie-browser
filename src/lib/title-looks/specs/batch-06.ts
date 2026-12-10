@@ -188,13 +188,14 @@ export const BATCH_06: TitleLook[] = [
   },
   {
     key: "movie:105",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Back to the Future: the DeLorean hitting 88 mph in a burst of flux light and fire trails. The logo's flame gold as the accent, flux-capacitor blue secondary over a violet-night ground; a bolt of lightning cracks over the picture now and then (the clock-tower strike that sends him home), 1985 film grain.",
+      "Back to the Future: the DeLorean hitting 88 mph in a burst of flux light and fire trails. The logo's flame gold as the accent, flux-capacitor blue secondary over a violet-night ground. The flux capacitor above the title chases faster with your scroll until it fires; it carries the look alone (the lightning is dropped), 1985 film grain.",
     images: {
       // The DeLorean right of centre, trailing fire; black on the left for the title.
+      // Runner-up /mh2f2iwNgoGwDzjmjspszW6oesU.jpg (3840, the car parked at night) if this 1920 is soft at 2x.
       backdrop: { tmdbPath: "/2H2YYbn8wDzYXtak83Md6PAwMdp.jpg", focal: { x: 0.62, y: 0.55 } },
       logo: { tmdbPath: "/jyhwiYJ05nhIkgx9UDVpUCrQ8Hm.png" },
     },
@@ -206,9 +207,10 @@ export const BATCH_06: TitleLook[] = [
     },
     layers: {
       air: [],
-      light: { kind: "lightning", intensity: 1.1, seed: 1955 },
+      // Lightning dropped (Dec 10): with a prop, every catalog light layer comes off.
+      light: null,
       film: { kind: "grain", intensity: 0.8 },
-      skin: null,
+      skin: { id: "flux" },
     },
   },
   {

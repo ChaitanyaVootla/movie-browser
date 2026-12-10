@@ -14,6 +14,15 @@ import { LazyHud } from "./hud/lazy-hud";
 import { LazyJokerCard } from "./joker-card/lazy-joker-card";
 import { LazyMixtape } from "./mixtape/lazy-mixtape";
 import { LazyTesseract } from "./tesseract/lazy-tesseract";
+import { LazyBalloons } from "./balloons/lazy-balloons";
+import { LazySaber } from "./saber/lazy-saber";
+import { LazyTimeTurner } from "./time-turner/lazy-time-turner";
+import { LazySootSprites } from "./soot-sprites/lazy-soot-sprites";
+import { LazyFlux } from "./flux/lazy-flux";
+import { LazyCompass } from "./compass/lazy-compass";
+import { LazyDiary } from "./diary/lazy-diary";
+import { LazyFrost } from "./frost/lazy-frost";
+import { LazyGobletFire } from "./goblet-fire/lazy-goblet-fire";
 import { LazyGoldenSnitch } from "./golden-snitch/lazy-golden-snitch";
 import { LazyTumbleweed } from "./tumbleweed/lazy-tumbleweed";
 import type { SkinParams } from "./skin-params";
@@ -69,6 +78,24 @@ export function TitleSkin({ skin, params }: { skin: SkinId; params?: SkinParams 
       return <LazyMixtape params={params} />;
     case "tesseract":
       return <LazyTesseract params={params} />;
+    case "balloons":
+      return <LazyBalloons params={params} />;
+    case "saber":
+      return <LazySaber params={params} />;
+    case "time-turner":
+      return <LazyTimeTurner params={params} />;
+    case "soot-sprites":
+      return <LazySootSprites params={params} />;
+    case "flux":
+      return <LazyFlux params={params} />;
+    case "compass":
+      return <LazyCompass params={params} />;
+    case "diary":
+      return <LazyDiary params={params} />;
+    case "frost":
+      return <LazyFrost params={params} />;
+    case "goblet-fire":
+      return <LazyGobletFire params={params} />;
     case "tumbleweed":
       return <LazyTumbleweed params={params} />;
   }

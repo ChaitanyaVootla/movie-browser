@@ -40,11 +40,11 @@ export const BATCH_01: TitleLook[] = [
   },
   {
     key: "movie:672",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "cream",
     notes:
-      "Chamber of Secrets: Harry walking into the Chamber between the serpent columns. Basilisk green with the sword's gold. The Golden Snitch prop is the star; light grain is its only support.",
+      "Chamber of Secrets: Harry walking into the Chamber between the serpent columns. Basilisk green with the sword's gold. Tom Riddle's diary lies open above the title: ink writes itself and soaks back into the page. The diary carries the look; light grain is its only support.",
     images: {
       // The Chamber: Harry's silhouette centre-right, Slytherin's face at the far end.
       backdrop: { tmdbPath: "/6tXtGy2pDiGfQBEWxwEHquFOa9R.jpg", focal: { x: 0.56, y: 0.5 } },
@@ -64,11 +64,11 @@ export const BATCH_01: TitleLook[] = [
   },
   {
     key: "movie:673",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "cream",
     notes:
-      "Prisoner of Azkaban: Dementors circling Hogwarts in the Quidditch storm. Patronus silver and a lit-window amber; the storm's rain drives through the dark beside the title (stage zone, off the castle). The Snitch is the star: rain is the only supporting layer, no grain.",
+      "Prisoner of Azkaban: Dementors circling Hogwarts in the Quidditch storm. Patronus silver and a lit-window amber over the storm's blue-black. Hermione's Time-Turner hangs in the seam beside the title, its rings turning; scroll runs time backwards. The prop carries the look alone (the storm rain is dropped), no grain.",
     images: {
       // Hogwarts in driving rain, Dementors at both edges.
       backdrop: { tmdbPath: "/3nVXrHKRPfplMLtaOZDR9BvAo3R.jpg", focal: { x: 0.55, y: 0.5 } },
@@ -77,31 +77,35 @@ export const BATCH_01: TitleLook[] = [
     palette: {
       accent: { l: 0.85, c: 0.05, h: 235 },
       secondary: { l: 0.78, c: 0.12, h: 75 },
-      base: null,
+      // The storm's blue-black edge.
+      base: { l: 0.13, c: 0.03, h: 245 },
     },
     layers: {
-      air: [{ kind: "rain", intensity: 0.8, density: 0.5, wind: 15, zone: "stage", seed: 673 }],
+      // Stage rain dropped (Dec 10): with a prop, every catalog air layer comes off.
+      air: [],
       light: null,
       film: null,
-      skin: { id: "golden-snitch", params: { mood: 0.25 } },
+      skin: { id: "time-turner" },
     },
   },
   {
     key: "movie:674",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "cream",
     notes:
-      "Goblet of Fire: the Goblet's blue flame burning right beside the title, the champions under the stars. Blue-fire accent, Triwizard gold secondary. The Golden Snitch prop is the star; light grain is its only support (the Goblet's own flame is in the still).",
+      "Goblet of Fire: Harry against the light, the lake and its mist on the left. Blue-fire accent, Triwizard gold secondary over the lake's dark teal. The Goblet's blue-white flame stands on the title and turns red to choose; it carries the look, light grain its only support.",
     images: {
-      // The Goblet's blue flame at left of centre (beside the title), Harry, Ron and Hermione on the right.
-      backdrop: { tmdbPath: "/4N0rg5b6n7IaAxmsLoGQ35Z2Wjm.jpg", focal: { x: 0.56, y: 0.35 } },
+      // Harry centre-right, backlit; the lake and mist on the left. Runner-up /5rrGVmRUuCKVbqUu41XIWTXJmNA.jpg.
+      // Not /4N0rg5b6n7IaAxmsLoGQ35Z2Wjm.jpg (the old pin): it has the Goblet's flame painted in under the title.
+      backdrop: { tmdbPath: "/3GEpJ5SoW4KxZU2OFcribEhp8ML.jpg", focal: { x: 0.62, y: 0.3 } },
       logo: { tmdbPath: "/deaw0ZqB4AS5sUJnQGfiySQy5vp.png" },
     },
     palette: {
       accent: { l: 0.8, c: 0.12, h: 250 },
       secondary: { l: 0.82, c: 0.12, h: 85 },
-      base: null,
+      // The lake's dark teal.
+      base: { l: 0.13, c: 0.03, h: 215 },
     },
     layers: {
       air: [],
@@ -208,50 +212,54 @@ export const BATCH_01: TitleLook[] = [
   },
   {
     key: "movie:22",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Curse of the Black Pearl: the Pearl under a gold moon, longboats rowing out. Aztec-gold accent, Caribbean teal secondary; smoke from the Pearl's broadside curls up through the dark beside the title, lit gold by the moon. (Sea fog was tried: on the phone it sat as a grey bank behind the Watch pill, cut off at the hero's edge.)",
+      "Curse of the Black Pearl: the Pearl under a gold moon, longboats rowing out. Aztec-gold accent, Caribbean teal secondary over a dark sea-brown ground. Jack's compass lies open in the seam, its needle hunting for what you want most; it carries the look alone (the broadside smoke is dropped), grain only.",
     images: {
       // The Black Pearl on the right against the moon; dark sea and headland on the left.
+      // Runner-up /1NB3aNueSknU2aLxxyuOkrMqOCQ.jpg (Jack on the beach).
       backdrop: { tmdbPath: "/rtF4NIm1Lv9zjJhC1v9TqrTj66N.jpg", focal: { x: 0.72, y: 0.5 } },
       logo: { tmdbPath: "/ocqia5pEZnsDtVik9P4Oh4xZ9Z.png" },
     },
     palette: {
       accent: { l: 0.82, c: 0.13, h: 78 },
       secondary: { l: 0.72, c: 0.09, h: 200 },
-      base: null,
+      base: { l: 0.12, c: 0.03, h: 60 },
     },
     layers: {
-      air: [{ kind: "smoke", intensity: 0.85, density: 0.9, color: "warm", seed: 22 }],
+      // Broadside smoke dropped (Dec 10): with a prop, every catalog air layer comes off.
+      air: [],
       light: null,
       film: { kind: "grain", intensity: 0.6 },
-      skin: null,
+      skin: { id: "compass" },
     },
   },
   {
     key: "movie:109445",
-    version: 1,
+    version: 2,
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Frozen: Elsa on the North Mountain raising her ice palace under the aurora (Let It Go). Ice blue and Anna's magenta; her flurry of snow over the whole hero, the aurora's curtains behind the title in the empty sky. Digital animation, no grain.",
+      "Frozen: Elsa on the right, casting, deep blue night on the left. Ice blue and Anna's magenta. Fern frost grows across the glass from the hero's left edge, as it spreads from her hands; it carries the look alone (snow and aurora dropped). Digital animation, no grain.",
     images: {
-      // Elsa left of centre on the mountain, Arendelle far below on the right, aurora above.
-      backdrop: { tmdbPath: "/vfkUC9sV1LoReuz1QuTIKTj8XpK.jpg", focal: { x: 0.4, y: 0.45 } },
+      // Elsa on the right, casting; deep blue on the left. Runner-up /vfkUC9sV1LoReuz1QuTIKTj8XpK.jpg
+      // (the old pin: its painted snowflake sits at x 0.4, where the frost grows).
+      backdrop: { tmdbPath: "/jUPyfp07H2PXBSeFGw8BVMHfBV8.jpg", focal: { x: 0.76, y: 0.35 } },
       logo: { tmdbPath: "/nvxpHiKvBIzLHlzfJcitKQy3eM7.png" },
     },
     palette: {
       accent: { l: 0.86, c: 0.08, h: 225 },
       secondary: { l: 0.66, c: 0.17, h: 345 },
-      base: null,
+      base: { l: 0.14, c: 0.05, h: 250 },
     },
     layers: {
-      air: [{ kind: "snow", intensity: 1.1, density: 1, wind: 20, color: "white", seed: 109445 }],
-      light: { kind: "aurora", intensity: 0.8 },
+      // Snow and aurora dropped (Dec 10): with a prop, every catalog air and light layer comes off.
+      air: [],
+      light: null,
       film: null,
-      skin: null,
+      skin: { id: "frost" },
     },
   },
 ];
