@@ -1,0 +1,39 @@
+/* Gladiator's wheat (run-wheat.ts): inside the hero's text layer, under the logo
+   and text (z -1 in that layer's stacking context) and over the picture. It
+   covers the whole hero on desktop and the text block under the picture on a
+   phone. Input is read on window, so this never takes a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* The band the field stands in; its box is set from the measured layout, and a
+   CSS mask (painted once per layout) dims it behind the title's text rows. */
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Scrolling away from the hero: the field eases out with the page (the same
+   page-scroll timeline as the title's other effects). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: wheat-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes wheat-out {
+  to {
+    opacity: 0.2;
+  }
+}

@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the wheat prop is being built. Renders nothing. */
-export function LazyWheat(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the wheat's physics and drawing live in their
+ * own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyWheat = dynamic(() => import("./wheat-layer"), {
+  ssr: false,
+  loading: () => null,
+});
