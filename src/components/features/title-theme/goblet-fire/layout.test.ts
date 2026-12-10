@@ -40,13 +40,38 @@ describe("placeGoblet", () => {
     expect(s.landX).toBeGreaterThan(s.footX);
   });
 
-  it("is 28% of the picture on a phone, on the logo", () => {
+  it("is 28% of the picture on a phone, beside the logo on its left", () => {
     const s = placeGoblet(
-      { width: 390, height: 760, phone: true, logo: { left: 70, top: 400, width: 250, height: 80 }, pictureHeight: 430 },
+      { width: 390, height: 760, phone: true, logo: { left: 100, top: 400, width: 190, height: 80 }, pictureHeight: 430 },
       GOBLET_DEFAULTS
     );
     expect(s.cupH + s.flameH).toBeCloseTo(430 * 0.28, -1);
-    expect(s.footY).toBe(402);
+    expect(s.side).toBe("beside");
+    expect(s.footX + s.cupW / 2).toBeLessThanOrEqual(100);
     expect(s.cupH).toBeGreaterThanOrEqual(40);
+  });
+
+  it("phone (Goblet of Fire): the flame stays left of the logo, far from Harry's face", () => {
+    // The 390x844 hero: logo 103..286 x 187..267, picture 219 tall; Harry's face ~x 170-220, y 30-100.
+    const logoP = { left: 103, top: 187, width: 183, height: 80 };
+    const s = placeGoblet({ width: 390, height: 444, phone: true, logo: logoP, pictureHeight: 219 }, GOBLET_DEFAULTS);
+    expect(s.side).toBe("beside");
+    // The whole cup and flame (as wide as the cup, swaying a little) left of the letters, clear of the face.
+    expect(s.footX + s.cupW * 0.75).toBeLessThan(logoP.left);
+    expect(s.footX + s.cupW).toBeLessThan(150);
+    // The tallest flame stays on screen.
+    expect(s.footY - s.cupH - s.flameH * FLAME_MAX).toBeGreaterThanOrEqual(8);
+    // The scrap lands right of the title block.
+    expect(s.landX).toBeGreaterThan(logoP.left + logoP.width);
+    expect(s.landX).toBeLessThanOrEqual(390 - 24);
+  });
+
+  it("phone: stands on the logo's left end when the gutter is too narrow", () => {
+    const s = placeGoblet(
+      { width: 390, height: 444, phone: true, logo: { left: 20, top: 187, width: 350, height: 80 }, pictureHeight: 219 },
+      GOBLET_DEFAULTS
+    );
+    expect(s.side).toBe("top");
+    expect(s.footY).toBe(189);
   });
 });

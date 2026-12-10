@@ -83,7 +83,8 @@ interface DoodlesDebug {
 const INTERACTIVE =
   "a, button, input, select, textarea, label, summary, [role='button'], [role='link'], [role='tab'], [contenteditable='true']";
 const STICK_POSES: readonly StickPose[] = ["wave-a", "wave-b", "rest", "cover"];
-const PHONE_POOL: readonly DoodleKind[] = ["stickman", "heart", "star", "arrow", "crown", "unicorn"];
+// No arrow on a phone: its only room wrapped it round the Trailer button (layout.ts).
+const PHONE_POOL: readonly DoodleKind[] = ["stickman", "heart", "star", "crown", "unicorn"];
 const BOIL_VARIANTS = 3;
 const HOVER_BOIL_MS = 70;
 const HEART_LIFE_MS = 4000;

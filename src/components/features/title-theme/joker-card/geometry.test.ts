@@ -112,12 +112,23 @@ describe("layout", () => {
     expect(s.L / 540).toBeLessThan(0.2);
   });
 
-  it("phone: the floor is the hero's bottom, not the picture's, and the card lands left of the controls", () => {
-    const s = cardScene(390, 440, true, JOKER_CARD_DEFAULTS, 200, [{ left: 66, top: 365, right: 324, bottom: 405 }]);
-    expect(s.groundY).toBeGreaterThan(400);
-    expect(s.lands[0].r + s.W * 0.75).toBeLessThanOrEqual(66);
-    // A second card has the gutter right of the controls.
-    expect(s.lands[1].l - s.W * 0.55).toBeGreaterThanOrEqual(324);
+  it("phone: the card's world is the picture above the logo; it lands on the logo's top line at the edges", () => {
+    const logoTop = 185;
+    const s = cardScene(390, 440, true, JOKER_CARD_DEFAULTS, 219, [{ left: 66, top: 365, right: 324, bottom: 405 }], logoTop);
+    expect(s.groundY).toBeLessThanOrEqual(logoTop);
+    expect(s.groundY).toBeGreaterThan(logoTop - 10);
+    // Lands against the left edge, left of where the centred letters begin (~65px).
+    expect(s.lands[0].r + s.W / 2).toBeLessThanOrEqual(110);
+    expect(s.lands[0].l - s.W / 2).toBeGreaterThanOrEqual(0);
+    // The second landing is against the right edge.
+    expect(s.lands[1].l).toBeGreaterThan(390 * 0.75);
     expect(s.lands[1].r + s.W / 2).toBeLessThanOrEqual(390);
+    // It falls through the left of the picture, never right of its middle (the face).
+    expect(s.band.r).toBeLessThan(390 * 0.4);
+  });
+
+  it("phone without a logo: the floor is the picture's bottom", () => {
+    const s = cardScene(390, 440, true, JOKER_CARD_DEFAULTS, 219, []);
+    expect(s.groundY).toBeCloseTo(215);
   });
 });

@@ -19,34 +19,49 @@ export interface HeroRects {
 }
 
 /**
- * Desktop: outer diameter 13% of the hero's height, hung in the seam at
- * (0.43 w, 0.30 h), kept a ring's width clear of the logo. Phone: 18% of the
- * picture's height, at the right end of the title block.
+ * Beside the logo (owner, Dec 10 2026: "ring also can be to the side of logo").
+ * Desktop: outer diameter 14% of the hero's height (at least 80% of the logo's
+ * height, 72..116 px), hung just RIGHT of the wordmark, level with its middle,
+ * a little more than the logo clearance (radius + 6, see `clearOfLogo`) away so
+ * a pointer never makes it jump. Phone: right of the centred logo, level with
+ * its middle, as large as the gutter allows (46..72 px); when the gutter is too
+ * narrow, it hangs on the logo's top line over its right end instead
+ * (26% of the picture's height, 46..64 px).
  */
 export function placeRing(h: HeroRects): RingScene {
   const { width, height, logo, phone } = h;
   if (phone) {
-    const diameter = Math.max(34, Math.round(h.pictureHeight * 0.18));
-    const r = diameter / 2;
-    let homeX = width * 0.86;
-    let homeY = h.pictureHeight * 0.82;
     if (logo) {
-      homeX = Math.min(width - r - 12, logo.left + logo.width + r * 1.2);
-      homeY = logo.top + Math.min(logo.height * 0.3, r);
-      // No room beside the logo: sit above its right end instead.
-      if (homeX - r < logo.left + logo.width + 2) {
-        homeX = Math.min(width - r - 12, logo.left + logo.width - r);
-        homeY = logo.top - r - 10;
+      const right = logo.left + logo.width;
+      // Clear of the letters by the logo clearance (r + 6), 8px from the screen's edge.
+      const room = width - right - 6 - 8;
+      if (room >= 46) {
+        const diameter = Math.round(Math.min(72, room));
+        const r = diameter / 2;
+        return { width, height, homeX: right + 6 + r, homeY: logo.top + logo.height / 2, diameter, floorY: height - diameter * 0.2 - 8, logo };
       }
+      const diameter = Math.round(Math.min(64, Math.max(46, h.pictureHeight * 0.26)));
+      const r = diameter / 2;
+      // On the logo: over its right end, its lower edge just on the letters' top line.
+      const homeX = Math.min(width - r - 8, right - r - 4);
+      const homeY = Math.max(r + 8, logo.top - r * 0.75);
+      // The logo is its perch here, so it is not a keep-out for the drift.
+      return { width, height, homeX, homeY, diameter, floorY: height - diameter * 0.2 - 8, logo: null };
     }
-    return { width, height, homeX, homeY, diameter, floorY: height - diameter * 0.2 - 8, logo };
+    const diameter = Math.max(46, Math.round(h.pictureHeight * 0.22));
+    return { width, height, homeX: width * 0.82, homeY: h.pictureHeight * 0.8, diameter, floorY: height - diameter * 0.2 - 8, logo };
   }
-  const diameter = Math.round(Math.min(96, Math.max(56, height * 0.13)));
+  const want = Math.max(height * 0.14, logo ? logo.height * 0.8 : 0);
+  const diameter = Math.round(Math.min(116, Math.max(72, want)));
   const r = diameter / 2;
   let homeX = width * 0.43;
-  const homeY = Math.max(64 + r + 24, height * 0.3);
-  if (logo) homeX = Math.max(homeX, logo.left + logo.width + diameter * 0.9);
+  let homeY = Math.max(64 + r + 24, height * 0.3);
+  if (logo) {
+    homeX = logo.left + logo.width + r + Math.max(26, diameter * 0.32);
+    homeY = logo.top + logo.height * 0.5;
+  }
   homeX = Math.min(homeX, width - diameter * 2);
+  homeY = Math.min(Math.max(64 + r + 16, homeY), height - diameter);
   return { width, height, homeX, homeY, diameter, floorY: height - diameter * 0.2 - 12, logo };
 }
 

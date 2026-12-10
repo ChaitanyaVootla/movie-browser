@@ -84,6 +84,29 @@ describe("scene", () => {
     expect(flat?.n).toBeGreaterThanOrEqual(4);
     expect(orbScene(390, 444, true, ORBS_DEFAULTS, null, null)).toBeNull();
   });
+
+  it("phone: every seated orb perches clear of the letters (no ink inside it), a full radius in from the ends", () => {
+    // A slanted word: tops rising to the right, as Inside Out's logo, with gaps between letters.
+    const t = new Float32Array(140).fill(Infinity);
+    for (let x = 0; x < 140; x++) if (x % 28 < 24) t[x] = 300 - x * 0.45;
+    const scene = orbScene(390, 476, true, ORBS_DEFAULTS, { left: 13, tops: t }, null);
+    if (!scene) throw new Error("no scene");
+    expect(scene.onLetters).toBe(true);
+    const r = scene.d / 2;
+    for (const s of scene.seats) {
+      const c = pointAt(scene.track, s);
+      for (let k = -Math.ceil(r); k <= Math.ceil(r); k++) {
+        const col = Math.round(c.x - 13) + k;
+        const top = t[col];
+        if (top === undefined || !Number.isFinite(top)) continue;
+        // The ink column at this x starts at `top`; the ball's lowest point over it is above that.
+        const ballBottom = c.y + Math.sqrt(Math.max(0, r * r - (13 + col - c.x) ** 2));
+        expect(ballBottom).toBeLessThanOrEqual(top - 1);
+      }
+      expect(s).toBeGreaterThanOrEqual(r - 0.5);
+      expect(s).toBeLessThanOrEqual(scene.track.length - r + 0.5);
+    }
+  });
 });
 
 describe("motion", () => {

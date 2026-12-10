@@ -161,6 +161,30 @@ describe("anchorGrid", () => {
   });
 });
 
+describe("anchorGrid (phone)", () => {
+  it("holds most of its weight beside and just above the logo, clear of the letters by a wingspan", () => {
+    const logo = { left: 105, top: 187, width: 180, height: 80 };
+    const subject = { x: 195, y: 110, r: 78 };
+    // The text block under the logo (tagline, badges, rating, Watch row), as on beta.
+    const text = [
+      { left: 18, top: 277, width: 354, height: 40 },
+      { left: 95, top: 325, width: 200, height: 24 },
+      { left: 38, top: 357, width: 314, height: 32 },
+      { left: 66, top: 397, width: 258, height: 42 },
+    ];
+    const grid = anchorGrid(390, 444, text, subject, logo, true);
+    let near = 0;
+    let total = 0;
+    for (const a of grid) {
+      const d = boxDistance(a.x, a.y, logo);
+      expect(d).toBeGreaterThanOrEqual(40);
+      total += a.weight;
+      if (d < 110 && a.y <= logo.top + logo.height) near += a.weight;
+    }
+    expect(near / total).toBeGreaterThan(0.5);
+  });
+});
+
 describe("catchBeats", () => {
   it("flashes, folds, opens, then closes again before it flies off", () => {
     expect(catchBeats(0).flash).toBe(1);

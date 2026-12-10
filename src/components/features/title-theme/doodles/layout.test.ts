@@ -92,8 +92,29 @@ describe("doodle layout", () => {
     const tip = head[Math.floor(head.length / 2)];
     expect(tip[0]).toBeGreaterThan(T.x);
     expect(tip[0]).toBeLessThan(T.x + T.w);
-    expect(tip[1]).toBeLessThan(T.y);
-    expect(T.y - tip[1]).toBeLessThan(14);
+    // It points at the button and stops short of it: never touching a control.
+    expect(T.y - tip[1]).toBeGreaterThan(6);
+    expect(T.y - tip[1]).toBeLessThan(26);
+    for (const st of p.strokes) for (const [x, y] of st.pts) {
+      const inside = x > T.x - 6 && x < T.x + T.w + 6 && y > T.y - 6 && y < T.y + T.h + 6;
+      expect(inside).toBe(false);
+    }
+  });
+
+  it("phone: no arrow (it wrapped round the Trailer button), and no doodle within 5px of a control", () => {
+    expect(planDoodle("arrow", PHONE, opts)).toBeNull();
+    for (const kind of DOODLE_KINDS) {
+      for (const seed of [1, 11, 23]) {
+        const p = planDoodle(kind, PHONE, { ...opts, seed });
+        if (!p) continue;
+        for (const st of p.strokes) for (const [x, y] of st.pts) {
+          for (const r of PHONE.keepOut) {
+            const inside = x > r.x - 5 && x < r.x + r.w + 5 && y > r.y - 5 && y < r.y + r.h + 5;
+            expect(inside, kind).toBe(false);
+          }
+        }
+      }
+    }
   });
 
   it("falls back to the Watch row when there is no trailer", () => {

@@ -17,14 +17,24 @@ interface Rect {
   bottom: number;
 }
 
-/** Pure: the scene for a hero of this size, given its picture's bottom and the controls near the floor. */
+/**
+ * Pure: the scene for a hero of this size, given its picture's bottom, the controls
+ * near the floor and (phone) the logo's top.
+ *
+ * Phone (Dec 10 2026): the title block is stacked under the picture across the whole
+ * width, so a card falling to the hero's bottom crossed the logo and the tagline every
+ * time (the owner saw it cover the "K"). On a phone the card's world is the picture
+ * above the logo: it falls through the dark left, left of the face, and lands on the
+ * logo's top line against the left edge (or the right edge), never on the letters.
+ */
 export function cardScene(
   width: number,
   height: number,
   phone: boolean,
   params: JokerCardParams,
   pictureBottom: number | null,
-  controls: readonly Rect[]
+  controls: readonly Rect[],
+  logoTop: number | null = null
 ): CardScene {
   // The hero ends at the section's bottom; on a desktop the picture may end sooner (never on a phone,
   // where the picture is only the top of the hero and the title block sits under it).
@@ -35,25 +45,20 @@ export function cardScene(
   // Controls whose box reaches the floor zone, left half: the card lands clear of them.
   const nearFloor = controls.filter((c) => c.bottom > groundY - L * 1.3 && c.top < groundY && c.left < width * 0.55);
   if (phone) {
-    const firstLeft = nearFloor.reduce((m, c) => Math.min(m, c.left), width * 0.3);
-    // The gutters beside the Watch row are narrow: a card lands against the left edge, and a
-    // second one against the right edge when there is room there.
-    const landL = W * 0.55 + 4;
-    const landR = Math.max(landL, Math.min(width * 0.3, firstLeft - W * 0.75 - 8));
-    const floorAll = controls.filter((c) => c.bottom > groundY - L * 1.3 && c.top < groundY);
-    const lastRight = floorAll.reduce((m, c) => Math.max(m, c.right), width * 0.7);
-    const rightL = Math.max(width * 0.7, lastRight + W * 0.55 + 4);
+    // The floor: the logo's top line (else the picture's bottom, else the old hero floor).
+    const floor = logoTop !== null && logoTop > L * 1.6 ? logoTop - 4 : pictureBottom && pictureBottom > L * 1.6 ? pictureBottom - 4 : groundY;
+    const lands = [{ l: W * 0.55 + 4, r: Math.max(W * 0.55 + 4, width * 0.2) }];
     const rightR = width - W * 0.5 - 2;
-    const lands = [{ l: landL, r: landR }];
-    if (rightR >= rightL) lands.push({ l: rightL, r: rightR });
+    const rightL = Math.min(rightR, width * 0.82);
+    lands.push({ l: rightL, r: rightR });
     return {
       width,
       height,
       L,
       W,
       spawnY: -L * 0.8,
-      groundY,
-      band: { l: width * 0.08 + W / 2, r: width * 0.5 },
+      groundY: floor,
+      band: { l: width * 0.06 + W / 2, r: width * 0.36 },
       lands,
       cam: CAM,
       phone,
@@ -96,5 +101,11 @@ export function measureCardScene(layer: HTMLElement, section: HTMLElement, param
     if (r.width < 2 || r.height < 2) continue;
     controls.push({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top });
   }
-  return cardScene(width, height, phone, params, pictureBottom, controls);
+  let logoTop: number | null = null;
+  if (phone) {
+    const logo = section.querySelector("[data-testid='hero-logo'] img") ?? section.querySelector("[data-testid='hero-logo']");
+    const r = logo?.getBoundingClientRect();
+    if (r && r.width > 4 && r.height > 4) logoTop = r.top - origin.top;
+  }
+  return cardScene(width, height, phone, params, pictureBottom, controls, logoTop);
 }

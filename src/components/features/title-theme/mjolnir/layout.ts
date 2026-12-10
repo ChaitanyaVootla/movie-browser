@@ -110,7 +110,8 @@ export function chooseStand(
   ceiling: number,
   perch: number,
   minHeadW = headW,
-  overhang = 0
+  overhang = 0,
+  maxRight = Infinity
 ): Stand | null {
   if (!spots.length) return null;
   for (let w = headW; w >= minHeadW - 0.5; w -= Math.max(2, headW * 0.06)) {
@@ -122,7 +123,8 @@ export function chooseStand(
       // (a heavy thing stands over its support; `overhang` lets it reach a little past on a phone).
       const run = s.x1 - s.x0;
       const lo = s.x0 + run * 0.25;
-      const hi = s.x1 - run * 0.25 + overhang * w;
+      // Never past the hero's right edge (the head and its bevelled end).
+      const hi = Math.max(lo, Math.min(s.x1 - run * 0.25 + overhang * w, maxRight - w / 2 - d.endD));
       for (let k = 8; k >= 0; k--) {
         const x = lo + ((hi - lo) * k) / 8;
         const box = hammerBox(d, x, s.y);
@@ -178,12 +180,14 @@ export interface SceneInput {
 
 /** Pure: the whole scene. */
 export function mjolnirScene({ width, height, phone, params, ink, tops, faces, column = null, navItems = [] }: SceneInput): MjolnirScene {
-  // Desktop: the head is 20% of the hero's height wide. Phone: 26% of the text block (the logo's width).
-  const base = phone ? clamp((ink?.width ?? width * 0.66) * 0.26, 46, 92) : clamp(height * 0.2, 64, 150);
+  // Desktop: the head is 20% of the hero's height wide. Phone: 30% of the text block (the logo's
+  // width; it was 26% and read small, owner Dec 10 2026).
+  const base = phone ? clamp((ink?.width ?? width * 0.66) * 0.3, 56, 96) : clamp(height * 0.2, 64, 150);
   const headW = Math.round(base * params.size);
   const ceiling = phone ? 10 : NAVBAR_PX + 2;
   let spots: FlatSpot[] = [];
-  if (ink && tops) spots = flatSpots(tops, ink.left, ink.top, Math.max(6, headW * 0.28));
+  // A phone's head may stand on a shorter run (it overhangs more; a serif R's flat top is ~22px).
+  if (ink && tops) spots = flatSpots(tops, ink.left, ink.top, Math.max(6, headW * (phone ? 0.2 : 0.28)));
   if (!spots.length) {
     // No readable logo: the top of its box, towards its right end (or a point left of centre).
     spots = ink
@@ -191,7 +195,9 @@ export function mjolnirScene({ width, height, phone, params, ink, tops, faces, c
       : [{ x0: width * 0.26, x1: width * 0.3, y: height * 0.5 }];
   }
   const stand =
-    chooseStand(spots, headW, faces, ceiling, params.perch, phone ? Math.max(46, headW * 0.8) : headW, phone ? 0.3 : 0) ??
+    // Desktop may shrink too (to 60%): with beta's tagline the logo sits higher, and at full size
+    // the handle crossed the navbar, so it fled to the T and stood on the navbar's logo.
+    chooseStand(spots, headW, faces, ceiling, params.perch, phone ? Math.max(56, headW * 0.8) : Math.max(64, headW * 0.6), phone ? 0.45 : 0, phone ? width - 4 : Infinity) ??
     { x: spots[0].x0, y: spots[0].y, x0: spots[0].x0, x1: spots[0].x1, headW, penetration: 0 };
   const dims = hammerDims(stand.headW);
   const reach = dims.headH / 2 + dims.topD + dims.handleLen;

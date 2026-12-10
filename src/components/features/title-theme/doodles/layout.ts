@@ -65,6 +65,11 @@ export interface PlanOptions {
   pose?: StickPose;
 }
 
+/** How far short of its target the arrow's tip stops (ink scale px): it points AT the button, never touches it. */
+const ARROW_GAP = 14;
+/** The least room left between an arrow's ink and the control it points at (px). */
+const ARROW_CLEAR = 6;
+
 /** The scale of the drawing for this hero: 1 on a 540px desktop hero. */
 export function inkScale(t: Pick<DoodleTargets, "phone" | "height">, size: number): number {
   return size * (t.phone ? 0.72 : Math.min(1.2, Math.max(0.85, t.height / 540)));
@@ -109,27 +114,20 @@ function shape(kind: DoodleKind, t: DoodleTargets, o: PlanOptions): Stroke[] | n
       return starStrokes(R.x + R.w + r * 2.1, R.y + R.h / 2, r, rng);
     }
     case "arrow": {
+      // Phone (Dec 10 2026): the only room for it was the narrow gutter beside the Watch row,
+      // and its loop and head ended up wrapped round the Trailer button. Doodles never touch
+      // a control, so a phone gets no arrow.
+      if (t.phone) return null;
       const T = t.trailer;
       const head = 15 * k;
       const loop = 10 * k;
       if (T) {
         const r = T.x + T.w;
-        if (!t.phone) {
-          // From the free space right of the rating, down past the Watch row, hooking onto the button's top.
-          return arrowStrokes(
-            [r + 165 * k, T.y - 150 * k],
-            [[r + 108 * k, T.y - 88 * k], [r + 84 * k, T.y - 34 * k], [r + 26 * k, T.y - 22 * k]],
-            [T.x + T.w * 0.7, T.y - 5 * k],
-            loop,
-            head,
-            rng
-          );
-        }
-        // Phone: down the left gutter beside the Watch row, onto the button's top.
+        // From the free space right of the rating, down past the Watch row, stopping short of the button's top.
         return arrowStrokes(
-          [Math.max(16 * k, T.x - 10 * k), T.y - 96 * k],
-          [[T.x - 6 * k, T.y - 52 * k], [T.x + 2 * k, T.y - 22 * k]],
-          [T.x + T.w * 0.3, T.y - 5 * k],
+          [r + 165 * k, T.y - 150 * k],
+          [[r + 108 * k, T.y - 88 * k], [r + 84 * k, T.y - 40 * k], [r + 26 * k, T.y - 30 * k]],
+          [T.x + T.w * 0.7, T.y - ARROW_GAP * k],
           loop,
           head,
           rng
@@ -141,7 +139,7 @@ function shape(kind: DoodleKind, t: DoodleTargets, o: PlanOptions): Stroke[] | n
       return arrowStrokes(
         [W.x + W.w + 130 * k, W.y - 40 * k],
         [[W.x + W.w + 70 * k, W.y + W.h / 2 + 8 * k]],
-        [W.x + W.w + 8 * k, W.y + W.h / 2],
+        [W.x + W.w + ARROW_GAP * k, W.y + W.h / 2],
         loop,
         head,
         rng
@@ -186,13 +184,13 @@ export function rejectReason(kind: DoodleKind, strokes: readonly Stroke[], t: Do
   if (!t.phone && box.x + box.w > t.width * 0.48) return "seam";
   if (box.y < (t.phone ? 4 : NAVBAR + 8)) return "top";
   const keep = !ON_LOGO.has(kind) && t.logo ? [...t.keepOut, t.logo] : t.keepOut;
-  // The arrow may come right up to what it points at (never onto it).
+  // The arrow may come up to what it points at (never onto it, never touching it).
   const own = kind === "arrow" ? (t.trailer ?? t.watch) : null;
   for (const s of strokes)
     for (const p of s.pts)
       for (const r of keep) {
         const mine = own !== null && Math.abs(r.x - own.x) < 1 && Math.abs(r.y - own.y) < 1;
-        if (hits(p, r, mine ? 1 : 5)) return "covers-ui";
+        if (hits(p, r, mine ? ARROW_CLEAR : 5)) return "covers-ui";
       }
   return null;
 }

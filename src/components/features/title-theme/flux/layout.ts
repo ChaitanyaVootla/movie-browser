@@ -2,8 +2,9 @@
  * Where the flux capacitor hangs, measured from the hero's DOM in layer space
  * (CSS px relative to the skin's layer). Desktop: beside the logo, up by its
  * top edge, so its light falls on the letters (above the logo when there is
- * room for the whole box there). Phone: the picture's top-left corner (the
- * Back to the Future still has no face there), clear of the centred title.
+ * room for the whole box there). Phone: large, in the empty sky of the
+ * picture's top-left (the Back to the Future still has no face there), above
+ * the car's nose, clear of the centred title.
  */
 
 import type { FluxParams } from "./params";
@@ -70,11 +71,14 @@ export function fluxScene(
   heroH: number = height
 ): FluxScene {
   if (phone) {
+    // Dec 10 2026 (owner: "a tiny icon in the corner"): 42% of the picture's height, in the
+    // empty sky of the picture's top-left. The DeLorean's nose (its headlight glow) starts
+    // ~47% down the picture at ~14% across, so the box ends just above it.
     const picH = picture && picture.height > 80 ? picture.height : Math.min(height, width * 0.56);
-    const S = Math.round(clamp(picH * 0.26, 50, 80) * params.size);
+    const S = Math.round(clamp(picH * 0.42, 64, 100) * params.size);
     const W = Math.round(S * BOX_ASPECT);
-    const top = (picture ? Math.max(0, picture.top) : 0) + Math.max(14, S * 0.22);
-    return withCanvas({ width, height, phone, placement: "corner", S, W, boxLeft: Math.max(12, S * 0.24), boxTop: top });
+    const top = (picture ? Math.max(0, picture.top) : 0) + 8;
+    return withCanvas({ width, height, phone, placement: "corner", S, W, boxLeft: 10, boxTop: top });
   }
 
   const h = Math.max(300, Math.min(height, heroH));

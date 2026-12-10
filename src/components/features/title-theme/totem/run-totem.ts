@@ -53,6 +53,8 @@ const FRAME_MS = 1000 / 60;
 const CHEAP_FRAME_MS = 1000 / 30;
 /** The canvas box around the point, in top heights: left, right, above, below. */
 const BOX = { left: 1.6, right: 1.35, up: 1.25, down: 0.45 };
+/** Phone, beside the logo: the slab (0.9 top heights each side, soft 0.4 on the left) moves right by this. */
+const PHONE_SLAB_SHIFT = 0.55;
 const SIN_E = Math.sin(CAMERA_ELEVATION);
 const COS_E = Math.cos(CAMERA_ELEVATION);
 /** The desktop navbar covers the top 64px of the page. */
@@ -85,6 +87,8 @@ export function runTotem(parts: TotemParts): () => void {
   let paused = false;
   // Geometry, CSS px in the layer's space.
   let H = 0;
+  /** How far right of the point the slab is centred (top heights); see `draw`. */
+  let slabShift = 0;
   let baseX = 0;
   let baseY = 0;
   let layerW = 1;
@@ -138,6 +142,7 @@ export function runTotem(parts: TotemParts): () => void {
     pageLeft = lr.left + window.scrollX;
     pageTop = lr.top + window.scrollY;
     const isPhone = phone();
+    slabShift = 0;
     const spot = isPhone ? ROOF.phone : ROOF.desk;
     const logoEl = section.querySelector<HTMLElement>("[data-testid='hero-logo'] img") ?? section.querySelector<HTMLElement>("[data-testid='hero-logo']");
     const logoRect = logoEl?.getBoundingClientRect();
@@ -155,6 +160,8 @@ export function runTotem(parts: TotemParts): () => void {
       baseX = spot.x;
       baseY = spot.y;
       H = spot.height;
+      // Beside the logo on a phone (a narrow gap): the slab's soft left end starts right of the letters.
+      slabShift = isPhone && spot.beside ? PHONE_SLAB_SHIFT : 0;
     } else if (img) {
       const r = img.getBoundingClientRect();
       const cs = getComputedStyle(img);
@@ -216,8 +223,9 @@ export function runTotem(parts: TotemParts): () => void {
       blur: 0.16 + rate * 0.032 + Math.max(0, rate - 12) * 0.04,
       full: level < 2,
       alpha: 1,
-      // The slab stays where it is when the top skates on it.
-      slab: [-contact.re, -contact.im],
+      // The slab stays where it is when the top skates on it. On a phone it is shifted right
+      // so its left end stops short of the logo's last letter (the gutter is narrow there).
+      slab: [-contact.re + slabShift, -contact.im],
     });
   }
 

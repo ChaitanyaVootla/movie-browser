@@ -61,12 +61,15 @@ describe("fluxScene (desktop)", () => {
 });
 
 describe("fluxScene (phone)", () => {
-  it("sits in the picture's top-left corner, at least 45px", () => {
+  it("sits large in the picture's top-left sky, above the car's nose and clear of the logo", () => {
     const s = fluxScene(390, 900, true, P, { left: 110, top: 185, width: 170, height: 80 }, { left: 0, top: 0, width: 390, height: 219 });
     expect(s.placement).toBe("corner");
-    expect(s.S).toBeGreaterThanOrEqual(50);
+    // Owner: it read as a tiny icon at ~58px; now ~42% of the picture's height.
+    expect(s.S).toBeGreaterThanOrEqual(85);
     expect(s.boxLeft).toBeLessThan(30);
-    expect(s.boxTop + s.S).toBeLessThan(110);
+    // The car's headlight glow starts ~47% down the picture (~103px).
+    expect(s.boxTop + s.S).toBeLessThanOrEqual(104);
+    expect(s.boxTop + s.S).toBeLessThan(185);
   });
 });
 

@@ -153,11 +153,13 @@ export function runGobletFire(parts: GobletParts): () => void {
       gl.setCup(maps);
     }
     // Its light: on the logo's top round the foot, or (beside the logo) back
-    // over the logo's end and into the air under the cup.
+    // over the logo's near end and into the air under the cup.
     const beside = scene.side === "beside";
     const gw = Math.round(cupW * (beside ? 8 : 6.5));
     const gh = Math.round(cupH * (beside ? 3.4 : 2.6));
-    const gx = scene.footX - (beside ? cupW * 1.1 : 0);
+    // Beside: toward the logo (on a desktop it is left of the cup, on a phone right of it).
+    const toward = scene.logo && scene.logo.left > scene.footX ? 1 : -1;
+    const gx = scene.footX + (beside ? toward * cupW * 1.1 : 0);
     const gy = scene.footY - (beside ? cupH * 0.9 : 0);
     for (const el of [glow, glowRed]) {
       el.style.width = `${gw}px`;

@@ -1,7 +1,7 @@
 /**
  * Where the compass lies: in the seam just right of the logo on desktop (at
- * about 0.43 w, 0.32 h, never under the navbar, never on the logo), and at the
- * right end of the title block on a phone. Also where the thing it wants is
+ * about 0.43 w, 0.32 h, never under the navbar, never on the logo), and in the
+ * picture's bottom-left above the logo on a phone. Also where the thing it wants is
  * (the Black Pearl in the still). Positions are CSS px in the layer's space.
  */
 
@@ -28,6 +28,9 @@ export interface CompassScene {
   want: { x: number; y: number } | null;
 }
 
+/** How far below the footprint centre the cord's frayed end lies, in box widths (`cordPath`, projected). */
+export const PHONE_CORD_DROP = 0.96;
+
 /** Pure: the compass for a hero of this size, its logo, its picture box and the wanted point. */
 export function compassScene(
   width: number,
@@ -42,13 +45,20 @@ export function compassScene(
   let x: number;
   let y: number;
   if (phone) {
+    // Dec 10 2026 (owner: "small on phone"): it sat in the 60px gutter right of the title
+    // block, on the tagline. Now it lies in the picture's bottom-left, above the logo's left
+    // end, 30% of the picture's height across, its cord trailing toward the logo but ending
+    // above it (the ship is on the right, the needle still finds it).
+    const picTop = picture && picture.height > 60 ? picture.top : 0;
     const picH = picture && picture.height > 60 ? picture.height : width * 0.5625;
-    W = Math.round(Math.min(72, Math.max(50, picH * 0.22)) * params.size);
+    const floor = Math.min(picTop + picH, logo ? logo.top : Infinity) - 4;
+    W = Math.round(Math.min(72, Math.max(56, picH * 0.3)) * params.size);
+    // The lid's top stays on screen: shrink until the box and its cord fit above the floor.
+    while (W > 46 && floor - PHONE_CORD_DROP * W + compassBounds(compassGeometry(W)).top < picTop + 8) W -= 2;
     const g = compassGeometry(W);
     const b = compassBounds(g);
-    x = width - 14 - b.right;
-    const below = logo ? logo.top + logo.height + 8 : picH + 20;
-    y = below - b.top;
+    x = 10 - b.left;
+    y = floor - PHONE_CORD_DROP * W;
     return finish(width, height, phone, g, x, y, want);
   }
   W = Math.round(Math.min(128, Math.max(70, height * 0.17)) * params.size);

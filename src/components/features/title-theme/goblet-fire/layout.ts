@@ -47,8 +47,8 @@ export const FLAME_MAX = 1.6;
 /**
  * Desktop: cup 9% h and flame 16% h, standing on the logo's top line near
  * x = 0.24 w; shrunk if the tallest flame would reach the navbar. Phone: cup
- * and flame together 28% of the picture's height, on the logo's left part
- * (the title block is centred and the face is right of centre).
+ * and flame together 28% of the picture's height, beside the logo on its left
+ * (the title block is centred and the face is just right of centre).
  */
 export function placeGoblet(
   hero: { width: number; height: number; phone: boolean; logo: Box | null; pictureHeight: number },
@@ -59,29 +59,35 @@ export function placeGoblet(
     const total = Math.max(110, hero.pictureHeight * 0.28) * params.size;
     let cupH = Math.round(total * CUP_SHARE);
     let flameH = Math.round(total - cupH);
-    const footX = logo ? logo.left + Math.max(cupH * 0.7, logo.width * 0.2) : width * 0.22;
-    const footY = logo ? logo.top + 2 : hero.pictureHeight * 0.92;
+    let cupW = Math.round(cupH * CUP_ASPECT);
+    // Dec 10 2026: standing on the logo's left part put the flame beside Harry's head (the
+    // face is just right of the picture's middle, above the centred logo). It stands BESIDE
+    // the logo on its left now, in the gutter over the lake, level with the letters'
+    // shoulder, whenever the gutter holds the cup; else on the logo's left end.
+    const beside = logo !== null && logo.left >= cupW * 1.6 + 8;
+    const footX = !logo ? width * 0.22 : beside ? logo.left - cupW * 0.75 - 6 : logo.left + cupW * 0.6;
+    const footY = !logo ? hero.pictureHeight * 0.92 : beside ? logo.top + logo.height * 0.6 : logo.top + 2;
     // Room above for the tallest flame (the picture's top, under the status bar).
     const room = footY - cupH - 14;
     if (flameH * FLAME_MAX > room) {
       const k = Math.max(0.55, room / (flameH * FLAME_MAX));
       flameH = Math.round(flameH * k);
       cupH = Math.round(cupH * k);
+      cupW = Math.round(cupH * CUP_ASPECT);
     }
-    const cupW = Math.round(cupH * CUP_ASPECT);
     return {
       width,
       height,
       phone,
-      side: "top",
+      side: beside ? "beside" : "top",
       footX,
       footY,
       cupH,
       cupW,
       flameH,
-      // Left of the title block, over the lake: away from the faces right of centre.
-      landX: Math.max(24, Math.min(footX - cupW, (logo ? logo.left : footX) - cupW * 0.6)),
-      landY: logo ? logo.top + logo.height * 0.5 : footY + cupH * 0.5,
+      // The scrap comes down right of the title block (the cup has the left).
+      landX: logo ? Math.min(width - 24, logo.left + logo.width + cupW * 0.6) : Math.max(24, footX - cupW),
+      landY: logo ? logo.top + logo.height * 0.55 : footY + cupH * 0.5,
       logo,
     };
   }

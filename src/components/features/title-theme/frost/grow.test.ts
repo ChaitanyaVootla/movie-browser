@@ -143,4 +143,21 @@ describe("frostLayout", () => {
     expect(lay.field.yMin).toBeGreaterThan(140);
     for (const s of lay.seeds) expect(s.x).toBe(0);
   });
+
+  it("phone: no ice on the tagline (the meta block starts with it), the logo only thinned", () => {
+    // The beta phone hero: logo 65..325 x 187..252, the tagline right under it, nearly full width.
+    const tagline = { left: 18, top: 262, width: 354, height: 40 };
+    const meta = { left: 18, top: 262, width: 354, height: 140 };
+    for (const seed of [1, 7, 42]) {
+      const lay = frostLayout({ width: 390, height: 430, phone: true, logo: { left: 65, top: 187, width: 260, height: 65 }, meta, params: FROST_DEFAULTS });
+      const sim = new FrostSim(lay.field, createRng(seed));
+      for (const s of lay.seeds) sim.addStem(s);
+      for (let t = 0; t < 12 && sim.active(); t += 1 / 60) sim.step(1 / 60);
+      sim.complete();
+      expect(sim.segs.length).toBeGreaterThan(40);
+      for (const g of sim.segs) {
+        expect(inRect(g.x0, g.y0, tagline) || inRect(g.x1, g.y1, tagline)).toBe(false);
+      }
+    }
+  });
 });

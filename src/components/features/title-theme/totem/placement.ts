@@ -35,6 +35,8 @@ export interface Spot {
   y: number;
   /** Top height, CSS px. */
   height: number;
+  /** Beside the logo (on its baseline), not standing on its last letter. */
+  beside?: boolean;
 }
 
 /**
@@ -48,14 +50,17 @@ export function besideLogo(logo: Rect, layerWidth: number, phone: boolean, size:
   // A caps-only wordmark's box is its cap height; a taller box (two lines, a
   // tagline) is capped so the top stays a small object.
   const cap = Math.min(logo.height, phone ? 34 : 64);
-  const height = Math.max(phone ? 22 : 30, cap * (phone ? 1.0 : 0.95) * size);
+  // Phone (Dec 10 2026, owner: "small on phone"): 1.25 x the capitals and never under 46px
+  // (it was the cap height, ~45px at size 1.6 and 28 at size 1).
+  const height = phone ? Math.max(46, cap * 1.25 * size) : Math.max(30, cap * 0.95 * size);
   // v3b: the slab is centred under the top, so the top sits further out to keep the
-  // slab's left edge clear of the last letter.
-  const gap = height * (phone ? 0.85 : 1.1);
+  // slab's left edge clear of the last letter. A phone's gutter is too narrow for that:
+  // there the body clears the letters and the slab's soft left end runs under the last one.
+  const gap = height * (phone ? 0.42 : 1.1);
   const x = logo.left + logo.width + gap;
   // Room for the body (half-width ~0.37 h) plus a margin to the hero's edge.
-  if (x + height * 0.5 + (phone ? 6 : 16) <= layerWidth) {
-    return { x, y: logo.top + logo.height, height };
+  if (x + height * 0.5 + (phone ? 2 : 16) <= layerWidth) {
+    return { x, y: logo.top + logo.height, height, beside: true };
   }
   // No room on the right: it stands on top of the logo's last letter.
   return { x: logo.left + logo.width - height * 0.45, y: logo.top, height: height * 0.85 };

@@ -33,10 +33,22 @@ export interface LogoTops {
   tops: Float32Array;
 }
 
-function trackOnTops(t: LogoTops, d: number): Track | null {
+/**
+ * Phone (Dec 10 2026, owner: "the orbs sit over the logo letters"): the balls rest a hair
+ * ABOVE the letters (antialiased edges and the drop shadow no longer read as a ball sunk
+ * into a letter), and the end seats stay a full radius in from the ends of the letter
+ * tops, so no ball hangs over the last letter's corner.
+ */
+export function perchClearance(phone: boolean, d: number): number {
+  return phone ? Math.max(2, d * 0.08) : 0;
+}
+
+function trackOnTops(t: LogoTops, d: number, clear: number): Track | null {
   const span = inkSpan(t.tops);
   if (!span) return null;
-  return buildTrack(centrePath(t.tops, d / 2), t.left, span.first, span.last);
+  const path = centrePath(t.tops, d / 2);
+  if (clear > 0) for (let i = 0; i < path.length; i++) path[i] -= clear;
+  return buildTrack(path, t.left, span.first, span.last);
 }
 
 /** Pure: the scene for a hero of this size, from the letter tops when readable, else the logo box. */
@@ -49,12 +61,12 @@ export function orbScene(width: number, height: number, phone: boolean, params: 
   const span = tops ? inkSpan(tops.tops) : null;
   if (tops && span) {
     fit = fitOrbs((span.last - span.first) * 1.06, want, ideal, min);
-    track = trackOnTops(tops, fit.d);
+    track = trackOnTops(tops, fit.d, perchClearance(phone, fit.d));
     for (let i = 0; i < 2 && track; i++) {
       const next = fitOrbs(track.length, want, ideal, min);
       if (next.n === fit.n && Math.abs(next.d - fit.d) < fit.d * 0.04) break;
       fit = next;
-      track = trackOnTops(tops, fit.d);
+      track = trackOnTops(tops, fit.d, perchClearance(phone, fit.d));
     }
   }
   const onLetters = track !== null;
@@ -65,7 +77,7 @@ export function orbScene(width: number, height: number, phone: boolean, params: 
   }
   const r = fit.d / 2;
   const spacing = (track.length - r * 1.1) / Math.max(1, fit.n);
-  const seats = seatsOn(track, fit.n + 1, r * 0.55, spacing * 0.22, fit.d * 1.02);
+  const seats = seatsOn(track, fit.n + 1, r * (phone && onLetters ? 1 : 0.55), spacing * 0.22, fit.d * 1.02);
   return { width, height, phone, track, seats, n: fit.n, d: fit.d, dropTop: (phone ? 8 : NAVBAR_PX + 8) + r, onLetters };
 }
 

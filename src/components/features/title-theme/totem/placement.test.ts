@@ -64,6 +64,16 @@ describe("besideLogo (v2)", () => {
     expect(s.y).toBe(215);
     expect(s.x - 0.4 * s.height).toBeGreaterThan(325);
     expect(s.x + 0.5 * s.height).toBeLessThan(390);
+    expect(s.height).toBeGreaterThanOrEqual(45);
+  });
+
+  it("phone, Inception (size 1.6): beside the logo, at least 55px tall, the body clear of the letters", () => {
+    const logo = { left: 65, top: 187, width: 260, height: 28 };
+    const s = besideLogo(logo, 390, true, 1.6);
+    expect(s.y).toBe(215);
+    expect(s.height).toBeGreaterThanOrEqual(55);
+    expect(s.x - 0.37 * s.height).toBeGreaterThan(325);
+    expect(s.x + 0.5 * s.height).toBeLessThanOrEqual(388);
   });
 
   it("stands on the last letter when there is no room beside it", () => {

@@ -44,16 +44,18 @@ export function frostLayout(input: FieldInput): Layout {
   const { width: w, height: h, phone, params } = input;
   const logo = input.logo ?? { left: w * 0.04, top: h * 0.38, width: w * 0.32, height: h * 0.22 };
   const lt = logo.top;
-  const lb = logo.top + logo.height;
   const thin: Thin[] = [{ rect: logo, k: 0.3 }];
   const blocked: Rect[] = input.meta ? [grow(input.meta, phone ? 12 : 16)] : [];
   if (phone) {
     const scale = params.size * Math.max(0.6, Math.min(1, h / 540)) * 0.9;
     const xMax = w * 0.6;
     const field: Field = { width: w, height: h, xMax, yMin: Math.max(0, lt - h * 0.07), yMax: h - 4, blocked, thin, scale };
+    // Dec 10 2026: the second fern used to start under the logo and run right, straight
+    // over the tagline. Now it starts in the gutter left of the logo and climbs up-right,
+    // away from the letters, into the band above them.
     const seeds: StemSeed[] = [
       { x: 0, y: lt - 8, ang: 8 * DEG, L: xMax * 0.95 * params.size },
-      { x: 0, y: lb + 10, ang: -6 * DEG, L: xMax * 0.7 * params.size },
+      { x: 0, y: lt + Math.min(logo.height * 0.45, 40), ang: -30 * DEG, L: xMax * 0.45 * params.size },
       { x: 0, y: h * 0.86, ang: -24 * DEG, L: xMax * 0.6 * params.size },
     ];
     return { field, seeds, seedR: h * 0.05, burstR: h * 0.09, canvasW: w, canvasH: h };
@@ -112,10 +114,13 @@ export function measureMeta(layer: HTMLElement, section: HTMLElement, logo: Rect
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
-  for (const el of section.querySelectorAll("a, button, span, p, img, svg, [data-title-cta]")) {
+  for (const el of section.querySelectorAll("a, button, span, p, blockquote, img, svg, [data-title-cta]")) {
     if (el.closest("[data-frost]") || el.closest("[data-testid='hero-logo']")) continue;
     const r = rectOf(el, origin);
-    if (r.width < 2 || r.height < 2 || r.width > origin.width * 0.6) continue;
+    // Wide boxes are layout wrappers, except a line of text: the tagline (a <blockquote>,
+    // nearly full width on a phone) was skipped as "wide" and the frost ran over it.
+    const text = el.matches("p, blockquote");
+    if (r.width < 2 || r.height < 2 || (r.width > origin.width * 0.6 && !text)) continue;
     if (r.top < below || r.top >= origin.height) continue;
     x0 = Math.min(x0, r.left);
     y0 = Math.min(y0, r.top);

@@ -87,8 +87,12 @@ export function anchorGrid(
       if (logo) {
         const d = boxDistance(x, y, logo);
         // Clear of the letters by a wingspan.
-        if (d < (phone ? 34 : 52)) continue;
+        if (d < (phone ? 40 : 52)) continue;
         if (d < 260) weight += 2.5 * (1 - d / 260);
+        // Phone: the whole hero is within 260px of the logo, so that pull is flat there;
+        // it hovers mostly in the gutters beside the logo and just above it (not among the
+        // ratings and the Watch row under it).
+        if (phone && d < 110 && y <= logo.top + logo.height) weight += 8 * (1 - d / 110);
       }
       out.push({ x, y, weight });
     }

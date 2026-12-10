@@ -99,7 +99,8 @@ export function runGoldenSnitch(parts: SnitchParts): () => void {
   let lastScare = 0;
 
   const phone = () => window.innerWidth < PHONE_WIDTH;
-  const radius = () => (phone() ? 11 : 15) * params.size;
+  // Dec 10 2026: the phone ball was 11px and read as a speck (the owner: "small"); it is the desktop 15px now.
+  const radius = () => 15 * params.size;
 
   function options(): DrawOptions | null {
     if (!hero) return null;

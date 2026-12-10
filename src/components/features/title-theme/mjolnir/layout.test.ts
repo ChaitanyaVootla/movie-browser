@@ -72,10 +72,10 @@ describe("mjolnirScene", () => {
     const s = mjolnirScene({ width: 1425, height: 540, phone: false, params: MJOLNIR_DEFAULTS, ink, tops: tops(), faces: [], column });
     expect(s.keepOut).toEqual([{ left: 48, top: 335, width: 480, height: 175 }]);
   });
-  it("on a phone: 26% of the logo's width, flying only above the meta row", () => {
+  it("on a phone: 30% of the logo's width, flying only above the meta row", () => {
     const phoneInk = { left: 65, top: 187, width: 260, height: 53 };
     const s = mjolnirScene({ width: 390, height: 417, phone: true, params: MJOLNIR_DEFAULTS, ink: phoneInk, tops: null, faces: [] });
-    expect(s.dims.headW).toBe(68);
+    expect(s.dims.headW).toBe(78);
     expect(s.fly.top + s.fly.height).toBeLessThanOrEqual(phoneInk.top + phoneInk.height * 0.4 + 0.01);
     expect(s.keepOut).toEqual([]);
   });
@@ -83,5 +83,32 @@ describe("mjolnirScene", () => {
     const s = mjolnirScene({ width: 1425, height: 540, phone: false, params: MJOLNIR_DEFAULTS, ink, tops: null, faces: [] });
     expect(s.footY).toBe(230);
     expect(s.rest.x).toBeGreaterThan(ink.left + ink.width * 0.75);
+  });
+  it("phone: stands on the R past Jane's face, inside the screen, larger than before", () => {
+    // The phone picture (390x219, whole): Jane at (259, 149) r 27, Heimdall at (269, 53) r 31.
+    const faces = [{ x: 195, y: 72, r: 51 }, { x: 113, y: 59, r: 31 }, { x: 269, y: 53, r: 31 }, { x: 136, y: 149, r: 35 }, { x: 259, y: 149, r: 27 }];
+    const phoneInk = { left: 65, top: 187, width: 260, height: 53 };
+    // THOR's tops as read on the phone: the T's bar (40px), the R's flat top (22px, then its bowl).
+    const t = new Float32Array(260).fill(Infinity);
+    for (let x = 1; x < 41; x++) t[x] = 2;
+    for (let x = 224; x < 246; x++) t[x] = 1;
+    for (let x = 246; x < 254; x++) t[x] = 2 + (x - 246) * 0.6;
+    const s = mjolnirScene({ width: 390, height: 417, phone: true, params: MJOLNIR_DEFAULTS, ink: phoneInk, tops: t, faces });
+    expect(s.stand.penetration).toBe(0);
+    expect(s.dims.headW).toBeGreaterThanOrEqual(64);
+    // On the R, not the T (the T puts it on Odin's face).
+    expect(s.stand.x0).toBeGreaterThan(65 + 200);
+    const box = hammerBox(s.dims, s.rest.x, s.footY);
+    expect(box.left + box.width).toBeLessThanOrEqual(390);
+  });
+  it("desktop: a logo set high (beta's tagline pushes it up) shrinks the head rather than crossing the navbar", () => {
+    // THOR at 1440x900 with a tagline: the logo's letters 48..547 x 170..270.
+    const high = { left: 48, top: 170, width: 499, height: 100 };
+    const s = mjolnirScene({ width: 1425, height: 540, phone: false, params: MJOLNIR_DEFAULTS, ink: high, tops: tops(), faces: [] });
+    expect(s.stand.penetration).toBe(0);
+    expect(hammerBox(s.dims, s.rest.x, s.footY).top).toBeGreaterThanOrEqual(64);
+    // Still on the right-hand letter, not fled to the left.
+    expect(s.stand.x0).toBeGreaterThan(high.left + high.width * 0.6);
+    expect(s.dims.headW).toBeGreaterThanOrEqual(64);
   });
 });
