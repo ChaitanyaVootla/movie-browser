@@ -100,14 +100,14 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   // Primitives, so the effect only re-runs when an authored value changes.
-  const { tilt, diskInner, diskOuter, orbit } = parseBlackHoleParams(params);
+  const { tilt, diskInner, diskOuter, orbit, stars } = parseBlackHoleParams(params);
 
   useEffect(() => {
     const canvas = ref.current;
     const box = canvas?.parentElement;
     if (!canvas || !box) return;
 
-    const hole = { ...DEFAULT_PARAMS, elevationDeg: tilt, rIn: diskInner, rOut: diskOuter };
+    const hole = { ...DEFAULT_PARAMS, elevationDeg: tilt, rIn: diskInner, rOut: diskOuter, stars };
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const article = canvas.closest("[data-title-theme]");
     const hero = canvas.closest("section") ?? canvas.closest("[data-hero-root]") ?? box;
@@ -402,7 +402,7 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
       renderer = null;
       canvas.style.top = "";
     };
-  }, [tilt, diskInner, diskOuter, orbit]);
+  }, [tilt, diskInner, diskOuter, orbit, stars]);
 
   return <canvas ref={ref} className={styles.glCanvas} data-ready={ready ? "true" : undefined} aria-hidden="true" />;
 }

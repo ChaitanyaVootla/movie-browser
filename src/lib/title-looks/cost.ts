@@ -90,7 +90,9 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   sepia: 3,
   // Skins
   "black-hole": 17,
-  "christmas-lights": 29,
+  // Dec 10: blink is opacity-only on composited layers (was filter + box-shadow
+  // repaints = 29). Provisional until re-measured on the beta.
+  "christmas-lights": 10,
   // v2 (Dec 9): worm throws sand; ~0 at rest, bursty during a pass (~1.7x v1 work per pass).
   dune: 6,
   // Props (Dec 9 2026): each agent timed its own frame work at 4x on the dev build.

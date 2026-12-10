@@ -9,20 +9,23 @@ import {
 describe("parseBlackHoleParams", () => {
   it("reproduces today's render when nothing is authored", () => {
     expect(parseBlackHoleParams(undefined)).toEqual(BLACK_HOLE_DEFAULTS);
-    expect(parseBlackHoleParams({})).toEqual({ tilt: 5, diskInner: 2.6, diskOuter: 10.5, orbit: 55 });
+    expect(parseBlackHoleParams({})).toEqual({ tilt: 5, diskInner: 2.6, diskOuter: 10.5, orbit: 55, stars: 1 });
   });
   it("takes valid values, numeric strings included", () => {
-    expect(parseBlackHoleParams({ tilt: 12, diskInner: "3", diskOuter: 9, orbit: "20" })).toEqual({
+    expect(parseBlackHoleParams({ tilt: 12, diskInner: "3", diskOuter: 9, orbit: "20", stars: "0.45" })).toEqual({
       tilt: 12,
       diskInner: 3,
       diskOuter: 9,
       orbit: 20,
+      stars: 0.45,
     });
   });
   it("clamps out-of-range values", () => {
     const p = parseBlackHoleParams({ tilt: 400, diskInner: 0, diskOuter: 99, orbit: -5 });
     expect(p.orbit).toBe(0);
     expect(parseBlackHoleParams({ orbit: 500 }).orbit).toBe(90);
+    expect(parseBlackHoleParams({ stars: 9 }).stars).toBe(1.5);
+    expect(parseBlackHoleParams({ stars: -1 }).stars).toBe(0);
     expect(p.tilt).toBe(30);
     expect(p.diskInner).toBe(2);
     expect(p.diskOuter).toBe(14);

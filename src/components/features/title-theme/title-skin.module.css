@@ -197,6 +197,9 @@
   box-shadow:
     0 0 6px 2px var(--bulb),
     0 0 22px 6px color-mix(in srgb, var(--bulb) 55%, transparent);
+  /* Opacity only, on its own layer: the blink is composited, never repainted
+     (animating filter + box-shadow repainted all 22 glows and weighed 29 points). */
+  will-change: opacity;
   animation: blink var(--dur) steps(1, end) var(--delay) infinite;
 }
 /* the little socket */
@@ -215,13 +218,10 @@
   0%,
   55% {
     opacity: 1;
-    filter: brightness(1.15);
   }
   56%,
   100% {
-    opacity: 0.25;
-    filter: brightness(0.6);
-    box-shadow: none;
+    opacity: 0.18;
   }
 }
 @keyframes spin {

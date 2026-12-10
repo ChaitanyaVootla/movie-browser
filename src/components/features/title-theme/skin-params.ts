@@ -20,9 +20,11 @@ export interface BlackHoleSkinParams {
   diskOuter: number;
   /** Largest camera orbit the pointer / finger / phone tilt asks for, degrees. 0 = no orbit. */
   orbit: number;
+  /** Starfield density and brightness around the hole, 0..1.5 [1]. */
+  stars: number;
 }
 
-export const BLACK_HOLE_DEFAULTS: BlackHoleSkinParams = { tilt: 5, diskInner: 2.6, diskOuter: 10.5, orbit: 55 };
+export const BLACK_HOLE_DEFAULTS: BlackHoleSkinParams = { tilt: 5, diskInner: 2.6, diskOuter: 10.5, orbit: 55, stars: 1 };
 
 /** Smallest gap kept between the inner and outer disk radius. */
 const MIN_DISK_GAP = 2;
@@ -36,6 +38,8 @@ const MIN_DISK_GAP = 2;
  *   edge moves, never the inner one, when they collide).
  * - orbit 0..90 degrees [55]: how far round the hole the camera swings with the
  *   pointer; 0 keeps only the pointer's up/down (elevation) and the fall-in.
+ * - stars 0..1.5 [1]: the lensed starfield's density/brightness, so it can match
+ *   the still behind it (0 = no stars).
  */
 export function parseBlackHoleParams(params: SkinParams): BlackHoleSkinParams {
   const d = BLACK_HOLE_DEFAULTS;
@@ -44,7 +48,8 @@ export function parseBlackHoleParams(params: SkinParams): BlackHoleSkinParams {
   let diskOuter = num(params?.diskOuter, d.diskOuter, 6, 14);
   if (diskOuter < diskInner + MIN_DISK_GAP) diskOuter = diskInner + MIN_DISK_GAP;
   const orbit = num(params?.orbit, d.orbit, 0, 90);
-  return { tilt, diskInner, diskOuter, orbit };
+  const stars = num(params?.stars, d.stars, 0, 1.5);
+  return { tilt, diskInner, diskOuter, orbit, stars };
 }
 
 export interface DuneSkinParams {

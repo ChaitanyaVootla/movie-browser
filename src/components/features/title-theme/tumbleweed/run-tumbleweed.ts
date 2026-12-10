@@ -330,9 +330,9 @@ export function runTumbleweed({ canvas, ctx, dustCanvas, dustCtx, skin, hero, pa
   function fadeAt(x: number, y: number): number {
     if (!layout) return 0;
     let a = 1 - smooth(layout.bottomFadeFrom, layout.bottomFadeTo, y);
-    // Desktop: full strength over the picture, half over the dark title area,
-    // fading out just before the page's left edge.
-    if (!layout.phone) a *= Math.max(smooth(layout.fadeFrom, layout.fadeTo, x), 0.5 * smooth(8, 170, x));
+    // Desktop: full strength over the picture, a faint 15% over the dark title
+    // area (the owner found half too much on black), fading out before the page's left edge.
+    if (!layout.phone) a *= Math.max(smooth(layout.fadeFrom, layout.fadeTo, x), 0.15 * smooth(8, 170, x));
     // Thin around the figure: from his shoes up the dust fades over his legs, so
     // it swirls past them instead of hiding them.
     const r = layout.layers[0].r;

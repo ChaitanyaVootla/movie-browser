@@ -8,7 +8,7 @@ export const BATCH_10: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "cream",
     notes:
-      "Stranger Things: the Mind Flayer over Hawkins in a red storm, the kids on their bikes. Joyce's string lights across the top (the skin) are the star and carry the look alone: the skin weighs 29 of the 30-point cap, so the fog and lightning that rode with it are dropped. No VHS/CRT (owner).",
+      "Stranger Things: the Mind Flayer over Hawkins in a red storm, the kids on their bikes. Joyce's string lights across the top (the skin) are the star and carry the look alone: with the drifting fog of the Upside Down under them. No VHS/CRT (owner).",
     images: {
       // The Mind Flayer in the red sky and the bikes on the right; a dark tree fills the left for the title.
       backdrop: { tmdbPath: "/1BYl7gRNkDN5RUSSrq96jmG8jig.jpg", focal: { x: 0.74, y: 0.4 } },
@@ -23,7 +23,8 @@ export const BATCH_10: TitleLook[] = [
     // The christmas-lights skin alone weighs 29 of the 30-point cap, so it carries the look by
     // itself: the fog and lightning that rode with it (36.8) are dropped.
     layers: {
-      air: [],
+      // The moving fog it had before (owner, Dec 10): the lights now blink on the compositor, so it fits.
+      air: [{ kind: "fog" }],
       light: null,
       film: null,
       skin: { id: "christmas-lights" },

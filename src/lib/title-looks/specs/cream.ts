@@ -23,7 +23,8 @@ export const CREAM: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.5 },
-      skin: { id: "black-hole" },
+      // Fewer, fainter stars so the live sky matches the still's own sparse field.
+      skin: { id: "black-hole", params: { stars: 0.45 } },
     },
   },
 ];
