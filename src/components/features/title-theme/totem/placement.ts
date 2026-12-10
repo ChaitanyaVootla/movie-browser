@@ -49,7 +49,9 @@ export function besideLogo(logo: Rect, layerWidth: number, phone: boolean, size:
   // tagline) is capped so the top stays a small object.
   const cap = Math.min(logo.height, phone ? 34 : 64);
   const height = Math.max(phone ? 22 : 30, cap * (phone ? 1.0 : 0.95) * size);
-  const gap = height * (phone ? 0.62 : 0.78);
+  // v3b: the slab is centred under the top, so the top sits further out to keep the
+  // slab's left edge clear of the last letter.
+  const gap = height * (phone ? 0.85 : 1.1);
   const x = logo.left + logo.width + gap;
   // Room for the body (half-width ~0.37 h) plus a margin to the hero's edge.
   if (x + height * 0.5 + (phone ? 6 : 16) <= layerWidth) {

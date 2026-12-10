@@ -384,17 +384,20 @@ export function runSlingRing(parts: SlingRingParts): () => void {
         const at = placePortal(scene, { x: c.x, y: c.y }, r);
         if (at) openPortal(at.x, at.y, at.r, c.spin, true, true);
       } else {
-        // Sparks follow the pointer's path, more as it curls round.
+        // A faint spark trail follows the pointer and grows as the two circles build
+        // up (sparser and shorter-lived at first, dense and lingering near the end).
         const speed = Math.hypot(pointer.vx, pointer.vy);
         if (speed > 140) {
+          const built = curl(path);
           const moveDt = Math.min(0.05, (nowMs - prevMovedAt) / 1000);
-          trailDebt += (0.12 + 0.88 * curl(path)) * 110 * params.sparks * moveDt;
+          trailDebt += (0.08 + 0.92 * built * built) * 150 * params.sparks * moveDt;
           while (trailDebt >= 1) {
             trailDebt -= 1;
             const k = rng();
             const ox = prev ? (prev.x - p.x) * k : 0;
             const oy = prev ? (prev.y - p.y) * k : 0;
-            emit(pool, p.x + ox, p.y + oy, pointer.vx * 0.12 + (rng() - 0.5) * 70, pointer.vy * 0.12 + (rng() - 0.5) * 70 - 20, 0.3 + rng() * 0.45, 0.8);
+            const life = 0.22 + built * 0.5 + rng() * 0.3;
+            emit(pool, p.x + ox, p.y + oy, pointer.vx * 0.12 + (rng() - 0.5) * 70, pointer.vy * 0.12 + (rng() - 0.5) * 70 - 20, life, 0.8);
           }
         }
       }

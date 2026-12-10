@@ -257,11 +257,11 @@ void main() {
     shadow = max(shadow, 0.45 * exp(-dd * dd / (wd * wd)) * (1.0 - along * 0.7) * fade);
   }
 
-  // A small slab of dark polished stone (the corner of a table): left extent short so it
-  // never reaches the logo's last letter, a thin front face with a soft lit edge, and every
+  // A small slab of dark polished stone (the corner of a table), centred under the top
+  // (placement keeps its left edge clear of the logo), a thin front face with a soft lit edge, and every
   // edge but the front dissolving into the hero.
-  const float SL = 0.55;  // left of the point
-  const float SR = 1.25;  // right of the point
+  const float SL = 0.9;   // left of the point (v3b: centred under the top, owner ask)
+  const float SR = 0.9;   // right of the point
   const float SF = 0.42;  // in front of the point
   const float SB = 0.95;  // behind the point
   const float ST = 0.09;  // thickness
