@@ -37,6 +37,7 @@ uniform float uElev;    // camera elevation, rad
 uniform vec3 uLight;    // unit, toward the key light
 uniform float uFull;    // 1 = soft cast shadow + reflection, 0 = cheap
 uniform float uAlpha;   // overall fade
+uniform vec2 uSlab;     // the slab's centre relative to the point (world, top heights): it stays put when the top skates
 
 out vec4 frag;
 
@@ -168,8 +169,15 @@ vec3 shade(vec3 p, vec3 n, vec3 d) {
   float ht = dot(H, T) / max(ndh, 0.05);
   float hb = dot(H, B) / max(ndh, 0.05);
   float sheen = exp(-(ht * ht) / (0.12 * 0.12) - (hb * hb) / (0.65 * 0.65)) * ndl;
-  float sweep = 1.0 + 0.55 * (0.7 * harm(1.0, a, 0.2, w * 0.8) + 0.3 * harm(2.0, a, 1.7, w * 0.8));
-  sheen *= sweep * (1.0 - 0.6 * dirt);
+  // One soft streak in the turning marks (a wrapped Gaussian, sigma 0.45 rad, as a Fourier
+  // series), smeared by the spin: harmonic n keeps exp(-n^2 (sigma^2 + w^2) / 2).
+  float streak = 0.0;
+  for (int k = 1; k <= 6; k++) {
+    float fn = float(k);
+    streak += cos(fn * (a - 0.6)) * exp(-0.5 * fn * fn * (0.2025 + w * w));
+  }
+  streak = clamp(0.5 + streak / 3.2, 0.0, 1.4);
+  sheen *= (0.5 + 0.9 * streak) * (1.0 - 0.6 * dirt);
 
   float fres = 0.5 + 0.5 * pow(1.0 - ndv, 5.0);
   vec3 col = albedo * env(reflect(d, n)) * fres * 0.9;
@@ -182,6 +190,8 @@ vec3 shade(vec3 p, vec3 n, vec3 d) {
   // A little brass from the hero's accent, low from the front-left.
   vec3 fillDir = normalize(vec3(-0.7, -0.6, 0.25));
   col += albedo * vec3(0.85, 0.68, 0.42) * max(dot(n, fillDir), 0.0) * 0.12;
+  // Soft bounce from the lit slab below: a dim cool-grey glow on the underside.
+  col += albedo * vec3(0.20, 0.24, 0.26) * max(-n.z, 0.0) * 0.32 * (1.0 - smoothstep(0.1, 0.45, p.z));
   // Close to the surface: it sees its own shadow.
   col *= mix(0.45, 1.0, smoothstep(0.0, 0.22, p.z));
   return col;
@@ -208,7 +218,7 @@ void main() {
     topCol = shade(p, normalAt(p), F);
   }
 
-  // The implied surface at the logo's baseline.
+  // The slab under it, on the logo's baseline.
   float tg = -o.z / F.z;
   vec3 g = o + F * tg;
   vec2 gp = g.xy;
@@ -223,7 +233,7 @@ void main() {
     float t = 0.02;
     for (int i = 0; i < 40; i++) {
       float dd = sdTop(g + uLight * t);
-      res = min(res, 7.0 * dd / t);
+      res = min(res, 5.0 * dd / t);
       t += clamp(dd, 0.012, 0.12);
       if (res < 0.001 || t > 2.5) break;
     }
@@ -235,7 +245,7 @@ void main() {
     float rc = rh.y > 0.5 ? 1.0 : 1.0 - smoothstep(0.0, pix * 2.0, m2);
     if (rc > 0.0) {
       vec3 rp = g + fr * (rh.y > 0.5 ? rh.x : t2);
-      refl = shade(rp, normalAt(rp), fr) * rc * 0.16 * exp(-rp.z / 0.16);
+      refl = shade(rp, normalAt(rp), fr) * rc * 0.2 * exp(-rp.z / 0.18);
     }
   } else {
     vec2 dir = -normalize(uLight.xy);
@@ -247,8 +257,47 @@ void main() {
     shadow = max(shadow, 0.45 * exp(-dd * dd / (wd * wd)) * (1.0 - along * 0.7) * fade);
   }
 
-  vec4 ground = vec4(refl + vec3(0.003, 0.005, 0.008) * shadow, shadow);
+  // A small slab of dark polished stone (the corner of a table): left extent short so it
+  // never reaches the logo's last letter, a thin front face with a soft lit edge, and every
+  // edge but the front dissolving into the hero.
+  const float SL = 0.55;  // left of the point
+  const float SR = 1.25;  // right of the point
+  const float SF = 0.42;  // in front of the point
+  const float SB = 0.95;  // behind the point
+  const float ST = 0.09;  // thickness
+  vec4 slab = vec4(0.0);
+  float yF = uSlab.y - SF;
+  float tf = (yF - o.y) / F.y;
+  vec3 pf = o + F * tf;
+  float xL = uSlab.x - SL, xR = uSlab.x + SR;
+  // Sideways fade: soft at both ends (and sooner on the left, toward the logo).
+  float sideF = smoothstep(xL, xL + 0.4, pf.x) * (1.0 - smoothstep(xR - 0.55, xR, pf.x));
+  if (pf.z <= 0.0 && pf.z >= -ST && sideF > 0.0) {
+    // Front face: dark, with the rounded top edge catching the key light.
+    float edge = exp(-pow(pf.z / 0.02, 2.0));
+    vec3 c = vec3(0.05, 0.056, 0.062) + vec3(0.62, 0.70, 0.72) * edge * 0.8;
+    float a = sideF * (0.92 - 0.4 * smoothstep(-ST, 0.0, -pf.z - ST * 0.6));
+    slab = vec4(c * a, a);
+  } else {
+    float sideG = smoothstep(xL, xL + 0.4, g.x) * (1.0 - smoothstep(xR - 0.55, xR, g.x));
+    float backG = 1.0 - smoothstep(uSlab.y + SB * 0.55, uSlab.y + SB, g.y);
+    float inFront = step(yF, g.y);
+    float a = sideG * backG * inFront;
+    if (a > 0.0) {
+      // Polished at a grazing angle: it mirrors the dim steel room, more toward the back.
+      vec3 rv = vec3(F.xy, -F.z);
+      float fres = 0.08 + 0.92 * pow(1.0 - clamp(-F.z, 0.0, 1.0), 5.0);
+      vec3 c = vec3(0.13, 0.14, 0.15);
+      // Faint veining in the stone.
+      float vein = sin(g.x * 6.0 + sin(g.y * 9.0 + g.x * 2.0) * 1.6);
+      c *= 0.9 + 0.12 * vein;
+      c += env(rv) * fres * 0.65 * (0.6 + 0.4 * smoothstep(yF, uSlab.y + SB, g.y));
+      c *= 1.0 - shadow * 0.85;
+      c += refl;
+      slab = vec4(c * a * 0.95, a * 0.95);
+    }
+  }
   vec4 metal = vec4(topCol * cover, cover);
-  frag = (metal + ground * (1.0 - cover)) * uAlpha;
+  frag = (metal + slab * (1.0 - cover)) * uAlpha;
 }
 `;

@@ -52,7 +52,7 @@ const PHONE_WIDTH = 768;
 const FRAME_MS = 1000 / 60;
 const CHEAP_FRAME_MS = 1000 / 30;
 /** The canvas box around the point, in top heights: left, right, above, below. */
-const BOX = { left: 1.6, right: 0.9, up: 1.25, down: 0.45 };
+const BOX = { left: 1.6, right: 1.35, up: 1.25, down: 0.45 };
 const SIN_E = Math.sin(CAMERA_ELEVATION);
 const COS_E = Math.cos(CAMERA_ELEVATION);
 /** The desktop navbar covers the top 64px of the page. */
@@ -212,9 +212,12 @@ export function runTotem(parts: TotemParts): () => void {
       scale: s,
       axis,
       spin,
-      blur: 0.16 + rate * 0.032,
+      // Wider smear on the fastest spin (just after a flick).
+      blur: 0.16 + rate * 0.032 + Math.max(0, rate - 12) * 0.04,
       full: level < 2,
       alpha: 1,
+      // The slab stays where it is when the top skates on it.
+      slab: [-contact.re, -contact.im],
     });
   }
 

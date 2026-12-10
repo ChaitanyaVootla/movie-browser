@@ -21,6 +21,8 @@ export interface TopFrame {
   blur: number;
   full: boolean;
   alpha: number;
+  /** The slab's centre relative to the point, world top heights (x right, y away). */
+  slab: readonly [number, number];
 }
 
 export interface TopRenderer {
@@ -30,7 +32,7 @@ export interface TopRenderer {
 }
 
 /** Camera elevation over the implied surface: low, like the film's last shot at table height. */
-export const CAMERA_ELEVATION = (14 * Math.PI) / 180;
+export const CAMERA_ELEVATION = (18 * Math.PI) / 180;
 /** Toward the key light: high, behind and to the right (the hero's steel sky), so a short shadow falls forward-left. */
 const LIGHT: [number, number, number] = (() => {
   const v: [number, number, number] = [0.5, 0.4, 0.85];
@@ -86,6 +88,7 @@ export function createTopRenderer(canvas: HTMLCanvasElement): TopRenderer | null
     light: u("uLight"),
     full: u("uFull"),
     alpha: u("uAlpha"),
+    slab: u("uSlab"),
   };
   gl.useProgram(program);
   gl.uniform1f(loc.elev, CAMERA_ELEVATION);
@@ -107,6 +110,7 @@ export function createTopRenderer(canvas: HTMLCanvasElement): TopRenderer | null
       gl.uniform1f(loc.blur, f.blur);
       gl.uniform1f(loc.full, f.full ? 1 : 0);
       gl.uniform1f(loc.alpha, f.alpha);
+      gl.uniform2f(loc.slab, f.slab[0], f.slab[1]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     clear() {

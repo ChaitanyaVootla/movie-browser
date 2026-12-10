@@ -273,7 +273,8 @@ export function stepTop(top: TopMotion, dt: number, rng: Rng): void {
   rotate(top.fast, W_FAST * d, Math.exp(-d / 0.5));
 
   // A little rattle rides on any real wobble (the point chattering on concrete).
-  const rattle = 0.05 * size;
+  // A hair of vibration even when steady: the highlight never sits perfectly still.
+  const rattle = 0.05 * size + 0.0035;
   const ra = W_FAST * 1.07 * top.t;
   const re = size * Math.cos(top.prec) + top.extra.re + top.fast.re + rattle * Math.cos(ra);
   const im = size * Math.sin(top.prec) + top.extra.im + top.fast.im + rattle * Math.sin(ra);
