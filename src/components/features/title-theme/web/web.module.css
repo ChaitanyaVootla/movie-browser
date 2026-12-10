@@ -1,0 +1,32 @@
+/* Spider-Man: Homecoming's web: over the whole hero section (art and text),
+   never catching a click. One canvas, redrawn only while a strand moves. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page (the same
+   page-scroll timeline as the title's other effects). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: web-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes web-out {
+  to {
+    opacity: 0.25;
+  }
+}

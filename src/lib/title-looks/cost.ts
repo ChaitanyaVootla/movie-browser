@@ -122,7 +122,7 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   // Dec 10 unique props: provisional until measured.
   "memory-orbs": 8,
   mjolnir: 8,
-  web: 8,
+  web: 6,
   "sling-ring": 8,
   wheat: 8,
   balloons: 7,

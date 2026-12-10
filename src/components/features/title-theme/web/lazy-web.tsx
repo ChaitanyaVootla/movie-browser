@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the web prop is being built. Renders nothing. */
-export function LazyWeb(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the web's physics and drawing live in their own
+ * chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyWeb = dynamic(() => import("./web-layer"), {
+  ssr: false,
+  loading: () => null,
+});

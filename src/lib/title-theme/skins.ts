@@ -48,7 +48,7 @@ export type SkinId = (typeof SKIN_IDS)[number];
  * The review page (/design/title-fx/top) lists their titles as "in progress"
  * instead of under the live props. Remove an id when its prop ships.
  */
-export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>(["memory-orbs", "mjolnir", "web", "sling-ring", "wheat"]);
+export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>(["memory-orbs", "mjolnir", "sling-ring", "wheat"]);
 
 export interface TitleSkinDef {
   id: SkinId;
