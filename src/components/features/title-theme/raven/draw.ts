@@ -41,7 +41,7 @@ export interface RavenPose {
 export const PERCHED: RavenPose = {
   bodyAngle: 0.44,
   crouch: 0,
-  head: { yaw: 0.55, pitch: 0, tilt: 0 },
+  head: { yaw: 0.7, pitch: -0.1, tilt: 0 },
   neck: 0,
   blink: 0,
   ruffle: 0,
@@ -59,7 +59,7 @@ export const REACH = { left: 1.9, right: 1.9, up: 2.6, down: 1.2 };
 type Ctx = CanvasRenderingContext2D;
 type V = readonly [number, number];
 
-const RIM = (a: number) => `rgba(158, 186, 226, ${a.toFixed(3)})`;
+const RIM = (a: number) => `rgba(172, 202, 242, ${a.toFixed(3)})`;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** A feather blade from root to tip (a leaf, widest at 45%). */
@@ -102,9 +102,9 @@ function drawWing(ctx: Ctx, shoulder: V, back: V, pose: RavenPose, near: boolean
   const P = (u: number, v: number): V => [shoulder[0] + (sx * u + back[0] * v) * L, shoulder[1] + (sy * u + back[1] * v) * L];
   const fold = pose.fold;
   const wrist: V = [0.46 - 0.16 * fold, -0.05];
-  const fill = near ? "#283349" : "#161d2b";
-  const dark = near ? "#1e2739" : "#111723";
-  const edge = near ? 0.38 : 0.16;
+  const fill = near ? "#19212e" : "#0e131b";
+  const dark = near ? "#111721" : "#090c12";
+  const edge = near ? 0.42 : 0.18;
   // Secondaries: from the forearm straight back.
   for (let i = 0; i < 6; i++) {
     const k = i / 5;
@@ -116,10 +116,10 @@ function drawWing(ctx: Ctx, shoulder: V, back: V, pose: RavenPose, near: boolean
   for (let i = 6; i >= 0; i--) {
     const k = i / 6; // 0 = outermost
     const g = lerp(0.1, 1.2, k) + fold * 0.95;
-    const len = lerp(0.58, 0.44, k) * (k < 0.2 ? 0.93 : 1);
+    const len = lerp(0.6, 0.44, k) * (k < 0.2 ? 0.93 : 1) * (1 + 0.06 * Math.sin(i * 2.4));
     const root = P(wrist[0] + 0.05 * (1 - k), wrist[1] + 0.05);
     const tip = P(wrist[0] + Math.cos(g) * len, wrist[1] + 0.04 + Math.sin(g) * len);
-    feather(ctx, root, tip, lerp(0.03, 0.048, k) * L, i % 2 ? dark : fill, edge);
+    feather(ctx, root, tip, lerp(0.026, 0.046, k) * L, i % 2 ? dark : fill, edge);
   }
   // The arm and its coverts over the feather roots.
   const a0 = P(0, -0.03);
@@ -134,7 +134,7 @@ function drawWing(ctx: Ctx, shoulder: V, back: V, pose: RavenPose, near: boolean
   ctx.quadraticCurveTo(P(wrist[0], 0.2)[0], P(wrist[0], 0.2)[1], a3[0], a3[1]);
   ctx.lineTo(a4[0], a4[1]);
   ctx.closePath();
-  ctx.fillStyle = near ? "#313e58" : "#1a2231";
+  ctx.fillStyle = near ? "#1d2634" : "#10151e";
   ctx.fill();
   // The leading edge catches the light.
   ctx.beginPath();
@@ -161,9 +161,9 @@ function drawWing(ctx: Ctx, shoulder: V, back: V, pose: RavenPose, near: boolean
 function drawTail(ctx: Ctx, base: V, angle: number, fan: number): void {
   for (const i of [-2, 2, -1, 1, 0]) {
     const a = angle + i * (0.05 + 0.22 * fan);
-    const len = 0.56 - Math.abs(i) * 0.045 * (1 + fan);
+    const len = (0.58 - Math.abs(i) * 0.045 * (1 + fan)) * (1 + 0.07 * Math.sin(i * 2.6 + 1));
     const tip: V = [base[0] - Math.cos(a) * len, base[1] + Math.sin(a) * len];
-    feather(ctx, base, tip, 0.09, i === 0 ? "#1b2230" : "#131924", i === 0 || fan > 0.3 ? 0.28 : 0.14);
+    feather(ctx, base, tip, i === -1 ? 0.07 : 0.085, i === 0 ? "#121822" : "#0b0f15", i === 0 || fan > 0.3 ? 0.3 : 0.14);
   }
 }
 
@@ -205,50 +205,70 @@ function drawLeg(ctx: Ctx, hip: V, foot: V, legs: number, far: boolean): void {
 }
 
 function drawEye(ctx: Ctx, x: number, y: number, r: number, squash: number, angle: number, blink: number, third: boolean): void {
+  const sq = Math.max(0.3, squash);
   ctx.save();
   ctx.translate(x, y);
+  if (third) {
+    // The third eye: not an eye you can meet, a pale glint in a lidded slit on the brow.
+    // (`angle` points from the head's centre out through it, so the slit lies across the brow.)
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 2.4);
+    glow.addColorStop(0, "rgba(190, 215, 245, 0.26)");
+    glow.addColorStop(1, "rgba(190, 215, 245, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(-r * 2.4, -r * 2.4, r * 4.8, r * 4.8);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.46 * sq, r, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#04060a";
+    ctx.fill();
+    const open = 1 - blink;
+    if (open > 0.05) {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.3 * sq * open, r * 0.8, 0, 0, Math.PI * 2);
+      const g = ctx.createLinearGradient(0, -r, 0, r);
+      g.addColorStop(0, "rgba(120, 150, 185, 0.5)");
+      g.addColorStop(0.5, "rgba(226, 238, 252, 0.92)");
+      g.addColorStop(1, "rgba(120, 150, 185, 0.5)");
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.13 * sq, r * 0.26, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#020304";
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+  // A small black bead: wet, deep-set, with one thin cold light on it.
+  ctx.save();
   ctx.rotate(angle);
-  ctx.scale(Math.max(0.3, squash), 1);
-  // The bare skin around the eye, a shade paler than the feathers, so the eye reads on black.
+  ctx.scale(sq, 1);
   ctx.beginPath();
-  ctx.arc(0, 0, r * 1.32, 0, Math.PI * 2);
-  ctx.fillStyle = third ? "#39424f" : "#2a313b";
+  ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2);
+  ctx.fillStyle = "#07090d";
   ctx.fill();
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
-  if (third) {
-    // The third eye: pale, milky, wide open.
-    const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
-    g.addColorStop(0, "#e9f1fa");
-    g.addColorStop(0.55, "#a9bfd6");
-    g.addColorStop(1, "#51657c");
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
-    ctx.fillStyle = "#05070a";
-    ctx.fill();
-  } else {
-    const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r);
-    g.addColorStop(0, "#020203");
-    g.addColorStop(0.6, "#0b0806");
-    g.addColorStop(1, "#3a2c22");
-    ctx.fillStyle = g;
-    ctx.fill();
-  }
+  ctx.fillStyle = "#010102";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(110, 132, 165, 0.38)";
+  ctx.lineWidth = r * 0.16;
+  ctx.stroke();
   if (blink > 0.02) {
-    ctx.save();
     ctx.beginPath();
     ctx.arc(0, 0, r * 1.02, 0, Math.PI * 2);
     ctx.clip();
-    ctx.fillStyle = "#8f9cad";
+    ctx.fillStyle = "#6f7c8f";
     ctx.fillRect(-r * 1.1, -r * 1.1, r * 2.2 * blink, r * 2.2);
-    ctx.restore();
-  } else {
+  }
+  ctx.restore();
+  if (blink <= 0.02) {
     ctx.beginPath();
-    ctx.arc(-r * 0.3, -r * 0.34, r * 0.24, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(235, 244, 255, 0.95)";
-    ctx.fill();
+    ctx.arc(0, 0, r * 0.6 * Math.min(1, sq + 0.2), Math.PI * 1.08, Math.PI * 1.52);
+    ctx.strokeStyle = "rgba(214, 232, 255, 0.95)";
+    ctx.lineWidth = Math.max(0.006, r * 0.24);
+    ctx.lineCap = "round";
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -259,12 +279,12 @@ function drawBill(ctx: Ctx, c: V, r: number, h: HeadPose): void {
     return [c[0] + q.x * r, c[1] + q.y * r];
   };
   const base = p(0, -0.12, 0.78);
-  const tip = p(0, -0.4, 2.55);
+  const tip = p(0, -0.36, 2.78);
   const upv = p(0, 1, 0.8);
   let dx = tip[0] - base[0];
   let dy = tip[1] - base[1];
   const len = Math.hypot(dx, dy);
-  const hgt = 0.6 * r;
+  const hgt = 0.7 * r;
   if (len < 0.3 * r) {
     // Pointing at (or away from) the viewer: a blunt wedge seen end on.
     const cx = (base[0] + tip[0]) / 2;
@@ -295,24 +315,24 @@ function drawBill(ctx: Ctx, c: V, r: number, h: HeadPose): void {
   }
   const top: V = [base[0] + nx * hgt, base[1] + ny * hgt];
   const bot: V = [base[0] - nx * hgt * 0.62, base[1] - ny * hgt * 0.62];
-  const end: V = [tip[0] - nx * 0.05 * r, tip[1] - ny * 0.05 * r];
+  const end: V = [tip[0] - nx * 0.2 * r, tip[1] - ny * 0.2 * r];
   ctx.beginPath();
   ctx.moveTo(top[0], top[1]);
   // The culmen: high and arched, hooking down at the tip.
   ctx.bezierCurveTo(
     base[0] + dx * len * 0.4 + nx * hgt * 1.12,
     base[1] + dy * len * 0.4 + ny * hgt * 1.12,
-    base[0] + dx * len * 0.88 + nx * hgt * 0.7,
-    base[1] + dy * len * 0.88 + ny * hgt * 0.7,
+    base[0] + dx * len * 0.98 + nx * hgt * 0.82,
+    base[1] + dy * len * 0.98 + ny * hgt * 0.82,
     end[0],
     end[1]
   );
   ctx.quadraticCurveTo(base[0] + dx * len * 0.55 - nx * hgt * 0.5, base[1] + dy * len * 0.55 - ny * hgt * 0.5, bot[0], bot[1]);
   ctx.closePath();
   const g = ctx.createLinearGradient(top[0], top[1], bot[0], bot[1]);
-  g.addColorStop(0, "#39424f");
-  g.addColorStop(0.35, "#161b22");
-  g.addColorStop(1, "#07090c");
+  g.addColorStop(0, "#232a34");
+  g.addColorStop(0.3, "#0d1116");
+  g.addColorStop(1, "#040507");
   ctx.fillStyle = g;
   ctx.fill();
   // The ridge catches the light; the gape is a dark line.
@@ -321,8 +341,8 @@ function drawBill(ctx: Ctx, c: V, r: number, h: HeadPose): void {
   ctx.bezierCurveTo(
     base[0] + dx * len * 0.4 + nx * hgt * 1.12,
     base[1] + dy * len * 0.4 + ny * hgt * 1.12,
-    base[0] + dx * len * 0.88 + nx * hgt * 0.7,
-    base[1] + dy * len * 0.88 + ny * hgt * 0.7,
+    base[0] + dx * len * 0.98 + nx * hgt * 0.82,
+    base[1] + dy * len * 0.98 + ny * hgt * 0.82,
     end[0],
     end[1]
   );
@@ -342,7 +362,7 @@ function drawBill(ctx: Ctx, c: V, r: number, h: HeadPose): void {
   ctx.lineTo(base[0] + dx * len * 0.2, base[1] + dy * len * 0.2);
   ctx.lineTo(base[0] - nx * hgt * 0.2, base[1] - ny * hgt * 0.2);
   ctx.closePath();
-  ctx.fillStyle = "#141920";
+  ctx.fillStyle = "#0c1016";
   ctx.fill();
 }
 
@@ -352,33 +372,60 @@ function drawHead(ctx: Ctx, c: V, r: number, pose: RavenPose): void {
   const billBehind = fwd.z < -0.25;
   if (billBehind) drawBill(ctx, c, r, h);
   const rr = r * (1 + 0.06 * pose.ruffle);
-  const g = ctx.createRadialGradient(c[0] - r * 0.1, c[1] - r * 0.7, r * 0.1, c[0], c[1], rr * 1.15);
-  g.addColorStop(0, "#43526e");
-  g.addColorStop(0.55, "#1e2533");
-  g.addColorStop(1, "#10141b");
+  // The shag at the back of the skull (always on the side away from the bill).
+  const away = fwd.x >= 0 ? -1 : 1;
+  for (let i = 0; i < 5; i++) {
+    const k = i / 4;
+    const root: V = [c[0] + away * rr * (0.55 - 0.25 * k), c[1] + rr * (-0.5 + 1.2 * k)];
+    const len = rr * (0.62 + 0.3 * Math.sin(i * 1.9)) * (1 + 0.5 * pose.ruffle);
+    const tip: V = [root[0] + away * len * 0.8, root[1] + len * (0.25 + 0.35 * k)];
+    feather(ctx, root, tip, rr * 0.16, "#0b0f15", k < 0.5 ? 0.4 : 0.16);
+  }
+  // No soft ball shading: a flat dark skull, a flat crown, and the cold rim.
   ctx.beginPath();
-  ctx.arc(c[0], c[1], rr, 0, Math.PI * 2);
+  ctx.ellipse(c[0], c[1] + rr * 0.04, rr, rr * 0.94, 0, 0, Math.PI * 2);
+  const g = ctx.createLinearGradient(0, c[1] - rr, 0, c[1] + rr);
+  g.addColorStop(0, "#28323f");
+  g.addColorStop(0.45, "#131922");
+  g.addColorStop(1, "#090c11");
   ctx.fillStyle = g;
   ctx.fill();
-  // Rim on the crown.
   ctx.beginPath();
-  ctx.arc(c[0], c[1], rr - 0.006, Math.PI * 1.08, Math.PI * 1.86);
-  ctx.strokeStyle = RIM(0.8);
-  ctx.lineWidth = 0.017;
+  ctx.ellipse(c[0], c[1] + rr * 0.04, rr - 0.005, rr * 0.94 - 0.005, 0, Math.PI * 1.1, Math.PI * 1.84);
+  ctx.strokeStyle = RIM(0.85);
+  ctx.lineWidth = 0.014;
   ctx.stroke();
   if (!billBehind) drawBill(ctx, c, r, h);
   // Eyes: one each side, and the third on the forehead.
   const eyes: [number, number, number, boolean][] = [
-    [0.84, 0.16, 0.4, false],
-    [-0.84, 0.16, 0.4, false],
-    [0, 0.76, 0.56, true],
+    [0.86, 0.1, 0.42, false],
+    [-0.86, 0.1, 0.42, false],
+    [0, 0.7, 0.66, true],
   ];
   for (const [l, u, f, third] of eyes) {
     const q = projectHead(h, l, u, f);
     const depth = q.z / Math.hypot(l, u, f);
     if (depth < (third ? -0.05 : 0.12)) continue;
     const squash = third ? Math.max(0.42, Math.min(1, depth + 0.42)) : Math.min(1, depth + 0.15);
-    drawEye(ctx, c[0] + q.x * r, c[1] + q.y * r, r * (third ? 0.27 : 0.21), squash, Math.atan2(q.y, q.x), pose.blink, third);
+    drawEye(ctx, c[0] + q.x * r, c[1] + q.y * r, r * (third ? 0.2 : 0.135), squash, Math.atan2(q.y, q.x), pose.blink, third);
+    if (third) continue;
+    // A heavy brow over each eye, sloping down to the bill: it never looks pleased.
+    const b0 = projectHead(h, l * 0.98, 0.42, 0.08);
+    const b1 = projectHead(h, l * 0.8, 0.2, 0.82);
+    ctx.beginPath();
+    ctx.moveTo(c[0] + b0.x * r, c[1] + b0.y * r);
+    ctx.lineTo(c[0] + b1.x * r, c[1] + b1.y * r);
+    ctx.strokeStyle = "#030406";
+    ctx.lineWidth = r * 0.2;
+    ctx.lineCap = "butt";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(c[0] + b0.x * r, c[1] + b0.y * r - r * 0.1);
+    ctx.lineTo(c[0] + b1.x * r, c[1] + b1.y * r - r * 0.1);
+    ctx.strokeStyle = RIM(0.3);
+    ctx.lineWidth = 0.008;
+    ctx.stroke();
+    ctx.lineCap = "round";
   }
 }
 
@@ -413,14 +460,14 @@ export function drawRaven(ctx: Ctx, pose: RavenPose): void {
   const t0 = B(-0.5, 0.2);
   ctx.beginPath();
   ctx.moveTo(t0[0], t0[1]);
-  let c1 = B(-0.2, 0.43 + puff);
-  let p1 = B(0.42, 0.41 + puff);
+  let c1 = B(-0.12, 0.44 + puff);
+  let p1 = B(0.42, 0.5 + puff);
   ctx.quadraticCurveTo(c1[0], c1[1], p1[0], p1[1]);
-  c1 = B(0.8, 0.36);
-  p1 = B(0.68, 0.0);
+  c1 = B(0.78, 0.44);
+  p1 = B(0.68, 0.02);
   ctx.quadraticCurveTo(c1[0], c1[1], p1[0], p1[1]);
-  c1 = B(0.5, -0.3 - puff);
-  p1 = B(0.0, -0.17 - puff);
+  c1 = B(0.5, -0.2 - puff);
+  p1 = B(0.0, -0.12 - puff);
   ctx.quadraticCurveTo(c1[0], c1[1], p1[0], p1[1]);
   c1 = B(-0.32, -0.08);
   p1 = B(-0.52, 0.08);
@@ -429,25 +476,37 @@ export function drawRaven(ctx: Ctx, pose: RavenPose): void {
   const top = B(0.2, 0.45);
   const bottom = B(0.2, -0.25);
   const bg = ctx.createLinearGradient(top[0], top[1], bottom[0], bottom[1]);
-  bg.addColorStop(0, "#3b4963");
-  bg.addColorStop(0.4, "#1d2432");
-  bg.addColorStop(1, "#0f131a");
+  bg.addColorStop(0, "#313d50");
+  bg.addColorStop(0.35, "#18202b");
+  bg.addColorStop(1, "#0a0d12");
   ctx.fillStyle = bg;
   ctx.fill();
+  // Ragged: feathers standing off the hunched shoulders and the breast, not a smooth egg.
+  for (let i = 0; i < 7; i++) {
+    const p = -0.28 + i * 0.115;
+    const q = 0.4 + 0.1 * Math.max(0, (p + 0.1) / 0.55) + puff;
+    const len = 0.1 + 0.05 * Math.sin(i * 2.9) + 0.06 * pose.ruffle;
+    feather(ctx, B(p + 0.06, q - 0.05), B(p - len, q + 0.035 + 0.02 * Math.sin(i * 1.7) + 0.05 * pose.ruffle), 0.028, "#0d1118", 0.5);
+  }
+  for (let i = 0; i < 5; i++) {
+    const p = 0.62 - i * 0.13;
+    const len = 0.1 + 0.04 * Math.sin(i * 3.7);
+    feather(ctx, B(p + 0.04, -0.02), B(p - len * 0.7, -0.16 - 0.03 * Math.sin(i * 2.2) - puff), 0.03, i % 2 ? "#0b0f15" : "#10151d", 0);
+  }
 
   // Neck and head. The head keeps its own level whatever the body does.
   const headC: V = [
-    B(0.58, 0.36)[0] + lerp(0.11, 0.26, pose.neck) - 0.03 * pose.crouch,
-    B(0.58, 0.36)[1] + lerp(-0.13, -0.03, pose.neck) + 0.06 * pose.crouch,
+    B(0.58, 0.36)[0] + lerp(0.17, 0.28, pose.neck) - 0.03 * pose.crouch,
+    B(0.58, 0.36)[1] + lerp(-0.045, -0.02, pose.neck) + 0.06 * pose.crouch,
   ];
-  const r = 0.19;
+  const r = 0.172;
   const sc = B(0.48, 0.2);
   const ndx = headC[0] - sc[0];
   const ndy = headC[1] - sc[1];
   const nl = Math.hypot(ndx, ndy) || 1;
   const px = -ndy / nl;
   const py = ndx / nl;
-  const r1 = 0.27 + puff;
+  const r1 = 0.25 + puff;
   const r2 = r * 0.98;
   ctx.beginPath();
   ctx.moveTo(sc[0] + px * r1, sc[1] + py * r1);
@@ -455,31 +514,31 @@ export function drawRaven(ctx: Ctx, pose: RavenPose): void {
   ctx.lineTo(headC[0] - px * r2, headC[1] - py * r2);
   ctx.lineTo(sc[0] - px * r1, sc[1] - py * r1);
   ctx.closePath();
-  ctx.fillStyle = "#1a202c";
+  ctx.fillStyle = "#141a23";
   ctx.fill();
 
   // Rim along the back and the nape.
   ctx.beginPath();
   const b0 = B(-0.46, 0.215);
-  const bc = B(-0.2, 0.43 + puff);
-  const b1 = B(0.4, 0.412 + puff);
+  const bc = B(-0.12, 0.44 + puff);
+  const b1 = B(0.42, 0.5 + puff);
   ctx.moveTo(b0[0], b0[1]);
   ctx.quadraticCurveTo(bc[0], bc[1], b1[0], b1[1]);
   ctx.lineTo(headC[0] - px * r2 * 0.98, headC[1] - py * r2 * 0.98);
-  ctx.strokeStyle = RIM(0.72);
-  ctx.lineWidth = 0.017;
+  ctx.strokeStyle = RIM(0.9);
+  ctx.lineWidth = 0.019;
   ctx.stroke();
 
   // Throat hackles: the shaggy beard that makes it a raven.
   const th0: V = [headC[0] + r * 0.55, headC[1] + r * 0.85];
   const th1 = B(0.72, 0.12);
-  for (let i = 0; i < 6; i++) {
-    const k = i / 5;
+  for (let i = 0; i < 9; i++) {
+    const k = i / 8;
     const root: V = [lerp(th0[0], th1[0], k) - 0.04, lerp(th0[1], th1[1], k) - 0.03];
-    const len = (0.13 + 0.04 * Math.sin(i * 2.3)) * (1 + 0.7 * pose.ruffle);
-    const a = 1.15 + k * 0.2 - 0.35 * pose.ruffle;
+    const len = (0.17 + 0.07 * Math.sin(i * 2.3)) * (1 + 0.6 * pose.ruffle);
+    const a = 1.2 + k * 0.3 + 0.18 * Math.sin(i * 4.1) - 0.35 * pose.ruffle;
     const tip: V = [root[0] + Math.cos(a) * len, root[1] + Math.sin(a) * len];
-    feather(ctx, [root[0] - 0.03, root[1] - 0.05], tip, 0.034, i % 2 ? "#1a212c" : "#222a37", 0);
+    feather(ctx, [root[0] - 0.03, root[1] - 0.05], tip, 0.026, i % 2 ? "#0c1016" : "#161c27", i % 3 === 0 ? 0.26 : 0);
   }
 
   drawHead(ctx, headC, r, pose);
@@ -492,8 +551,8 @@ export function drawRaven(ctx: Ctx, pose: RavenPose): void {
     ctx.globalAlpha = folded;
     for (let i = 5; i >= 0; i--) {
       const root = B(0.12 - i * 0.035, 0.31 - i * 0.05);
-      const tip = B(-0.86 + i * 0.1, 0.19 - i * 0.03);
-      feather(ctx, root, tip, 0.055, i % 2 ? "#151b27" : "#1f2737", i === 0 ? 0.5 : 0.22);
+      const tip = B(-0.88 + i * 0.1 + 0.05 * Math.sin(i * 2.7), 0.19 - i * 0.03 - 0.02 * Math.cos(i * 1.9));
+      feather(ctx, root, tip, 0.05, i % 2 ? "#111620" : "#1b2330", i === 0 ? 0.6 : 0.28);
     }
     // Shoulder and coverts.
     const s0 = B(0.44, 0.3);
@@ -510,26 +569,25 @@ export function drawRaven(ctx: Ctx, pose: RavenPose): void {
     ctx.quadraticCurveTo(B(0.52, 0.16)[0], B(0.52, 0.16)[1], s0[0], s0[1]);
     ctx.closePath();
     const wg = ctx.createLinearGradient(s1[0], s1[1], s3[0], s3[1]);
-    wg.addColorStop(0, "#3d4b66");
-    wg.addColorStop(0.35, "#222b3d");
-    wg.addColorStop(1, "#121722");
+    wg.addColorStop(0, "#344155");
+    wg.addColorStop(0.3, "#1a222e");
+    wg.addColorStop(1, "#0c1016");
     ctx.fillStyle = wg;
     ctx.fill();
     // The blue-violet gloss of a raven's wing, and rows of covert tips.
     const sh = ctx.createLinearGradient(s0[0], s0[1], s2[0], s2[1]);
     sh.addColorStop(0, "rgba(70, 96, 160, 0)");
-    sh.addColorStop(0.5, "rgba(84, 104, 178, 0.2)");
+    sh.addColorStop(0.5, "rgba(84, 104, 178, 0.1)");
     sh.addColorStop(1, "rgba(96, 80, 160, 0)");
     ctx.fillStyle = sh;
     ctx.fill();
-    ctx.strokeStyle = RIM(0.2);
-    ctx.lineWidth = 0.009;
+    // Loose, worn coverts: pointed tips lying back along the wing, some lifted.
     for (let row = 0; row < 3; row++) {
       for (let i = 0; i < 5 - row; i++) {
-        const p = B(0.3 - i * 0.11 - row * 0.03, 0.31 - row * 0.085 - i * 0.012);
-        ctx.beginPath();
-        ctx.arc(p[0], p[1], 0.05, Math.PI * 0.55 + b, Math.PI * 1.35 + b, true);
-        ctx.stroke();
+        const j = row * 5 + i;
+        const root = B(0.36 - i * 0.11 - row * 0.03, 0.33 - row * 0.085 - i * 0.012);
+        const tip = B(0.36 - i * 0.11 - row * 0.03 - 0.17 - 0.04 * Math.sin(j * 2.1), 0.33 - row * 0.085 - i * 0.012 - 0.035 + 0.03 * Math.sin(j * 3.3));
+        feather(ctx, root, tip, 0.032, j % 2 ? "#0c1017" : "#1a2230", j % 4 === 0 ? 0.22 : 0);
       }
     }
     ctx.restore();

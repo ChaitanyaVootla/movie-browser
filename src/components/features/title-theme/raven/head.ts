@@ -1,7 +1,8 @@
 /**
  * The raven's head: where it looks, and how it gets there. A bird's eyes
  * barely move in the skull, so the HEAD jumps to a new direction and then
- * holds (a saccade, 110-170 ms, then a rest of a few hundred ms). Pure.
+ * holds. This one is old and unhurried: a turn of a third to half a second,
+ * then a long unblinking stare (one to two seconds) before it will move again. Pure.
  *
  * Angles, in the bird's own frame (it faces +x on screen, the viewer is at +z):
  *   yaw   0 = looking forward (profile), PI/2 = looking at the viewer, PI = looking back.
@@ -75,9 +76,9 @@ export function aimHead(m: HeadMotion, target: HeadPose, now: number, rand: numb
   m.from = { ...m.pose };
   m.to = { ...target };
   m.t0 = now;
-  // A longer turn takes a little longer, but it is always quick.
-  m.t1 = now + 105 + Math.min(110, d * 60) + rand * 25;
-  m.holdUntil = m.t1 + 170 + rand * 330;
+  // Deliberate, never a twitch: it turns, and then it stares.
+  m.t1 = now + 260 + Math.min(260, d * 130) + rand * 60;
+  m.holdUntil = m.t1 + 900 + rand * 1300;
   return true;
 }
 

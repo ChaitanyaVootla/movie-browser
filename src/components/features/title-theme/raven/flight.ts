@@ -70,10 +70,11 @@ export function planFlight(from: Pt, to: Pt, unit: number, top: number, now: num
     c2: { x: to.x - dx * 0.34, y: to.y - rise * 1.25 },
     dir,
     t0: now,
-    crouchMs: 210,
-    airMs: clamp(820 + dist * 1.5, 1050, 1750),
-    settleMs: 460,
-    beat: 3.7,
+    // Heavy and slow: a big bird hauling itself up.
+    crouchMs: 340,
+    airMs: clamp(1150 + dist * 1.9, 1500, 2300),
+    settleMs: 720,
+    beat: 2.6,
   };
 }
 

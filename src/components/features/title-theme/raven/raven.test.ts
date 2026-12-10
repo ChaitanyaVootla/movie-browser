@@ -39,8 +39,8 @@ describe("raven head", () => {
     expect(aimHead(h, { yaw: 0.55, pitch: 0, tilt: 0 }, 10, 0.5)).toBe(false);
     expect(aimHead(h, { yaw: 1.5, pitch: 0.2, tilt: 0 }, 10, 0.5)).toBe(true);
     const length = h.t1 - h.t0;
-    expect(length).toBeGreaterThan(90);
-    expect(length).toBeLessThan(260);
+    expect(length).toBeGreaterThan(250);
+    expect(length).toBeLessThan(600);
     expect(stepHead(h, h.t0 + length / 2)).toBe(true);
     expect(h.pose.yaw).toBeGreaterThan(0.5);
     expect(h.pose.yaw).toBeLessThan(1.5);
@@ -48,7 +48,7 @@ describe("raven head", () => {
     expect(aimHead(h, { yaw: 0, pitch: 0, tilt: 0 }, h.t0 + length / 2, 0.5)).toBe(false);
     expect(stepHead(h, h.t1 + 1)).toBe(false);
     expect(h.pose).toEqual({ yaw: 1.5, pitch: 0.2, tilt: 0 });
-    expect(aimHead(h, { yaw: 0, pitch: 0, tilt: 0 }, h.t1 + 50, 0.5)).toBe(false);
+    expect(aimHead(h, { yaw: 0, pitch: 0, tilt: 0 }, h.t1 + 800, 0.5)).toBe(false);
     expect(aimHead(h, { yaw: 0, pitch: 0, tilt: 0 }, h.holdUntil + 1, 0.5)).toBe(true);
   });
 });

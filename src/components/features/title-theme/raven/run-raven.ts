@@ -52,7 +52,7 @@ interface RavenDebug {
 }
 
 const BLINK_MS = 150;
-const RUFFLE_MS = 950;
+const RUFFLE_MS = 1150;
 const TURN_MS = 320;
 const DUCK_MS = 750;
 
@@ -183,7 +183,9 @@ export function runRaven(parts: RavenParts): () => void {
         plan = null;
         head.to = { ...head.pose };
         head.t1 = now;
-        head.holdUntil = now + 260;
+        head.holdUntil = now + 500;
+        // It shakes its feathers down as it settles.
+        ruffleAt = now - 120;
         behindSince = 0;
         // Home: one look at whoever sent it.
         movedAt = Math.max(movedAt, now - 500);
@@ -197,14 +199,14 @@ export function runRaven(parts: RavenParts): () => void {
     let y = pos.y;
 
     // The pointer: look at it, in jumps with holds between.
-    const watching = now - movedAt < 1300;
+    const watching = now - movedAt < 3200;
     if (watching) {
       const want = pointerLook();
-      aimHead(head, want, now, rng(), 0.17);
+      aimHead(head, want, now, rng(), 0.26);
       active = true;
       if (want.behind) {
         if (!behindSince) behindSince = now;
-        else if (now - behindSince > 1100 && now - turnAt > 2500) {
+        else if (now - behindSince > 2200 && now - turnAt > 4000) {
           turnAt = now;
           turned = false;
         }
@@ -271,19 +273,21 @@ export function runRaven(parts: RavenParts): () => void {
   /** Something to do on its own: a glance, sometimes with a blink, a cocked head or a ruffle. */
   function idleAct(): void {
     const now = performance.now();
-    if (mode !== "perch" || now - movedAt < 1300) return;
+    if (mode !== "perch" || now - movedAt < 3200) return;
     const r = rng();
-    if (r < 0.14) ruffleAt = now;
+    if (r < 0.1) ruffleAt = now;
     else {
-      const yaw = 0.1 + rng() * 1.5;
-      aimHead(head, { yaw, pitch: (rng() - 0.45) * 0.5, tilt: rng() < 0.3 ? (rng() - 0.5) * 0.7 : 0 }, now, rng(), 0.05);
+      // Mostly it watches the visitor's side of the glass; now and then it looks away.
+      const yaw = r < 0.6 ? 1.1 + rng() * 0.6 : 0.1 + rng() * 0.9;
+      aimHead(head, { yaw, pitch: -0.12 + (rng() - 0.5) * 0.3, tilt: rng() < 0.15 ? (rng() - 0.5) * 0.35 : 0 }, now, rng(), 0.05);
     }
-    if (rng() < 0.45) blinkAt = now + 180;
+    // It hardly ever blinks.
+    if (rng() < 0.1) blinkAt = now + 400;
   }
 
   function scheduleIdle(): void {
     if (params.restless <= 0) return;
-    const wait = (2200 + rng() * 3800) / params.restless;
+    const wait = (4200 + rng() * 5200) / params.restless;
     loop.sleepFor(wait, () => {
       idleAct();
     });
