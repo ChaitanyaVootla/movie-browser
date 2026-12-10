@@ -161,10 +161,10 @@ export function paintUnder(ctx: CanvasRenderingContext2D, scene: WheatScene, spr
   ctx.translate(-band.left, -band.top);
   const typical = scene.stalks.reduce((m, s) => m + s.length, 0) / Math.max(1, scene.stalks.length);
   // Far ears, low and soft.
-  const far = Math.round(scene.stalks.length * 0.7);
+  const far = Math.round(scene.stalks.length * 1.1);
   for (let i = 0; i < far; i++) {
     const x = between(rng, 0, right);
-    const top = groundY - typical * between(rng, 0.42, 0.7);
+    const top = groundY - typical * between(rng, 0.5, 0.85);
     const sprite = sprites[2 + (i % 2)]?.[2];
     ctx.strokeStyle = STEM.back;
     ctx.lineWidth = 1.4;
@@ -178,7 +178,7 @@ export function paintUnder(ctx: CanvasRenderingContext2D, scene: WheatScene, spr
       ctx.save();
       ctx.translate(x + between(rng, -6, 8), top);
       ctx.rotate(a);
-      ctx.scale(0.82, 0.82);
+      ctx.scale(0.78, 0.78);
       ctx.drawImage(sprite.canvas, -sprite.px, -sprite.py, sprite.w, sprite.h);
       ctx.restore();
     }
@@ -186,10 +186,10 @@ export function paintUnder(ctx: CanvasRenderingContext2D, scene: WheatScene, spr
   // Blades and broken straw at the foot of the field.
   ctx.globalAlpha = 1;
   ctx.lineCap = "round";
-  const blades = Math.round(scene.stalks.length * 2.2);
+  const blades = Math.round(scene.stalks.length * 3);
   for (let i = 0; i < blades; i++) {
     const x = between(rng, -4, right + 10);
-    const h = typical * between(rng, 0.18, 0.46);
+    const h = typical * between(rng, 0.25, 0.7);
     const bend = between(rng, -0.35, 0.45) * h;
     ctx.strokeStyle = rng() < 0.3 ? "rgb(80 76 62 / 0.6)" : "rgb(34 38 44 / 0.75)";
     ctx.lineWidth = between(rng, 1, 2.2);
@@ -261,34 +261,53 @@ export function drawField(ctx: CanvasRenderingContext2D, scene: WheatScene, fiel
   ctx.globalAlpha = 1;
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.lineCap = "round";
-  for (const s of field.stalks) {
-    stalkPose(s, groundY, pose);
-    const lit = s.variant < 2;
-    ctx.setTransform(dpr, 0, 0, dpr, ox, oy);
-    ctx.globalAlpha = s.alpha * (s.blur === 2 ? 0.7 : s.blur === 1 ? 0.85 : 1);
-    ctx.strokeStyle = s.depth === 0 ? STEM.back : lit ? STEM.lit : STEM.shade;
-    ctx.lineWidth = (s.depth ? 1.4 : 1.1) + s.blur * 0.7;
-    ctx.beginPath();
+  const stalks = field.stalks;
+  // The back row (sorted first) is the cheap layer: all its stems in ONE path and one
+  // stroke at one alpha, then its ears. Only the front row strokes each stem itself.
+  let firstFront = stalks.findIndex((s) => s.depth === 1);
+  if (firstFront < 0) firstFront = stalks.length;
+  ctx.setTransform(dpr, 0, 0, dpr, ox, oy);
+  ctx.globalAlpha = 0.5;
+  ctx.strokeStyle = STEM.back;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  for (let i = 0; i < firstFront; i++) {
+    stalkPose(stalks[i], groundY, pose);
     ctx.moveTo(pose.rootX, pose.rootY);
     ctx.quadraticCurveTo(pose.ctrlX, pose.ctrlY, pose.tipX, pose.tipY);
-    if (s.leaf) {
-      // A leaf blade off the lower stem, arching out and down, carried by the bend.
-      const t = 0.42;
-      const u = 1 - t;
-      const lx = u * u * pose.rootX + 2 * u * t * pose.ctrlX + t * t * pose.tipX;
-      const ly = u * u * pose.rootY + 2 * u * t * pose.ctrlY + t * t * pose.tipY;
-      const L = s.length;
-      const sway = (pose.tipX - pose.rootX) * 0.35;
-      ctx.moveTo(lx, ly);
-      ctx.quadraticCurveTo(lx + s.leaf * L * 0.12 + sway, ly - L * 0.2, lx + s.leaf * L * 0.26 + sway * 1.4, ly - L * 0.06);
+  }
+  ctx.stroke();
+  for (let i = 0; i < stalks.length; i++) {
+    const s = stalks[i];
+    stalkPose(s, groundY, pose);
+    if (s.depth === 1) {
+      const lit = s.variant < 2;
+      ctx.setTransform(dpr, 0, 0, dpr, ox, oy);
+      ctx.globalAlpha = s.alpha * (s.blur === 2 ? 0.7 : s.blur === 1 ? 0.85 : 1);
+      ctx.strokeStyle = lit ? STEM.lit : STEM.shade;
+      ctx.lineWidth = 1.4 + s.blur * 0.7;
+      ctx.beginPath();
+      ctx.moveTo(pose.rootX, pose.rootY);
+      ctx.quadraticCurveTo(pose.ctrlX, pose.ctrlY, pose.tipX, pose.tipY);
+      if (s.leaf) {
+        // A leaf blade off the lower stem, arching out and down, carried by the bend.
+        const t = 0.42;
+        const u = 1 - t;
+        const lx = u * u * pose.rootX + 2 * u * t * pose.ctrlX + t * t * pose.tipX;
+        const ly = u * u * pose.rootY + 2 * u * t * pose.ctrlY + t * t * pose.tipY;
+        const L = s.length;
+        const sway = (pose.tipX - pose.rootX) * 0.35;
+        ctx.moveTo(lx, ly);
+        ctx.quadraticCurveTo(lx + s.leaf * L * 0.16 + sway, ly - L * 0.26, lx + s.leaf * L * 0.34 + sway * 1.4, ly - L * 0.08);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
     const sprite = sprites[s.variant]?.[s.blur];
     if (!sprite) continue;
     ctx.globalAlpha = s.alpha;
     const c = Math.cos(pose.angle) * dpr;
     const sn = Math.sin(pose.angle) * dpr;
-    const scale = s.depth ? 1 : 0.88;
+    const scale = s.depth ? 1 : 0.86;
     ctx.setTransform(c * scale, sn * scale, -sn * scale, c * scale, ox + pose.tipX * dpr, oy + pose.tipY * dpr);
     ctx.drawImage(sprite.canvas, -sprite.px, -sprite.py, sprite.w, sprite.h);
   }

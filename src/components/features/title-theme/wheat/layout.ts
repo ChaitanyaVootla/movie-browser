@@ -72,8 +72,9 @@ export function wheatScene(
   const rng = createRng(seed);
   const groundY = height + 4;
   const right = phone ? width : Math.max(120, width * params.reach);
-  const typical = phone ? clamp(height * 0.3, 44, 72) : clamp(height * params.height, 70, 230);
-  const ear = phone ? clamp(typical * 0.24, 12, 17) : clamp(typical * 0.22, 18, 34);
+  // Short and dense (owner, v2): the ears stay ear-sized while the stems are short.
+  const typical = phone ? clamp(height * 0.19, 30, 46) : clamp(height * params.height, 44, 230);
+  const ear = phone ? clamp(typical * 0.34, 12, 16) : clamp(typical * 0.3, 18, 30);
   const n = phone ? Math.max(10, Math.round(params.stalks / 2)) : params.stalks;
   // The heads reach up to just under the logo, never into it. On a phone the
   // rows are centred over the whole width: the band stays behind the Watch row.
@@ -95,8 +96,11 @@ export function wheatScene(
       const r = rng() * (sides[0] + sides[1]);
       x = r < sides[0] ? r : width - (r - sides[0]);
     }
-    const depth: 0 | 1 = rng() < 0.36 ? 0 : 1;
-    let length = typical * (depth ? between(rng, 0.74, 1.26) : between(rng, 0.66, 1.0));
+    const depth: 0 | 1 = rng() < 0.42 ? 0 : 1;
+    // Mostly an even top with a few heads standing proud and some short ones.
+    const u = rng();
+    const spread = u < 0.12 ? between(rng, 1.2, 1.38) : u > 0.85 ? between(rng, 0.62, 0.78) : between(rng, 0.82, 1.16);
+    let length = typical * (depth ? spread : spread * between(rng, 0.78, 0.92));
     const underLogo = phone || (logo && x > logo.left - 30 && x < logo.left + logo.width + 30);
     if (underLogo) length = Math.min(length, groundY - ceiling - ear * AWN_REACH);
     length = Math.max(typical * 0.45, length);
@@ -119,7 +123,7 @@ export function wheatScene(
       w0: 2 * Math.PI * between(rng, 0.72, 0.98) * Math.sqrt(typical / length),
       zeta: between(rng, 0.3, 0.4),
       gain: between(rng, 0.75, 1.25),
-      leaf: depth && rng() < 0.55 ? (rng() < 0.5 ? -1 : 1) : 0,
+      leaf: depth && rng() < 0.35 ? (rng() < 0.5 ? -1 : 1) : 0,
     });
   }
   // Back row first, so the front row paints over it.

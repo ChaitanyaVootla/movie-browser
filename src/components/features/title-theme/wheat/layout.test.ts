@@ -6,9 +6,9 @@ const logo = { left: 48, top: 276, width: 600, height: 55 };
 const rows = [{ left: 48, top: 363, width: 281, height: 144 }];
 
 describe("wheatScene", () => {
-  it("stands 60 stalks along the bottom from the left edge to ~0.55 of the width (desktop)", () => {
+  it("stands 120 stalks along the bottom from the left edge to ~0.55 of the width (desktop)", () => {
     const s = wheatScene(1440, 540, false, WHEAT_DEFAULTS, rows, logo, 7);
-    expect(s.stalks).toHaveLength(60);
+    expect(s.stalks).toHaveLength(120);
     expect(s.right).toBeCloseTo(1440 * 0.55);
     for (const st of s.stalks) {
       expect(st.x).toBeGreaterThanOrEqual(0);
@@ -21,17 +21,17 @@ describe("wheatScene", () => {
     expect(s.dim).toBe(0.4);
   });
 
-  it("is about 22% of the hero tall, and no ear reaches into the logo", () => {
+  it("is short (about 14% of the hero, v2), and no ear reaches into the logo", () => {
     const s = wheatScene(1440, 540, false, WHEAT_DEFAULTS, rows, logo, 3);
     const mean = s.stalks.reduce((m, st) => m + st.length, 0) / s.stalks.length;
-    expect(mean / 540).toBeGreaterThan(0.15);
-    expect(mean / 540).toBeLessThan(0.27);
+    expect(mean / 540).toBeGreaterThan(0.1);
+    expect(mean / 540).toBeLessThan(0.17);
     for (const st of s.stalks) {
       if (st.x < logo.left - 30 || st.x > logo.left + logo.width + 30) continue;
       expect(s.groundY - st.length - s.ear * AWN_REACH).toBeGreaterThanOrEqual(logo.top + logo.height + 9.9);
     }
     // Main body plainly visible at 1x: the band is well over 11% of the hero.
-    expect(s.band.height / 540).toBeGreaterThan(0.25);
+    expect(s.band.height / 540).toBeGreaterThan(0.2);
   });
 
   it("is sharp in the middle and out of focus at the two ends; the back row paints first", () => {
@@ -45,9 +45,9 @@ describe("wheatScene", () => {
     expect(s.stalks.slice(firstFront).every((st) => st.depth === 1)).toBe(true);
   });
 
-  it("gives a phone half the stalks across the full width of the text block", () => {
+  it("gives a phone half the stalks (60) across the full width of the text block", () => {
     const s = wheatScene(390, 175, true, WHEAT_DEFAULTS, [], null, 5);
-    expect(s.stalks).toHaveLength(30);
+    expect(s.stalks).toHaveLength(60);
     expect(s.right).toBe(390);
     expect(s.band.width).toBeLessThanOrEqual(390);
   });

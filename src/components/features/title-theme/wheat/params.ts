@@ -8,9 +8,9 @@ import { defaultsOf, parseNumbers, type ParamSpec } from "../kit/params";
 import type { SkinParams } from "../skin-params";
 
 export interface WheatParams {
-  /** 20..100 [60]: stalks on desktop (a phone gets half). */
+  /** 30..200 [120]: stalks on desktop (a phone gets half). */
   stalks: number;
-  /** 0.14..0.34 [0.22]: a stalk's typical height, a share of the hero's height (desktop). */
+  /** 0.08..0.34 [0.14]: a stalk's typical height, a share of the hero's height (desktop). */
   height: number;
   /** 0.3..0.8 [0.55]: how far right the band reaches, a share of the hero's width (desktop). */
   reach: number;
@@ -23,8 +23,8 @@ export interface WheatParams {
 }
 
 const SPEC = {
-  stalks: { default: 60, min: 20, max: 100, int: true },
-  height: { default: 0.22, min: 0.14, max: 0.34 },
+  stalks: { default: 120, min: 30, max: 200, int: true },
+  height: { default: 0.14, min: 0.08, max: 0.34 },
   reach: { default: 0.55, min: 0.3, max: 0.8 },
   waveEvery: { default: 6.5, min: 3, max: 20 },
   strength: { default: 1, min: 0, max: 2 },
