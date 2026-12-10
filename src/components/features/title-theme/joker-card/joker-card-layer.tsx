@@ -27,33 +27,42 @@ const CardElement = forwardRef<HTMLDivElement>(function CardElement(_props, ref)
   );
 });
 
+/** Card slots in the layer: up to 3 cards in play at once (2 on a phone). */
+const SLOTS = 3;
+
 /**
- * The Dark Knight: the Joker's calling card. One worn playing card falls the
- * way a card falls (tumbling end over end, sliding in swoops) through the dark
- * left of the hero, lands leaning against its bottom, lies there, and burns
- * from one corner, leaving a curl of smoke; then the next one falls. The
- * pointer bats a falling card, a click flicks one spinning across the hero,
- * scrolling is a wind that takes it up and back (`run-joker-card.ts`). Loaded
- * with next/dynamic (ssr: false). With reduced motion one card lies still at
- * the foot of the hero, face up.
+ * The Dark Knight: the Joker's calling cards. A few worn playing cards fall the
+ * way cards fall (tumbling end over end, sliding in swoops) through the dark
+ * left of the hero, a couple of seconds apart, and land leaning against its
+ * bottom. Each lies there a moment, then does a trick: it stands up, twirls,
+ * and is flicked by an unseen hand to stick into the floor at an angle, and
+ * burns there from one corner, leaving a curl of smoke. The pointer bats a
+ * falling card, a click flicks one spinning across the hero, scrolling is a
+ * wind that takes them up and back (`run-joker-card.ts`). Loaded with
+ * next/dynamic (ssr: false). With reduced motion a few cards lie still at the
+ * foot of the hero, face up.
  */
 export default function JokerCardLayer({ params }: { params?: SkinParams }) {
   const layerRef = useRef<HTMLDivElement>(null);
-  const mainRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const shadowRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const fxRefs = useRef<(HTMLCanvasElement | null)[]>([]);
   const flickRef = useRef<HTMLDivElement>(null);
-  const shadowRef = useRef<HTMLDivElement>(null);
-  const fxRef = useRef<HTMLCanvasElement>(null);
   // Keyed on the values, so a new params object each render does not restart it.
   const { size, rest, burn, gapMin, gapMax, bandLeft, bandRight } = parseJokerCardParams(params);
 
   useEffect(() => {
     const layer = layerRef.current;
-    const main = mainRef.current;
     const flick = flickRef.current;
-    const shadow = shadowRef.current;
-    const fx = fxRef.current;
     const section = layer?.closest("section");
-    if (!layer || !main || !flick || !shadow || !fx || !(section instanceof HTMLElement)) return;
+    if (!layer || !flick || !(section instanceof HTMLElement)) return;
+    const slots = [];
+    for (let i = 0; i < SLOTS; i++) {
+      const card = cardRefs.current[i];
+      const shadow = shadowRefs.current[i];
+      const fx = fxRefs.current[i];
+      if (card && shadow && fx) slots.push({ card, shadow, fx });
+    }
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Development only: ?jokerCard=off leaves it out (the cost check's baseline);
     // ?jokerSeed=N replays one run.
@@ -64,10 +73,8 @@ export default function JokerCardLayer({ params }: { params?: SkinParams }) {
       layer,
       section,
       article: layer.closest<HTMLElement>("[data-title-theme]"),
-      main,
+      slots,
       flick,
-      shadow,
-      fx,
       params: { size, rest, burn, gapMin, gapMax, bandLeft, bandRight },
       reducedMotion,
       seed: seed ? Number(seed) : undefined,
@@ -76,9 +83,32 @@ export default function JokerCardLayer({ params }: { params?: SkinParams }) {
 
   return (
     <div ref={layerRef} aria-hidden="true" className={styles.layer} data-joker-card="">
-      <div ref={shadowRef} className={styles.shadow} />
-      <CardElement ref={mainRef} />
-      <canvas ref={fxRef} className={styles.fx} />
+      {Array.from({ length: SLOTS }, (_, i) => (
+        <div
+          key={`shadow-${i}`}
+          ref={(el) => {
+            shadowRefs.current[i] = el;
+          }}
+          className={styles.shadow}
+        />
+      ))}
+      {Array.from({ length: SLOTS }, (_, i) => (
+        <CardElement
+          key={`card-${i}`}
+          ref={(el) => {
+            cardRefs.current[i] = el;
+          }}
+        />
+      ))}
+      {Array.from({ length: SLOTS }, (_, i) => (
+        <canvas
+          key={`fx-${i}`}
+          ref={(el) => {
+            fxRefs.current[i] = el;
+          }}
+          className={styles.fx}
+        />
+      ))}
       <CardElement ref={flickRef} />
     </div>
   );

@@ -111,8 +111,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   doodles: 4,
   // ~2.3-4.3% at 4x (30 fps scanning, 60 while interacting) on the dev build.
   hud: 6,
-  // ~1.3-1.8% at 4x while falling, ~3-4% for the 3 s burn, 0 between cards (dev build).
-  "joker-card": 6,
+  // v2: three cards + a trick before each burn; ~1.6-2% at 4x with all three falling (dev build).
+  "joker-card": 8,
   // 0 JS at rest (compositor animations), ~2-3 ms/frame at 4x while winding (dev build).
   mixtape: 5,
   // ~1.2-1.4% at 4x idle (25 fps), 30 fps while scrolling, DPR capped 1.5 (dev build).

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { aeroFor, createRng } from "./aero";
-import { bat, createCard, poseOf, restingCard, scrollWind, spawn, stepCard, wrapAngle, type CardTraits } from "./card";
+import { bat, createCard, planTrick, poseOf, restingCard, scrollWind, spawn, spotOf, stepCard, wrapAngle, type CardTraits, type JokerCard } from "./card";
 import { cardScene } from "./layout";
 import { JOKER_CARD_DEFAULTS } from "./params";
 import { lightFor, lowestY, rotation } from "./pose";
+import { IMPACT_MS, TRICK_MS, TWIRL_MS, WINDUP_MS, trickPose } from "./trick";
 
 const scene = cardScene(1425, 540, false, JOKER_CARD_DEFAULTS, 540, [{ left: 48, top: 467, right: 305, bottom: 507 }]);
 const traits: CardTraits = { restMs: 5000, burnMs: 1600, smokeMs: 1500, gapMinMs: 8000, gapMaxMs: 15000 };
@@ -37,8 +38,8 @@ describe("card life", () => {
       expect(now).toBeGreaterThan(4500);
       expect(now).toBeLessThan(9000);
       const pose = poseOf(c, scene, now);
-      expect(pose.x).toBeGreaterThanOrEqual(scene.land.l - 0.5);
-      expect(pose.x).toBeLessThanOrEqual(scene.land.r + 0.5);
+      expect(pose.x).toBeGreaterThanOrEqual(scene.lands[0].l - 0.5);
+      expect(pose.x).toBeLessThanOrEqual(scene.lands[0].r + 0.5);
       expect(lowestY(pose, rotation(pose), scene.W, scene.L)).toBeCloseTo(scene.groundY, 3);
       expect(lightFor(rotation(pose)).face).toBe(true);
     }
@@ -68,7 +69,7 @@ describe("card life", () => {
         if (c.mode === "fall") break;
       }
     }
-    expect(seen).toEqual(["burn", "smoke", "wait", "fall"]);
+    expect(seen).toEqual(["trick", "burn", "smoke", "wait", "fall"]);
     expect(t - waitStart).toBeGreaterThanOrEqual(8000);
     expect(t - waitStart).toBeLessThanOrEqual(15100);
   });
@@ -121,12 +122,68 @@ describe("card life", () => {
     expect(c.mode).toBe("rest");
     expect(lightFor(rotation(pose)).face).toBe(true);
     expect(lowestY(pose, rotation(pose), scene.W, scene.L)).toBeCloseTo(scene.groundY, 3);
-    expect(pose.x).toBeLessThan((scene.land.l + scene.land.r) / 2);
+    expect(pose.x).toBeLessThan((scene.lands[0].l + scene.lands[0].r) / 2);
   });
 
   it("wrapAngle folds into [-PI, PI]", () => {
     expect(Math.abs(wrapAngle(3 * Math.PI))).toBeCloseTo(Math.PI);
     expect(wrapAngle(-0.5)).toBeCloseTo(-0.5);
     expect(Math.abs(wrapAngle(7))).toBeLessThanOrEqual(Math.PI);
+  });
+});
+
+describe("a few cards and the trick", () => {
+  it("three cards in play land on separate spots, never stacked", () => {
+    const rng = createRng(21);
+    const aero = aeroFor(scene.L);
+    const cards: JokerCard[] = [0, 1, 2].map((i) => createCard(scene, rng, 0, 250 + i * 2300, i));
+    let now = 0;
+    let minGap = Infinity;
+    while (now < 40000) {
+      now += 1000 / 60;
+      for (const c of cards) stepCard(c, 1 / 60, now, scene, traits, rng, aero, cards);
+      const spots = cards.map(spotOf).filter((s): s is number => s !== null);
+      for (let i = 0; i < spots.length; i++)
+        for (let j = i + 1; j < spots.length; j++) minGap = Math.min(minGap, Math.abs(spots[i] - spots[j]));
+    }
+    expect(minGap).toBeGreaterThan(scene.W * 1.2);
+  });
+
+  it("the trick flicks the card to a free spot and sticks it into the floor at an angle", () => {
+    const rng = createRng(5);
+    const c = restingCard(scene, rng, 0, 0);
+    const other = restingCard(scene, rng, 0, 1);
+    const tr = planTrick(c, scene, rng, 1000, [c, other]);
+    expect(Math.abs(tr.tx - tr.x0)).toBeGreaterThan(scene.W * 1.5);
+    expect(Math.abs(tr.tx - (spotOf(other) ?? 0))).toBeGreaterThan(scene.W * 1.2);
+    expect(Math.abs(tr.twistT)).toBeGreaterThan(0.4);
+    const stuck = trickPose(tr, 1000 + TRICK_MS, scene.cam, scene.L);
+    // Its lowest corner is past the foot of the hero: stuck in.
+    expect(lowestY(stuck, rotation(stuck), scene.W, scene.L)).toBeGreaterThan(scene.height);
+    expect(lightFor(rotation(stuck)).face).toBe(true);
+  });
+
+  it("the trick moves without jumps between its phases, and faces us after the twirl", () => {
+    const rng = createRng(6);
+    const c = restingCard(scene, rng, 0, 0);
+    const tr = planTrick(c, scene, rng, 0, [c]);
+    const rest = poseOf(c, scene, 0);
+    const p0 = trickPose(tr, 0, scene.cam, scene.L);
+    expect(p0.x).toBeCloseTo(rest.x);
+    expect(p0.y).toBeCloseTo(rest.y);
+    for (const b of [TWIRL_MS, WINDUP_MS, IMPACT_MS]) {
+      const a = trickPose(tr, b - 0.5, scene.cam, scene.L);
+      const z = trickPose(tr, b + 0.5, scene.cam, scene.L);
+      expect(Math.abs(a.x - z.x)).toBeLessThan(scene.L * 0.1);
+      expect(Math.abs(a.y - z.y)).toBeLessThan(scene.L * 0.1);
+      expect(Math.abs(wrapAngle(a.twist - z.twist))).toBeLessThan(0.15);
+    }
+    expect(lightFor(rotation(trickPose(tr, TWIRL_MS - 1, scene.cam, scene.L))).face).toBe(true);
+  });
+
+  it("reduced motion: a few cards lie apart at the foot of the hero", () => {
+    const xs = [0, 1, 2].map((i) => poseOf(restingCard(scene, createRng(1), 0, i), scene, 0).x);
+    expect(Math.abs(xs[1] - xs[0])).toBeGreaterThan(scene.W * 1.2);
+    expect(Math.abs(xs[2] - xs[1])).toBeGreaterThan(scene.W * 1.2);
   });
 });

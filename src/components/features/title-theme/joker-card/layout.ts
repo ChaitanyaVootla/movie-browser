@@ -36,9 +36,16 @@ export function cardScene(
   const nearFloor = controls.filter((c) => c.bottom > groundY - L * 1.3 && c.top < groundY && c.left < width * 0.55);
   if (phone) {
     const firstLeft = nearFloor.reduce((m, c) => Math.min(m, c.left), width * 0.3);
-    // The gutter left of the Watch row is narrow: the card lands against the left edge, leaning left.
+    // The gutters beside the Watch row are narrow: a card lands against the left edge, and a
+    // second one against the right edge when there is room there.
     const landL = W * 0.55 + 4;
     const landR = Math.max(landL, Math.min(width * 0.3, firstLeft - W * 0.75 - 8));
+    const floorAll = controls.filter((c) => c.bottom > groundY - L * 1.3 && c.top < groundY);
+    const lastRight = floorAll.reduce((m, c) => Math.max(m, c.right), width * 0.7);
+    const rightL = Math.max(width * 0.7, lastRight + W * 0.55 + 4);
+    const rightR = width - W * 0.5 - 2;
+    const lands = [{ l: landL, r: landR }];
+    if (rightR >= rightL) lands.push({ l: rightL, r: rightR });
     return {
       width,
       height,
@@ -47,7 +54,7 @@ export function cardScene(
       spawnY: -L * 0.8,
       groundY,
       band: { l: width * 0.08 + W / 2, r: width * 0.5 },
-      land: { l: landL, r: landR },
+      lands,
       cam: CAM,
       phone,
     };
@@ -63,7 +70,7 @@ export function cardScene(
     spawnY: -L * 0.8,
     groundY,
     band: { l: width * params.bandLeft + W / 2, r: width * params.bandRight },
-    land: { l: landL, r: landR },
+    lands: [{ l: landL, r: landR }],
     cam: CAM,
     phone,
   };

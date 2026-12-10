@@ -11,6 +11,7 @@
 
 import { clamp, lerp, smooth, stepPlate, type Aero, type PlateState, type Rng } from "./aero";
 import { lowestY, rotation, type Pose } from "./pose";
+import { stuckPose, TRICK_MS, trickPose, type Trick } from "./trick";
 
 export interface Band {
   l: number;
@@ -27,9 +28,9 @@ export interface CardScene {
   spawnY: number;
   /** The floor: a landed card's lowest corner rests on it. */
   groundY: number;
-  /** Where the falling card's centre may be (x), and where it may land. */
+  /** Where the falling card's centre may be (x), and the stretches of floor it may land on. */
   band: Band;
-  land: Band;
+  lands: Band[];
   /** The scene's tilt (see `pose.ts`). */
   cam: number;
   phone: boolean;
@@ -43,10 +44,14 @@ export interface CardTraits {
   gapMaxMs: number;
 }
 
-export type Mode = "wait" | "fall" | "settle" | "rest" | "burn" | "smoke";
+export type Mode = "wait" | "fall" | "settle" | "rest" | "trick" | "burn" | "smoke";
 
 export interface JokerCard {
   mode: Mode;
+  /** Which stretch of floor (scene.lands) it heads for. */
+  landBand: number;
+  /** The trick before the burn; after it, the card burns where it stuck. */
+  trick: Trick | null;
   /** performance.now() at which the current mode ends (wait, settle, rest, burn, smoke). */
   until: number;
   x: number;
@@ -107,9 +112,11 @@ function newPlate(rng: Rng, L: number): PlateState {
   };
 }
 
-export function createCard(scene: CardScene, rng: Rng, now: number, firstFallInMs: number): JokerCard {
+export function createCard(scene: CardScene, rng: Rng, now: number, firstFallInMs: number, landBand = 0): JokerCard {
   const c: JokerCard = {
     mode: "wait",
+    landBand: landBand % Math.max(1, scene.lands.length),
+    trick: null,
     until: now + firstFallInMs,
     x: lerp(scene.band.l, scene.band.r, 0.5),
     y: scene.spawnY,
@@ -134,10 +141,14 @@ export function createCard(scene: CardScene, rng: Rng, now: number, firstFallInM
 }
 
 /** A new card comes in at the top, somewhere other than the last one. */
-export function spawn(c: JokerCard, scene: CardScene, rng: Rng, _now: number): void {
+export function spawn(c: JokerCard, scene: CardScene, rng: Rng, _now: number, others: readonly JokerCard[] = []): void {
   const { l, r } = scene.band;
+  // Somewhere new, and clear of the other cards in the air: a scattered hand, not a stack.
+  const crowded = (x: number) =>
+    (c.lastSpawnX >= 0 && Math.abs(x - c.lastSpawnX) < (r - l) * 0.3) ||
+    others.some((o) => o !== c && o.mode === "fall" && Math.abs(o.x - x) < (r - l) * 0.22);
   let x = lerp(l, r, rng());
-  for (let i = 0; i < 6 && c.lastSpawnX >= 0 && Math.abs(x - c.lastSpawnX) < (r - l) * 0.3; i++) x = lerp(l, r, rng());
+  for (let i = 0; i < 8 && crowded(x); i++) x = lerp(l, r, rng());
   c.lastSpawnX = x;
   c.mode = "fall";
   c.until = 0;
@@ -156,6 +167,7 @@ export function spawn(c: JokerCard, scene: CardScene, rng: Rng, _now: number): v
   c.lift = 0;
   c.from = null;
   c.to = null;
+  c.trick = null;
 }
 
 export function poseOf(c: JokerCard, scene: CardScene, now: number): Pose {
@@ -168,6 +180,8 @@ export function poseOf(c: JokerCard, scene: CardScene, now: number): Pose {
     phi: phiOf(c),
     twist: c.twist,
   };
+  if (c.trick && c.mode === "trick") return trickPose(c.trick, now, scene.cam, scene.L);
+  if (c.trick && (c.mode === "burn" || c.mode === "smoke")) return stuckPose(c.trick, scene.cam);
   if (c.mode === "settle" && c.from && c.to) {
     const t = clamp((now - c.settleAt) / SETTLE_MS, 0, 1);
     // Flops over fast and lands; a small rock as it settles.
@@ -205,35 +219,69 @@ function restPoseAt(x: number, scene: CardScene, rng: Rng, side: -1 | 1): { x: n
   };
 }
 
-/** A card lying at the foot of the hero, for reduced motion (and for shoot scripts). */
-export function restingCard(scene: CardScene, rng: Rng, now: number): JokerCard {
-  const c = createCard(scene, rng, now, 0);
+/** Card `index` of a few lying at the foot of the hero, for reduced motion (and for shoot scripts). */
+export function restingCard(scene: CardScene, rng: Rng, now: number, index = 0): JokerCard {
+  const n = scene.lands.length;
+  const band = scene.lands[index % n];
+  const c = createCard(scene, rng, now, 0, index % n);
   c.mode = "rest";
   c.until = Number.POSITIVE_INFINITY;
-  c.to = restPoseAt(lerp(scene.land.l, scene.land.r, 0.35), scene, rng, -1);
-  c.to.twist = -0.16;
-  c.to.yaw = 0.08;
+  // On one stretch of floor they lie spread out, the first on the left.
+  const share = n > 1 ? 0.5 : [0.12, 0.55, 0.95][Math.floor(index / n) % 3];
+  const side: -1 | 1 = index % 2 ? 1 : -1;
+  c.to = restPoseAt(lerp(band.l, band.r, share), scene, rng, side);
+  c.to.twist = side * (0.12 + 0.06 * index);
+  c.to.yaw = side * 0.08;
   c.x = c.to.x;
   return c;
+}
+
+/** Where a card lies or will lie on the floor (null while it falls or between cards). */
+export function spotOf(c: JokerCard): number | null {
+  if (c.trick && (c.mode === "trick" || c.mode === "burn" || c.mode === "smoke")) return c.trick.tx;
+  if (c.to && (c.mode === "settle" || c.mode === "rest" || c.mode === "trick")) return c.to.x;
+  return null;
+}
+
+/** The free x in `band` nearest to `want`, at least `gap` from every taken spot (or `want` clamped). */
+export function freeSpot(band: Band, want: number, taken: readonly number[], gap: number): number {
+  const ok = (x: number) => taken.every((t) => Math.abs(t - x) >= gap);
+  const x0 = clamp(want, band.l, band.r);
+  if (ok(x0)) return x0;
+  for (let d = gap * 0.25; d <= band.r - band.l + gap; d += gap * 0.25) {
+    for (const x of [x0 - d, x0 + d]) if (x >= band.l && x <= band.r && ok(x)) return x;
+  }
+  return x0;
 }
 
 /** The air the falling card is in at (x, y): soft walls that narrow toward the landing band, and the scroll wind. */
 function airAt(c: JokerCard, scene: CardScene): { u: number; v: number } {
   const p = clamp((c.y - scene.spawnY) / Math.max(1, scene.groundY - scene.spawnY), 0, 1);
   const k = smooth(0.5, 0.95, p);
-  const l = lerp(scene.band.l, scene.land.l, k);
-  const r = lerp(scene.band.r, scene.land.r, k);
+  const land = scene.lands[c.landBand] ?? scene.lands[0];
+  const l = lerp(scene.band.l, land.l, k);
+  const r = lerp(scene.band.r, land.r, k);
   let u = 0;
   if (c.x < l) u = (l - c.x) * WALL;
   else if (c.x > r) u = (r - c.x) * WALL;
   return { u: u / SLIDE_X, v: c.lift };
 }
 
-function touchDown(c: JokerCard, scene: CardScene, rng: Rng, now: number): void {
+function taken(c: JokerCard, others: readonly JokerCard[]): number[] {
+  const out: number[] = [];
+  for (const o of others) {
+    const s = o === c ? null : spotOf(o);
+    if (s !== null) out.push(s);
+  }
+  return out;
+}
+
+function touchDown(c: JokerCard, scene: CardScene, rng: Rng, now: number, others: readonly JokerCard[]): void {
   const phi = phiOf(c);
-  const x = clamp(c.x + c.plate.u * SLIDE_X * 0.12, scene.land.l, scene.land.r);
+  const land = scene.lands[c.landBand] ?? scene.lands[0];
+  const x = freeSpot(land, c.x + c.plate.u * SLIDE_X * 0.12, taken(c, others), scene.W * 1.3);
   // It tips the way it was sliding (on a phone, always away from the controls).
-  const side: -1 | 1 = scene.phone ? -1 : c.plate.u >= 0 ? 1 : -1;
+  const side: -1 | 1 = scene.phone ? (land.l > scene.width / 2 ? 1 : -1) : c.plate.u >= 0 ? 1 : -1;
   const to = restPoseAt(x, scene, rng, side);
   // Flop onto the face by the shorter way round.
   to.phi = phi + wrapAngle(to.phi - phi);
@@ -246,12 +294,49 @@ function touchDown(c: JokerCard, scene: CardScene, rng: Rng, now: number): void 
   c.burnCorner = rng() < 0.5 ? -1 : 1;
 }
 
-/** Advance one frame. dt in s, now in ms. */
-export function stepCard(c: JokerCard, dt: number, now: number, scene: CardScene, traits: CardTraits, rng: Rng, aero: Aero): void {
+/**
+ * Plans the trick for a card lying on the floor: where the flick sends it (a free
+ * spot on any stretch of floor, a few card widths away), and how it sticks there.
+ */
+export function planTrick(c: JokerCard, scene: CardScene, rng: Rng, now: number, others: readonly JokerCard[]): Trick {
+  const p = poseOf(c, scene, now);
+  const W = scene.W;
+  const busy = taken(c, others);
+  let tx = p.x;
+  for (let i = 0; i < 16; i++) {
+    const band = scene.lands[Math.floor(rng() * scene.lands.length)];
+    const x = lerp(band.l, band.r, rng());
+    const d = Math.abs(x - p.x);
+    if (d >= W * 1.6 && d <= W * 6 && busy.every((b) => Math.abs(b - x) >= W * 1.3)) {
+      tx = x;
+      break;
+    }
+  }
+  // No room (a phone gutter): it hops up and sticks back down where it was.
+  const dir: -1 | 1 = tx === p.x ? (rng() < 0.5 ? -1 : 1) : tx > p.x ? 1 : -1;
+  const twistT = dir * lerp(0.42, 0.6, rng());
+  const phiT = LEAN - scene.cam;
+  // Buried a little past the foot of the hero, so it reads as stuck into the floor.
+  const probe: Pose = { x: tx, y: 0, scale: 1, cam: scene.cam, yaw: 0, phi: phiT, twist: twistT };
+  const ty = scene.height + scene.L * 0.08 - lowestY(probe, rotation(probe), W, scene.L);
+  return { at: now, x0: p.x, y0: p.y, phi0: p.phi, yaw0: p.yaw, twist0: p.twist, hy: p.y - scene.L * 0.75, tx, ty, phiT, twistT, dir };
+}
+
+/** Advance one frame. dt in s, now in ms. `others` are the other cards in play (spots on the floor). */
+export function stepCard(
+  c: JokerCard,
+  dt: number,
+  now: number,
+  scene: CardScene,
+  traits: CardTraits,
+  rng: Rng,
+  aero: Aero,
+  others: readonly JokerCard[] = []
+): void {
   c.t += dt;
   switch (c.mode) {
     case "wait":
-      if (now >= c.until) spawn(c, scene, rng, now);
+      if (now >= c.until) spawn(c, scene, rng, now, others);
       return;
     case "settle":
       if (now >= c.until) {
@@ -260,6 +345,15 @@ export function stepCard(c: JokerCard, dt: number, now: number, scene: CardScene
       }
       return;
     case "rest":
+      if (now >= c.until) {
+        c.trick = planTrick(c, scene, rng, now, others);
+        c.mode = "trick";
+        c.until = now + TRICK_MS;
+        // The fire starts at the bottom corner that is still above the floor.
+        c.burnCorner = c.trick.dir > 0 ? -1 : 1;
+      }
+      return;
+    case "trick":
       if (now >= c.until) {
         c.mode = "burn";
         c.until = now + traits.burnMs;
@@ -312,7 +406,7 @@ export function stepCard(c: JokerCard, dt: number, now: number, scene: CardScene
   }
   if (c.plate.v > 0 && c.y > scene.groundY - scene.L) {
     const pose = poseOf(c, scene, now);
-    if (lowestY(pose, rotation(pose), scene.W, scene.L) >= scene.groundY) touchDown(c, scene, rng, now);
+    if (lowestY(pose, rotation(pose), scene.W, scene.L) >= scene.groundY) touchDown(c, scene, rng, now, others);
   }
 }
 

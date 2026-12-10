@@ -1,14 +1,20 @@
 /**
- * The Joker's card over The Dark Knight's hero: the loop, the input, the
+ * The Joker's cards over The Dark Knight's hero: the loop, the input, the
  * page's rules (pause off screen and in hidden tabs, the frame-time governor,
  * reduced motion).
  *
- * Cost model: each side of the card is painted ONCE into a small canvas; a
- * falling frame is the plate model's arithmetic and one CSS transform (3D,
- * compositor) plus two opacities. The canvas is drawn per frame only while the
- * card burns (1.6 s, one pass over its pixels) and the small smoke canvas only
- * while there is smoke. While the card lies there and between cards, the loop
- * sleeps on a timer. Nothing in the frame loop or input handlers reads layout.
+ * A few cards are in play at once (3 on desktop, 2 on a phone), each in its
+ * own slot with its own life (`card.ts`): it falls, lands, lies there, does
+ * the trick (`trick.ts`), burns where it stuck and smokes; the first falls
+ * at once and the others follow a couple of seconds apart, so they never move
+ * in step.
+ *
+ * Cost model: each side of a card is painted ONCE (the art is shared and copied
+ * onto each card); a falling frame is the plate model's arithmetic and one CSS
+ * transform (3D, compositor) plus two opacities per card. A canvas is drawn per
+ * frame only while its card burns (only the pixels near the line) and a slot's
+ * small fx canvas only while it has dust or smoke. While every card lies still
+ * or waits, the loop sleeps on a timer. Nothing in the loop or input reads layout.
  *
  * Input never blocks the page: the layer is `pointer-events: none`, every
  * listener is passive on window, nothing calls preventDefault, and a click on a
@@ -31,53 +37,72 @@ import {
   type JokerCard,
   type Mode,
 } from "./card";
+import { dress, hideView, showPose, sizeView, viewOf, type CardView } from "./card-view";
 import { flickPose, idleFlick, stepFlick, throwFlick } from "./flick";
-import { createFx, drawFx, emit, fxAlive, smokeSprite, type Fx } from "./fx";
+import { createFx, drawFx, emit, fxAlive, kickDust, smokeSprite, type Fx } from "./fx";
 import { measureCardScene } from "./layout";
 import type { JokerCardParams } from "./params";
-import { cssTransform, lightFor, project, rotation, type Pose } from "./pose";
+import { project, rotation, type Pose } from "./pose";
+import { IMPACT_MS, trickFlash } from "./trick";
+
+export interface JokerCardSlotParts {
+  card: HTMLElement;
+  shadow: HTMLElement;
+  fx: HTMLCanvasElement;
+}
 
 export interface JokerCardParts {
   layer: HTMLElement;
   section: HTMLElement;
   /** The title's <article> (carries `data-fx-quality`). */
   article: HTMLElement | null;
-  main: HTMLElement;
+  slots: JokerCardSlotParts[];
   flick: HTMLElement;
-  shadow: HTMLElement;
-  fx: HTMLCanvasElement;
   params: JokerCardParams;
   reducedMotion: boolean;
   /** Development: a fixed seed. */
   seed?: number;
 }
 
-interface CardView {
-  root: HTMLElement;
-  face: HTMLCanvasElement;
-  back: HTMLCanvasElement;
-  shade: [HTMLElement, HTMLElement];
-  glint: [HTMLElement, HTMLElement];
-  edges: HTMLElement[];
-  last: { transform: string; shade: string; glint: string; edge: string; visible: boolean; side: number };
+/** One card in play and everything on the page that belongs to it. */
+interface Slot {
+  card: JokerCard | null;
+  view: CardView;
+  shadow: HTMLElement;
+  fxCanvas: HTMLCanvasElement;
+  mode: Mode | null;
+  burn: { field: BurnField; out: ImageData; ctx: CanvasRenderingContext2D; startedAt: number; front: number } | null;
+  fx: Fx;
+  glowAt: { x: number; y: number } | null;
+  /** Where the smoke rises from: the glow, smoothed, so the column does not zigzag with the fire. */
+  smokeAt: { x: number; y: number } | null;
+  fxBox: { left: number; top: number; w: number; h: number };
+  fxShown: boolean;
+  dusted: boolean;
+  lastShadow: string;
 }
 
 /** Development counters and jumps for the perf and render scripts (`window.__jokerCard`). */
 interface JokerCardDebug {
   frames: number;
   workMs: number;
+  /** Slot 0, for the scripts that follow one card. */
   mode: Mode;
   x: number;
   y: number;
+  modes: () => string[];
   bats: number;
   flicks: number;
   scene: () => CardScene | null;
+  /** Every card in play starts falling now, a little apart. */
   fall: () => void;
+  /** Slot 0 lies at the foot of the hero (the others keep going). */
   rest: () => void;
+  /** Slot 0 lies there and burns now, no trick (the cost script). */
   burn: () => void;
-  flick: (x: number, y: number) => void;
-  /** End the current wait or rest now (a landed card starts burning). */
+  /** End slot 0's current wait or rest now (a lying card does its trick). */
   hurry: () => void;
+  flick: (x: number, y: number) => void;
 }
 
 const INTERACTIVE =
@@ -85,6 +110,8 @@ const INTERACTIVE =
 const FRAME_MS = 1000 / 60;
 const CHEAP_FRAME_MS = 1000 / 30;
 const SMOKE_MS = 1500;
+/** The first card falls at once, the next ones this far apart (plus a little chance). */
+const STAGGER_MS = 2300;
 
 function quality(article: HTMLElement | null): number {
   const raw = article?.dataset.fxQuality ?? document.documentElement.dataset.fxQuality;
@@ -92,32 +119,31 @@ function quality(article: HTMLElement | null): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function viewOf(root: HTMLElement): CardView | null {
-  const sides = root.querySelectorAll<HTMLElement>("[data-side]");
-  const face = sides[0]?.querySelector("canvas");
-  const back = sides[1]?.querySelector("canvas");
-  const shade = [sides[0]?.querySelector<HTMLElement>("[data-shade]"), sides[1]?.querySelector<HTMLElement>("[data-shade]")];
-  const glint = [sides[0]?.querySelector<HTMLElement>("[data-glint]"), sides[1]?.querySelector<HTMLElement>("[data-glint]")];
-  const edges = Array.from(root.querySelectorAll<HTMLElement>("[data-edge]"));
-  if (!face || !back || !shade[0] || !shade[1] || !glint[0] || !glint[1] || edges.length !== 2) return null;
-  return {
-    root,
-    face,
-    back,
-    shade: [shade[0], shade[1]],
-    glint: [glint[0], glint[1]],
-    edges,
-    last: { transform: "", shade: "", glint: "", edge: "", visible: false, side: -1 },
-  };
-}
-
 export function runJokerCard(parts: JokerCardParts): () => void {
-  const { layer, section, article, shadow, fx: fxCanvas, params, reducedMotion } = parts;
-  const mainView = viewOf(parts.main);
-  const flickView = viewOf(parts.flick);
-  if (!mainView || !flickView) return () => {};
-  const main = mainView;
-  const thrown = flickView;
+  const { layer, section, article, params, reducedMotion } = parts;
+  const thrownView = viewOf(parts.flick);
+  const allSlots: Slot[] = [];
+  for (const p of parts.slots) {
+    const view = viewOf(p.card);
+    if (!view) continue;
+    allSlots.push({
+      card: null,
+      view,
+      shadow: p.shadow,
+      fxCanvas: p.fx,
+      mode: null,
+      burn: null,
+      fx: createFx(() => 0.5),
+      glowAt: null,
+      smokeAt: null,
+      fxBox: { left: 0, top: 0, w: 0, h: 0 },
+      fxShown: false,
+      dusted: false,
+      lastShadow: "",
+    });
+  }
+  if (!thrownView || !allSlots.length) return () => {};
+  const thrown = thrownView;
   const rng = createRng(parts.seed ?? (Math.random() * 2 ** 32) >>> 0);
   const traits: CardTraits = {
     restMs: params.rest * 1000,
@@ -129,9 +155,9 @@ export function runJokerCard(parts: JokerCardParts): () => void {
 
   let scene: CardScene | null = null;
   let aero = aeroFor(60);
-  let card: JokerCard | null = null;
+  /** The slots in use: 3 on a desktop, 2 on a phone. */
+  let slots: Slot[] = [];
   const flick = idleFlick();
-  let fx: Fx = createFx(rng);
   const sprite = smokeSprite();
   let level = quality(article);
   let visible = true;
@@ -139,7 +165,6 @@ export function runJokerCard(parts: JokerCardParts): () => void {
   let wake = 0;
   let last = 0;
   let disposed = false;
-  let mode: Mode | null = null;
   let firstSpawn = true;
   let pageLeft = 0;
   let pageTop = 0;
@@ -154,13 +179,8 @@ export function runJokerCard(parts: JokerCardParts): () => void {
   let artKey = "";
   let artDpr = 1;
   let artPixels: Uint8ClampedArray | null = null;
-  // The burn in flight.
-  let burn: { field: BurnField; out: ImageData; ctx: CanvasRenderingContext2D; startedAt: number; front: number } | null = null;
-  let glowAt: { x: number; y: number } | null = null;
-  // Where the smoke rises from: the glow, smoothed, so the column does not zigzag with the fire.
-  let smokeAt: { x: number; y: number } | null = null;
-  let fxBox = { left: 0, top: 0, w: 0, h: 0 };
-  let fxShown = false;
+
+  const cards = () => slots.map((s) => s.card).filter((c): c is JokerCard => c !== null);
 
   const debug: JokerCardDebug | null =
     process.env.NODE_ENV !== "production"
@@ -170,69 +190,55 @@ export function runJokerCard(parts: JokerCardParts): () => void {
           mode: "wait",
           x: 0,
           y: 0,
+          modes: () => slots.map((s) => s.card?.mode ?? "-"),
           bats: 0,
           flicks: 0,
           scene: () => scene,
           fall: () => {
-            if (!card || !scene) return;
-            spawn(card, scene, rng, performance.now());
+            if (!scene) return;
+            const now = performance.now();
+            slots.forEach((s, i) => {
+              if (!s.card || !scene) return;
+              spawn(s.card, scene, rng, now, cards());
+              s.card.y = lerp(scene.spawnY, scene.groundY, 0.28 - i * 0.13);
+            });
             start();
           },
           rest: () => {
-            if (!scene) return;
+            const s = slots[0];
+            if (!scene || !s) return;
             const now = performance.now();
-            card = restingCard(scene, rng, now);
-            card.until = now + traits.restMs;
+            s.card = restingCard(scene, rng, now, 0);
+            s.card.until = now + traits.restMs;
             start();
             render(now);
           },
           burn: () => {
-            if (!scene) return;
+            const s = slots[0];
+            if (!scene || !s) return;
             const now = performance.now();
-            card = restingCard(scene, rng, now);
-            card.mode = "burn";
-            card.until = now + traits.burnMs;
-            card.burnCorner = rng() < 0.5 ? -1 : 1;
+            s.card = restingCard(scene, rng, now, 0);
+            s.card.mode = "burn";
+            s.card.until = now + traits.burnMs;
             start();
           },
           hurry: () => {
-            if (card && Number.isFinite(card.until)) card.until = performance.now();
+            const c = slots[0]?.card;
+            if (c && Number.isFinite(c.until)) c.until = performance.now();
             start();
           },
           flick: (x: number, y: number) => {
             if (!scene) return;
             throwFlick(flick, x, y, scene.width, rng, performance.now());
-            dress(thrown);
+            dressView(thrown);
             start();
           },
         }
       : null;
   if (debug) (window as unknown as { __jokerCard?: JokerCardDebug }).__jokerCard = debug;
 
-
-  function sizeView(v: CardView): void {
-    if (!scene) return;
-    v.root.style.width = `${scene.W}px`;
-    v.root.style.height = `${scene.L}px`;
-    v.edges[0].style.top = "0px";
-    v.edges[1].style.top = `${scene.L}px`;
-  }
-
-  /** Copies the art onto a card's two canvases (a fresh, unburnt card). */
-  function dress(v: CardView): void {
-    if (!scene) return;
-    for (const [dst, src] of [
-      [v.face, faceArt],
-      [v.back, backArt],
-    ] as const) {
-      dst.width = src.width;
-      dst.height = src.height;
-      dst.style.width = `${scene.W}px`;
-      dst.style.height = `${scene.L}px`;
-      const ctx = dst.getContext("2d");
-      ctx?.clearRect(0, 0, dst.width, dst.height);
-      ctx?.drawImage(src, 0, 0);
-    }
+  function dressView(v: CardView): void {
+    if (scene) dress(v, faceArt, backArt, scene.W, scene.L);
   }
 
   function paint(): void {
@@ -245,11 +251,11 @@ export function runJokerCard(parts: JokerCardParts): () => void {
     paintFace(faceArt, scene.W, scene.L, dpr);
     paintBack(backArt, scene.W, scene.L, dpr);
     artPixels = faceArt.getContext("2d")?.getImageData(0, 0, faceArt.width, faceArt.height).data ?? null;
-    sizeView(main);
-    sizeView(thrown);
-    dress(main);
-    dress(thrown);
-    burn = null;
+    for (const v of [...allSlots.map((s) => s.view), thrown]) {
+      sizeView(v, scene.W, scene.L);
+      dressView(v);
+    }
+    for (const s of allSlots) s.burn = null;
   }
 
   function measure(): void {
@@ -263,172 +269,180 @@ export function runJokerCard(parts: JokerCardParts): () => void {
     aero = aeroFor(next.L);
     paint();
     const now = performance.now();
-    if (!card) {
-      card = reducedMotion ? restingCard(next, rng, now) : createCard(next, rng, now, 250);
-    } else if (old && (old.width !== next.width || old.height !== next.height)) {
+    const want = Math.min(allSlots.length, next.phone ? 2 : 3);
+    const resized = old !== null && (old.width !== next.width || old.height !== next.height);
+    if (slots.length !== want || (reducedMotion && resized)) {
+      for (const s of allSlots.slice(want)) retire(s);
+      slots = allSlots.slice(0, want);
+      slots.forEach((s, i) => {
+        if (s.card && !reducedMotion) return;
+        s.card = reducedMotion
+          ? restingCard(next, rng, now, i)
+          : createCard(next, rng, now, i === 0 ? 250 : 250 + i * STAGGER_MS + rng() * 900, i);
+      });
+    } else if (resized && old) {
       const kx = next.width / old.width;
-      card.x *= kx;
-      if (card.to) card.to.x *= kx;
-      if (reducedMotion) card = restingCard(next, rng, now);
+      for (const c of cards()) {
+        c.x *= kx;
+        if (c.to) c.to.x *= kx;
+        if (c.trick) c.trick.tx *= kx;
+      }
     }
-    shadow.style.width = `${Math.round(next.W * 1.5)}px`;
-    shadow.style.height = `${Math.round(next.L * 0.2)}px`;
+    for (const s of allSlots) {
+      s.shadow.style.width = `${Math.round(next.W * 1.5)}px`;
+      s.shadow.style.height = `${Math.round(next.L * 0.2)}px`;
+    }
     render(now);
   }
 
-  function showPose(v: CardView, pose: Pose, warm: number, unlit = false): void {
-    if (!scene) return;
-    if (!v.last.visible) {
-      v.root.style.visibility = "visible";
-      v.last.visible = true;
-    }
-    const edge = unlit ? "0" : "1";
-    if (edge !== v.last.edge) {
-      v.last.edge = edge;
-      for (const e of v.edges) e.style.opacity = edge;
-    }
-    const transform = cssTransform(pose, scene.W, scene.L);
-    if (transform !== v.last.transform) v.root.style.transform = v.last.transform = transform;
-    const light = lightFor(rotation(pose));
-    const side = light.face ? 0 : 1;
-    if (side !== v.last.side) {
-      v.shade[1 - side].style.opacity = "0";
-      v.glint[1 - side].style.opacity = "0";
-      v.last.side = side;
-      v.last.shade = v.last.glint = "";
-    }
-    // While it burns, the overlays would cover the holes: the fire lights it instead.
-    const shade = unlit ? "0" : Math.max(0, light.shade - warm * 0.25).toFixed(2);
-    if (shade !== v.last.shade) v.shade[side].style.opacity = v.last.shade = shade;
-    const glint = unlit ? "0" : Math.min(1, light.glint + warm * 0.35).toFixed(2);
-    if (glint !== v.last.glint) v.glint[side].style.opacity = v.last.glint = glint;
+  function retire(s: Slot): void {
+    s.card = null;
+    s.mode = null;
+    hideView(s.view);
+    setShadow(s, 0, 0);
+    hideFx(s);
   }
 
-  function hideView(v: CardView): void {
-    if (!v.last.visible) return;
-    v.root.style.visibility = "hidden";
-    v.last.visible = false;
-  }
-
-  let lastShadow = "";
-  function setShadow(opacity: number, x: number): void {
+  function setShadow(s: Slot, opacity: number, x: number): void {
     if (!scene) return;
     const o = opacity.toFixed(2);
-    if (o !== lastShadow) shadow.style.opacity = lastShadow = o;
+    if (o !== s.lastShadow) s.shadow.style.opacity = s.lastShadow = o;
     if (opacity > 0) {
-      shadow.style.transform = `translate3d(${(x - scene.W * 0.75).toFixed(1)}px, ${(scene.groundY - scene.L * 0.1).toFixed(1)}px, 0)`;
+      s.shadow.style.transform = `translate3d(${(x - scene.W * 0.75).toFixed(1)}px, ${(scene.groundY - scene.L * 0.1).toFixed(1)}px, 0)`;
     }
   }
 
-  function placeFx(pose: Pose): void {
+  /** Shows the slot's fx canvas around floor point x (dust, glow, sparks, smoke). */
+  function placeFx(s: Slot, x: number): void {
     if (!scene) return;
     const L = scene.L;
     const w = Math.round(L * 4);
     const h = Math.round(L * 5.2);
     const dpr = level >= 2 ? 1 : Math.min(2, window.devicePixelRatio || 1);
-    fxBox = { left: pose.x - w / 2, top: scene.groundY + L * 0.4 - h, w, h };
-    fxCanvas.width = Math.round(w * dpr);
-    fxCanvas.height = Math.round(h * dpr);
-    fxCanvas.style.width = `${w}px`;
-    fxCanvas.style.height = `${h}px`;
-    fxCanvas.style.transform = `translate3d(${fxBox.left.toFixed(1)}px, ${fxBox.top.toFixed(1)}px, 0)`;
-    fxCanvas.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
-    fxCanvas.style.visibility = "visible";
-    fxShown = true;
-    fx = createFx(rng);
-    smokeAt = null;
+    s.fxBox = { left: x - w / 2, top: scene.groundY + L * 0.4 - h, w, h };
+    s.fxCanvas.width = Math.round(w * dpr);
+    s.fxCanvas.height = Math.round(h * dpr);
+    s.fxCanvas.style.width = `${w}px`;
+    s.fxCanvas.style.height = `${h}px`;
+    s.fxCanvas.style.transform = `translate3d(${s.fxBox.left.toFixed(1)}px, ${s.fxBox.top.toFixed(1)}px, 0)`;
+    s.fxCanvas.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    s.fxCanvas.style.visibility = "visible";
+    s.fxShown = true;
+    s.fx = createFx(rng);
+    s.smokeAt = null;
+    s.glowAt = null;
   }
 
-  function hideFx(): void {
-    if (!fxShown) return;
-    fxCanvas.getContext("2d")?.clearRect(0, 0, fxBox.w, fxBox.h);
-    fxCanvas.style.visibility = "hidden";
-    fxShown = false;
+  function hideFx(s: Slot): void {
+    if (!s.fxShown) return;
+    s.fxCanvas.getContext("2d")?.clearRect(0, 0, s.fxBox.w, s.fxBox.h);
+    s.fxCanvas.style.visibility = "hidden";
+    s.fxShown = false;
   }
 
-  /** The card's mode changed: set up or tear down what the new one needs. */
-  function enter(next: Mode, prev: Mode | null, pose: Pose, now: number): void {
-    if (!scene || !card) return;
-    if (next === "rest" && prev !== "settle") dress(main);
+  /** A card's mode changed: set up or tear down what the new one needs. */
+  function enter(s: Slot, c: JokerCard, next: Mode, prev: Mode | null, pose: Pose, now: number): void {
+    if (!scene) return;
+    if (next === "rest" && prev !== "settle") dressView(s.view);
     if (next === "fall") {
       if (firstSpawn) {
         // The first card is already on its way when the page opens.
-        card.y = lerp(scene.spawnY, scene.groundY, 0.14);
+        c.y = lerp(scene.spawnY, scene.groundY, 0.14);
         firstSpawn = false;
       }
-      dress(main);
-      burn = null;
+      dressView(s.view);
+      s.burn = null;
+      hideFx(s);
+    } else if (next === "trick") {
+      s.dusted = false;
     } else if (next === "burn") {
-      const ctx = main.face.getContext("2d");
-      if (ctx && artPixels && main.face.width > 0) {
-        const field = burnField(main.face.width, main.face.height, card.burnCorner, rng);
-        const out = ctx.createImageData(main.face.width, main.face.height);
+      const ctx = s.view.face.getContext("2d");
+      if (ctx && artPixels && s.view.face.width > 0) {
+        const field = burnField(s.view.face.width, s.view.face.height, c.burnCorner, rng);
+        const out = ctx.createImageData(s.view.face.width, s.view.face.height);
         out.data.set(artPixels.subarray(0, out.data.length));
-        burn = { field, out, ctx, startedAt: now, front: -Infinity };
+        s.burn = { field, out, ctx, startedAt: now, front: -Infinity };
       }
-      placeFx(pose);
+      if (!s.fxShown) placeFx(s, pose.x);
     } else if (next === "smoke" || next === "wait") {
-      hideView(main);
-      setShadow(0, 0);
-      if (next === "wait") hideFx();
+      hideView(s.view);
+      setShadow(s, 0, 0);
+      if (next === "wait") hideFx(s);
     }
   }
 
-  /** Writes the frame: card, flick, burn, smoke. */
-  function render(now: number): void {
-    if (!scene || !card) return;
-    if (card.mode !== mode) {
-      const prev = mode;
-      mode = card.mode;
-      if (prev !== null || card.mode === "fall") enter(card.mode, prev, poseOf(card, scene, now), now);
-      if (prev === null && (card.mode === "wait" || card.mode === "smoke")) hideView(main);
+  function renderSlot(s: Slot, now: number): void {
+    const c = s.card;
+    if (!scene || !c) return;
+    if (c.mode !== s.mode) {
+      const prev = s.mode;
+      s.mode = c.mode;
+      if (prev !== null || c.mode === "fall") enter(s, c, c.mode, prev, poseOf(c, scene, now), now);
+      if (prev === null && (c.mode === "wait" || c.mode === "smoke")) hideView(s.view);
     }
-    const m = card.mode;
+    const m = c.mode;
     let warm = 0;
-    if (m === "fall" || m === "settle" || m === "rest" || m === "burn") {
-      const pose = poseOf(card, scene, now);
-      if (m === "burn" && burn && artPixels) {
-        const p = Math.min(1, (now - burn.startedAt) / traits.burnMs);
-        const front = burnFront(p, burn.field);
-        const g = renderBurn(burn.out.data, artPixels, burn.field, front, now / 1000, burn.front);
-        burn.front = front;
+    if (m === "fall" || m === "settle" || m === "rest" || m === "trick" || m === "burn") {
+      const pose = poseOf(c, scene, now);
+      let flash = 0;
+      if (m === "trick" && c.trick) {
+        flash = trickFlash(c.trick, now);
+        const t = now - c.trick.at;
+        if (t >= IMPACT_MS && !s.dusted) {
+          // Thock: it sticks, and a little dust flies.
+          s.dusted = true;
+          placeFx(s, c.trick.tx);
+          if (level < 2) kickDust(s.fx, c.trick.tx - s.fxBox.left, scene.height - 2 - s.fxBox.top, c.trick.dir, now, scene.L, rng);
+        }
+        setShadow(s, t >= IMPACT_MS ? 0.7 : Math.max(0, 1 - t / 250), t >= IMPACT_MS ? c.trick.tx : pose.x);
+      } else if (m === "burn" && s.burn && artPixels) {
+        const b = s.burn;
+        const p = Math.min(1, (now - b.startedAt) / traits.burnMs);
+        const front = burnFront(p, b.field);
+        const g = renderBurn(b.out.data, artPixels, b.field, front, now / 1000, b.front);
+        b.front = front;
         const d = g.dirty;
-        if (d.w > 0) burn.ctx.putImageData(burn.out, 0, 0, d.x, d.y, d.w, d.h);
+        if (d.w > 0) b.ctx.putImageData(b.out, 0, 0, d.x, d.y, d.w, d.h);
         if (g.amount > 0) {
           const pt = project(pose, rotation(pose), g.x / artDpr - scene.W / 2, g.y / artDpr - scene.L / 2);
-          glowAt = { x: pt.x - fxBox.left, y: pt.y - fxBox.top };
-          warm = Math.min(1, g.amount / (burn.field.w * 0.25)) * (0.8 + 0.2 * Math.sin(now / 37));
+          s.glowAt = { x: pt.x - s.fxBox.left, y: pt.y - s.fxBox.top };
+          warm = Math.min(1, g.amount / (b.field.w * 0.25)) * (0.8 + 0.2 * Math.sin(now / 37));
         }
-        setShadow(Math.max(0, 1 - p * 1.1), pose.x);
+        setShadow(s, Math.max(0, 0.7 - p * 0.8), pose.x);
       } else if (m === "rest" || m === "settle") {
-        setShadow(m === "rest" ? 1 : Math.min(1, (now - card.settleAt) / 300), pose.x);
-      } else setShadow(0, 0);
-      showPose(main, pose, warm, m === "burn");
-      if (debug) {
+        setShadow(s, m === "rest" ? 1 : Math.min(1, (now - c.settleAt) / 300), pose.x);
+      } else setShadow(s, 0, 0);
+      showPose(s.view, pose, scene.W, scene.L, warm, m === "burn", flash);
+      if (debug && s === slots[0]) {
         debug.x = pose.x;
         debug.y = pose.y;
       }
     }
-    if (fxShown) {
-      const ctx = fxCanvas.getContext("2d");
+    if (s.fxShown) {
+      const ctx = s.fxCanvas.getContext("2d");
       if (ctx) {
-        ctx.clearRect(0, 0, fxBox.w, fxBox.h);
+        ctx.clearRect(0, 0, s.fxBox.w, s.fxBox.h);
         const burning = m === "burn" && warm > 0;
-        if (glowAt && (burning || (m === "smoke" && now < card.until - SMOKE_MS + 350))) {
-          smokeAt = smokeAt ?? { ...glowAt };
-          smokeAt.x += (glowAt.x - smokeAt.x) * 0.06;
-          smokeAt.y += (glowAt.y - smokeAt.y) * 0.06;
-          emit(fx, smokeAt.x, smokeAt.y, now, scene.L, rng, false);
-          if (burning && level < 2) emit(fx, glowAt.x, glowAt.y, now, scene.L, rng, true, false);
+        if (s.glowAt && (burning || (m === "smoke" && now < c.until - SMOKE_MS + 350))) {
+          s.smokeAt = s.smokeAt ?? { ...s.glowAt };
+          s.smokeAt.x += (s.glowAt.x - s.smokeAt.x) * 0.06;
+          s.smokeAt.y += (s.glowAt.y - s.smokeAt.y) * 0.06;
+          emit(s.fx, s.smokeAt.x, s.smokeAt.y, now, scene.L, rng, false);
+          if (burning && level < 2) emit(s.fx, s.glowAt.x, s.glowAt.y, now, scene.L, rng, true, false);
         }
-        const glow = burning && glowAt ? { x: glowAt.x, y: glowAt.y, a: warm, groundY: scene.groundY - fxBox.top } : null;
-        drawFx(ctx, fx, now, level >= 2 ? null : sprite, glow, scene.L);
+        const glow = burning && s.glowAt ? { x: s.glowAt.x, y: s.glowAt.y, a: warm, groundY: scene.groundY - s.fxBox.top } : null;
+        drawFx(ctx, s.fx, now, level >= 2 ? null : sprite, glow, scene.L);
       }
     }
-    if (flick.active) {
-      showPose(thrown, flickPose(flick, scene.cam), 0);
-    } else hideView(thrown);
-    if (debug) debug.mode = m;
+    if (debug && s === slots[0]) debug.mode = m;
+  }
+
+  /** Writes the frame: every card, the flick, burns, dust and smoke. */
+  function render(now: number): void {
+    if (!scene) return;
+    for (const s of slots) renderSlot(s, now);
+    if (flick.active) showPose(thrown, flickPose(flick, scene.cam), scene.W, scene.L);
+    else hideView(thrown);
   }
 
   function running(): boolean {
@@ -458,7 +472,7 @@ export function runJokerCard(parts: JokerCardParts): () => void {
 
   function tick(now: number): void {
     frame = 0;
-    if (!running() || !card || !scene) return;
+    if (!running() || !scene) return;
     const budget = level >= 2 ? CHEAP_FRAME_MS : FRAME_MS;
     if (last && now - last < budget - 1.5) {
       frame = window.requestAnimationFrame(tick);
@@ -467,26 +481,36 @@ export function runJokerCard(parts: JokerCardParts): () => void {
     const t0 = debug ? performance.now() : 0;
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
     last = now;
-    if (scrollDelta !== 0) {
-      scrollWind(card, scrollDelta, scene);
-      scrollDelta = 0;
+    const all = cards();
+    for (const c of all) {
+      if (scrollDelta !== 0) scrollWind(c, scrollDelta, scene);
+      stepCard(c, dt, now, scene, traits, rng, aero, all);
     }
-    stepCard(card, dt, now, scene, traits, rng, aero);
+    scrollDelta = 0;
     stepFlick(flick, dt, scene.width, scene.height, scene.L);
     render(now);
     if (debug) {
       debug.frames++;
       debug.workMs += performance.now() - t0;
     }
-    const m = card.mode;
-    const smoking = fxShown && fxAlive(fx, now);
-    if (m === "fall" || m === "settle" || m === "burn" || m === "smoke" || flick.active || smoking) {
+    let busy = flick.active;
+    let next = Number.POSITIVE_INFINITY;
+    for (const s of slots) {
+      const m = s.card?.mode;
+      if (!s.card || !m) continue;
+      const smoking = s.fxShown && fxAlive(s.fx, now);
+      if (m === "fall" || m === "settle" || m === "trick" || m === "burn" || m === "smoke" || smoking) busy = true;
+      else {
+        if (s.fxShown && m === "wait") hideFx(s);
+        next = Math.min(next, s.card.until - now);
+      }
+    }
+    if (busy) {
       frame = window.requestAnimationFrame(tick);
       return;
     }
-    if (fxShown && m === "wait") hideFx();
-    // Lying there or between cards: sleep until the next thing happens.
-    if (Number.isFinite(card.until)) sleepUntil(card.until - now);
+    // Every card lies still or waits: sleep until the next thing happens.
+    if (Number.isFinite(next)) sleepUntil(next);
   }
 
   // ---- input --------------------------------------------------------------------------
@@ -505,10 +529,12 @@ export function runJokerCard(parts: JokerCardParts): () => void {
       pointer.y = y;
       pointer.at = now;
     } else pointer = { x, y, vx: 0, vy: 0, at: now };
-    if (!card || !scene || !running()) return;
-    if (bat(card, now, x, y, pointer.vx, pointer.vy, scene)) {
-      if (debug) debug.bats++;
-      start();
+    if (!scene || !running()) return;
+    for (const c of cards()) {
+      if (bat(c, now, x, y, pointer.vx, pointer.vy, scene)) {
+        if (debug) debug.bats++;
+        start();
+      }
     }
   }
 
@@ -535,7 +561,7 @@ export function runJokerCard(parts: JokerCardParts): () => void {
     const y = clientY + window.scrollY - pageTop;
     if (x < 0 || x > scene.width || y < 0 || y > scene.groundY) return;
     throwFlick(flick, x, y, scene.width, rng, performance.now());
-    dress(thrown);
+    dressView(thrown);
     if (debug) debug.flicks++;
     start();
   }
@@ -555,7 +581,7 @@ export function runJokerCard(parts: JokerCardParts): () => void {
     const y = window.scrollY;
     scrollDelta += y - lastScrollY;
     lastScrollY = y;
-    if (card?.mode === "fall" && !frame) start();
+    if (!frame && cards().some((c) => c.mode === "fall")) start();
   }
 
   // ---- lifecycle ----------------------------------------------------------------------
@@ -578,7 +604,7 @@ export function runJokerCard(parts: JokerCardParts): () => void {
       stop();
       return;
     }
-    if (dprChanged && card?.mode !== "burn") paint();
+    if (dprChanged && !cards().some((c) => c.mode === "burn")) paint();
     start();
   });
   if (article) governor.observe(article, { attributes: true, attributeFilter: ["data-fx-quality"] });

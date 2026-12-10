@@ -104,8 +104,8 @@ describe("flick", () => {
 describe("layout", () => {
   it("desktop: the card lands clear of the Watch row, in the seam; the band is the dark left", () => {
     const s = cardScene(1440, 540, false, JOKER_CARD_DEFAULTS, 540, [{ left: 48, top: 467, right: 305, bottom: 507 }]);
-    expect(s.land.l - s.W / 2).toBeGreaterThan(305);
-    expect(s.land.r).toBeLessThan(1440 * 0.5);
+    expect(s.lands[0].l - s.W / 2).toBeGreaterThan(305);
+    expect(s.lands[0].r).toBeLessThan(1440 * 0.5);
     expect(s.band.l).toBeGreaterThan(1440 * 0.04);
     expect(s.band.r).toBeCloseTo(1440 * 0.42);
     expect(s.L / 540).toBeGreaterThan(0.1);
@@ -115,6 +115,9 @@ describe("layout", () => {
   it("phone: the floor is the hero's bottom, not the picture's, and the card lands left of the controls", () => {
     const s = cardScene(390, 440, true, JOKER_CARD_DEFAULTS, 200, [{ left: 66, top: 365, right: 324, bottom: 405 }]);
     expect(s.groundY).toBeGreaterThan(400);
-    expect(s.land.r + s.W * 0.75).toBeLessThanOrEqual(66);
+    expect(s.lands[0].r + s.W * 0.75).toBeLessThanOrEqual(66);
+    // A second card has the gutter right of the controls.
+    expect(s.lands[1].l - s.W * 0.55).toBeGreaterThanOrEqual(324);
+    expect(s.lands[1].r + s.W / 2).toBeLessThanOrEqual(390);
   });
 });

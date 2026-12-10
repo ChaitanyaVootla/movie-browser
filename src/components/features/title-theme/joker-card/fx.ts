@@ -31,9 +31,21 @@ interface Spark {
   life: number;
 }
 
+/** Dust kicked up where a flicked card sticks into the floor. */
+interface Mote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  born: number;
+  life: number;
+  size: number;
+}
+
 export interface Fx {
   puffs: Puff[];
   sparks: Spark[];
+  dust: Mote[];
   lastPuff: number;
   lastSpark: number;
   /** Shared by the column: which way the smoke leans, and its sway. */
@@ -41,7 +53,7 @@ export interface Fx {
 }
 
 export function createFx(rng: Rng): Fx {
-  return { puffs: [], sparks: [], lastPuff: 0, lastSpark: 0, lean: lerp(-1, 1, rng()) };
+  return { puffs: [], sparks: [], dust: [], lastPuff: 0, lastSpark: 0, lean: lerp(-1, 1, rng()) };
 }
 
 /** A soft round smoke sprite (grey with a cool tint), drawn once. */
@@ -79,9 +91,29 @@ export function emit(fx: Fx, x: number, y: number, now: number, L: number, rng: 
   }
 }
 
+/** A little dust where the card hits the floor, thrown mostly the way it was flying. */
+export function kickDust(fx: Fx, x: number, y: number, dir: -1 | 1, now: number, L: number, rng: Rng): void {
+  for (let i = 0; i < 14; i++) {
+    const forward = rng() < 0.7 ? dir : -dir;
+    fx.dust.push({
+      x: x + lerp(-3, 3, rng()),
+      y: y - lerp(0, 3, rng()),
+      vx: forward * lerp(20, 120, rng()),
+      vy: -lerp(8, 55, rng()),
+      born: now,
+      life: lerp(450, 900, rng()),
+      size: L * lerp(0.035, 0.07, rng()),
+    });
+  }
+}
+
 /** Is anything still visible? */
 export function fxAlive(fx: Fx, now: number): boolean {
-  return fx.puffs.some((p) => now - p.born < p.life) || fx.sparks.some((s) => now - s.born < s.life);
+  return (
+    fx.puffs.some((p) => now - p.born < p.life) ||
+    fx.sparks.some((s) => now - s.born < s.life) ||
+    fx.dust.some((d) => now - d.born < d.life)
+  );
 }
 
 /**
@@ -154,6 +186,21 @@ export function drawFx(
       }
       ctx.globalAlpha = 1;
     }
+  }
+  fx.dust = fx.dust.filter((d) => now - d.born < d.life);
+  if (sprite && fx.dust.length) {
+    for (const d of fx.dust) {
+      const age = (now - d.born) / 1000;
+      const k = (now - d.born) / d.life;
+      // Thrown out, slowed by the air, settling back down.
+      const drag = (1 - Math.exp(-age * 5)) / 5;
+      const x = d.x + d.vx * drag;
+      const y = d.y + d.vy * drag + 30 * age * age;
+      const r = d.size * (1 + age * 3);
+      ctx.globalAlpha = (1 - k) * (1 - k) * 0.5;
+      ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1;
   }
   fx.sparks = fx.sparks.filter((s) => now - s.born < s.life);
   ctx.globalCompositeOperation = "lighter";
