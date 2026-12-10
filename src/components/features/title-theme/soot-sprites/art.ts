@@ -181,6 +181,13 @@ function hairsFor(px: number, look: number): Hair[] {
   return out;
 }
 
+/**
+ * A lump of coal: matte and rough, not a gem. A crumbly, irregular outline
+ * (many small notches, a few crumbs stuck on the edge), near-black with a
+ * grainy, dusty surface, a soft dull sheen only where the lantern light grazes
+ * the top, and at most a faint warm glow from the furnace underneath. No flat
+ * facets, no bright edges, no glints.
+ */
 function bakeCoal(px: number, shape: number): HTMLCanvasElement | null {
   const w = px * COAL_W;
   const h = px * COAL_H;
@@ -191,82 +198,112 @@ function bakeCoal(px: number, shape: number): HTMLCanvasElement | null {
   const rand = seeded(777 + shape * 53);
   const cx = c.width / 2;
   const cy = c.height / 2;
-  // A chunky, irregular lump: flatter underneath, a notch or two in its outline.
-  const n = 11;
+  // Outline: a chunky, angular lump (a dozen corners), each side broken by small
+  // crumbly notches; flatter underneath.
+  const corners = 12;
+  const radius: number[] = [];
+  for (let k = 0; k < corners; k++) radius.push(0.8 + rand() * 0.22);
   const pts: [number, number][] = [];
-  for (let k = 0; k < n; k++) {
-    const a = (k / n) * Math.PI * 2 + (rand() - 0.5) * 0.3;
-    const notch = rand() < 0.18 ? 0.82 : 1;
-    const r = (0.8 + rand() * 0.2) * notch;
-    const flat = Math.sin(a) > 0.4 ? 0.86 : 1;
-    pts.push([cx + Math.cos(a) * (w / 2) * r, cy + Math.sin(a) * (h / 2) * r * flat]);
+  const at = (a: number, r: number): [number, number] => {
+    const flat = Math.sin(a) > 0.35 ? 0.88 : 1;
+    return [cx + Math.cos(a) * (w / 2) * r, cy + Math.sin(a) * (h / 2) * r * flat];
+  };
+  for (let k = 0; k < corners; k++) {
+    const a0 = (k / corners) * Math.PI * 2 + (rand() - 0.5) * 0.2;
+    const a1 = ((k + 1) / corners) * Math.PI * 2;
+    const r0 = radius[k];
+    const r1 = radius[(k + 1) % corners];
+    pts.push(at(a0, r0));
+    for (let j = 1; j <= 2; j++) {
+      const u = j / 3;
+      pts.push(at(a0 + (a1 - a0) * u, r0 + (r1 - r0) * u - rand() * 0.05));
+    }
   }
+  const n = pts.length;
   const outline = () => {
     ctx.beginPath();
     pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
   };
   outline();
-  ctx.fillStyle = "#151312";
+  ctx.fillStyle = "#141211";
   ctx.fill();
+  // Crumbs stuck on the edge.
+  ctx.fillStyle = "#151312";
+  for (let k = 0; k < 7; k++) {
+    const [x, y] = pts[Math.floor(rand() * n)];
+    ctx.beginPath();
+    ctx.arc(x, y, px * (0.025 + rand() * 0.035), 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.save();
   outline();
   ctx.clip();
-  // Facets: broken planes, each lit by the lanterns (above left) or left dark.
-  for (let k = 0; k < 9; k++) {
-    const fx = cx + (rand() - 0.5) * w * 0.85;
-    const fy = cy + (rand() - 0.55) * h * 0.85;
-    const nx = rand() * 2 - 1;
-    const ny = -rand() * 1.1 + 0.2;
-    const d = Math.max(0.01, Math.hypot(nx, ny));
-    const lit = Math.max(0, (-0.55 * nx - 0.83 * ny) / d);
-    const g = Math.round(20 + lit * lit * 70 + rand() * 6);
-    ctx.fillStyle = `rgb(${g}, ${g}, ${Math.round(g * 1.05)})`;
+  // A soft, dull sheen where the light grazes the top (wide, low, no hard edge).
+  const sheen = ctx.createRadialGradient(cx - w * 0.15, cy - h * 0.42, 0, cx - w * 0.15, cy - h * 0.42, w * 0.55);
+  sheen.addColorStop(0, "rgba(92, 88, 86, 0.22)");
+  sheen.addColorStop(0.55, "rgba(70, 66, 64, 0.12)");
+  sheen.addColorStop(1, "rgba(70, 66, 64, 0)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, c.width, c.height);
+  // Broad, dull planes (a few shades apart, no bright faces) so it reads as a solid lump.
+  for (let k = 0; k < 4; k++) {
+    const i0 = Math.floor(rand() * n);
+    const span = 4 + Math.floor(rand() * 6);
+    const up = Math.sin(((i0 + span / 2) / n) * Math.PI * 2) < 0;
+    const g = up ? 34 + rand() * 10 : 12 + rand() * 8;
+    ctx.fillStyle = `rgba(${g | 0}, ${(g * 0.97) | 0}, ${(g * 0.95) | 0}, 0.75)`;
     ctx.beginPath();
-    const m = 4 + Math.floor(rand() * 2);
-    const rr = w * (0.14 + rand() * 0.16);
-    const rot = rand() * Math.PI;
-    for (let j = 0; j < m; j++) {
-      const a = rot + (j / m) * Math.PI * 2 + (rand() - 0.5) * 0.5;
-      const x = fx + Math.cos(a) * rr * (0.7 + rand() * 0.5);
-      const y = fy + Math.sin(a) * rr * 0.75 * (0.7 + rand() * 0.5);
-      if (j) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
+    ctx.moveTo(cx + (rand() - 0.5) * w * 0.25, cy + (rand() - 0.6) * h * 0.25);
+    for (let j = 0; j <= span; j++) {
+      const [x, y] = pts[(i0 + j) % n];
+      ctx.lineTo(x, y);
     }
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = "rgba(6, 5, 5, 0.55)";
-    ctx.lineWidth = Math.max(0.6, px * 0.014);
-    ctx.stroke();
   }
-  // Furnace glow on the underside.
-  const under = ctx.createLinearGradient(0, cy + h * 0.05, 0, cy + h * 0.5);
-  under.addColorStop(0, "rgba(190, 80, 30, 0)");
-  under.addColorStop(1, "rgba(190, 80, 30, 0.38)");
-  ctx.fillStyle = under;
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.restore();
-  // Edges catching light: cool on top, warm below.
-  ctx.lineWidth = Math.max(0.8, px * 0.024);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  for (let k = 0; k < n; k++) {
-    const p = pts[k];
-    const q = pts[(k + 1) % n];
-    const my = (p[1] + q[1]) / 2 - cy;
-    ctx.strokeStyle = my < -h * 0.1 ? "rgba(140, 138, 146, 0.6)" : my > h * 0.12 ? "rgba(150, 70, 34, 0.5)" : "rgba(40, 38, 38, 0.7)";
+  // Rough, dusty surface: soft blotches and fine grain, all within a few shades of black.
+  for (let k = 0; k < 14; k++) {
+    const light = rand() < 0.45;
+    ctx.fillStyle = light ? `rgba(60, 56, 54, ${(0.12 + rand() * 0.12).toFixed(3)})` : `rgba(4, 3, 3, ${(0.25 + rand() * 0.25).toFixed(3)})`;
     ctx.beginPath();
-    ctx.moveTo(p[0], p[1]);
-    ctx.lineTo(q[0], q[1]);
-    ctx.stroke();
-  }
-  // Glints.
-  ctx.fillStyle = "rgba(230, 226, 220, 0.8)";
-  for (let k = 0; k < 3; k++) {
-    ctx.beginPath();
-    ctx.arc(cx + (rand() - 0.65) * w * 0.45, cy - h * (0.1 + rand() * 0.25), Math.max(0.6, px * (0.012 + rand() * 0.012)), 0, Math.PI * 2);
+    ctx.ellipse(cx + (rand() - 0.5) * w * 0.9, cy + (rand() - 0.5) * h * 0.85, w * (0.05 + rand() * 0.1), h * (0.04 + rand() * 0.08), rand() * Math.PI, 0, Math.PI * 2);
     ctx.fill();
   }
+  const grain = Math.round((w * h) / Math.max(4, px * 0.06) ** 2);
+  for (let k = 0; k < grain; k++) {
+    const g = rand() < 0.5 ? 6 : 40 + rand() * 22;
+    ctx.fillStyle = `rgba(${g | 0}, ${(g * 0.96) | 0}, ${(g * 0.94) | 0}, 0.35)`;
+    const d = Math.max(0.6, px * (0.012 + rand() * 0.014));
+    ctx.fillRect(cx + (rand() - 0.5) * w, cy + (rand() - 0.5) * h, d, d);
+  }
+  // At most a faint warm glow from the furnace below.
+  const under = ctx.createLinearGradient(0, cy + h * 0.12, 0, cy + h * 0.5);
+  under.addColorStop(0, "rgba(150, 64, 26, 0)");
+  under.addColorStop(1, "rgba(150, 64, 26, 0.16)");
+  ctx.fillStyle = under;
+  ctx.fillRect(0, 0, c.width, c.height);
+  // Shade the lower body a little darker so it reads round, not flat.
+  const shade = ctx.createLinearGradient(0, cy - h * 0.1, 0, cy + h * 0.5);
+  shade.addColorStop(0, "rgba(0, 0, 0, 0)");
+  shade.addColorStop(1, "rgba(0, 0, 0, 0.3)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.restore();
+  // A dull grazing light along the top edge only: thin, low, no highlight.
+  ctx.lineWidth = Math.max(0.7, px * 0.018);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(96, 92, 90, 0.32)";
+  ctx.beginPath();
+  let drawing = false;
+  for (let k = 0; k <= n; k++) {
+    const [x, y] = pts[k % n];
+    const top = y < cy - h * 0.18;
+    if (top && !drawing) ctx.moveTo(x, y);
+    else if (top) ctx.lineTo(x, y);
+    drawing = top;
+  }
+  ctx.stroke();
   return c;
 }
 
