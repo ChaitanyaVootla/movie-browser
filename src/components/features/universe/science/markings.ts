@@ -176,3 +176,109 @@ export function orbitAt(t: number, mode: SpinMode): Orbit {
     innermost: clamped === 0,
   };
 }
+
+/* ───────────── The cards ───────────── */
+
+export interface MarkingCopy {
+  id: MarkingId;
+  heading: string;
+  /** The one sentence. */
+  body: string;
+  /** The figure line under it. */
+  note: string;
+}
+
+/**
+ * What each marking's card says. Checked against the page's sources (see
+ * `src/lib/universes/interstellar.ts`); paraphrased, never quoted.
+ */
+export const MARKING_COPY: MarkingCopy[] = [
+  {
+    id: "shadow",
+    heading: "The shadow",
+    body: "The black disc is not the hole. Light that passes within 2.6 horizon radii is captured, so that much sky goes dark; at 1.5 radii light can circle the hole, the photon sphere.",
+    note: "M87* and Sagittarius A* were imaged as exactly this: a dark centre in a bright ring.",
+  },
+  {
+    id: "horizon",
+    heading: "The event horizon",
+    body: "The surface of no return: from inside it nothing gets out, not even light. You never see it directly: bent light swells it into the shadow, 2.6 times wider.",
+    note: "Gargantua's horizon is about 150 million km in radius: Earth's distance from the Sun.",
+  },
+  {
+    id: "disk",
+    heading: "The disk and its inner edge",
+    body: "Gas circles the hole in a thin, flat disk and glows from friction. Inside the innermost stable orbit, 3 horizon radii out with no spin, nothing can circle: it falls in, which leaves the gap.",
+    note: "The film's disk was painted by artists as gas at 4,500 K, cool enough to look at.",
+  },
+  {
+    id: "arc",
+    heading: "The far side, over the top",
+    body: "This arch is the back of the disk, the part behind the hole. Its light is bent up and over the hole on the way to you; a fainter copy comes round underneath.",
+    note: "The disk is flat. Everything curved in this picture is bent light.",
+  },
+  {
+    id: "ring",
+    heading: "The Einstein ring",
+    body: "A star exactly behind the hole would be smeared into a ring on this circle. Stars near the circle show twice: once outside it, once squeezed against the shadow.",
+    note: "Drag the view round and watch stars slide along the circle. Its size depends on how far away you stand: this camera is 30 horizon radii out.",
+  },
+  {
+    id: "ergosphere",
+    heading: "The ergosphere",
+    body: "Only a spinning hole has one: a zone outside the horizon where space is dragged round so fast that nothing can stay still, even at full thrust.",
+    note: "It bulges at the equator to twice the size of a maximally spinning hole's horizon, and touches the horizon at the poles.",
+  },
+  {
+    id: "miller",
+    heading: "Miller's planet",
+    body: "The water planet rides the innermost stable orbit, and around a hole spinning as fast as Gargantua that orbit skims the horizon. One hour there is seven years on Earth.",
+    note: "With no spin the same orbit slows a clock only 1.41 times. Try the Orbit slider with each spin.",
+  },
+];
+
+/* ───────────── Framing: where the camera goes for a marking ───────────── */
+
+/** A view of the model: the camera's height, the magnification, and what sits at the stage's centre. */
+export interface Frame {
+  /** Degrees above the disk (negative: below). */
+  elevationDeg: number;
+  /** Magnification over the stage's fit (1 = the whole disk in view). */
+  zoom: number;
+  /** The point of the model brought to the hole's usual place, r_s. */
+  fx: number;
+  fy: number;
+}
+
+export const HOME_FRAME: Frame = { elevationDeg: 5, zoom: 1, fx: 0, fy: 0 };
+
+/**
+ * The view that shows a marking best. `wide` is the layout with the panel
+ * beside the hole (more room, so less zoom is needed to read a feature).
+ * `planetX` is where the planet shows now (the Orbit slider moves it).
+ */
+export function markingFrame(id: MarkingId, wide: boolean, planetX: number): Frame {
+  switch (id) {
+    case "shadow":
+      return { elevationDeg: 5, zoom: wide ? 1.35 : 1.5, fx: 0, fy: 0 };
+    case "horizon":
+      return { elevationDeg: 5, zoom: wide ? 2.2 : 2.4, fx: 0, fy: 0 };
+    case "disk":
+      return { elevationDeg: 24, zoom: wide ? 1.2 : 1.35, fx: wide ? -1.2 : -1.6, fy: 0 };
+    case "arc":
+      return { elevationDeg: 9, zoom: wide ? 1.5 : 1.7, fx: 0, fy: 1.4 };
+    case "ring":
+      // The whole circle, clear of the title on a wide screen.
+      return { elevationDeg: 5, zoom: wide ? 0.86 : 0.84, fx: 0, fy: wide ? 0.9 : 0 };
+    case "ergosphere":
+      return { elevationDeg: 5, zoom: wide ? 2.2 : 2.4, fx: 0, fy: 0 };
+    case "miller":
+      return { elevationDeg: 5, zoom: wide ? 1.8 : 2, fx: Math.max(-4.5, planetX * 0.5), fy: -0.3 };
+  }
+}
+
+/** Camera limits: the renderer's tables cover every height; these keep the markings honest. */
+export const ELEVATION_LOW = -20;
+export const ELEVATION_HIGH = 80;
+export const ZOOM_MIN = 0.7;
+export const ZOOM_MAX = 6;

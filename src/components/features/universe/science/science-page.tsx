@@ -9,9 +9,10 @@ import type { ScienceUniverse } from "@/lib/universes";
 import { tmdbImage } from "@/lib/universes/format";
 import { cn } from "@/lib/utils";
 import { getFilmData } from "@/server/services/universes/film";
-import { Explorer, type MarkingCopy } from "./explorer";
+import { Explorer, type TourStep } from "./explorer";
 import { FilmSection } from "./film-section";
 import { HoleDrawing } from "./hole-drawing";
+import { PlanetClock } from "./planet-clock";
 import { ScaleCompare } from "./scale-compare";
 import { scienceDisplay, scienceMath } from "./science-fonts";
 import styles from "./science.module.css";
@@ -19,8 +20,9 @@ import styles from "./science.module.css";
 /**
  * The Science of Black Holes, ft. Interstellar (`/universe/interstellar`).
  *
- * 1. The explorer: the title page's live black hole as a labelled diagram with
- *    seven markings and three controls, then how big such a hole is.
+ * 1. The explorer: the title page's live black hole, with a seven-step tour,
+ *    seven markings and three controls; then the Miller's planet clock and how
+ *    big such a hole is.
  * 2. The film: its figures, the people, how the picture was made.
  * 3. Sources, with links, for every number above.
  *
@@ -36,11 +38,11 @@ export async function SciencePage({ universe }: { universe: ScienceUniverse }) {
   // same cached answer. Throwing keeps a broken page out of the ISR cache.
   if (!film) throw new Error(`universe_data_unavailable: ${universe.slug} film data`);
 
-  const markings: MarkingCopy[] = universe.steps.map((step) => ({
+  const tour: TourStep[] = universe.steps.map((step) => ({
     id: step.id,
     heading: step.heading,
     body: step.body[0] ?? "",
-    note: step.body[1],
+    pose: { elevationDeg: step.pose.elevationDeg, zoom: step.pose.zoom },
   }));
   const { dilation } = universe;
   const factor = formatFactor(dilationFactor(dilation.yearsPerHour));
@@ -77,7 +79,7 @@ export async function SciencePage({ universe }: { universe: ScienceUniverse }) {
       />
 
       <Explorer
-        markings={markings}
+        tour={tour}
         drawing={<HoleDrawing id="is-stage" className={styles.drawingSvg} />}
         heading={
           <h1 id="science-heading" className={styles.title}>
@@ -87,6 +89,17 @@ export async function SciencePage({ universe }: { universe: ScienceUniverse }) {
         }
         foot={<p className={styles.lead}>{universe.hero.lead}</p>}
       />
+
+      <section className={cn(styles.clock, PAGE_PADDING_X)} aria-labelledby="clock-heading">
+        <h2 id="clock-heading" className={styles.sectionTitle}>
+          One hour there, seven years here
+        </h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-foreground/85 md:text-base">
+          Time on {dilation.planet} runs <span className={styles.figureInline}>{factor}</span> times
+          slower than on Earth. Set a time on either side.
+        </p>
+        <PlanetClock planet={dilation.planet} yearsPerHour={dilation.yearsPerHour} runtimeMinutes={film.runtime} />
+      </section>
 
       <section className={cn(styles.scale, PAGE_PADDING_X)} aria-labelledby="scale-heading">
         <h2 id="scale-heading" className={styles.sectionTitle}>
@@ -106,9 +119,7 @@ export async function SciencePage({ universe }: { universe: ScienceUniverse }) {
             The film: {film.title}
           </h2>
           <p className="max-w-2xl text-sm leading-relaxed text-foreground/85 md:text-base">
-            {dilation.body[0]} At one hour for {dilation.yearsPerHour} years, time on{" "}
-            {dilation.planet} runs <span className={styles.figureInline}>{factor}</span> times slower
-            than on Earth.
+            {dilation.body[0]}
           </p>
         </div>
       </div>

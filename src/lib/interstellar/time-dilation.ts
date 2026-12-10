@@ -88,3 +88,24 @@ export function formatFactor(factor: number): string {
   if (factor >= 100) return number.format(Math.round(factor));
   return factor.toFixed(2);
 }
+
+/** A stretch of time as people say it: "23 years, 4 months, 8 days". */
+export interface SpanParts {
+  years?: number;
+  /** A twelfth of a Julian year each. */
+  months?: number;
+  days?: number;
+  hours?: number;
+  minutes?: number;
+}
+
+/** The length of a span in hours. */
+export function hoursOf(span: SpanParts): number {
+  return (
+    (span.years ?? 0) * HOURS_PER_YEAR +
+    ((span.months ?? 0) * HOURS_PER_YEAR) / 12 +
+    (span.days ?? 0) * 24 +
+    (span.hours ?? 0) +
+    (span.minutes ?? 0) / 60
+  );
+}

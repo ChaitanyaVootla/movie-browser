@@ -16,15 +16,16 @@ import {
  *
  * - ONE renderer for the page's life. The switches (beaming, colour shift,
  *   gravity's redshift) go through `renderer.setParams`: uniforms only.
- * - The explorer says where the hole sits and how large it is (`HoleTarget`,
- *   CSS px in the stage box). The markings are laid out from the same numbers,
- *   so the canvas never reports anything back and nothing is measured per frame.
- * - The camera does not move: the diagram's dots must stay on their features.
+ * - The explorer owns the view: where the hole sits, how large it is and where
+ *   the camera stands (`HoleTarget`, eased there by the explorer's own loop).
+ *   The markings are laid out from the same numbers, so the canvas never
+ *   reports anything back and nothing is measured per frame.
  * - It stops when the canvas is off screen or the tab is hidden. With reduced
  *   motion it draws one still frame per change and never animates.
  */
 
 const FPS = 30;
+const FPS_MOVING = 60;
 const FPS_CHEAP = 24;
 const MIN_SCALE = 0.6;
 const MAX_SCALE = 0.85;
@@ -36,8 +37,6 @@ const STILL_TIME = 7;
 const NO_BAND = [0, 0, 0, 0] as const;
 /** The disk's tint (sRGB): the film's warm white-gold. */
 const DISK_TINT = [246, 207, 150] as const;
-/** The diagram's one view: 5 degrees above the disk, level. */
-const CAMERA: CameraAngles = { elevationDeg: 5, azimuthDeg: 0, rollDeg: 0 };
 
 export const HOLE_CHANGE_EVENT = "science-hole-change";
 
@@ -48,7 +47,13 @@ export interface HoleTarget {
   cy: number;
   /** CSS px per horizon radius. 0 until the stage is measured. */
   k: number;
+  /** Where the camera stands (never rolled: the markings assume a level view). */
+  camera: CameraAngles;
+  /** True while the view is easing or being dragged: draw at the display's rate. */
+  moving: boolean;
   params: LiveParams;
+  /** Bumped when `params` change. */
+  paramsVersion: number;
   /** Bumped on every change, so a paused or still canvas knows to redraw. */
   version: number;
 }
@@ -115,8 +120,8 @@ export default function HoleCanvas({ targetRef, onStatus }: HoleCanvasProps) {
         fail(); // shader failed to compile: the drawing underneath stays
         return false;
       }
-      if (t.version !== appliedVersion) {
-        appliedVersion = t.version;
+      if (t.paramsVersion !== appliedVersion) {
+        appliedVersion = t.paramsVersion;
         renderer.setParams(t.params);
       }
       renderer.draw({
@@ -126,7 +131,7 @@ export default function HoleCanvas({ targetRef, onStatus }: HoleCanvasProps) {
         rsPerPx: 1 / (t.k * size.scale),
         brand: DISK_TINT,
         band: NO_BAND,
-        camera: CAMERA,
+        camera: t.camera,
         samples: cheap ? 1 : 2,
         fade: 1,
         // GL y runs up from the bottom.
@@ -161,7 +166,8 @@ export default function HoleCanvas({ targetRef, onStatus }: HoleCanvasProps) {
       const dtMs = last ? now - last : 0;
       last = now;
       time += Math.min(dtMs / 1000, 0.1);
-      if (now - lastDraw >= 1000 / (cheap ? FPS_CHEAP : FPS) - 2 || !shown) {
+      const fps = cheap ? FPS_CHEAP : targetRef.current.moving ? FPS_MOVING : FPS;
+      if (now - lastDraw >= 1000 / fps - 2 || !shown) {
         if (lastDraw) govern(now - lastDraw);
         lastDraw = now;
         draw();

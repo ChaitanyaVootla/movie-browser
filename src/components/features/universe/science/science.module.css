@@ -37,19 +37,19 @@
 }
 
 .head {
-  padding: calc(env(safe-area-inset-top, 0px) + 1rem) 1rem 0.75rem;
+  padding: calc(env(safe-area-inset-top, 0px) + 0.85rem) 1rem 0.6rem;
 }
 
 .title {
   color: #fff;
-  font-size: clamp(1.2rem, 5.6vw, 1.6rem);
+  font-size: clamp(1.15rem, 5.4vw, 1.6rem);
   font-weight: 300;
   line-height: 1.15;
 }
 
 .titleFt {
   display: block;
-  margin-top: 0.35rem;
+  margin-top: 0.3rem;
   color: var(--is-disk);
   font-size: 0.62em;
   font-weight: 200;
@@ -63,26 +63,25 @@
   line-height: 1.5;
 }
 
-.head .lead {
-  display: none;
-}
-
-.sticky {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: #000;
-  box-shadow: 0 0.75rem 1rem -0.25rem #000;
-}
-
 .stage {
-  /* Before the script measures the box: the same rule as stagePlace(). */
+  /* Before the script measures the box: the same rule as stagePlace(). The
+     view loop then writes these three (and --flip) every frame it changes. */
   --cx: 50%;
   --cy: 50%;
   --k: calc(100vw / 16.2);
+  --flip: 1;
   position: relative;
-  height: clamp(17rem, 42svh, 24rem);
+  height: clamp(15rem, 37svh, 22rem);
   overflow: clip;
+  cursor: grab;
+  /* A sideways drag turns the camera; an up-and-down one scrolls the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage:active {
+  cursor: grabbing;
 }
 
 .stage canvas {
@@ -129,6 +128,11 @@
   pointer-events: none;
 }
 
+.stage:not([data-placed]) .overlay,
+.stage:not([data-placed]) .marker {
+  visibility: hidden;
+}
+
 .overlay * {
   fill: none;
   vector-effect: non-scaling-stroke;
@@ -143,6 +147,11 @@
 
 .lineSeenBold {
   stroke-width: 2;
+}
+
+/* Under the disk the far side's arch is under the hole. */
+.flips {
+  transform: scaleY(var(--flip));
 }
 
 /* Dashed: the true size of something bent light hides. */
@@ -168,24 +177,36 @@
 }
 
 .linePlanet {
-  stroke: rgb(168 200 230 / 0.4);
-  stroke-width: 1;
-}
-
-.linePlanetOn {
   stroke: var(--is-frost);
-}
-
-.overlay .planet {
-  fill: var(--is-frost);
-  stroke: #000;
   stroke-width: 1;
-  transition: r 0.15s ease;
 }
 
-.overlay .planetOn {
+.planet,
+.planetRim,
+.probe {
+  stroke-linecap: round;
+}
+
+.planet {
+  stroke: var(--is-frost);
+  stroke-width: 13;
+}
+
+.planetRim {
   stroke: #fff;
-  stroke-width: 1.5;
+  stroke-width: 16;
+}
+
+.probe {
+  stroke: #fff;
+  stroke-width: 9;
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.8));
+}
+
+.probeTrail {
+  stroke: rgb(255 255 255 / 0.35);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
 }
 
 /* A marking: a 44px target round a small dot, at its place on the model. */
@@ -200,6 +221,10 @@
   place-items: center;
   border-radius: 9999px;
   cursor: pointer;
+}
+
+.marker[data-marking="arc"] {
+  top: calc(var(--cy) - var(--k) * var(--my) * var(--flip));
 }
 
 .marker:focus-visible {
@@ -240,7 +265,7 @@
   box-shadow: 0 0 0 1.5px var(--is-frost);
 }
 
-/* Phones: the name is in the readout; on the model it is for screen readers. */
+/* Phones: the name is in the card; on the model it is for screen readers. */
 .markerLabel {
   position: absolute;
   width: 1px;
@@ -250,21 +275,145 @@
   white-space: nowrap;
 }
 
-/* ───────────── The readout ───────────── */
-
-.readout {
-  position: relative;
-  padding: 0.6rem 1rem 0.6rem;
+/* Zoom in, zoom out, reset: on the model's right edge. */
+.viewButtons {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  gap: 0.35rem;
 }
 
-.readoutCards {
-  min-height: 7.5rem;
+.viewButton,
+.navButton {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  cursor: pointer;
 }
 
-/* Phones: the stepper sits beside the card's title. */
-.cardTitle {
-  min-height: 2.5rem;
-  padding-right: 8.25rem;
+.viewButton:hover,
+.navButton:hover:not(:disabled) {
+  border-color: rgb(255 255 255 / 0.5);
+}
+
+.navButton:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.viewButton:focus-visible,
+.navButton:focus-visible,
+.nextButton:focus-visible,
+.tab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The hint, then what the probe is doing. */
+.stageNote {
+  position: absolute;
+  right: 3.5rem;
+  bottom: 0.4rem;
+  left: 1rem;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  pointer-events: none;
+  text-shadow:
+    0 0 4px #000,
+    0 0 8px #000;
+}
+
+.probeText {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.probeText:empty {
+  display: none;
+}
+
+.stageNote:has(.probeText:not(:empty)) .stageHint {
+  display: none;
+}
+
+.stageHint span {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stageHint [data-hint="pointer"] {
+    display: inline;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .stageHint [data-hint="touch"] {
+    display: inline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stageHint [data-hint] {
+    display: none;
+  }
+
+  .stageHint [data-hint="still"] {
+    display: inline;
+  }
+}
+
+/* ───────────── The column: tabs, then one panel (phones) or all (wide) ───────────── */
+
+.column {
+  display: grid;
+  padding: 0 1rem 1.5rem;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1fr 1fr 1fr;
+  border-bottom: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.tab {
+  min-height: 2.75rem;
+  border-bottom: 2px solid transparent;
+  color: rgb(255 255 255 / 0.66);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tab[aria-selected="true"] {
+  border-bottom-color: var(--is-disk);
+  color: #fff;
+}
+
+.panel {
+  min-width: 0;
+  padding-top: 0.85rem;
+}
+
+.panel[data-open="false"] {
+  display: none;
+}
+
+.cards {
+  display: grid;
+  gap: 0.6rem;
+  min-height: 7.25rem;
+  align-content: start;
+}
+
+.cards[hidden] {
+  display: none;
 }
 
 .card {
@@ -277,8 +426,6 @@
 }
 
 .cardTitle {
-  display: flex;
-  align-items: center;
   color: #fff;
   font-size: 1rem;
   font-weight: 300;
@@ -292,52 +439,45 @@
 }
 
 .cardNote {
-  display: none;
   color: var(--is-disk);
   font-size: 0.75rem;
   line-height: 1.45;
 }
 
-.readoutNav {
-  position: absolute;
-  top: 0.6rem;
-  right: 1rem;
+.cardNav {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
 }
 
-.navButton {
-  display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
-  place-items: center;
-  border: 1px solid rgb(255 255 255 / 0.2);
-  border-radius: 9999px;
-  color: #fff;
-}
-
-.navButton:hover {
-  border-color: rgb(255 255 255 / 0.45);
-}
-
-.navButton:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-/* The line key, in the model's corner. */
-.key {
-  position: absolute;
-  bottom: 0.4rem;
-  left: 1rem;
+.nextButton {
   display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  padding: 0 0.9rem 0 1.1rem;
+  border-radius: 9999px;
+  background: var(--is-disk);
+  color: #000;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nextButton:hover {
+  background: #ffe2b0;
+}
+
+/* The line key. */
+.key {
+  display: inline-flex;
+  margin-left: auto;
   align-items: center;
   gap: 0.4rem;
-  color: rgb(255 255 255 / 0.7);
+  color: var(--muted-foreground);
   font-size: 0.6875rem;
-  pointer-events: none;
-  text-shadow: 0 0 4px #000;
 }
 
 .keySeen,
@@ -352,12 +492,6 @@
 }
 
 /* ───────────── Controls ───────────── */
-
-.controls {
-  display: grid;
-  gap: 1.75rem;
-  padding: 1.5rem 1rem 2.5rem;
-}
 
 .control {
   display: grid;
@@ -486,6 +620,7 @@ fieldset:disabled .segment {
   border-radius: 9999px;
   color: var(--foreground);
   font-size: 0.8125rem;
+  cursor: pointer;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease;
@@ -501,6 +636,7 @@ fieldset:disabled .segment {
   color: #000;
 }
 
+/* Phones: the tabs and the hint on the model already say this. */
 .foot {
   display: none;
 }
@@ -510,33 +646,20 @@ fieldset:disabled .segment {
     padding: 5.25rem 2rem 1rem;
   }
 
-  .sticky {
-    top: 4rem;
-  }
-
-  .readout,
-  .controls {
+  .column,
+  .foot {
     padding-inline: 2rem;
-  }
-
-  .cardNote {
-    display: block;
   }
 }
 
-/* Wide: one screen. The model fills it; words sit in its corners and in a
-   column on the right. */
+/* Wide: one screen. The model fills it and stays pinned; the words sit in its
+   corners and in a column on the right, where every panel shows at once. */
 @media (min-width: 1024px) {
   .explorer {
     display: grid;
     min-height: max(100svh, 40rem);
-    grid-template-rows: auto auto 1fr;
     grid-template-columns: minmax(0, 1fr) 27rem;
     column-gap: 2rem;
-  }
-
-  .sticky {
-    display: contents;
   }
 
   .stage {
@@ -546,24 +669,25 @@ fieldset:disabled .segment {
     /* Pinned for as long as the column beside it is taller than the screen. */
     position: sticky;
     top: 0;
-    grid-row: 1 / -1;
+    grid-row: 1;
     grid-column: 1 / -1;
     align-self: start;
     height: 100svh;
     min-height: 40rem;
+    touch-action: none;
   }
 
   .head,
   .foot {
     position: relative;
     z-index: 1;
+    grid-row: 1;
     grid-column: 1;
     padding: 0;
     pointer-events: none;
   }
 
   .head {
-    grid-row: 1 / span 3;
     align-self: start;
     margin: 5.75rem 0 0 3rem;
   }
@@ -572,10 +696,8 @@ fieldset:disabled .segment {
   .foot {
     position: sticky;
     bottom: 2.25rem;
-    display: grid;
-    grid-row: 1 / -1;
+    display: block;
     align-self: end;
-    gap: 0.4rem;
     margin: 0 0 2.25rem 3rem;
   }
 
@@ -584,55 +706,82 @@ fieldset:disabled .segment {
     text-shadow: 0 0 1.5rem #000;
   }
 
-  .readout,
-  .controls {
+  .column {
     position: relative;
     z-index: 1;
-    grid-column: 2;
-    margin-right: 3rem;
-    padding: 0;
-  }
-
-  .key {
-    right: 31rem;
-    bottom: 2.25rem;
-    left: auto;
-  }
-
-  .cardTitle {
-    min-height: 0;
-    padding-right: 0;
-  }
-
-  .readoutNav {
-    position: static;
-    margin-top: 0.5rem;
-  }
-
-  .readout {
     grid-row: 1;
-    margin-top: 5.5rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid rgb(255 255 255 / 0.12);
+    grid-column: 2;
+    align-content: start;
+    min-height: calc(100svh - 5.25rem);
+    margin: 5.25rem 3rem 0 0;
+    padding: 0 0 1.25rem;
   }
 
-  .readoutCards {
-    min-height: 10.25rem;
+  /* A shade behind the column, for when the reader zooms the disk under it. */
+  .column::before {
+    position: absolute;
+    inset: -5.25rem -3rem 0 -3.5rem;
+    z-index: -1;
+    content: "";
+    background: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.8) 3.5rem);
+    pointer-events: none;
+  }
+
+  .tabs {
+    grid-template-columns: auto auto 1fr;
+    gap: 1.25rem;
+  }
+
+  .tab {
+    min-height: 2.5rem;
+    font-size: 0.875rem;
+  }
+
+  /* Spin, Light and Orbit always show here, so they need no tab. */
+  .tab[data-tab="spin"],
+  .tab[data-tab="light"],
+  .tab[data-tab="orbit"] {
+    display: none;
+  }
+
+  .panel[data-open="false"] {
+    display: grid;
+  }
+
+  .panel + .panel {
+    margin-top: 0.9rem;
+    border-top: 1px solid rgb(255 255 255 / 0.12);
+  }
+
+  .cards {
+    min-height: 9.25rem;
   }
 
   .cardTitle {
-    font-size: 1.25rem;
+    font-size: 1.2rem;
   }
 
   .cardBody {
     font-size: 0.875rem;
-    line-height: 1.55;
+    line-height: 1.5;
   }
 
-  .controls {
-    grid-row: 2;
-    gap: 1.1rem;
-    padding-block: 1rem 1.5rem;
+  .viewButtons {
+    top: 50%;
+    right: 30rem;
+    transform: translateY(-50%);
+  }
+
+  .narrowOnly {
+    display: none;
+  }
+
+  .stageNote {
+    right: auto;
+    bottom: 5.75rem;
+    left: 3rem;
+    max-width: 24rem;
+    font-size: 0.75rem;
   }
 
   /* The names sit on the model. */
@@ -671,6 +820,110 @@ fieldset:disabled .segment {
   .marker[aria-pressed="true"] .markerLabel {
     font-weight: 700;
   }
+}
+
+/* ───────────── The Miller's planet clock ───────────── */
+
+.clock {
+  display: grid;
+  gap: 1.25rem;
+  padding-block: 2.5rem 1rem;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.clockGrid {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 60rem;
+}
+
+@media (min-width: 768px) {
+  .clockGrid {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+
+.clockSide {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.03);
+}
+
+.clockSide[data-side="earth"] {
+  border-color: rgb(168 200 230 / 0.35);
+  background: rgb(14 22 30 / 0.7);
+}
+
+.clockEquals {
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.clockEquals strong {
+  display: block;
+  color: var(--is-frost);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.clockInputs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.input,
+.select {
+  height: 3rem;
+  min-width: 0;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--foreground);
+}
+
+.input {
+  width: 100%;
+  padding: 0 0.75rem;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.select {
+  flex: none;
+  padding: 0 0.6rem;
+  font-size: 0.9375rem;
+}
+
+.input:focus-visible,
+.select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.clockResult {
+  color: var(--is-frost);
+  font-family: var(--font-science-display), var(--font-montserrat), sans-serif;
+  font-size: clamp(1.2rem, 1.2vw + 0.9rem, 1.75rem);
+  font-weight: 300;
+  line-height: 1.2;
+}
+
+.clockSide[data-side="planet"] .clockResult {
+  color: var(--is-disk);
+}
+
+.clockPresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 /* ───────────── How big ───────────── */

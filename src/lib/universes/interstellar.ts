@@ -1,4 +1,4 @@
-import type { HolePose, ScienceUniverse } from "./types";
+import type { ScienceUniverse } from "./types";
 
 /**
  * The Science of Black Holes, ft. Interstellar (`/universe/interstellar`): a
@@ -17,14 +17,11 @@ import type { HolePose, ScienceUniverse } from "./types";
  * render. A spinning hole's shadow, horizon and ergosphere are drawn as lines
  * over the model.
  *
- * `steps` are the seven MARKINGS on the model, in the order the reader steps
- * through them: `id` is the key the explorer's geometry uses
- * (`science/markings.ts`), `body[0]` the one sentence, `body[1]` the figure
- * line under it. The camera does not move between them (one pose).
+ * `steps` are the guided tour: each one a camera angle (`pose`: height above
+ * the disk and zoom) and one sentence. What a step switches on the model is in
+ * `science/tour.ts`, keyed by `id`. The seven markings' cards are in
+ * `science/markings.ts`.
  */
-
-/** The diagram's one view: 5 degrees above the disk, level. */
-const VIEW: HolePose = { elevationDeg: 5, azimuthDeg: 0, rollDeg: 0, zoom: 1 };
 
 export const INTERSTELLAR: ScienceUniverse = {
   template: "science",
@@ -32,7 +29,7 @@ export const INTERSTELLAR: ScienceUniverse = {
   name: "The Science of Black Holes, ft. Interstellar",
   wordmark: "INTERSTELLAR",
   subject: "the black hole",
-  headline: "A live black hole you can mark up, spin and orbit, then the film",
+  headline: "A live black hole to tour, turn, spin and orbit, then the film",
   description:
     "What a black hole looks like and why, on a live ray-traced model: the event horizon, the shadow, the disk, the Einstein ring, the ergosphere and Miller's planet, where one hour is seven years. Then Christopher Nolan's Interstellar and how its black hole was made.",
   film: { tmdbId: 157336 },
@@ -51,75 +48,67 @@ export const INTERSTELLAR: ScienceUniverse = {
     },
   ],
   hero: {
-    lead: "Every pixel is a ray of light traced past the hole in your browser. Pick a marking to see what it is.",
+    lead: "Every pixel is a ray of light traced past the hole in your browser. Take the tour, or drag it round yourself.",
   },
   steps: [
     {
-      id: "shadow",
-      heading: "The shadow",
+      id: "lensing",
+      heading: "Start with gravity alone",
       body: [
-        "The black disc is not the hole. Light that passes within 2.6 horizon radii is captured, so that much sky goes dark; at 1.5 radii light can circle the hole, the photon sphere.",
-        "Shadow 2.6 times the horizon. M87* and Sagittarius A* were imaged as exactly this: a dark centre in a bright ring.",
+        "With the disk switched off, all that is left is bent starlight: a black shadow 2.6 times wider than the horizon, and the sky behind the hole wrapped round its edge.",
       ],
-      pose: VIEW,
-      equation: {
-        text: "b_c = (3√3 / 2) r_s ≈ 2.6 r_s",
-        caption: "The critical impact parameter: a ray aimed closer than this is captured. r_s is the horizon's radius.",
-      },
+      pose: { elevationDeg: 4, azimuthDeg: 0, rollDeg: 0, zoom: 0.95 },
+      control: "hide-disk",
     },
     {
-      id: "horizon",
-      heading: "The event horizon",
+      id: "edge-on",
+      heading: "Edge-on, the disk is a line",
       body: [
-        "The surface of no return: from inside it nothing gets out, not even light. You never see it directly: bent light swells it into the shadow, 2.6 times wider.",
-        "Gargantua's horizon is about 150 million km in radius: Earth's distance from the Sun.",
+        "A flat disk seen from its own plane should be one thin streak. The arch over the hole and the loop under it are the disk's far side, bent into view.",
       ],
-      pose: VIEW,
+      pose: { elevationDeg: 0.6, azimuthDeg: 0, rollDeg: 0, zoom: 1.1 },
     },
     {
-      id: "disk",
-      heading: "The disk and its inner edge",
+      id: "above",
+      heading: "From above, a ring with a gap",
       body: [
-        "Gas circles the hole in a thin, flat disk and glows from friction. Inside the innermost stable orbit, 3 horizon radii out with no spin, nothing can circle: it falls in, which leaves the gap.",
-        "The film's disk was painted by artists as gas at 4,500 K, cool enough to look at.",
+        "Climb over the disk and it opens into a ring. Nothing can orbit closer than 3 horizon radii, so the gas ends there and falls in.",
       ],
-      pose: VIEW,
+      pose: { elevationDeg: 58, azimuthDeg: 0, rollDeg: 0, zoom: 1 },
     },
     {
-      id: "arc",
-      heading: "The far side, over the top",
+      id: "below",
+      heading: "From below, the arch flips",
       body: [
-        "This arch is the back of the disk, the part behind the hole. Its light is bent up and over the hole on the way to you; a fainter copy comes round underneath.",
-        "The disk is flat. Everything curved in this picture is bent light.",
+        "Dip under the disk and the far side now loops under the hole, not over it. You are looking at the disk's underside.",
       ],
-      pose: VIEW,
+      pose: { elevationDeg: -14, azimuthDeg: 0, rollDeg: 0, zoom: 1.1 },
     },
     {
-      id: "ring",
-      heading: "The Einstein ring",
+      id: "photon-ring",
+      heading: "Close in: light that went round",
       body: [
-        "A star exactly behind the hole would be smeared into a ring on this circle. Stars near the circle show twice: once outside it, once squeezed against the shadow.",
-        "Here the circle is about three shadow radii out. Its size depends on how far away you stand: this camera is 30 horizon radii from the hole.",
+        "Only light that circled the hole at least once is left: thinner and thinner copies of the whole disk, stacked at the shadow's edge.",
       ],
-      pose: VIEW,
+      pose: { elevationDeg: 12, azimuthDeg: 0, rollDeg: 0, zoom: 1.9 },
+      control: "looped",
     },
     {
-      id: "ergosphere",
-      heading: "The ergosphere",
+      id: "accurate",
+      heading: "As filmed, and as it is",
       body: [
-        "Only a spinning hole has one: a zone outside the horizon where space is dragged round so fast that nothing can stay still, even at full thrust.",
-        "It bulges at the equator to twice the size of a maximally spinning hole's horizon, and touches the horizon at the poles.",
+        "Gas on the left comes at you at about half the speed of light, so its real light is hotter, whiter and brighter there, redder and dimmer on the right, and gravity reddens all of it. The film left that out.",
       ],
-      pose: VIEW,
+      pose: { elevationDeg: 7, azimuthDeg: 0, rollDeg: 0, zoom: 1.15 },
+      control: "beaming",
     },
     {
       id: "miller",
-      heading: "Miller's planet",
+      heading: "Now spin it: Miller's planet",
       body: [
-        "The water planet rides the innermost stable orbit, and around a hole spinning as fast as Gargantua that orbit skims the horizon. One hour there is seven years on Earth.",
-        "With no spin the same orbit slows a clock only 1.41 times. Use the orbit slider and the spin switch to see why.",
+        "Spin the hole as fast as Gargantua and the closest stable orbit drops to the horizon, on the shadow's flat edge. One hour on that orbit is seven years on Earth.",
       ],
-      pose: VIEW,
+      pose: { elevationDeg: 5, azimuthDeg: 0, rollDeg: 0, zoom: 1.6 },
     },
   ],
   dilation: {
