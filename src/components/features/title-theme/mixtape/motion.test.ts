@@ -64,3 +64,20 @@ describe("tilt", () => {
     expect(tiltSettled(s, target)).toBe(true);
   });
 });
+
+describe("link pop", () => {
+  it("rises fast, comes back to rest by the end, and the flash peaks early", async () => {
+    const { POP_MS, popEnvelope, flashEnvelope } = await import("./motion");
+    expect(popEnvelope(0)).toBe(0);
+    expect(popEnvelope(130)).toBeCloseTo(1);
+    expect(popEnvelope(60)).toBeGreaterThan(0.6);
+    expect(popEnvelope(POP_MS)).toBe(0);
+    expect(Math.abs(popEnvelope(POP_MS - 5))).toBeLessThan(0.05);
+    let min = 1;
+    for (let t = 130; t < POP_MS; t += 5) min = Math.min(min, popEnvelope(t));
+    expect(min).toBeLessThan(0);
+    expect(min).toBeGreaterThan(-0.1);
+    expect(flashEnvelope(70)).toBeCloseTo(1);
+    expect(flashEnvelope(400)).toBeLessThan(0.1);
+  });
+});

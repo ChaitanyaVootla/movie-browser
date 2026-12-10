@@ -18,7 +18,19 @@
 
 import { HUB_BOX, INTERIOR, WINDOW, paintFace, paintGlass, paintHub, paintInterior } from "./draw";
 import { ASPECT, measureMixtape, type MixtapePlace } from "./layout";
-import { FLOAT_PERIOD_S, REST_TILT, createTilt, floatPose, kickTilt, stepTilt, tiltSettled, tiltTarget } from "./motion";
+import {
+  FLOAT_PERIOD_S,
+  POP_MS,
+  REST_TILT,
+  createTilt,
+  floatPose,
+  flashEnvelope,
+  kickTilt,
+  popEnvelope,
+  stepTilt,
+  tiltSettled,
+  tiltTarget,
+} from "./motion";
 import type { MixtapeParams } from "./params";
 import {
   HUB_LEFT,
@@ -61,6 +73,10 @@ interface MixtapeDebug {
   toggle: () => void;
   setP: (p: number) => void;
 }
+
+/** The real soundtrack album, "Guardians of the Galaxy: Awesome Mix Vol. 1" (Hollywood Records), on Spotify. */
+/** The owner's pick (Dec 10): a YouTube playlist of Awesome Mix Vol. 1. */
+export const ALBUM_URL = "https://www.youtube.com/watch?v=NrI-UBIB8Jk&list=PLpRjkOHBe_TgmznCle__jWDhoV4aFgCjw";
 
 const INTERACTIVE =
   "a, button, input, select, textarea, label, summary, [role='button'], [role='link'], [role='tab'], [contenteditable='true']";
@@ -107,8 +123,10 @@ export function runMixtape(parts: MixtapeParts): () => void {
   const anchor = make("div", [styles.anchor], drift);
   anchor.dataset.mixtapeBody = "";
   const shadowFloat = make("div", [styles.shadowFloat], anchor);
+  shadowFloat.setAttribute("aria-hidden", "true");
   const shadow = make("div", [styles.shadow], shadowFloat);
   const floatEl = make("div", [styles.float], anchor);
+  floatEl.setAttribute("aria-hidden", "true");
   const tiltEl = make("div", [styles.tilt], floatEl);
   const edges = [styles.edgeTop, styles.edgeBottom, styles.edgeLeft, styles.edgeRight].map((c) => make("div", [styles.part, c], tiltEl));
   const interior = make("canvas", [styles.part], tiltEl);
@@ -123,7 +141,16 @@ export function runMixtape(parts: MixtapeParts): () => void {
   const glass = make("div", [styles.part, styles.glass], tiltEl);
   const glassCanvas = make("canvas", [], glass);
   const glint = make("div", [styles.glint], glass);
+  const flash = make("div", [styles.flash], glass);
   const sheen = make("div", [styles.part, styles.sheen], tiltEl);
+  // The cassette itself is a real link to the album (the layer stays click-through).
+  const link = make("a", [styles.link], anchor);
+  link.href = ALBUM_URL;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.setAttribute("aria-label", "Listen to Awesome Mix Vol. 1 on YouTube (opens in a new tab)");
+  link.title = "Listen to Awesome Mix Vol. 1";
+  let popAt = -1e9;
 
   const T = createTransport(params.start, !parts.startPaused);
   const S = createTilt();
@@ -245,6 +272,13 @@ export function runMixtape(parts: MixtapeParts): () => void {
     sheen.style.borderRadius = `${3.6 * k}px`;
     shadow.style.borderRadius = `${6 * k}px`;
     shadow.style.filter = `blur(${Math.max(6, W * 0.07).toFixed(1)}px)`;
+    // Over the cassette's (rolled) face, a little larger to cover the float.
+    link.style.width = `${W * 1.06}px`;
+    link.style.height = `${H * 1.1}px`;
+    link.style.left = `${-W * 0.03}px`;
+    link.style.top = `${-H * 0.05}px`;
+    link.style.borderRadius = `${5 * k}px`;
+    link.style.transform = `rotate(${params.roll}deg)`;
     applyTilt(0);
     applyHubs();
     anchor.classList.add(styles.ready);
@@ -274,9 +308,17 @@ export function runMixtape(parts: MixtapeParts): () => void {
 
   // ---- writing the pose (transforms + opacity only) --------------------------------------
   let lastTilt = "";
+  let lastFlash = "";
   function applyTilt(jitter: number): void {
     const z = S.z + jitter;
-    const t = `translateY(${S.dy.toFixed(2)}px) rotateX(${S.x.toFixed(2)}deg) rotateY(${S.y.toFixed(2)}deg) rotateZ(${z.toFixed(2)}deg)`;
+    // The link's pop: out toward the viewer, turning to face them, then back.
+    const since = performance.now() - popAt;
+    const pop = popEnvelope(since);
+    const face = 1 - Math.max(0, pop) * 0.75;
+    const lift = pop * width() * 0.38;
+    const t = `translateZ(${lift.toFixed(2)}px) translateY(${S.dy.toFixed(2)}px) rotateX(${(S.x * face).toFixed(2)}deg) rotateY(${(S.y * face).toFixed(2)}deg) rotateZ(${z.toFixed(2)}deg) scale(${(1 + pop * 0.05).toFixed(4)})`;
+    const fl = flashEnvelope(since).toFixed(2);
+    if (fl !== lastFlash) flash.style.opacity = lastFlash = fl;
     if (t === lastTilt) return;
     lastTilt = t;
     tiltEl.style.transform = t;
@@ -427,12 +469,24 @@ export function runMixtape(parts: MixtapeParts): () => void {
       debug.playing = T.playing;
       debug.speed = tapeSpeed(T);
     }
-    if (transportSettled(T) && tiltSettled(S, target) && T.ended === null) {
+    const popping = now - popAt < POP_MS + 40;
+    if (!popping && transportSettled(T) && tiltSettled(S, target) && T.ended === null) {
       paintPacks(true);
       enterRest(now);
       return;
     }
     frame = window.requestAnimationFrame(tick);
+  }
+
+  /** The cassette was clicked: the browser opens the album (a real link); we pop it over the page. */
+  function onLinkClick(): void {
+    if (!running()) return; // reduced motion / frozen: just open
+    leaveRest(performance.now());
+    popAt = performance.now();
+    // The reels spin up fast for a moment (a burst of fast-forward).
+    scrollWind(T, 260, 50);
+    kickTilt(S, "play");
+    start();
   }
 
   function toggle(): void {
@@ -562,6 +616,7 @@ export function runMixtape(parts: MixtapeParts): () => void {
   const imgs = Array.from(section.querySelectorAll<HTMLImageElement>("[data-testid='hero-logo'] img, img[data-hero-backdrop]"));
   imgs.forEach((img) => img.addEventListener("load", measure));
 
+  link.addEventListener("click", onLinkClick);
   measure();
   if (reducedMotion) {
     // One composed still: resting attitude, the float's mid pose, reels stopped.
@@ -603,6 +658,7 @@ export function runMixtape(parts: MixtapeParts): () => void {
     window.removeEventListener("touchmove", onTouch);
     window.removeEventListener("scroll", onScroll);
     document.removeEventListener("visibilitychange", onVisibility);
+    link.removeEventListener("click", onLinkClick);
     drift.remove();
     if (debug) delete (window as unknown as { __mixtape?: MixtapeDebug }).__mixtape;
   };

@@ -124,3 +124,24 @@ export function tiltSettled(s: TiltState, target: { x: number; y: number }): boo
     Math.abs(s.vdy) < 0.2
   );
 }
+
+/** The link click's pop lasts this long (ms): out toward the viewer, then eased back. */
+export const POP_MS = 520;
+
+/**
+ * The pop toward the viewer at `t` ms after the click, 0..1: a quick ease-out
+ * rise (130 ms), then a damped return that settles through a small dip below rest, 0 at POP_MS.
+ */
+export function popEnvelope(t: number): number {
+  if (t <= 0 || t >= POP_MS) return 0;
+  if (t < 130) return 1 - (1 - t / 130) ** 3;
+  const u = (t - 130) / (POP_MS - 130);
+  const e = Math.cos(1.25 * Math.PI * u) * (1 - u) ** 1.5;
+  return e < 0 ? e * 0.35 : e;
+}
+
+/** The window's flash at `t` ms after the click, 0..1: up in 70 ms, then dies away. */
+export function flashEnvelope(t: number): number {
+  if (t <= 0 || t >= POP_MS) return 0;
+  return t < 70 ? t / 70 : Math.exp(-(t - 70) / 110);
+}

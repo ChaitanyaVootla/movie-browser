@@ -7,11 +7,12 @@ import { runMixtape } from "./run-mixtape";
 import styles from "./mixtape.module.css";
 
 /**
- * Guardians of the Galaxy: Quill's mixtape floating in zero-g above the title,
+ * Guardians of the Galaxy: Quill's mixtape floating in zero-g beside the title,
  * reels turning at play speed. Scrolling winds the tape (down = fast-forward,
  * up = rewind), the pointer turns it toward itself in 3D, a click or tap on
- * empty space plays / pauses it (`run-mixtape.ts`). Loaded with next/dynamic
- * (ssr: false), so none of this is in a route's entry JS. With reduced motion
+ * empty space plays / pauses it, and the cassette itself is a link to the album
+ * on Spotify (it pops toward you as it opens; `run-mixtape.ts`). The visuals are
+ * aria-hidden; the link is not. Loaded with next/dynamic (ssr: false), so none of this is in a route's entry JS. With reduced motion
  * it is one still cassette.
  */
 export default function MixtapeLayer({ params }: { params?: SkinParams }) {
@@ -38,5 +39,5 @@ export default function MixtapeLayer({ params }: { params?: SkinParams }) {
     });
   }, [size, vol, start, roll]);
 
-  return <div ref={layerRef} aria-hidden="true" className={styles.layer} data-mixtape="" />;
+  return <div ref={layerRef} className={styles.layer} data-mixtape="" />;
 }
