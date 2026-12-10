@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the frost prop is being built. Renders nothing. */
-export function LazyFrost(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the frost's growth and drawing live in their own
+ * chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyFrost = dynamic(() => import("./frost-layer"), {
+  ssr: false,
+  loading: () => null,
+});

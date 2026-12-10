@@ -1,0 +1,52 @@
+/* Fern frost: over the whole hero section (art and text), never catching a
+   click. The canvas holds the ice; the film is the faint milky bloom real
+   window frost leaves on the glass near the frame, and it comes in as the
+   ferns grow. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ice {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.film {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--frost-w, 45%);
+  height: 62%;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(80% 75% at 0% 0%, rgb(190 222 250 / 0.11), rgb(190 222 250 / 0.035) 50%, transparent 78%);
+  transition: opacity 5s ease;
+}
+.layer[data-ready] .film {
+  opacity: 0.35;
+}
+.layer[data-grown] .film {
+  opacity: 1;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page (the same
+   page-scroll timeline as the title's other effects). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: frost-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes frost-out {
+  to {
+    opacity: 0.2;
+  }
+}
