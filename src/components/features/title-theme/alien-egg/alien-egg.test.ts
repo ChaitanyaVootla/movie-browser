@@ -32,6 +32,16 @@ describe("alien-egg layout", () => {
     expect(s.x).toBeGreaterThan(195);
   });
 
+  it("stands clear of a tagline that runs wider than the logo", () => {
+    const free = eggScene(1425, 540, false, ALIEN_EGG_DEFAULTS, logo);
+    const pushed = eggScene(1425, 540, false, ALIEN_EGG_DEFAULTS, logo, 624);
+    expect(pushed.x - pushed.H * 0.5).toBeGreaterThan(624);
+    expect(pushed.x).toBeGreaterThan(free.x);
+    expect(pushed.y).toBe(free.y);
+    // Text that stops short of it changes nothing.
+    expect(eggScene(1425, 540, false, ALIEN_EGG_DEFAULTS, logo, 300).x).toBe(free.x);
+  });
+
   it("takes an authored place, and works without a logo", () => {
     expect(eggScene(1425, 540, false, { ...ALIEN_EGG_DEFAULTS, x: 0.6, y: 0.8 }, logo)).toMatchObject({ x: 855, y: 432 });
     const s = eggScene(1425, 540, false, ALIEN_EGG_DEFAULTS, null);

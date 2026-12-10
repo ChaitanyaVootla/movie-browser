@@ -466,7 +466,8 @@ export function paintMist(ctx: CanvasRenderingContext2D, front: boolean, seed = 
   const r = (a: number, b: number) => a + (b - a) * rng();
   const n = front ? 13 : 11;
   for (let i = 0; i < n; i++) {
-    const x = r(-1.25, 1.25);
+    // More of it on the picture's side than toward the title.
+    const x = r(-0.8, 1.3);
     const y = front ? r(-0.06, 0.16) : r(-0.2, 0.06);
     const rx = r(0.22, 0.52) * (1 - Math.abs(x) * 0.3);
     const ry = rx * r(0.2, 0.42);
@@ -498,14 +499,14 @@ export function paintMist(ctx: CanvasRenderingContext2D, front: boolean, seed = 
   }
   if (front) {
     // The sheet of light: brightest where it leaves the egg, gone within an egg's width each side.
-    const line = ctx.createLinearGradient(-0.95, 0, 0.95, 0);
+    const line = ctx.createLinearGradient(-0.62, 0, 0.95, 0);
     line.addColorStop(0, "rgba(110,224,236,0)");
     line.addColorStop(0.3, "rgba(110,224,236,0.32)");
     line.addColorStop(0.5, "rgba(110,224,236,0.1)");
     line.addColorStop(0.7, "rgba(110,224,236,0.32)");
     line.addColorStop(1, "rgba(110,224,236,0)");
     ctx.fillStyle = line;
-    ctx.fillRect(-0.95, -0.203, 1.9, 0.007);
+    ctx.fillRect(-0.62, -0.203, 1.57, 0.007);
     const halo = ctx.createLinearGradient(0, -0.23, 0, -0.17);
     halo.addColorStop(0, "rgba(90,200,220,0)");
     halo.addColorStop(0.5, "rgba(90,200,220,0.1)");
@@ -514,7 +515,7 @@ export function paintMist(ctx: CanvasRenderingContext2D, front: boolean, seed = 
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.ellipse(0, -0.2, 0.9, 0.03, 0, 0, Math.PI * 2);
+    ctx.ellipse(0.12, -0.2, 0.74, 0.03, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }

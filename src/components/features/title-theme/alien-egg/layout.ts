@@ -25,8 +25,20 @@ export function eggHeight(height: number, phone: boolean, size: number): number 
   return Math.round((phone ? clamp(height * 0.2, 78, 96) : clamp(height * 0.31, 120, 176)) * size);
 }
 
-/** Pure: the scene, given the hero's size and where the logo is. */
-export function eggScene(width: number, height: number, phone: boolean, params: AlienEggParams, logo: Rect | null): EggScene {
+/** Pure: where the egg's foot would be on desktop with nothing in its way (x beside the logo, y a little under its foot). */
+export function eggSpot(width: number, height: number, params: AlienEggParams, logo: Rect | null): { H: number; x: number; y: number } {
+  const H = eggHeight(height, false, params.size);
+  const x = logo ? Math.max(logo.left + logo.width + H * 0.62, width * 0.43) : width * 0.5;
+  const y = clamp(params.y > 0 ? params.y * height : logo ? logo.top + logo.height + H * 0.3 : height * 0.66, H * 1.1, height - 14);
+  return { H, x, y };
+}
+
+/**
+ * Pure: the scene, given the hero's size and where the logo is. `textRight` = the right edge
+ * of any text of the title column that lies level with the egg (the tagline under the logo
+ * runs wider than the logo): the egg stands clear of it.
+ */
+export function eggScene(width: number, height: number, phone: boolean, params: AlienEggParams, logo: Rect | null, textRight: number | null = null): EggScene {
   const H = eggHeight(height, phone, params.size);
   if (phone) {
     const x = clamp(width * params.phoneX, H * 0.5, width - H * 0.5);
@@ -34,11 +46,11 @@ export function eggScene(width: number, height: number, phone: boolean, params: 
     const y = logo ? logo.top - 4 : height * 0.5;
     return { width, height, phone, H, x, y: Math.max(H * 1.05, y) };
   }
-  const autoX = logo ? Math.max(logo.left + logo.width + H * 0.62, width * 0.43) : width * 0.5;
-  const x = clamp(params.x > 0 ? params.x * width : autoX, H * 0.6, width - H * 0.6);
-  const autoY = logo ? logo.top + logo.height + H * 0.3 : height * 0.66;
-  const y = clamp(params.y > 0 ? params.y * height : autoY, H * 1.1, height - 14);
-  return { width, height, phone, H, x, y };
+  const spot = eggSpot(width, height, params, logo);
+  const want = params.x > 0 ? params.x * width : spot.x;
+  // Never on text: its belly and roots end half an egg from its middle.
+  const x = clamp(textRight === null ? want : Math.max(want, textRight + H * 0.56), H * 0.6, width - H * 0.6);
+  return { width, height, phone, H, x, y: spot.y };
 }
 
 /** Pure: how far the lips want to open (0..1) for a pointer `d` px from the egg's middle. */
@@ -65,5 +77,29 @@ export function measureEggScene(layer: HTMLElement, section: HTMLElement, params
   const r = el?.getBoundingClientRect();
   const box = r && r.width > 8 && r.height > 8 ? relRect(r, origin) : null;
   const ink = box && el instanceof HTMLImageElement && el.naturalWidth > 0 ? logoInkBox(el, box) : box;
-  return eggScene(Math.max(1, origin.width), Math.max(1, origin.height), phone, params, ink);
+  const width = Math.max(1, origin.width);
+  const height = Math.max(1, origin.height);
+  let textRight: number | null = null;
+  if (!phone && ink) {
+    // Text of the title column level with the egg (the tagline, badges): its right edge.
+    const spot = eggSpot(width, height, params, ink);
+    const band = { top: spot.y - spot.H * 0.98, bottom: spot.y + spot.H * 0.12 };
+    for (const t of Array.from(section.querySelectorAll("h1, h2, h3, p, blockquote, span, a, button, [role='button']"))) {
+      if (layer.contains(t) || t.closest("[aria-hidden='true'], [data-title-fx], [data-testid='hero-logo']")) continue;
+      const tr = t.getBoundingClientRect();
+      const isText = t.matches("p, blockquote, h1, h2, h3");
+      if (tr.width < 4 || tr.height < 4 || (tr.width > width * 0.6 && !isText)) continue;
+      const b = relRect(tr, origin);
+      if (b.top + b.height < band.top || b.top > band.bottom || b.left > ink.left + ink.width) continue;
+      // A block of text is as wide as its box, but its words may stop short: measure the lines.
+      let right = b.left + b.width;
+      if (isText) {
+        const range = document.createRange();
+        range.selectNodeContents(t);
+        right = Math.max(...Array.from(range.getClientRects()).map((r2) => r2.right - origin.left), b.left);
+      }
+      textRight = Math.max(textRight ?? -Infinity, right);
+    }
+  }
+  return eggScene(width, height, phone, params, ink, textRight);
 }

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "../kit/rng";
 import { batFrame, createBat, hangPoint, launch, nearHanging, peekOf, stepBat, stepSway, FRAMES } from "./colony";
-import { batLength, fallbackRoosts, fitRoosts, letterBottoms, roomAt, roostsFromBottoms } from "./layout";
+import { batLength, ceilingRoosts, fallbackRoosts, fitRoosts, letterBottoms, roomAt, roostsFromBottoms } from "./layout";
 import { BATS_DEFAULTS, parseBatsParams } from "./params";
 
 describe("bats params", () => {
   it("defaults, clamps and rounds", () => {
     expect(parseBatsParams(undefined)).toEqual(BATS_DEFAULTS);
-    expect(parseBatsParams({ size: 9, count: "5.4", restless: -1 })).toEqual({ size: 1.5, count: 5, restless: 0 });
+    expect(parseBatsParams({ size: 9, count: "5.4", restless: -1, ceiling: 0 })).toEqual({ size: 1.5, count: 5, restless: 0, ceiling: 0 });
     expect(parseBatsParams({ count: "x" }).count).toBe(BATS_DEFAULTS.count);
   });
 });
@@ -56,6 +56,40 @@ describe("bats layout", () => {
     expect(tight.L).toBeLessThan(50);
     expect(tight.L).toBeGreaterThanOrEqual(24);
     expect(tight.roosts.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("bats and a tagline under the logo", () => {
+  const roosts = fallbackRoosts({ left: 48, top: 240, width: 500, height: 32 }, 10);
+  // The tagline: a line of text across the whole logo, 33px under the letters.
+  const tagline = { left: 48, top: 305, width: 576, height: 44 };
+
+  it("no bat hangs over the tagline: they shorten a little, or none hangs", () => {
+    const fit = fitRoosts(roosts, 54, 8, [tagline], createRng(2), Math.round(54 * 0.7));
+    for (const r of fit.roosts) expect(r.y + fit.L).toBeLessThanOrEqual(tagline.top);
+    // 31px of room is under the floor of 38: nothing fits, nothing hangs.
+    expect(fit.roosts).toHaveLength(0);
+    const roomy = fitRoosts(roosts, 54, 8, [{ ...tagline, top: 318 }], createRng(2), Math.round(54 * 0.7));
+    expect(roomy.roosts.length).toBeGreaterThanOrEqual(3);
+    expect(roomy.L).toBeLessThan(54);
+    for (const r of roomy.roosts) expect(r.y + roomy.L).toBeLessThanOrEqual(318);
+    expect(fitRoosts([], 54, 8, [tagline], createRng(2))).toEqual({ roosts: [], L: 54 });
+  });
+
+  it("the ceiling takes them instead, clear of the navbar's links", () => {
+    const up = ceilingRoosts(1425, 54, false);
+    expect(up.length).toBeGreaterThan(8);
+    for (const p of up) {
+      expect(p.y).toBe(0);
+      expect(p.x).toBeLessThanOrEqual(1425 * 0.58);
+    }
+    const nav = [{ left: 24, top: 0, width: 410, height: 44 }];
+    const fit = fitRoosts(up, 54, 8, nav, createRng(2), 54);
+    expect(fit.L).toBe(54);
+    expect(fit.roosts).toHaveLength(8);
+    for (const r of fit.roosts) expect(r.x - 54 * 0.26).toBeGreaterThan(434);
+    // A phone keeps them on the dark side of the picture.
+    for (const p of ceilingRoosts(390, 43, true)) expect(p.x).toBeLessThanOrEqual(390 * 0.46);
   });
 });
 

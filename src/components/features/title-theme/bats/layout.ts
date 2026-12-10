@@ -15,8 +15,10 @@ export interface BatsScene {
   phone: boolean;
   /** A hanging bat's length, feet to ear tips, px (the most it may be; `fitRoosts` can shorten it). */
   L: number;
-  /** Things under the logo a bat must not hang over (badges, lines of text). */
+  /** Things under the logo a bat must not hang over (the tagline, badges, ratings, buttons). */
   under: Rect[];
+  /** Things along the top of the hero a bat must not hang over (the navbar's links and buttons). */
+  top: Rect[];
   /** How many hang. */
   count: number;
   /** Where the logo's letters are drawn; null without a logo. */
@@ -45,6 +47,7 @@ export function roomAt(p: Point, L: number, under: readonly Rect[]): number {
  * fit at full length, the bats shrink to the room the three best places have (never under `min`).
  */
 export function fitRoosts(all: readonly Point[], L: number, count: number, under: readonly Rect[], rnd: () => number, min = 24): { roosts: Point[]; L: number } {
+  if (!all.length) return { roosts: [], L };
   const rooms = all.map((p) => ({ p, room: roomAt(p, L, under) }));
   let len = L;
   let ok = rooms.filter((e) => e.room >= len * 1.06);
@@ -88,6 +91,19 @@ export function roostsFromBottoms(bottoms: Float32Array, ink: Rect, L: number, a
   return pts.map((p) => ({ x: ink.left + (p.x + 0.5) * scale, y: ink.top + -p.y * scale }));
 }
 
+/**
+ * Pure: places along the top edge of the hero (the cave's ceiling), for when the letters have
+ * no clear room under them (a tagline sits right under the logo). Over the dark side of the
+ * picture: from 4% of the width to 58% on desktop, 46% on a phone, one every 0.62 bat lengths.
+ */
+export function ceilingRoosts(width: number, L: number, phone: boolean): Point[] {
+  const x0 = width * 0.04 + L * 0.3;
+  const x1 = width * (phone ? 0.46 : 0.58);
+  const out: Point[] = [];
+  for (let x = x0; x <= x1; x += L * 0.62) out.push({ x, y: 0 });
+  return out;
+}
+
 /** Pure: roosts along the foot of a box (no readable pixels). */
 export function fallbackRoosts(box: Rect, count: number): Point[] {
   const out: Point[] = [];
@@ -95,20 +111,41 @@ export function fallbackRoosts(box: Rect, count: number): Point[] {
   return out;
 }
 
+const THINGS = "h1, h2, h3, p, blockquote, span, a, button, img, svg, [role='button'], [data-title-cta]";
+
 /**
- * What lies under the logo's letters in the title column (badges, lines of text, buttons),
- * as boxes in layer space. Reads layout: call from a measure step.
+ * What lies under the logo's letters in the title column (the tagline, badges, ratings,
+ * buttons), as boxes in layer space. A wide box is a layout wrapper unless it is a line of
+ * text (the tagline is a <blockquote>, nearly full width on a phone). Reads layout: call
+ * from a measure step.
  */
 function thingsUnder(section: HTMLElement, layer: Element, origin: DOMRect, ink: Rect, reach: number): Rect[] {
   const foot = ink.top + ink.height;
   const out: Rect[] = [];
-  for (const el of Array.from(section.querySelectorAll("h1, h2, p, span, a, button, [role='button']"))) {
-    if (layer.contains(el) || el.closest("[aria-hidden='true'], [data-title-fx], [data-testid='hero-logo']")) continue;
+  for (const el of Array.from(section.querySelectorAll(THINGS))) {
+    if (layer.contains(el) || el.closest("[aria-hidden='true'], [data-title-fx], [data-testid='hero-logo'], [data-hero-backdrop]") || el.matches("[data-hero-backdrop]")) continue;
+    const r = el.getBoundingClientRect();
+    const text = el.matches("p, blockquote, h1, h2, h3");
+    if (r.width < 4 || r.height < 4 || (r.width > origin.width * 0.6 && !text)) continue;
+    const box = relRect(r, origin);
+    if (box.top + box.height < foot + 2 || box.top > foot + reach) continue;
+    // Something that starts above the letters' foot (a tall wrapper) only counts from the foot down.
+    out.push(box.top < foot + 2 ? { ...box, top: foot + 2, height: box.top + box.height - foot - 2 } : box);
+  }
+  return out;
+}
+
+/** The navbar's links and buttons that lie over the top of the hero, as boxes in layer space. Reads layout. */
+function thingsAtTop(layer: Element, origin: DOMRect, reach: number): Rect[] {
+  const out: Rect[] = [];
+  for (const el of Array.from(document.querySelectorAll("header a, header button, header input, nav a, nav button, nav input, [role='search']"))) {
+    if (layer.contains(el)) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 4 || r.height < 4) continue;
     const box = relRect(r, origin);
-    if (box.top < foot + 2 || box.top > foot + reach) continue;
-    out.push(box);
+    if (box.top > reach || box.top + box.height < 0) continue;
+    // A bat hangs from the very top: anything in its drop is in its way, wherever it starts.
+    out.push({ ...box, top: 0 });
   }
   return out;
 }
@@ -125,5 +162,5 @@ export function measureBatsScene(layer: HTMLElement, section: HTMLElement, param
   const img = el instanceof HTMLImageElement && el.naturalWidth > 0 ? el : null;
   const ink = box ? (img ? logoInkBox(img, box) : box) : null;
   const L = batLength(height, phone, params.size);
-  return { width, height, phone, L, under: ink ? thingsUnder(section, layer, origin, ink, L * 1.4) : [], count: phone ? Math.max(3, params.count - 3) : params.count, ink, logoImg: img };
+  return { width, height, phone, L, under: ink ? thingsUnder(section, layer, origin, ink, L * 1.4) : [], top: thingsAtTop(layer, origin, L * 1.3), count: phone ? Math.max(3, params.count - 3) : params.count, ink, logoImg: img };
 }

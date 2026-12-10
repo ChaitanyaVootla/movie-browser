@@ -24,7 +24,7 @@ import { createRng, randomSeed } from "../kit/rng";
 
 import { batFrame, createBat, launch, nearHanging, peekOf, stepBat, stepSway, type Bat } from "./colony";
 import { CELL, drawEyes, drawHanging, HANG, paintFlight, paintHanging } from "./draw";
-import { fallbackRoosts, fitRoosts, letterBottoms, measureBatsScene, roostsFromBottoms, type BatsScene } from "./layout";
+import { ceilingRoosts, fallbackRoosts, fitRoosts, letterBottoms, measureBatsScene, roostsFromBottoms, type BatsScene } from "./layout";
 import type { BatsParams } from "./params";
 
 export interface BatsParts {
@@ -46,7 +46,7 @@ interface BatsDebug {
   hanging: number;
   flying: number;
   launches: number;
-  scene: () => (Omit<BatsScene, "logoImg"> & { roosts: Point[] }) | null;
+  scene: () => (Omit<BatsScene, "logoImg"> & { roosts: Point[]; where: string }) | null;
   /** Startle the bats near a layer point. */
   startle: (x: number, y: number) => void;
   /** Send the whole colony out. */
@@ -96,6 +96,7 @@ export function runBats(parts: BatsParts): () => void {
   let lastTouch = -1e9;
   let lastStartle = 0;
   let wantL = 40;
+  let where: "letters" | "ceiling" = "letters";
 
   const debug: BatsDebug | null =
     process.env.NODE_ENV !== "production"
@@ -105,7 +106,7 @@ export function runBats(parts: BatsParts): () => void {
           hanging: 0,
           flying: 0,
           launches: 0,
-          scene: () => (scene ? { ...scene, logoImg: null, roosts: bats.map((b) => b.roost) } : null),
+          scene: () => (scene ? { ...scene, logoImg: null, roosts: bats.map((b) => b.roost), where } : null),
           startle: (x, y) => startle({ x, y }, true),
           scatter: () => scatter(),
           scatterAt: (ms) => {
@@ -292,8 +293,18 @@ export function runBats(parts: BatsParts): () => void {
     }
     if (next.length < 3 && ink) next = fallbackRoosts(ink, scene.count + 3);
     if (next.length < 3) next = fallbackRoosts({ left: scene.width * 0.08, top: scene.height * 0.4, width: scene.width * 0.3, height: 10 }, scene.count);
-    // Only where a bat has room to hang clear of what is under the logo.
-    const fit = fitRoosts(next, want, scene.count, scene.under, pick);
+    // Only where a bat has room to hang clear of what is under the logo (the tagline, badges, ratings).
+    // They may be a little shorter to fit, never tiny.
+    let fit = fitRoosts(next, want, scene.count, scene.under, pick, Math.round(want * 0.7));
+    where = "letters";
+    if (fit.roosts.length < 3 && params.ceiling >= 1) {
+      // No room under the letters: the colony hangs from the top edge of the hero, clear of the navbar's links.
+      const up = fitRoosts(ceilingRoosts(scene.width, want, scene.phone), want, scene.count, scene.top, pick, want);
+      if (up.roosts.length >= 3) {
+        fit = up;
+        where = "ceiling";
+      }
+    }
     next = fit.roosts;
     scene.L = fit.L;
     paint();

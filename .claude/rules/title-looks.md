@@ -10,8 +10,9 @@ paths:
 # Title looks: the designed hero of a title (spec, skins, props, the kit)
 
 Built Dec 2026 (branch work, shipped to `beta` first). A **title look** is the authored
-hero of one movie or series page: which TMDB backdrop and logo, the palette, at most one
-living element (a catalog atmosphere layer OR one hand-made prop), and its cost. To give a
+hero of one movie or series page: which TMDB backdrop and logo, the palette, one hero element
+(a hand-made prop, the film's atmosphere, or both together: weather and props combine), and
+its cost. To give a
 new title its hero, run the project skill **`.claude/skills/title-look/SKILL.md`**; the
 working docs live in `.superpowers/sdd/2026-12-07-title-looks/` (`recipe.md` is the law).
 
@@ -97,7 +98,10 @@ the script's tsc on the beta tree fails otherwise.
 - **Plainly visible at 1x**: main body at least ~11% of the hero height on desktop (about 60px),
   45px on a phone, judged in the 1x render at page scale. Smooth motion with rests; worn and
   real, not shiny CG; one reaction to pointer, one bigger click/tap event, a scroll response.
-- With a prop, the catalog air and light layers come off. Cost weight 4 to 11; scroll p95 no
+- **Weather and props combine** (owner, Dec 11 2026). Keep or add the film's own air and light
+  with a prop when its world has them (Stranger Things: lights + fog + thunder; Breaking Bad:
+  tumbleweed + desert wind; Game of Thrones: raven + snow). Drop them only when they hide the
+  prop, sit over faces or text, or break the cost cap. Prop cost weight 4 to 11; scroll p95 no
   worse than the page without the prop.
 
 ## Measured traps (from `prop-*-report.md`)
@@ -126,6 +130,12 @@ the script's tsc on the beta tree fails otherwise.
   `window.__<id>` that jump to a state make reviews honest.
 
 ## Process traps (Dec 2026, cost real time)
+
+- **The dev DB has no AI tagline; prod and beta do.** A two-line tagline (plus badges) sits right
+  under the logo in prod, so a prop placed "under the letters" in a dev render can land on text in
+  prod (Frozen's frost, Batman Begins' hanging bats, Dec 2026). Render with a tagline injected
+  (`tools/phone-b-shoot.mjs` does it) and measure it as text, as `frost/layout.ts` does. After a
+  ship, check the page on prod at 390px (`tools/prod-phone.mjs`).
 
 - **Two `ship-beta.sh` runs at once collide in git**: wait for one to print its commit.
 - **Broad `sed` on shared files breaks them**: removing `"web", ` from `SKINS_IN_PROGRESS`
