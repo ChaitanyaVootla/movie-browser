@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the compass prop is being built. Renders nothing. */
-export function LazyCompass(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the compass's painting and motion live in their
+ * own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyCompass = dynamic(() => import("./compass-layer"), {
+  ssr: false,
+  loading: () => null,
+});
