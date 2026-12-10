@@ -56,14 +56,14 @@ describe("placeHole", () => {
     expect(p.skyXZero).toBeLessThanOrEqual(0.45 * 1440);
     expect(p.skyRZero).toBe(0);
   });
-  it("puts the phone hole up in the picture's left, above the title, with a disc of space", () => {
+  it("phone: the hole replaces the still, centred above the title, space everywhere", () => {
     const p = placeHole(phone);
     expect(lowestBright(p)).toBeLessThanOrEqual(187);
     expect(p.y - p.radius * CLEARANCE).toBeGreaterThanOrEqual(0);
-    expect(p.x).toBeLessThan(390 * 0.3); // clear of Cooper on the right
+    expect(p.x).toBeCloseTo(phone.hero.left + phone.hero.width / 2);
+    expect(p.radius).toBeLessThanOrEqual(390 * 0.21);
     expect(p.skyXZero).toBe(Infinity);
-    expect(p.skyRFull).toBeGreaterThan(p.radius);
-    expect(p.skyRZero).toBeGreaterThan(p.skyRFull);
+    expect(p.skyRZero).toBe(0); // no radial edge: space fills the hero
   });
   it("falls back to the box centre before the logo is laid out", () => {
     const p = placeHole({ ...desk1440, logo: null });

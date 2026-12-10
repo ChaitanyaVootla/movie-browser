@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ChevronDown, ChevronUp, ExternalLink, Loader2 } from "lucide-react";
 import type { ControlSetEntry } from "@/lib/title-looks/control-set";
 import { cn } from "@/lib/utils";
+import type { CandidateRow } from "./candidate-filter";
+import { CandidatesPanel } from "./candidates-panel";
 
 export interface Row extends ControlSetEntry {
   href: string;
@@ -82,12 +84,25 @@ function hideFramedNavbar(frame: HTMLIFrameElement): void {
   }
 }
 
+/** The hash that opens the "Proposed next" list instead of a title (#proposed). */
+const PROPOSED_HASH = "proposed";
+
 /**
  * Review view for the control set: the list on the left, the real detail page
  * in a same-origin frame on the right (desktop). On phones the list links open
  * the page in a new tab. Arrow keys or j/k move through the visible list.
  */
-export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[] }) {
+export function ControlSetBrowser({
+  rows,
+  extras,
+  candidates,
+  candidatesFetchedOn,
+}: {
+  rows: Row[];
+  extras: Row[];
+  candidates: CandidateRow[];
+  candidatesFetchedOn: string;
+}) {
   const [filter, setFilter] = useState<Filter>("All");
   const [query, setQuery] = useState("");
   const hash = useSyncExternalStore(subscribeHash, readHash, serverHash);
@@ -115,7 +130,8 @@ export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[]
   }, [all, filter, q]);
   const order = useMemo(() => sections.flatMap((g) => g.rows), [sections]);
 
-  const selected = hash === null ? null : (all.find((r) => r.key === hash) ?? rows[0] ?? null);
+  const proposedOpen = hash === PROPOSED_HASH;
+  const selected = hash === null || proposedOpen ? null : (all.find((r) => r.key === hash) ?? rows[0] ?? null);
   const index = selected ? order.findIndex((r) => r.key === selected.key) : -1;
 
   const listRef = useRef<HTMLDivElement>(null);
@@ -257,6 +273,12 @@ export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[]
             </span>
           </div>
         </div>
+        <CandidatesPanel
+          rows={candidates}
+          fetchedOn={candidatesFetchedOn}
+          open={proposedOpen}
+          onOpenChange={(next) => setHash(next ? PROPOSED_HASH : (rows[0]?.key ?? ""))}
+        />
         <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto pb-24 md:pb-0">
           {sections.map((g) => (
             <section key={g.id}>

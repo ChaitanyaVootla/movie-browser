@@ -267,7 +267,8 @@ function Frame({
             className={cn(
               // Focus on the frame under the pointer (or keyboard focus): the
               // image eases in a little, like a lens pulling focus. Neighbours stay as they are.
-              "transition-[transform,filter] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+              // A gentle ease-in-out over 0.9s (an expo-out curve did most of the zoom in its first 100ms and read as a jump).
+              "transition-[transform,filter] duration-[900ms] ease-[cubic-bezier(0.4,0,0.2,1)] [backface-visibility:hidden] motion-reduce:transition-none",
               "[@media(hover:hover)]:group-hover/frame:scale-[1.045] [@media(hover:hover)]:group-hover/frame:brightness-110",
               "group-has-[:focus-visible]/frame:scale-[1.045] motion-reduce:!scale-100",
               logo ? "absolute inset-[16%] size-[68%] object-contain" : "size-full object-cover"

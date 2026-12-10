@@ -10,9 +10,9 @@
  * - Desktop: above the logo, over the title's left half (x from the skin box),
  *   space over the dark left of the hero, fading out where the still's own
  *   dark fade ends (no stars on the ice or on Cooper).
- * - Phone: the title sits low, under the picture, so the hole goes in the
- *   picture's upper left, clear of Cooper on the right; space is a soft disc
- *   round it.
+ * - Phone (owner, Dec 10 2026): the hole REPLACES the still. It is centred in
+ *   the free band above the title, larger, and space fills the whole hero (the
+ *   canvas covers the hero and the still fades out once the hole has drawn).
  */
 
 export interface Rect {
@@ -68,10 +68,8 @@ const MIN_SHARE = 0.6;
  */
 const SKY_X_FULL = 0.31;
 const SKY_X_ZERO = 0.43;
-/** Phone: the hole's x (share of the hero width), clear of Cooper on the right. */
-const PHONE_X = 0.24;
-const PHONE_SKY_FULL = 1.7;
-const PHONE_SKY_ZERO = 3.6;
+/** Phone: the largest shadow radius, as a share of the hero width. */
+const PHONE_MAX_SHARE = 0.21;
 
 export function placeHole(input: PlaceInput): Placement {
   const { hero, logo, box, navHeight, defaultRadius } = input;
@@ -79,18 +77,19 @@ export function placeHole(input: PlaceInput): Placement {
   const logoTop = logo && logo.height > 0 ? logo.top : box.top + box.height / 2 + defaultRadius * CLEARANCE * 2;
   const bottom = Math.min(logoTop - LOGO_GAP, hero.top + hero.height);
   const room = Math.max(0, bottom - top);
-  const radius = Math.max(defaultRadius * MIN_SHARE, Math.min(defaultRadius, room / (2 * CLEARANCE)));
+  const cap = input.phone ? Math.max(defaultRadius, hero.width * PHONE_MAX_SHARE) : defaultRadius;
+  const radius = Math.max(defaultRadius * MIN_SHARE, Math.min(cap, room / (2 * CLEARANCE)));
   const y = room > 0 ? (top + bottom) / 2 : box.top + box.height / 2;
 
   if (input.phone) {
     return {
-      x: hero.left + hero.width * PHONE_X,
+      x: hero.left + hero.width / 2,
       y,
       radius,
       skyXFull: Infinity,
       skyXZero: Infinity,
-      skyRFull: radius * PHONE_SKY_FULL,
-      skyRZero: radius * PHONE_SKY_ZERO,
+      skyRFull: 0,
+      skyRZero: 0,
     };
   }
   return {

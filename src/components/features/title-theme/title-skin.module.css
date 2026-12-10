@@ -246,3 +246,12 @@
     animation: none;
   }
 }
+
+/* Phones (owner, Dec 10 2026): the black hole replaces the still once it has
+   drawn; until then, or without WebGL, the still stays. */
+@media (max-width: 767px) {
+  :global(section):has(.glCanvas[data-ready="true"]) :global([data-hero-backdrop]) {
+    opacity: 0;
+    transition: opacity 900ms ease;
+  }
+}

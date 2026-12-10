@@ -152,6 +152,9 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
     const measure = () => {
       phone = window.innerWidth < 768;
       const heroRect = hero.getBoundingClientRect();
+      // Phones: the canvas covers the whole hero (the hole replaces the still there).
+      const wantH = phone ? `${Math.round(heroRect.height)}px` : "";
+      if (canvas.style.height !== wantH) canvas.style.height = wantH;
       // Phones: lift the canvas to the hero's top, so the hole can sit up in the picture.
       const naturalTop = canvas.getBoundingClientRect().top + lift;
       const nextLift = phone ? Math.max(0, naturalTop - heroRect.top) : 0;
@@ -401,6 +404,7 @@ export default function BlackHoleCanvas({ params }: { params?: SkinParams }) {
       renderer?.dispose();
       renderer = null;
       canvas.style.top = "";
+      canvas.style.height = "";
     };
   }, [tilt, diskInner, diskOuter, orbit, stars]);
 
