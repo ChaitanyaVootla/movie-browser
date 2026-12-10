@@ -1,0 +1,52 @@
+/* Doctor Strange's sling-ring portal: over the whole hero section (art and
+   text), never catching a click. One canvas (redrawn only while it burns) and
+   the warm light it throws on the letters (a gradient moved by transform). */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 400px;
+  height: 400px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  background: radial-gradient(
+    circle,
+    oklch(0.82 0.15 62 / 0.6) 0%,
+    oklch(0.76 0.16 55 / 0.3) 34%,
+    oklch(0.66 0.16 45 / 0.09) 58%,
+    transparent 72%
+  );
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+/* Scrolling away from the hero: the layer eases out with the page (the same
+   page-scroll timeline as the title's other effects). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: sling-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes sling-out {
+  to {
+    opacity: 0.25;
+  }
+}

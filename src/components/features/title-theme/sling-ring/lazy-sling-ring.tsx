@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the sling-ring prop is being built. Renders nothing. */
-export function LazySlingRing(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the sling-ring's sparks and drawing live in their
+ * own chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazySlingRing = dynamic(() => import("./sling-ring-layer"), {
+  ssr: false,
+  loading: () => null,
+});

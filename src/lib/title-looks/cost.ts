@@ -123,7 +123,7 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   "memory-orbs": 5,
   mjolnir: 8,
   web: 6,
-  "sling-ring": 8,
+  "sling-ring": 7,
   wheat: 8,
   balloons: 7,
   saber: 4,

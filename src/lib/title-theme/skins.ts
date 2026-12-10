@@ -48,7 +48,7 @@ export type SkinId = (typeof SKIN_IDS)[number];
  * The review page (/design/title-fx/top) lists their titles as "in progress"
  * instead of under the live props. Remove an id when its prop ships.
  */
-export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>(["mjolnir", "sling-ring", "wheat"]);
+export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>(["mjolnir", "wheat"]);
 
 export interface TitleSkinDef {
   id: SkinId;
@@ -160,7 +160,7 @@ const SKINS: Record<string, TitleSkinDef> = {
   // Doctor Strange: circle the pointer and a ring of sparks opens.
   "movie:284052": { id: "sling-ring", slot: "overlay" },
   // Gladiator: wheat stalks behind the text that part under the passing hand.
-  "movie:98": { id: "wheat", slot: "overlay" },
+  "movie:98": { id: "wheat", slot: "behind-title" },
   // Breaking Bad: a tumbleweed blowing across the desert floor.
   "series:1396": { id: "tumbleweed", slot: "behind-title" },
 };
