@@ -1,79 +1,96 @@
 ---
 name: title-look
-description: Give a movie or series title its designed hero on this site (backdrop, logo, palette, and at most one living element — a catalog atmosphere or a hand-made interactive prop built on the shared prop kit), verify it, and ship it to beta. Use when asked to "give <title> a look/hero/prop", to build a new title prop, or to add titles to the title-looks set.
+description: Give a movie or series title its designed hero on this site (backdrop, logo, palette, and at most one living element — assembled atmosphere presets or a hand-made interactive prop built on the shared prop kit), verify it, and ship it to beta. Use when asked to "give <title> a look/hero/prop", to build or polish a title prop, or to add titles to the title-looks set. Also covers how to run the work with agents (which model for which role), the owner's taste, and the traps learned on the first ~45 titles.
 ---
 
 # Title look: from a title to a shipped hero
 
 Docs: `D = .superpowers/sdd/2026-12-07-title-looks/`. Rules: `.claude/rules/title-looks.md`
-(read it first). Do the steps in order; each ends in a check.
+(read it first: the spec, skins, kit, presets, cost cap 30, hard rules). Do the steps in order.
 
 ## 0. Preflight
 
 - `powershell -NoProfile -Command "(Get-ItemProperty 'HKCU:\Software\Valve\Steam').RunningAppID"`:
-  non-zero = a game is running. Do only reading/editing; no browser, no builds. Report BLOCKED.
-- Dev server `mb-dev` at http://localhost:3009 (dev DB). Never use the production database.
-  Shared: do not restart it unless broken; on a connection error wait 60 s and retry.
+  non-zero = a game is running: reading/editing only, no browser, no builds.
+- Dev stack: Docker Desktop → `docker start movie-browser-dev-pg` → PM2 `mb-dev` on :3009 (dev
+  DB; never the production database). It dies on reboots/limit pauses: check
+  `curl localhost:3009/api/md?p=/privacy` first. The Next dev server grows to 10-15 GB under
+  several agents and PM2's `max_memory_restart` cannot see it (it watches the launcher, not
+  `start-server.js`): watch it (scratch `devwatch.ps1` pattern) and `npx pm2 restart mb-dev` past ~8 GB.
 
-## 1. Direct it (the art director)
+## 1. The owner's taste (apply before anything is built)
 
-1. Follow `D/recipe.md` Step 0 (the identity in five lines). If "the object" is none, this is
-   an atmosphere-or-nothing title: do not invent a prop.
-2. Candidates: `node D/tools/images.mjs movie:<id>` writes labelled contact sheets of backdrops
-   and logos; Read the sheets.
-3. Write the title's section in a `D/direction-<batch>.md` in the format of
-   `D/direction-unique.md` (one section per title: backdrop + focal, logo, palette, the prop's
-   look / where / motion / reaction / phone, "Must be true in a still", "Must be true in motion",
-   references). The two "must be true" lists are what the build is judged against.
+- One living thing per hero, **specific to the film** (an object or phenomenon that IS the
+  film), or atmosphere the still already shows, or nothing. Never generic embers/stars/bokeh.
+- **Never the same thing twice**: the still must not contain a painted copy of the prop.
+- **Big enough at 1x**: a single object ≥ 20% of hero height; read every judgement at 1x.
+- **Real, worn, not shiny CG**; study references first (photos, film stills, replicas).
+- **Smooth motion with rests** (jellyfish pulse, not snaps); one fun reaction (pointer,
+  click, scroll); things that live ON the logo (perch, stand, roll on letter tops) delight.
+- **Text stays legible**: props sit beside the logo, never on faces or under text; atmosphere
+  that carries past the picture is much lighter over the dark title area (≈15%).
+- Liked: balloons ("perfect"), black hole + lensed stars, totem beside the logo, perching
+  woodsprites, wheat continuing the still, sling ring with worlds inside, real 3D Mjolnir.
 
-## 2. The spec
+## 2. Direct it
 
-1. Add or edit the title's look in `src/lib/title-looks/specs/batch-*.ts` (recipe Steps 1-4, 6):
-   pinned `tmdbPath`s, focal, palette, layers. With a prop: `layers.skin = { id, params }` and
-   no catalog air or light.
-2. `npx tsx D/tools/render.mjs movie:<id> --out D/renders/<batch>` (desk + phone, rest + scroll,
-   prints `lookCost` against the cap of 30). Judge the 1x desktop frame with recipe Step 7.
+1. Identity (recipe `D/recipe.md` Step 0). No object = atmosphere-or-nothing title.
+2. `node D/tools/images.mjs movie:<id>` → contact sheets of backdrops + logos; Read them.
+   Text-free 16:9, subject right of centre, dark quiet left; logo crisp on dark.
+3. Write the title's section in `D/direction-<batch>.md` (format of `D/direction-unique.md`):
+   pins, palette, the living element, **references with links**, and two lists — "must be
+   true in a still" and "must be true in motion" — which the build is judged against.
 
-## 3. The prop (only if the direction has one)
+## 3. The spec
 
-Read `D/unique-build-brief.md` (the build brief) and `D/prop-brief.md` (the rules). Then:
+`src/lib/title-looks/specs/batch-*.ts`: pinned `tmdbPath`s, focal, palette, and either
+- **presets** for atmosphere (`src/lib/title-looks/presets.ts`: rain, drizzle, storm, thunder,
+  fog-low, mist, snow, blizzard, stars, dust-motes, embers, petals, leaves, confetti, smoke,
+  film-grain, vignette, projector, desert-wind, string-lights) with knobs (intensity, density,
+  speed, wind, color, band, tint) — assemble, do not hand-tune raw layers; or
+- `layers.skin = { id, params }` for a prop (no other air/light unless the direction says so).
+Render: `npx tsx D/tools/render.mjs movie:<id> --out D/renders/<batch>` (prints `lookCost`).
 
-1. Wire it: id in `SKIN_IDS` + `SKINS_IN_PROGRESS` + the title's `SKINS` entry (`skins.ts`), a
-   provisional weight in `src/lib/title-looks/cost.ts`, a case in `title-skin.tsx`.
-2. Build in `src/components/features/title-theme/<id>/` ON THE KIT
-   (`title-theme/kit/`, API at the top of `kit/index.ts`). Copy the shape of `feather/`
-   (canvas sprite + physics) or `compass/` (painted parts + spring): `lazy-<id>.tsx` (literal
-   `next/dynamic`, `ssr: false`), `<id>-layer.tsx`, `run-<id>.ts` (createPropLoop,
-   watchHeroLayout, listenPassive, trackPointer, propDpr), pure `params.ts` (`parseNumbers`
-   spec), pure `layout.ts` over `kit/hero-dom`, physics/drawing, tests. Expose a dev-only
-   `window.__<id>` (`frames`, `workMs`, `scene()`, shoot hooks) and `?<id>=off` / `?<id>Seed=N`.
-3. Your own time goes into what the kit does not do: the object, its drawing, its motion and
-   its one reaction.
+## 4. The prop (only if directed)
 
-## 4. Verify
+Wire: id in `SKIN_IDS` + `SKINS_IN_PROGRESS` + the `SKINS` entry, a weight in `cost.ts`, a case
+in `title-skin.tsx`, a placeholder lazy file. **Edit shared files with exact-match replacements,
+never a broad `sed`** (a `s/"web", //` once clipped the registry entry too). Build in
+`src/components/features/title-theme/<id>/` on the kit (`title-theme/kit/index.ts`:
+createPropLoop, watchHeroLayout, listenPassive, trackPointer, propDpr, logo-pixels for letter
+tops/perch points). Shapes to copy: `feather/` (sprite + physics), `compass/` (parts + spring),
+`one-ring/`/`mjolnir/`/`time-turner/` (WebGL2 lit 3D), `web/`, `memory-orbs/`, `wheat/`.
+Reuse other props' pure helpers read-only (e.g. joker-card's burn/fx, feather's air).
 
-- `npx vitest run src/components/features/title-theme src/lib/title-looks src/lib/title-theme`,
-  `npx tsc --noEmit -p .`, `npx eslint <your files>`.
-- Renders at 1440x900 and 390x844: rest, each reaction, mid-scroll, reduced motion, plus an
-  8-10 s MP4, into `D/renders/props/<id>/` (Edge on the GPU with real client hints: reuse
-  `D/tools/feather-lib.mjs`). Tick every "must be true" item yourself at 1x.
-- Cost: the prop's own frame work at 4x CPU throttle against `?<id>=off` (pattern:
-  `D/tools/feather-cost.mjs`); set the measured weight in `cost.ts`; scroll p95 no worse.
-- Report to `D/prop-<id>-report.md` (design, each "must be true", cost, what is weak).
-  Close every browser you opened.
+## 5. Verify, then ship
 
-## 5. Ship to beta
+- vitest (folder + `src/lib/title-looks src/lib/title-theme`), `tsc`, eslint; renders at
+  1440x900 + 390x844 (rest, each reaction, mid-scroll, reduced motion) + an 8-10 s MP4; tick
+  every "must be true" at 1x; measure own frame work at 4x (dev numbers are rough).
+- The controller looks at one still before shipping (Read the PNG). If something is off, send
+  a short numbered fix list back to the same agent.
+- Remove the id from `SKINS_IN_PROGRESS`, set the weight, then
+  `bash D/tools/ship-beta.sh -m "<message>" <paths…>` (copies to `C:/dev/mb-beta`, strips CR,
+  runs tsc/vitest/eslint, commits, pushes `beta`). Include `kit` when the prop imports it.
+  **Never run two ships at once** (git collides): wait for one to print its commit.
 
-Remove the id from `SKINS_IN_PROGRESS`, then:
+## 6. Running it with agents (efficiency)
 
-```
-bash D/tools/ship-beta.sh -m "feat(title-looks): <title> <id>" \
-  src/components/features/title-theme/kit src/components/features/title-theme/<id> \
-  src/lib/title-theme/skins.ts src/lib/title-looks/cost.ts src/lib/title-looks/specs/<batch>.ts \
-  src/components/features/title-theme/title-skin.tsx
-```
-
-It copies into the `C:/dev/mb-beta` worktree, runs tsc, vitest and eslint there, then commits and
-pushes `beta`. Include `kit` whenever the prop imports it. Shared files (`skins.ts`, `cost.ts`,
-`title-skin.tsx`) are copied whole: check their `git diff` first for other agents' unfinished entries. Commit to the main working tree only when
-the user asks.
+- **Roles and models**: Fable = art director (picks titles, stills, props; researches
+  references; writes direction with checkable lists) and critic (judges a build at 1x and in
+  frames; verdict SHIP or a numbered fix list). Opus = prop builders (one prop per agent, its
+  own folder) and engine/kit work. Sonnet = spec passes (pins/palette/presets from a direction
+  doc, render, apply fallbacks). The controller wires shared files, reviews one still, ships.
+- **Briefs as files**: shared rules live in `D/prop-brief.md`, `D/unique-build-brief.md`,
+  `D/recipe.md`; a dispatch is a few lines pointing at them plus the title's section.
+- **Concurrency 3-5 agents.** Seven or more burned the 5-hour usage limit within hours and
+  stalled everything mid-task. Small polish rounds go back to the agent that built the prop
+  (it keeps context); new props get fresh agents.
+- **After a usage-limit pause**: restart the dev stack, then resume each agent with a one-line
+  `SendMessage` ("continue from where you stopped"); do not start new ones.
+- **Critique is optional per prop**: use the Fable critic for a new kind of prop or when the
+  owner flagged quality; skip it for polish rounds whose renders clearly match the ask.
+- **Disjoint files**: every agent owns one folder; only the controller edits `skins.ts`,
+  `cost.ts`, `title-skin.tsx` and specs shared by several agents.
+- Agents cannot delete outside their scope (permission denied): leave clean-up to the user.
+- Log every dispatch, verdict and ship in `D/progress.md` (the ledger survives compaction).

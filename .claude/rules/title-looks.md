@@ -120,6 +120,21 @@ the script's tsc on the beta tree fails otherwise.
 - **A still at a random phase can be the weakest frame** (time-turner edge-on): shoot hooks on
   `window.__<id>` that jump to a state make reviews honest.
 
+## Process traps (Dec 2026, cost real time)
+
+- **Two `ship-beta.sh` runs at once collide in git**: wait for one to print its commit.
+- **Broad `sed` on shared files breaks them**: removing `"web", ` from `SKINS_IN_PROGRESS`
+  also clipped `{ id: "web", slot: … }`. Use exact-match replacements on `skins.ts`, `cost.ts`,
+  `title-skin.tsx`; the ship script's tsc catches it, but only after the edit.
+- **The dev server outgrows its PM2 cap**: `max_memory_restart` watches the `next` launcher,
+  not `start-server.js` (10-15 GB under several agents). Watch the child's RSS and restart.
+- **Usage limits stop every agent mid-task** above ~5 concurrent agents; resume with
+  `SendMessage`, never re-dispatch (the work so far is on disk).
+- **A stalled agent's half-done work may already compile**: check the folder and finish the last
+  step yourself (the mixtape link was wired but pointed at a placeholder URL).
+- **Specs shared by several agents** (batch files) are edited only by the controller, or each
+  agent re-reads the file right before editing its own entry.
+
 ## Verify and ship
 
 - `npx vitest run src/components/features/title-theme src/lib/title-looks src/lib/title-theme`,
