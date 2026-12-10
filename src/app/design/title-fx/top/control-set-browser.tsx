@@ -39,6 +39,12 @@ function keep(f: Filter, q: string, r: Row): boolean {
   return true;
 }
 
+/** A readable name for a prop id: "golden-snitch" -> "Golden snitch". */
+function propName(id: string): string {
+  const words = id.replace(/-/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** Ranked titles first (by rank), then the curated extras in their own order. */
 function byRank(a: Row, b: Row): number {
   return (a.rank || Number.MAX_SAFE_INTEGER) - (b.rank || Number.MAX_SAFE_INTEGER);
@@ -88,13 +94,24 @@ export function ControlSetBrowser({ rows, extras }: { rows: Row[]; extras: Row[]
   const q = query.trim().toLowerCase();
 
   const all = useMemo(() => [...rows, ...extras], [rows, extras]);
-  // Grouped: titles with a hand-made prop first, then authored looks, then automatic.
+  // Grouped: one section per hand-made prop (titles sharing a prop sit together, best-ranked
+  // prop first), then props being built, authored looks, and automatic looks.
   const sections = useMemo(() => {
     const shown = all.filter((r) => keep(filter, q, r));
-    return GROUPS.map((g) => ({
-      ...g,
+    const byProp = new Map<string, Row[]>();
+    for (const r of shown) {
+      if (groupOf(r) !== "Props" || !r.prop) continue;
+      byProp.set(r.prop, [...(byProp.get(r.prop) ?? []), r]);
+    }
+    const propSections = [...byProp.entries()]
+      .map(([prop, list]) => ({ id: `prop:${prop}`, label: `Prop · ${propName(prop)}`, rows: list.sort(byRank) }))
+      .sort((a, b) => byRank(a.rows[0], b.rows[0]));
+    const rest = GROUPS.filter((g) => g.id !== "Props").map((g) => ({
+      id: g.id as string,
+      label: g.label,
       rows: shown.filter((r) => groupOf(r) === g.id).sort(byRank),
-    })).filter((g) => g.rows.length > 0);
+    }));
+    return [...propSections, ...rest].filter((g) => g.rows.length > 0);
   }, [all, filter, q]);
   const order = useMemo(() => sections.flatMap((g) => g.rows), [sections]);
 
