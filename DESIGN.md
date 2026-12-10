@@ -1291,8 +1291,16 @@ A real image (a portrait, a logo, a still) is always fine.
   fit), padded with `PAGE_PADDING_X`. `SectionHeading` "Videos" with the YouTube
   mark, type chips on the right (`h-10 md:h-8`). The stage is a click-to-play
   still (`maxresdefault`, `hqdefault` as the fallback), 1120×630 at most. The
-  caption is the chosen video's: its name, then type · channel · age, views,
-  likes and dislikes, and "Comments from YouTube" (from `md`; the comments open
+  caption is the chosen video's: its name, then type · channel · age, then the
+  **audience line** (`AudiencePulseBar`, numbers from the pure `audiencePulse`):
+  the liked share as the number ("97%" `text-sm`/`xl:text-base` semibold
+  tabular, then "liked"), a 4px two-part bar (liked in `foreground`, a 2px gap,
+  disliked in `foreground/25`; white and `white/30` over the stage), the thumb
+  counts (255K, 6.7K) and the views. No pulse without a dislike estimate, with
+  likes hidden, or under 50 votes (the views stay). The row's 20px height is held
+  while the stats load, so nothing moves; it fades in. Monochrome on purpose:
+  green/red are go/stop feedback only, and the percent and thumbs carry the
+  meaning. Then "Comments from YouTube" (from `md`; the comments open
   under the theater, on request). Phones: stage, caption, then the strip;
   1024 to 1279px under the stage; over its lower left from 1280px, gone while
   the video plays. A queue entry: 16:9 thumbnail (`hqdefault`, cropped to 16:9)

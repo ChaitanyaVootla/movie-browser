@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useCallback } from "react";
 import Image from "next/image";
-import { Play, Eye, MessageCircle, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Play, Eye, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -13,6 +13,8 @@ import { useAnalytics } from "@/hooks/use-analytics";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { formatViewCount, formatDuration, formatRelativeTime } from "@/lib/youtube-utils";
 import { VideoComments } from "./video-comments";
+import { audiencePulse, compactCount } from "./audience-pulse";
+import { AudiencePulseBar } from "./audience-pulse-bar";
 import { TheaterLayout } from "./theater/theater-layout";
 import {
   THEATER_CAPTION_COPY,
@@ -54,6 +56,31 @@ interface FullVideoData {
     totalCount: number;
     nextPageToken?: string;
   };
+}
+
+/**
+ * GET /api/youtube with the PostgreSQL-backed params when the title is known.
+ * Null on any failure (the caption then simply has no stats).
+ */
+async function fetchYouTube<T>(
+  query: Record<string, string>,
+  mediaId: number | undefined,
+  mediaType: "movie" | "series" | undefined
+): Promise<T | null> {
+  const params = new URLSearchParams(query);
+  if (mediaId && mediaType) {
+    params.set("mediaId", String(mediaId));
+    params.set("mediaType", mediaType);
+  }
+  try {
+    const response = await fetch(`/api/youtube?${params.toString()}`);
+    if (!response.ok) return null;
+    const data: T = await response.json();
+    return data;
+  } catch (error: unknown) {
+    console.error("Failed to fetch YouTube data:", error);
+    return null;
+  }
 }
 
 // Import and re-export sortVideos from shared utility
@@ -262,8 +289,9 @@ function PlayerFacade({
 /**
  * The title page's Videos (DESIGN.md -> Title, person and search pages ->
  * Videos), on the shared `TheaterLayout` (the home page's Trailers use the same
- * one): a stage, the chosen video's caption (its name, then type, channel, age,
- * views and likes), and every video as a queue beside the stage.
+ * one): a stage, the chosen video's caption (its name, then type, channel and
+ * age, then the audience line: `AudiencePulseBar`, liked share + views), and
+ * every video as a queue beside the stage.
  */
 export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGalleryProps) {
   const { trackTrailerPlay } = useAnalytics();
@@ -285,8 +313,12 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
 
   // YouTube metadata state
   const [videoMetadata, setVideoMetadata] = useState<Map<string, VideoMetadata>>(new Map());
-  const [activeVideoData, setActiveVideoData] = useState<FullVideoData | null>(null);
-  const [isLoadingActive, setIsLoadingActive] = useState(false);
+  // The last finished full-data fetch (stats, dislikes, comments) and which video
+  // it was for: `data` is null when it failed. Until `key` is the active video,
+  // its data is not shown and the caption keeps the pulse row's height.
+  const [activeFetch, setActiveFetch] = useState<{ key: string; data: FullVideoData | null } | null>(
+    null
+  );
 
   // Filter only YouTube videos (metadata is fetched for all of them, once)
   const youtubeVideos = useMemo(
@@ -323,73 +355,36 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
     (currentVideo && !unavailableKeys.has(currentVideo.key) ? currentVideo : undefined) ??
     filteredVideos[0];
 
-  // Fetch batch metadata for all videos
-  const fetchBatchMetadata = useCallback(
-    async (videoIds: string[]) => {
-      if (videoIds.length === 0) return;
-
-      try {
-        // Build URL with optional PostgreSQL-backed params
-        const params = new URLSearchParams({ videoIds: videoIds.join(",") });
-        if (mediaId && mediaType) {
-          params.set("mediaId", String(mediaId));
-          params.set("mediaType", mediaType);
-        }
-
-        const response = await fetch(`/api/youtube?${params.toString()}`);
-        if (response.ok) {
-          const data = await response.json();
-          if (data.videos) {
-            setVideoMetadata(new Map(Object.entries(data.videos)));
-          }
-        }
-      } catch (error) {
-        console.error("Failed to fetch video metadata:", error);
-      }
-    },
-    [mediaId, mediaType]
-  );
-
-  // Fetch full data for active video (stats, dislikes, comments)
-  const fetchActiveVideoData = useCallback(
-    async (videoId: string) => {
-      setIsLoadingActive(true);
-      try {
-        // Build URL with optional PostgreSQL-backed params
-        const params = new URLSearchParams({ videoId });
-        if (mediaId && mediaType) {
-          params.set("mediaId", String(mediaId));
-          params.set("mediaType", mediaType);
-        }
-
-        const response = await fetch(`/api/youtube?${params.toString()}`);
-        if (response.ok) {
-          const data = await response.json();
-          setActiveVideoData(data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch active video data:", error);
-      } finally {
-        setIsLoadingActive(false);
-      }
-    },
-    [mediaId, mediaType]
-  );
-
-  // Fetch metadata for all videos on mount
+  // Batch metadata for every video, once (queue durations, titles, view counts).
   useEffect(() => {
     const videoIds = youtubeVideos.map((v) => v.key);
-    if (videoIds.length > 0) {
-      fetchBatchMetadata(videoIds);
-    }
-  }, [youtubeVideos, fetchBatchMetadata]);
+    if (videoIds.length === 0) return;
+    let cancelled = false;
+    fetchYouTube<{ videos?: Record<string, VideoMetadata> }>(
+      { videoIds: videoIds.join(",") },
+      mediaId,
+      mediaType
+    ).then((data) => {
+      if (!cancelled && data?.videos) setVideoMetadata(new Map(Object.entries(data.videos)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [youtubeVideos, mediaId, mediaType]);
 
-  // Fetch full data when active video changes
+  // Full data for the active video (stats, dislikes, comments). A late answer
+  // for a video no longer active is dropped.
+  const activeKey = activeVideo?.key;
   useEffect(() => {
-    if (activeVideo?.key) {
-      fetchActiveVideoData(activeVideo.key);
-    }
-  }, [activeVideo?.key, fetchActiveVideoData]);
+    if (!activeKey) return;
+    let cancelled = false;
+    fetchYouTube<FullVideoData>({ videoId: activeKey }, mediaId, mediaType).then((data) => {
+      if (!cancelled) setActiveFetch({ key: activeKey, data });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeKey, mediaId, mediaType]);
 
   if (!activeVideo) return null;
 
@@ -399,14 +394,17 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
     }
     setCurrentVideo(video);
     setIsPlaying(true); // Autoplay when user explicitly selects a video
-    setActiveVideoData(null);
   };
 
   // Facade click: play the video already shown in the main slot.
   const handlePlayActive = () => handleVideoSelect(activeVideo);
 
-  // Stats for the active video (fetched after mount, so never in the server HTML).
+  // The active video's full data (fetched after mount, so never in the server
+  // HTML). Never the previous video's: it must not show under another name.
+  const activeSettled = activeFetch?.key === activeVideo.key;
+  const activeVideoData = activeSettled ? activeFetch.data : null;
   const activeStats = activeVideoData?.stats;
+  const pulse = audiencePulse(activeStats);
   const activeComments = activeVideoData?.comments?.comments || [];
   const facts = [
     activeVideo.type,
@@ -473,25 +471,13 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
       </h3>
       <p className="flex min-h-4 flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground xl:text-white/70">
         <span>{facts.join(" · ")}</span>
-        {activeStats && activeStats.viewCount > 0 && (
-          <span className="inline-flex items-center gap-1">
-            <Eye className="h-3.5 w-3.5" aria-hidden />
-            {formatViewCount(activeStats.viewCount)} views
-          </span>
-        )}
-        {activeStats && activeStats.likeCount > 0 && (
-          <span className="inline-flex items-center gap-1">
-            <ThumbsUp className="h-3.5 w-3.5" aria-hidden />
-            {formatViewCount(activeStats.likeCount)}
-          </span>
-        )}
-        {activeStats && activeStats.dislikeCount > 0 && (
-          <span className="inline-flex items-center gap-1">
-            <ThumbsDown className="h-3.5 w-3.5" aria-hidden />
-            {formatViewCount(activeStats.dislikeCount)}
-          </span>
-        )}
       </p>
+      <AudiencePulseBar
+        pulse={pulse}
+        views={activeStats && activeStats.viewCount > 0 ? compactCount(activeStats.viewCount) : null}
+        reserve={!activeSettled}
+        className="mt-0.5"
+      />
       {/* YouTube comments: desktop only, and only on request (they open under the theater). */}
       {activeComments.length > 0 && (
         <div className="hidden md:block">
@@ -539,7 +525,7 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
       footer={
         showComments && activeComments.length > 0 ? (
           <div className="hidden max-w-3xl md:block">
-            <VideoComments comments={activeComments} isLoading={isLoadingActive} />
+            <VideoComments comments={activeComments} />
           </div>
         ) : null
       }

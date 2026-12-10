@@ -20,7 +20,7 @@
  * JS, TBT 1.7s). Fix: a thumbnail click-to-play facade; the iframe mounts only
  * on play, by which point the layout is known.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -258,5 +258,85 @@ describe("VideoGallery — unavailable YouTube videos", () => {
     await waitFor(() => expect(thumb("abc123")).toBeNull());
     loadImage(thumb("def456")!, 120);
     await waitFor(() => expect(document.querySelector('[data-testid="video-thumbnails"]')).toBeNull());
+  });
+});
+
+describe("VideoGallery — audience pulse", () => {
+  /** /api/youtube: batch metadata is empty; the single-video call answers `stats(key)`. */
+  function stubYouTube(stats: (key: string) => Record<string, unknown> | null) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        const key = new URL(url, "http://localhost").searchParams.get("videoId");
+        const body = key ? { stats: stats(key), comments: { comments: [], totalCount: 0 } } : { videos: {} };
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+      })
+    );
+  }
+  const STATS = (key: string, likeCount: number, dislikeCount: number) => ({
+    videoId: key,
+    viewCount: 43_880_799,
+    likeCount,
+    dislikeCount,
+    commentCount: 0,
+    channelTitle: "Warner Bros. UK",
+    publishedAt: "2014-05-16T17:00:22.000Z",
+  });
+
+  it("reserves the row in the server HTML (the stats arrive after mount)", async () => {
+    const { VideoGallery } = await import("./video-gallery");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const html = renderToString(<VideoGallery videos={VIDEOS as any} />);
+    expect(html).toContain('data-pulse="pending"');
+  });
+
+  it("shows the playing video's liked share, labelled for assistive tech", async () => {
+    stubYouTube((key) => STATS(key, 254_603, 6_738));
+    await renderGallery();
+    const pulse = await screen.findByRole("img", { name: "97% liked, 255K likes, 6.7K dislikes" });
+    expect(pulse).toHaveTextContent("97%");
+    expect(pulse).toHaveTextContent("liked");
+    expect(document.querySelector('[data-pulse="pending"]')).toBeNull();
+    // The views close the same line.
+    expect(document.querySelector("[data-pulse]")).toHaveTextContent("44M views");
+  });
+
+  it("shows no pulse without a dislike estimate, only the views", async () => {
+    stubYouTube((key) => STATS(key, 254_603, 0));
+    await renderGallery();
+    await waitFor(() => expect(document.querySelector('[data-pulse="views-only"]')).not.toBeNull());
+    expect(document.querySelector('[data-pulse="views-only"]')).toHaveTextContent("44M views");
+    expect(screen.queryByRole("img", { name: /liked/ })).toBeNull();
+  });
+
+  it("shows no pulse under the vote floor", async () => {
+    stubYouTube((key) => STATS(key, 30, 5));
+    await renderGallery();
+    await waitFor(() => expect(document.querySelector('[data-pulse="views-only"]')).not.toBeNull());
+    expect(screen.queryByRole("img", { name: /liked/ })).toBeNull();
+  });
+
+  it("frees the reserved row when the stats never come", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) })));
+    await renderGallery();
+    await waitFor(() => expect(document.querySelector('[data-pulse="pending"]')).toBeNull());
+    expect(document.querySelector("[data-pulse]")).toBeNull();
+  });
+
+  it("follows the chosen video, never showing the previous one's numbers", async () => {
+    stubYouTube((key) => (key === "abc123" ? STATS(key, 9_000, 1_000) : STATS(key, 500, 500)));
+    await renderGallery();
+    await screen.findByRole("img", { name: /^90% liked/ });
+    fireEvent.click(within(screen.getByTestId("video-thumbnails")).getByRole("button", { name: /Teaser/ }));
+    await screen.findByRole("img", { name: /^50% liked/ });
+    expect(screen.queryByRole("img", { name: /^90% liked/ })).toBeNull();
+  });
+
+  it("keeps the numbers when the shown video is played (no refetch, no blank)", async () => {
+    stubYouTube((key) => STATS(key, 9_000, 1_000));
+    await renderGallery();
+    await screen.findByRole("img", { name: /^90% liked/ });
+    pressPlay();
+    expect(screen.getByRole("img", { name: /^90% liked/ })).toBeInTheDocument();
   });
 });

@@ -237,8 +237,11 @@ stage sat hard left with the same emptiness. Rebuilt as ONE layout for both:
 - **Colours across the move:** our own text uses theme colours plus `xl:text-white…`.
   Components that take an `onImage` prop (`Availability`, `CastLine`) render
   twice, one hidden per breakpoint: they are stateless, and a `display:none`
-  lazy `<img>` is never fetched. `VideoStats` is not used any more (its theme
-  colours cannot switch at a breakpoint); the caption prints the same facts.
+  lazy `<img>` is never fetched. `VideoStats` is gone (its theme
+  colours could not switch at a breakpoint); the title page's caption carries
+  `AudiencePulseBar` (Dec 2026), whose colours switch with `xl:` classes like
+  the rest of the caption. Home trailers get no pulse: the home theater has no
+  YouTube stats, and it must not start fetching `/api/youtube` per trailer.
 - **Thumbnails are sized for the wide cards**: TMDB `w780` (home), YouTube
   `hqdefault` (title pages; its 4:3 letterbox bars are cropped by `object-cover`).
   `mqdefault` is 320px, under a 428px card.
