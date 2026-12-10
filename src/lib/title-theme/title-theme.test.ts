@@ -143,6 +143,26 @@ describe("palette", () => {
     expect(p?.base?.l).toBeLessThan(0.17);
   });
 
+  it("keeps a vivid yellow logo yellow (Seinfeld: never neon green)", () => {
+    const yellow: [number, number, number] = [245, 210, 0];
+    const p = buildPalette({
+      art: art([{ rgb: [40, 70, 160], share: 0.6 }, { rgb: [20, 20, 20], share: 0.4 }]),
+      logo: art([
+        { rgb: yellow, share: 0.6 }, // the ellipse
+        { rgb: [220, 30, 40], share: 0.4 }, // the lettering
+      ]),
+      edge: null,
+    });
+    expect(p?.source).toBe("logo");
+    expect(hueDistance(p?.accentDark.h ?? 0, hueOf(yellow))).toBeLessThan(12);
+    expect(p?.accentDark.h ?? 0).toBeLessThan(110); // not green
+  });
+
+  it("still re-lights a muted olive as moss green, not mustard", () => {
+    const p = buildPalette({ art: art([{ rgb: [120, 110, 40], share: 0.7 }, { rgb: [15, 15, 15], share: 0.3 }]), logo: null, edge: null });
+    expect(p?.accentDark.h ?? 0).toBeGreaterThanOrEqual(115);
+  });
+
   it("never turns a gold into khaki", () => {
     const p = buildPalette({ art: art([{ rgb: [200, 160, 60], share: 1 }]), logo: null, edge: null });
     expect(p?.accentDark.c ?? 0).toBeGreaterThanOrEqual(0.13);

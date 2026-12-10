@@ -224,8 +224,9 @@ export function analyzeStrip(pixels: Uint8Array | Uint8ClampedArray, channels: n
 
 /** Accent lightness and chroma floor by hue, dark theme. */
 function stepsFor(h: number): { l: number; minC: number } {
-  if (h >= 95 && h < 170) return { l: 0.8, minC: 0.13 }; // greens
-  if (h >= 65 && h < 95) return { l: 0.8, minC: 0.14 }; // yellows and golds (never khaki)
+  // sRGB's pure yellow sits at OKLch hue ~110, so 95-110 is still yellow (Seinfeld's ellipse is 97).
+  if (h >= 110 && h < 170) return { l: 0.8, minC: 0.13 }; // greens
+  if (h >= 65 && h < 110) return { l: 0.8, minC: 0.14 }; // yellows and golds (never khaki)
   if (h >= 40 && h < 65) return { l: 0.75, minC: 0.15 }; // oranges
   if (h >= 170 && h < 220) return { l: 0.78, minC: 0.12 }; // cyans
   if (h >= 220 && h < 300) return { l: 0.7, minC: 0.13 }; // blues, violets
@@ -233,10 +234,14 @@ function stepsFor(h: number): { l: number; minC: number } {
   return { l: 0.65, minC: 0.17 }; // reds
 }
 
+/** Above this chroma a 90-110 hue is a yellow, not an olive. Olive art measures ~0.08-0.10. */
+const OLIVE_MAX_CHROMA = 0.13;
+
 function accentFrom(r0: HueRank, boost: number) {
-  // Olive and moss (hue 90-110) re-lit at our yellow lightness read as
-  // mustard; the art meant green. Snap them to a true moss green.
-  const r = r0.hue >= 90 && r0.hue < 110 ? { ...r0, hue: 122 } : r0;
+  // Olive and moss (hue 90-110, MUTED) re-lit at our yellow lightness read as
+  // mustard; the art meant green. Snap them to a true moss green. A vivid hue
+  // there is a real yellow (Seinfeld's logo, c 0.17): snapping it made neon green.
+  const r = r0.hue >= 90 && r0.hue < 110 && r0.chroma < OLIVE_MAX_CHROMA ? { ...r0, hue: 122 } : r0;
   const { l, minC } = stepsFor(r.hue);
   const chroma = Math.min(0.24, Math.max(minC, r.chroma * boost));
   return {

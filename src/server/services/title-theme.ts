@@ -7,7 +7,8 @@ import { dataLogger as logger } from "@/lib/logger";
 import { analyzeArt, analyzeStrip, buildPalette, type TitlePalette } from "@/lib/title-theme/palette";
 
 /** Bump when the palette rules change, so cached palettes are recomputed. */
-const PALETTE_VERSION = 12;
+// 13 (Dec 10 2026): vivid 90-110 hues stay yellow instead of snapping to moss green (Seinfeld).
+const PALETTE_VERSION = 13;
 const FETCH_TIMEOUT_MS = 2500;
 
 export interface TitleArt {
