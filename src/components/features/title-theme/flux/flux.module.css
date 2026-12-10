@@ -1,0 +1,41 @@
+/* Back to the Future's flux capacitor: over the whole hero section (art and
+   text), never catching a click. Two small canvases at the same spot, placed
+   by JS: the painted box (drawn once) and its light, SCREENED so it only ever
+   brightens what is under it (the tubes, the logo's top edge, the picture). */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.box,
+.light {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  display: block;
+  pointer-events: none;
+  visibility: hidden;
+}
+.light {
+  mix-blend-mode: screen;
+}
+
+/* Scrolling away from the hero: the box eases out with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: flux-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 420px;
+    }
+  }
+}
+@keyframes flux-out {
+  to {
+    opacity: 0;
+  }
+}
