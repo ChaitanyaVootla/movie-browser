@@ -69,9 +69,9 @@ export interface HudSceneInput {
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** The HUD's footprint around a centre: brackets left, readout bars right. */
+/** The HUD's footprint around a centre: the altitude ladder left, the readouts and target panel right, the heading tape above, the reactor gauge below. */
 function footprint(p: Pt, R: number): Box {
-  return { left: p.x - 1.45 * R, top: p.y - 1.45 * R, width: 4.2 * R, height: 2.9 * R };
+  return { left: p.x - 2.0 * R, top: p.y - 1.95 * R, width: 5.2 * R, height: 3.85 * R };
 }
 
 function overlaps(a: Box, b: Box, pad: number): boolean {
@@ -110,7 +110,7 @@ export function hudScene(input: HudSceneInput): HudScene {
     home = { x: width * params.homeX, y: sectionHeight * params.homeY };
     // Never resting on the title: step right of the column if the footprint would touch it.
     if (column && overlaps(footprint(home, R), column, 10)) {
-      home = { x: column.left + column.width + 1.45 * R + 16, y: home.y };
+      home = { x: column.left + column.width + 2.0 * R + 16, y: home.y };
     }
     const top = NAVBAR + 1.5 * R + 8;
     const bottom = Math.min(pictureBottom, sectionHeight) - 1.5 * R - 8;

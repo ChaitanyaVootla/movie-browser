@@ -10,6 +10,7 @@
  */
 
 import type { HudScene } from "./layout";
+import { drawExtras } from "./extras";
 import { drawText } from "./text-sprites";
 import { BOOT_MS, DOWN_MS, blastPhase, PULSE_MS, RING_PERIODS, easeInOut, easeOutCubic, type Hud } from "./motion";
 
@@ -50,6 +51,7 @@ const REVEAL = {
   ticks: [0.34, 0.5],
   brackets: [0.44, 0.4],
   bars: [0.55, 0.45],
+  extras: [0.6, 0.4],
 } as const;
 
 /** 0..1: how far the HUD is on (boot draw-in), and the power-down's own progress. */
@@ -318,6 +320,29 @@ export function drawHud(ctx: CanvasRenderingContext2D, h: Hud, scene: HudScene, 
       }
     }
   }
+
+  // ---- the film's other HUD parts: heading tape, altitude, reactor, target panel, scan ----
+  drawExtras(ctx, {
+    cx,
+    cy,
+    sx,
+    sy,
+    R,
+    A,
+    t,
+    L,
+    k,
+    reveal: rv("extras") * (down > 0.42 ? 0 : 1),
+    acquire: h.lockOn ? Math.min(1, (now - h.lockedAt) / 700) : 0,
+    reactor: h.reactor,
+    heading: ((h.x / Math.max(1, scene.width)) * 120 + 210) % 360,
+    bw: h.bw,
+    lagX: rLagX,
+    lagY: rLagY,
+    dpr,
+    cheap: o.cheap,
+    text: R >= 30 && sy > 0.6 && rv("extras") > 0.99,
+  });
 
   // ---- text -----------------------------------------------------------------------------
   if (showText) {

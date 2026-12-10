@@ -115,6 +115,10 @@ export interface Hud {
   powerAt: number;
   pulses: Pulse[];
   lastPingAt: number;
+  /** When the current lock began (the target panel's bar fills from here). */
+  lockedAt: number;
+  /** 0..1: the arc reactor's charge. A blast drains it; it recharges. */
+  reactor: number;
   /** Was the visitor driving it last frame (pointer or touch)? */
   driven: boolean;
   /** A repulsor blast in flight (a click while locked on), or null. */
@@ -128,6 +132,9 @@ export interface Blast {
   y: number;
   seed: number;
 }
+
+/** The arc reactor: where it rests, what a blast costs, the floor, the recharge per second. */
+export const REACTOR = { full: 0.87, perBlast: 0.14, floor: 0.15, recharge: 0.05 } as const;
 
 /** The blast's beats, ms from the click: charge, the beam reaching the target, the beam gone, the end. */
 export const BLAST = { charge: 150, hit: 210, beamEnd: 340, end: 620 } as const;
@@ -162,6 +169,7 @@ export function fire(h: Hud, now: number, tap: Pt | null, seed: number): "blast"
   }
   if (!target) return ping(h, now) ? "ping" : null;
   h.blast = { at: now, x: target.x, y: target.y, seed: seed >>> 0 };
+  h.reactor = Math.max(REACTOR.floor, h.reactor - REACTOR.perBlast);
   h.lastPingAt = now;
   return "blast";
 }
@@ -201,6 +209,8 @@ export function createHud(scene: HudScene, now: number, rng: Rng, glideEvery: nu
     lastPingAt: -1e9,
     driven: false,
     blast: null,
+    lockedAt: 0,
+    reactor: REACTOR.full,
   };
 }
 
@@ -323,6 +333,7 @@ export function stepHud(h: Hud, dt: number, now: number, scene: HudScene, input:
   if (h.power === "down" && now - h.powerAt >= DOWN_MS) h.power = "off";
   h.pulses = h.pulses.filter((p) => now - p.at < PULSE_MS[p.kind]);
   if (h.blast && (now - h.blast.at >= BLAST.end || h.power !== "on")) h.blast = null;
+  if (h.reactor < REACTOR.full) h.reactor = Math.min(REACTOR.full, h.reactor + REACTOR.recharge * dt);
 
   const want = h.power === "on" || h.power === "boot" ? intent(now, scene, input) : null;
   if (want) {
@@ -330,7 +341,10 @@ export function stepHud(h: Hud, dt: number, now: number, scene: HudScene, input:
     h.tx = want.x;
     h.ty = want.y;
     h.spring = want.spring;
-    if (want.lock && !h.lockOn) addPulse(h, "lock", now);
+    if (want.lock && !h.lockOn) {
+      addPulse(h, "lock", now);
+      h.lockedAt = now;
+    }
     h.lockOn = want.lock;
     if (want.ctrl) h.ctrl = want.ctrl;
     h.nextGlideAt = now + dwellMs(rng, glideEvery);

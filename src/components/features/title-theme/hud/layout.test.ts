@@ -33,14 +33,15 @@ const PHONE: HudSceneInput = {
 };
 
 describe("hudScene", () => {
-  it("desktop: outer ring about 14-16% of the hero's height across, home in the seam right of the logo", () => {
+  it("desktop: outer ring about 14-16% of the hero's height across, home in the seam right of the logo (altitude ladder included)", () => {
     const s = hudScene(DESK);
     expect((2 * s.R) / DESK.sectionHeight).toBeGreaterThan(0.13);
     expect((2 * s.R) / DESK.sectionHeight).toBeLessThan(0.17);
-    expect(s.home.x).toBeCloseTo(1425 * 0.44, 0);
+    expect(s.home.x).toBeGreaterThanOrEqual(1425 * 0.44);
+    expect(s.home.x - 2.0 * s.R).toBeGreaterThan(548);
     expect(s.home.y).toBeCloseTo(540 * 0.4, 0);
     // The brackets clear the logo's right edge.
-    expect(s.home.x - 1.45 * s.R).toBeGreaterThan(548);
+    expect(s.home.x + 3.6 * s.R).toBeLessThan(916);
   });
 
   it("desktop: every glide spot keeps off the title column and out of the picture's right half", () => {
@@ -56,7 +57,7 @@ describe("hudScene", () => {
 
   it("desktop: steps right of the column when the authored home would sit on it", () => {
     const s = hudScene({ ...DESK, params: { ...HUD_DEFAULTS, homeX: 0.2, homeY: 0.5 } });
-    expect(s.home.x - 1.45 * s.R).toBeGreaterThan(548);
+    expect(s.home.x - 2.0 * s.R).toBeGreaterThan(548);
   });
 
   it("phone: 20% of the text block's width across, beside the logo, left of the suit", () => {
