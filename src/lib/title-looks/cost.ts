@@ -120,7 +120,7 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   // ~1.2-1.4% at 4x idle (25 fps), 30 fps while scrolling, DPR capped 1.5 (dev build).
   tesseract: 6,
   // Dec 10 unique props: provisional until measured.
-  "memory-orbs": 8,
+  "memory-orbs": 5,
   mjolnir: 8,
   web: 6,
   "sling-ring": 8,

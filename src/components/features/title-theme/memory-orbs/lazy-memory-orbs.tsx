@@ -1,8 +1,12 @@
 "use client";
 
-import type { SkinParams } from "../skin-params";
+import dynamic from "next/dynamic";
 
-/** Placeholder: the memory-orbs prop is being built. Renders nothing. */
-export function LazyMemoryOrbs(_props: { params?: SkinParams }) {
-  return null;
-}
+/**
+ * Client-only, lazily loaded: the orbs' motion and painting live in their own
+ * chunk, never in a route's entry JS. The server renders nothing.
+ */
+export const LazyMemoryOrbs = dynamic(() => import("./memory-orbs-layer"), {
+  ssr: false,
+  loading: () => null,
+});

@@ -1,0 +1,108 @@
+/* Inside Out's memory orbs: over the whole hero section, never catching a
+   click. Per frame only transforms (and rarely opacity) change. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.orb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.glow,
+.glowBlue {
+  position: absolute;
+  pointer-events: none;
+}
+.glowBlue {
+  opacity: 0;
+  transition: opacity 1.1s ease-out;
+}
+.blue .glowBlue {
+  opacity: 1;
+}
+.blue .glow {
+  opacity: 0;
+  transition: opacity 1.1s ease-out;
+}
+/* The ball: round, clipping its turning insides. */
+.ball {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  isolation: isolate;
+}
+.spin {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.spin > canvas,
+.shimmer {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+/* Sadness's touch: a disc scaled up from the point of touch over about a second. */
+.blueDisc {
+  position: absolute;
+  transform: scale(0);
+  transition: transform 1.15s cubic-bezier(0.3, 0.1, 0.3, 1);
+}
+.blue .blueDisc {
+  transform: scale(1);
+}
+.glass {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+/* The memory playing: a second layer of patches drifting on the compositor. */
+@media (prefers-reduced-motion: no-preference) {
+  .shimmer {
+    animation: orb-drift 19s linear infinite;
+  }
+  .orb:nth-child(2n) .shimmer {
+    animation-duration: 27s;
+    animation-direction: reverse;
+  }
+  .core .glow {
+    animation: orb-core 4.6s ease-in-out infinite alternate;
+  }
+  .layer[data-cheap] .shimmer,
+  .layer[data-cheap] .glow {
+    animation: none;
+  }
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: orbs-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes orb-drift {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes orb-core {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes orbs-out {
+  to {
+    opacity: 0.2;
+  }
+}

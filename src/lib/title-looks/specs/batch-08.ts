@@ -64,7 +64,8 @@ export const BATCH_08: TitleLook[] = [
     images: {
       // The five emotions right of centre, empty dark left. Runner-up /jJKZaTBNenlFclQyjrnvzkRmvWE.jpg.
       backdrop: { tmdbPath: "/msaXOnTOSYN1LXWb4OoJe3jsu1G.jpg", focal: { x: 0.66, y: 0.35 } },
-      logo: { tmdbPath: "/u3GITN2zRM9p2yzFVzvU6UbYaU2.png" },
+      // Max scale so the letter tops hold seven memory orbs (one per emotion).
+      logo: { tmdbPath: "/u3GITN2zRM9p2yzFVzvU6UbYaU2.png", scale: 1.4 },
     },
     palette: {
       accent: { l: 0.88, c: 0.15, h: 98 },
