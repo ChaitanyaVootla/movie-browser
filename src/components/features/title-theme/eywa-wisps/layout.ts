@@ -59,17 +59,17 @@ export const PHONE_WIDTH = 768;
  */
 const DESK_HOMES: readonly (readonly [number, number, number])[] = [
   [0.52, 0.6, 1],
-  [0.13, 0.24, 0.82],
-  [0.38, 0.22, 0.62],
+  [0.15, 0.23, 0.84],
+  [0.6, 0.25, 0.74],
   [0.29, 0.86, 0.88],
-  [0.6, 0.27, 0.74],
+  [0.38, 0.22, 0.62],
   [0.47, 0.88, 0.68],
 ];
 /** Phones: in the picture's dark left and either side of the title block. */
 const PHONE_HOMES: readonly (readonly [number, number, number])[] = [
   [0.2, 0.22, 1],
-  [0.12, 0.66, 0.8],
-  [0.88, 0.62, 0.7],
+  [0.88, 0.62, 0.8],
+  [0.12, 0.66, 0.7],
 ];
 
 function inflate(b: Box, m: number): Box {
@@ -132,7 +132,7 @@ export function wayBlocked(map: RoamMap, a: Point, b: Point): boolean {
   return false;
 }
 
-/** Home spots for `count` sprites (phones: at most 3). Moved off the text if a home lands on it. */
+/** Home spots for `count` sprites (phones: at most 2). Moved off the text if a home lands on it. */
 export function homesFor(map: RoamMap, count: number): Home[] {
   const table = map.phone ? PHONE_HOMES : DESK_HOMES;
   const n = Math.min(count, table.length);

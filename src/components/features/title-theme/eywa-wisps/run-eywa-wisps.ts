@@ -1,11 +1,12 @@
 /**
  * The Avatar hero: a few woodsprites (atokirina', seeds of the Tree of Souls;
- * five on desktop, three on phones) swim about the whole hero like tiny
+ * three on desktop, two on phones) swim about the whole hero like tiny
  * jellyfish, in smooth pulses (`wisp.ts`), each going where it likes
  * (`layout.ts`) and reacting to the visitor the way the seeds react to Jake
  * (`behaviour.ts`): they come to a still pointer and settle beside it; a swat
  * sends the near ones swimming away; a click scatters them gently; scrolling
- * leaves them behind for a moment, and they fade with the hero.
+ * leaves them behind for a moment, and they fade with the hero. Now and then one
+ * lands on a letter of the title, glows there a while, and lifts off again.
  *
  * Phone: a resting finger calls the nearest, a flick sends them away, a tap on
  * empty space scatters. Never on a control; scrolling is never blocked.
@@ -26,6 +27,7 @@ import {
   SWIPE_SPEED,
   direct,
   makeMind,
+  makePerchPlan,
   pushOn,
   scatterAll,
   swipeNear,
@@ -35,6 +37,7 @@ import {
 import { bakeInk, drawWisp } from "./draw";
 import { PHONE_WIDTH, homesFor, rng, roamMapFor, type RoamMap } from "./layout";
 import { measureHero } from "./measure";
+import { readLogoPerches } from "./perch";
 import { phoneCount, type EywaParams } from "./params";
 import { createWisp, settleWisp, shiftWisp, stepWisp, type Steer, type Vec, type Wisp, type WispStyle } from "./wisp";
 
@@ -69,7 +72,8 @@ interface EywaDebug {
   wisps: number;
   mode: string;
   scatters: number;
-  state?: () => { depth: number; x: number; y: number; vx: number; vy: number; heading: number; mode: string; phase: number; size: number }[];
+  perches?: number;
+  state?: () => { depth: number; x: number; y: number; vx: number; vy: number; heading: number; mode: string; perch: number; phase: number; size: number }[];
 }
 
 export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: EywaParts): () => void {
@@ -92,6 +96,9 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
   let wisps: Wisp[] = [];
   let minds: Mind[] = [];
   let lags: number[] = [];
+  /** Landing on the title: points on the letters, read from the logo once per layout. */
+  const perchPlan = makePerchPlan(random);
+  let perchRead = 0;
   /** Per sprite: how much of the pointer parallax it takes, eased (0 beside the pointer). */
   let pars: number[] = [];
   /** Draw order: far first. */
@@ -190,6 +197,7 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
           vy: Math.round(w.vy * 10) / 10,
           heading: Math.round(w.heading * 1000) / 1000,
           mode: w.mode,
+          perch: Math.round(w.perch * 100) / 100,
           phase: Math.round(w.phase * 1000) / 1000,
           size: Math.round(w.size),
         }));
@@ -207,6 +215,14 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     const reach = sizeFor(m.width < PHONE_WIDTH, 1) * 0.85;
     map = roamMapFor(m.boxes, reach);
     resizeCanvas();
+    // The letters to land on (async: the logo is fetched once more, readable). A newer layout wins.
+    const read = ++perchRead;
+    const logoImg = hero.querySelector<HTMLImageElement>('[data-testid="hero-logo"] img');
+    void readLogoPerches(logoImg, m.boxes.logo).then((points) => {
+      if (disposed || read !== perchRead) return;
+      perchPlan.points = points;
+      if (debug) debug.perches = points.length;
+    });
     if (!map) {
       wisps = [];
       return;
@@ -292,10 +308,10 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     parX += (tx - parX) * ease;
     parY += (ty - parY) * ease;
     wisps.forEach((w, i) => {
-      pars[i] += ((w.mode === "settle" || w.mode === "curious" ? 0 : 1) - pars[i]) * ease;
+      pars[i] += ((w.mode === "roam" || w.mode === "flee" ? 1 : 0) - pars[i]) * ease;
     });
 
-    if (map) direct(wisps, minds, map, pointer, simT, random);
+    if (map) direct(wisps, minds, map, pointer, simT, random, perchPlan);
 
     // One step of the real frame time (true to the clock at 60, 120 or 144 Hz; a long gap
     // is one ordinary step, never a jump).

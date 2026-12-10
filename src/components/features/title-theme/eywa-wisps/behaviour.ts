@@ -15,6 +15,10 @@
  *   aside and it swims away for a few quicker pulses; no curiosity for 3 s.
  * - Click or tap on empty space: all brighten and swim away from the point,
  *   more gently with distance, then roam on.
+ * - Landing on the title (like the seeds settling on Jake): every 10-20 s one
+ *   of the nearer sprites drifts down to a point on a letter's top edge, sets
+ *   down, folds its filaments and glows brighter for 5-10 s, then lifts off on
+ *   a pulse and roams on. Rarely a second lands while the first still sits.
  */
 
 import { inAvoid, isFree, nearestFree, pickGoal, pushOff, wayBlocked, type Point, type RoamMap } from "./layout";
@@ -46,6 +50,8 @@ export interface Mind {
   seat: number;
   /** Which side of the pointer it sits, fixed when it is called. */
   seatSide: number;
+  /** Sitting on the title until this (or, while coming down, giving up at this). */
+  perchUntil: number;
 }
 
 export interface PointerState {
@@ -58,7 +64,87 @@ export interface PointerState {
 }
 
 export function makeMind(home: Point): Mind {
-  return { home, goalUntil: 0, checkAt: 0, arrived: true, curiousAfter: 0, curiousSince: 0, seat: 0, seatSide: 1 };
+  return {
+    home,
+    goalUntil: 0,
+    checkAt: 0,
+    arrived: true,
+    curiousAfter: 0,
+    curiousSince: 0,
+    seat: 0,
+    seatSide: 1,
+    perchUntil: 0,
+  };
+}
+
+/** Landing on the title: where they may sit, and when the next one goes. Mutable; the controller owns it. */
+export interface PerchPlan {
+  /** Points on the letters' top edges, canvas space. Empty: nobody lands. */
+  points: Point[];
+  /** Sim seconds: the next landing starts after this. */
+  nextAt: number;
+}
+
+export function makePerchPlan(random: () => number): PerchPlan {
+  // The first one soon, so a visitor sees it.
+  return { points: [], nextAt: 5 + random() * 4 };
+}
+
+const LAND_GIVE_UP_S = 30;
+
+function onTitle(w: Wisp): boolean {
+  return w.mode === "land" || w.mode === "perch";
+}
+
+/** Starts, lands and ends the sittings on the title. */
+function perchTurn(wisps: readonly Wisp[], minds: readonly Mind[], plan: PerchPlan, t: number, random: () => number) {
+  const sitting = wisps.filter(onTitle);
+  // The title moved or went (a resize): whoever was going there roams on.
+  if (!plan.points.length) {
+    for (const w of sitting) w.mode = "roam";
+    return;
+  }
+  // Rarely two at once.
+  const room = sitting.length === 0 || (sitting.length === 1 && random() < 0.2);
+  if (t >= plan.nextAt) {
+    plan.nextAt = t + 10 + random() * 10;
+    if (room) {
+      const free = plan.points.filter((p) => sitting.every((s) => Math.hypot(s.goalX - p.x, s.goalY - p.y) > s.size * 1.6));
+      const spot = free[Math.floor(random() * free.length)];
+      // The nearest of the nearer sprites that is doing nothing else.
+      let best = -1;
+      let bestD = Infinity;
+      wisps.forEach((w, i) => {
+        if (w.mode !== "roam" || w.depth < CURIOUS_DEPTH || t < minds[i].curiousAfter || !spot) return;
+        const d = Math.hypot(w.x - spot.x, w.y - spot.y);
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      });
+      if (best >= 0 && spot) {
+        const w = wisps[best];
+        w.mode = "land";
+        w.goalX = spot.x;
+        // The seed sits just on the edge, its bell above the letter.
+        w.goalY = spot.y - w.size * 0.06;
+        minds[best].perchUntil = t + LAND_GIVE_UP_S;
+      }
+    }
+  }
+  wisps.forEach((w, i) => {
+    const m = minds[i];
+    if (w.mode === "land" && Math.hypot(w.goalX - w.x, w.goalY - w.y) < w.size * 0.7) {
+      w.mode = "perch";
+      m.perchUntil = t + 5 + random() * 5;
+    } else if (onTitle(w) && t >= m.perchUntil) {
+      // Lift off on the next pulse; `direct` gives it somewhere to go.
+      w.mode = "roam";
+      w.eager = true;
+      m.arrived = true;
+      m.goalUntil = t;
+    }
+  });
 }
 
 function drawnTo(w: Wisp): boolean {
@@ -89,8 +175,10 @@ export function direct(
   map: RoamMap,
   pointer: PointerState | null,
   t: number,
-  random: () => number
+  random: () => number,
+  perch?: PerchPlan
 ) {
+  if (perch) perchTurn(wisps, minds, perch, t, random);
   const reach = map.width * (map.phone ? 0.6 : 0.3);
   let drawn = wisps.filter(drawnTo).length;
   // A still pointer draws the nearest free one, then (1.5 s on) a second.
@@ -123,7 +211,7 @@ export function direct(
 
   wisps.forEach((w, i) => {
     const m = minds[i];
-    if (w.mode === "flee") return;
+    if (w.mode === "flee" || onTitle(w)) return;
     if (drawnTo(w)) {
       if (!pointer || (w.mode === "settle" && pointer.speed > RELEASE_SPEED)) {
         roamOn(w, m, i, wisps, map, random);

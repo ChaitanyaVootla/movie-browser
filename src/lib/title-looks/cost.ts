@@ -97,8 +97,8 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   dune: 6,
   // Props (Dec 9 2026): each agent timed its own frame work at 4x on the dev build.
   // Prop work timed at 4x (~4-6.5% main thread on the dev build); re-check on the beta.
-  // v4 (Dec 9): v1 form, smooth jellyfish pulse drawn every frame; ~6.5-7.6% own work at 4x (dev build).
-  "eywa-wisps": 8,
+  // v5 (Dec 10): three sprites, smooth pulse, perch on the logo and glow; ~5% own work at 4x (dev build).
+  "eywa-wisps": 6,
   // Measured as the prop's own frame work at 4x (~1.3 ms/frame) plus raster margin.
   "golden-snitch": 6,
   // v3 (Dec 9): wind fronts, floor dust + constant drift on a half-rate canvas; ~6.5% at 4x averaged.

@@ -116,6 +116,13 @@ export function drawWisp(ctx: CanvasRenderingContext2D, w: Wisp, ink: Ink, o: Dr
   const cx = w.x + sin * up;
   const cy = w.y - cos * up;
 
+  // Perched on a letter: a soft cyan bloom that lights the letter around it.
+  if (w.perch > 0.01) {
+    const br = w.size * (1.7 + 0.25 * glow);
+    ctx.globalAlpha = Math.min(1, a * 0.8 * w.perch * (0.8 + 0.2 * glow));
+    ctx.drawImage(ink.halo, w.x - br, w.y - br * 0.9, br * 2, br * 2);
+  }
+
   // Halo around the bell: soft, never blown out.
   const hr = w.size * (1.12 + 0.14 * glow);
   ctx.globalAlpha = Math.min(1, a * 0.36 * glow);

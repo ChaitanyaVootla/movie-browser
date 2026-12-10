@@ -3,8 +3,8 @@
  * parsed into typed, clamped values. Pure; never throws: a missing, unknown or
  * non-finite value takes the default.
  *
- * - count 1..6 [5]: how many woodsprites swim in the hero (few, moving freely).
- *   Phones take at most 3.
+ * - count 1..6 [3]: how many woodsprites swim in the hero (few, moving freely).
+ *   Phones take at most 2.
  * - tint "forest" | "sea": forest = the Tree of Souls' white-to-cyan glow
  *   (Avatar); sea = a greener aqua, a slower pulse and longer under-wisps
  *   (The Way of Water). Defaults per title, see `defaultTintForScope`.
@@ -25,7 +25,7 @@ export interface EywaParams {
   size: number;
 }
 
-export const EYWA_DEFAULTS: EywaParams = { count: 5, tint: "forest", drift: 1, size: 1 };
+export const EYWA_DEFAULTS: EywaParams = { count: 3, tint: "forest", drift: 1, size: 1 };
 const SEA_DRIFT = 0.85;
 
 function num(raw: number | string | undefined, fallback: number, min: number, max: number): number {
@@ -59,7 +59,7 @@ export function parseEywaParams(params: SkinParams, fallbackTint: WispTint = "fo
   };
 }
 
-/** Phones: at most 3. */
+/** Phones: at most 2. */
 export function phoneCount(count: number): number {
-  return Math.min(3, count);
+  return Math.min(2, count);
 }

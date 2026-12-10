@@ -60,7 +60,7 @@ const BREEZE = 0.3;
 /** The stalk from the seed up to the hub, in rib lengths. */
 export const STALK = 0.28;
 
-export type WispMode = "roam" | "curious" | "settle" | "flee";
+export type WispMode = "roam" | "curious" | "settle" | "flee" | "land" | "perch";
 
 export interface Wisp {
   /** The seed. */
@@ -102,6 +102,8 @@ export interface Wisp {
   /** The eased breeze toward its goal, rib lengths a second. */
   breezeX: number;
   breezeY: number;
+  /** Sitting on a letter, eased 0..1 over about a second: the filaments fold down and it glows. */
+  perch: number;
   /** A soft swell of light on a click, decays. */
   flash: number;
   glow: number;
@@ -202,6 +204,7 @@ export function createWisp(
     flowY: 0,
     breezeX: 0,
     breezeY: 0,
+    perch: 0,
     flash: 0,
     glow: 1,
     fade: 0,
@@ -340,6 +343,20 @@ export function stepWisp(w: Wisp, style: WispStyle, steer: Steer, chainSteps = 1
     // Hangs by the visitor and breathes; a soft spring keeps it there (below).
     want = 0.34;
     rateT = 0.85;
+  } else if (w.mode === "perch") {
+    // Sits on a letter, upright, breathing slowly; a softer spring sets it down (below).
+    want = 0.3;
+    rateT = 0.6;
+  } else if (w.mode === "land") {
+    // Comes down to a letter on the breeze, pulsing less and less as it nears.
+    if (dist > 1) {
+      const pull = Math.min(1, dist / (1.2 * w.size));
+      ax = (dx / dist) * pull;
+      ay = (dy / dist) * pull - 0.3;
+      breeze = Math.max(0.35, pull) * BREEZE * 1.5;
+    }
+    want = clamp(0.25 + dist / (3 * w.size), 0.25, 0.8);
+    lean = 40 * DEG;
   } else {
     const curious = w.mode === "curious";
     if (dist > 1) {
@@ -362,7 +379,7 @@ export function stepWisp(w: Wisp, style: WispStyle, steer: Steer, chainSteps = 1
   let windY = 0;
   /** The gust is spent where the hero pushes back. */
   let calm = 1;
-  if (steer.push && w.mode !== "settle") {
+  if (steer.push && w.mode !== "settle" && w.mode !== "perch" && w.mode !== "land") {
     PUSHED.x = 0;
     PUSHED.y = 0;
     steer.push(w, PUSHED);
@@ -408,7 +425,10 @@ export function stepWisp(w: Wisp, style: WispStyle, steer: Steer, chainSteps = 1
     w.eager = false;
     w.period = basePeriod(style, steer.random);
   }
-  w.gather = bell(w.phase) * (0.62 + 0.38 * Math.min(1, w.pulse));
+  // Perched, the filaments fold down around the letter and only breathe.
+  w.perch += ((w.mode === "perch" ? 1 : 0) - w.perch) * (1 - Math.exp(-dt / 0.9));
+  const swim = bell(w.phase) * (0.62 + 0.38 * Math.min(1, w.pulse));
+  w.gather = swim + (0.62 + 0.2 * bell(w.phase) - swim) * w.perch;
 
   // ---- heading: eased toward the aim, most of the turning while it contracts --
   const err = wrap(aim - w.heading);
@@ -434,15 +454,15 @@ export function stepWisp(w: Wisp, style: WispStyle, steer: Steer, chainSteps = 1
   // The wind carries it toward where it is going (they float like dandelion seeds), eased.
   const breezeEase = 1 - Math.exp(-dt / 0.8);
   const bx = windX + (dist > 1 ? (dx / dist) * breeze : 0);
-  const by = windY + (dist > 1 ? (dy / dist) * breeze * 0.8 : 0);
+  const by = windY + (dist > 1 ? (dy / dist) * breeze * (w.mode === "land" ? 1 : 0.8) : 0);
   w.breezeX += (bx - w.breezeX) * breezeEase;
   w.breezeY += (by - w.breezeY) * breezeEase;
   accX += (w.breezeX * w.size * speedK) / DRAG_TAU;
   accY += (w.breezeY * w.size * speedK) / DRAG_TAU;
   // A breath of wind, so a glide is never a straight line.
   accX += Math.cos(steer.t * 0.31 + w.sway) * w.size * 0.03 * lively;
-  if (w.mode === "settle") {
-    const k = 2.4;
+  if (w.mode === "settle" || w.mode === "perch") {
+    const k = w.mode === "perch" ? 1.5 : 2.4;
     accX += dx * k - 2.1 * Math.sqrt(k) * w.vx;
     accY += dy * k - 2.1 * Math.sqrt(k) * w.vy;
   } else {
@@ -458,7 +478,7 @@ export function stepWisp(w: Wisp, style: WispStyle, steer: Steer, chainSteps = 1
 
   // Light breathes with the bell; a little brighter by the visitor.
   w.flash *= Math.exp(-dt / 0.7);
-  const glowT = 0.88 + 0.3 * w.gather + (w.mode === "settle" ? 0.3 : 0) + 0.5 * w.flash;
+  const glowT = 0.88 + 0.3 * w.gather + (w.mode === "settle" ? 0.3 : 0) + 0.5 * w.flash + 0.55 * w.perch;
   w.glow += (glowT - w.glow) * (1 - Math.exp(-dt / 0.27));
 
   if (chainSteps <= 0) return;

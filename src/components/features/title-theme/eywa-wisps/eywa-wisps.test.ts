@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { direct, makeMind, pushOn, scatterAll, swipeNear, type PointerState } from "./behaviour";
+import { direct, makeMind, makePerchPlan, pushOn, scatterAll, swipeNear, type PointerState } from "./behaviour";
+import { perchPoints } from "./perch";
 import {
   homesFor,
   inAvoid,
@@ -29,9 +30,9 @@ import {
 } from "./wisp";
 
 describe("parseEywaParams", () => {
-  it("defaults: five, forest", () => {
+  it("defaults: three, forest", () => {
     expect(parseEywaParams(undefined)).toEqual(EYWA_DEFAULTS);
-    expect(parseEywaParams({})).toEqual({ count: 5, tint: "forest", drift: 1, size: 1 });
+    expect(parseEywaParams({})).toEqual({ count: 3, tint: "forest", drift: 1, size: 1 });
   });
   it("sea tint and its drift; an authored drift wins", () => {
     expect(parseEywaParams({ tint: "sea" })).toMatchObject({ tint: "sea", drift: 0.85 });
@@ -46,7 +47,7 @@ describe("parseEywaParams", () => {
       drift: 1,
       size: 1,
     });
-    expect(parseEywaParams({ count: Number.NaN, tint: 3 })).toMatchObject({ count: 5, tint: "forest" });
+    expect(parseEywaParams({ count: Number.NaN, tint: 3 })).toMatchObject({ count: 3, tint: "forest" });
   });
   it("authored tint beats the per-title default; Way of Water defaults to sea", () => {
     expect(parseEywaParams({ tint: "forest" }, "sea").tint).toBe("forest");
@@ -54,9 +55,9 @@ describe("parseEywaParams", () => {
     expect(defaultTintForScope("movie-19995")).toBe("forest");
     expect(defaultTintForScope(null)).toBe("forest");
   });
-  it("phones get at most three", () => {
-    expect(phoneCount(5)).toBe(3);
-    expect(phoneCount(2)).toBe(2);
+  it("phones get at most two", () => {
+    expect(phoneCount(3)).toBe(2);
+    expect(phoneCount(1)).toBe(1);
   });
 });
 
@@ -101,9 +102,9 @@ describe("homes and goals", () => {
       expect(h.x + REACH * 0.7).toBeLessThanOrEqual(DESK.width * 0.66 + 1);
     }
   });
-  it("phone: three homes, off the title block and the face", () => {
-    const homes = homesFor(phoneMap, phoneCount(5));
-    expect(homes).toHaveLength(3);
+  it("phone: two homes, off the title block and the face", () => {
+    const homes = homesFor(phoneMap, phoneCount(3));
+    expect(homes).toHaveLength(2);
     for (const h of homes) {
       expect(near(h.x, h.y, PHONE.logo as Box, 4)).toBe(false);
       expect(near(h.x, h.y, PHONE.rest as Box, 4)).toBe(false);
@@ -496,5 +497,105 @@ describe("reactions", () => {
     expect(w.vx).toBe(0);
     stepWisp(w, style, { t: 0, random: rng(1) });
     expect(Math.abs(w.vx)).toBeLessThan(1.5);
+  });
+});
+
+describe("landing on the title", () => {
+  /** Two block letters with a gap between them: x 10..40 and 70..110, top at y 8. */
+  function bitmap() {
+    const w = 120;
+    const h = 60;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 8; y < 50; y++)
+      for (let x = 0; x < w; x++) if ((x >= 10 && x <= 40) || (x >= 70 && x <= 110)) data[(y * w + x) * 4 + 3] = 255;
+    // A speck above the gap: not a letter.
+    data[(4 * w + 55) * 4 + 3] = 255;
+    return { data, w, h };
+  }
+  it("perch points sit on the letters' top edges, never in a gap or on a speck", () => {
+    const { data, w, h } = bitmap();
+    const points = perchPoints(data, w, h);
+    expect(points.length).toBeGreaterThanOrEqual(2);
+    for (const p of points) {
+      expect((p.x >= 10 && p.x <= 40) || (p.x >= 70 && p.x <= 110)).toBe(true);
+      expect(p.y).toBe(8);
+    }
+    expect(perchPoints(new Uint8ClampedArray(120 * 60 * 4), 120, 60)).toEqual([]);
+  });
+
+  const map = mapOf(DESK);
+  it("now and then one comes down onto a letter, folds, glows over about a second, and lifts off after 5-10 s", () => {
+    const homes = homesFor(map, 3);
+    const random = rng(33);
+    const wisps = homes.map((h) => {
+      const w = createWisp(h, h.depth, SIZE * (0.62 + 0.38 * h.depth), style, random);
+      w.fade = 1;
+      settleWisp(w, style);
+      return w;
+    });
+    const minds = homes.map((h) => makeMind(h));
+    const plan = makePerchPlan(random);
+    plan.points = [{ x: 120, y: 246 }, { x: 300, y: 244 }, { x: 480, y: 250 }];
+    const push = (w: Wisp, out: Vec) => pushOn(w, wisps, map, out);
+    let t = 0;
+    let maxStep = 0;
+    let most = 0;
+    let landedAt = -1;
+    let leftAt = -1;
+    let perchAtOne = 0;
+    let perchPeak = 0;
+    let glowPeak = 0;
+    let sat: { x: number; y: number } | null = null;
+    for (let i = 0; i < 60 * 150; i++) {
+      t += 1 / 60;
+      if (i % 2 === 0) direct(wisps, minds, map, null, t, random, plan);
+      for (const w of wisps) {
+        const v0 = Math.hypot(w.vx, w.vy);
+        stepWisp(w, style, { t, random, push }, 1);
+        maxStep = Math.max(maxStep, Math.abs(Math.hypot(w.vx, w.vy) - v0));
+      }
+      const on = wisps.filter((w) => w.mode === "land" || w.mode === "perch");
+      most = Math.max(most, on.length);
+      const p = wisps.find((w) => w.mode === "perch");
+      if (p && landedAt < 0) landedAt = t;
+      if (p && landedAt > 0 && leftAt < 0) {
+        if (t - landedAt >= 1 && perchAtOne === 0) perchAtOne = p.perch;
+        perchPeak = Math.max(perchPeak, p.perch);
+        glowPeak = Math.max(glowPeak, p.glow);
+        if (t - landedAt > 4) sat = { x: p.x, y: p.y };
+      }
+      if (!p && landedAt > 0 && leftAt < 0) leftAt = t;
+    }
+    expect(landedAt).toBeGreaterThan(5);
+    expect(landedAt).toBeLessThan(60);
+    // On one of the letter points (within a few px), not in a gap.
+    expect(sat).not.toBeNull();
+    if (sat) {
+      const s = sat;
+      expect(Math.min(...plan.points.map((q) => Math.hypot(q.x - s.x, q.y - s.y)))).toBeLessThan(10);
+    }
+    // The glow is a brightening over about a second, not a flash.
+    expect(perchAtOne).toBeGreaterThan(0.45);
+    expect(perchAtOne).toBeLessThan(0.8);
+    expect(perchPeak).toBeGreaterThan(0.95);
+    expect(glowPeak).toBeGreaterThan(1.45);
+    // It sat 5-10 s, then left; never more than two on the title; all of it smooth.
+    expect(leftAt - landedAt).toBeGreaterThanOrEqual(4.9);
+    expect(leftAt - landedAt).toBeLessThan(10.6);
+    expect(most).toBeLessThanOrEqual(2);
+    expect(maxStep).toBeLessThan(3);
+  });
+
+  it("with no readable logo nobody lands", () => {
+    const homes = homesFor(map, 3);
+    const random = rng(34);
+    const wisps = homes.map((h) => createWisp(h, h.depth, SIZE, style, random));
+    const minds = homes.map((h) => makeMind(h));
+    const plan = makePerchPlan(random);
+    for (let i = 0; i < 60 * 40; i++) {
+      direct(wisps, minds, map, null, i / 60, random, plan);
+      for (const w of wisps) stepWisp(w, style, { t: i / 60, random }, 1);
+    }
+    expect(wisps.every((w) => w.mode === "roam")).toBe(true);
   });
 });
