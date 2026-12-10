@@ -333,7 +333,7 @@ export function stepWisp(w: Wisp, style: WispStyle, steer: Steer, chainSteps = 1
     ay = w.awayY - 0.3;
     want = 0.8 + 0.4 * w.fleeStrength;
     rateT = 1.5 + 0.5 * w.fleeStrength;
-    lean = 70 * DEG;
+    lean = 55 * DEG;
     turnK = 5;
     turnMax = 1.7;
   } else if (w.mode === "settle") {
