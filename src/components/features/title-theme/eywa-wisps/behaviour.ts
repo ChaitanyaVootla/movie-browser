@@ -1,44 +1,50 @@
 /**
- * What each woodsprite wants (pure), from the art direction (Dec 9 2026) and
- * the film: the seeds come to Jake and settle on him; he swats and they
- * scatter.
+ * What each woodsprite wants (pure), after the film: the seeds drift about on
+ * their own, come to Jake and settle on him; he swats and they scatter.
  *
- * - Roam: wander a home patch from goal to goal; a weak pull home when it
- *   strays more than a patch away.
+ * - Roam: swim to a goal somewhere free in the hero, hover there a while
+ *   (pulsing just enough to hold its height), then pick another. They keep
+ *   apart and are steered off the title, the text and the face.
  * - Curious: when the pointer has been still (under 40 px/s) for 0.6 s within
- *   30% of the hero's width of a sprite, the nearest turns and comes over in
- *   strokes; a second may follow 1.5 s later. Never more than two.
- * - Settle: within 28 px of the pointer it stops snapping and hangs there,
- *   following slow pointer movement with a soft lag.
- * - Startle: a fast pointer (over 900 px/s) passing within 120 px: one hard
- *   snap directly away; no curiosity for 3 s.
- * - Click or tap on empty space: all flash and snap away from the point,
- *   strength falling with distance, then wander home.
+ *   30% of the hero's width of a sprite, the nearest turns and comes over,
+ *   pulse by pulse; a second may follow 1.5 s later. Never more than two.
+ * - Settle: beside the pointer it hangs and breathes, following slow pointer
+ *   movement with a soft lag. Never on the title or the text: its seat is
+ *   moved to the nearest free spot.
+ * - A fast pointer (over 900 px/s) passing within 130 px: the air carries it
+ *   aside and it swims away for a few quicker pulses; no curiosity for 3 s.
+ * - Click or tap on empty space: all brighten and swim away from the point,
+ *   more gently with distance, then roam on.
  */
 
-import { goalInPatch, inAvoid, isFree, type Point, type RoamMap } from "./layout";
-import { scatterFrom, startle, type Wisp } from "./wisp";
+import { inAvoid, isFree, nearestFree, pickGoal, pushOff, wayBlocked, type Point, type RoamMap } from "./layout";
+import { fleeFrom, type Vec, type Wisp } from "./wisp";
 
 export const CURIOUS_STILL_S = 0.6;
 export const CURIOUS_SPEED = 40;
-export const SETTLE_PX = 28;
-export const STARTLE_SPEED = 900;
-export const STARTLE_PX = 120;
+export const SWIPE_SPEED = 900;
+export const SWIPE_PX = 130;
 const SECOND_DELAY_S = 1.5;
 /** A settled one lets go when the pointer moves faster than this (px/s). */
-const RELEASE_SPEED = 380;
+const RELEASE_SPEED = 420;
+/** Only the nearer ones come to the visitor: a far one on the cursor would break the depth. */
+const CURIOUS_DEPTH = 0.7;
 
 export interface Mind {
   home: Point;
-  /** Sim seconds: pick a new goal in the patch after this. */
+  /** Sim seconds: pick a new goal after this (set when it arrives). */
   goalUntil: number;
-  /** No curiosity before this (just startled or scattered). */
+  /** Next time to check the way to the goal is still clear. */
+  checkAt: number;
+  /** Has it reached its goal? */
+  arrived: boolean;
+  /** No curiosity before this (just fled). */
   curiousAfter: number;
   /** When it became curious (for the second one's delay). */
   curiousSince: number;
-  /** 0 for the first to come, 1 for the second (it settles beside the first). */
+  /** 0 for the first to come, 1 for the second (it settles on the other side). */
   seat: number;
-  /** Which side of the pointer the second one sits, fixed when it is seated. */
+  /** Which side of the pointer it sits, fixed when it is called. */
   seatSide: number;
 }
 
@@ -52,15 +58,25 @@ export interface PointerState {
 }
 
 export function makeMind(home: Point): Mind {
-  return { home, goalUntil: 0, curiousAfter: 0, curiousSince: 0, seat: 0, seatSide: 1 };
+  return { home, goalUntil: 0, checkAt: 0, arrived: true, curiousAfter: 0, curiousSince: 0, seat: 0, seatSide: 1 };
 }
 
-function goHome(w: Wisp, m: Mind, map: RoamMap, t: number, random: () => number) {
+function drawnTo(w: Wisp): boolean {
+  return w.mode === "curious" || w.mode === "settle";
+}
+
+function roamOn(w: Wisp, m: Mind, i: number, wisps: readonly Wisp[], map: RoamMap, random: () => number) {
   w.mode = "roam";
-  const g = goalInPatch(map, m.home, random);
+  const others: Point[] = [];
+  wisps.forEach((o, j) => {
+    if (j === i) return;
+    others.push({ x: o.x, y: o.y }, { x: o.goalX, y: o.goalY });
+  });
+  const g = pickGoal(map, w, m.home, others, random);
   w.goalX = g.x;
   w.goalY = g.y;
-  m.goalUntil = t + 4 + random() * 4;
+  m.arrived = false;
+  m.goalUntil = Infinity;
 }
 
 /**
@@ -75,20 +91,16 @@ export function direct(
   t: number,
   random: () => number
 ) {
-  const reach = map.width * 0.3;
-  let drawn = wisps.filter((w) => w.mode === "curious" || w.mode === "settle").length;
+  const reach = map.width * (map.phone ? 0.6 : 0.3);
+  let drawn = wisps.filter(drawnTo).length;
   // A still pointer draws the nearest free one, then (1.5 s on) a second.
   if (pointer && pointer.stillFor >= CURIOUS_STILL_S && drawn < 2) {
-    const firstSince = Math.min(
-      Infinity,
-      ...wisps.map((w, i) => (w.mode === "curious" || w.mode === "settle" ? minds[i].curiousSince : Infinity))
-    );
+    const firstSince = Math.min(Infinity, ...wisps.map((w, i) => (drawnTo(w) ? minds[i].curiousSince : Infinity)));
     if (drawn === 0 || t - firstSince >= SECOND_DELAY_S) {
       let best = -1;
       let bestD = reach;
       wisps.forEach((w, i) => {
-        // The far one stays in the distance: a deep-layer sprite on the cursor would break the depth.
-        if (w.mode !== "roam" || w.kind === "far" || t < minds[i].curiousAfter) return;
+        if (w.mode !== "roam" || w.depth < CURIOUS_DEPTH || t < minds[i].curiousAfter) return;
         const d = Math.hypot(w.x - pointer.x, w.y - pointer.y);
         if (d < bestD) {
           bestD = d;
@@ -96,11 +108,14 @@ export function direct(
         }
       });
       if (best >= 0) {
-        wisps[best].mode = "curious";
+        const w = wisps[best];
+        const first = wisps.findIndex(drawnTo);
+        w.mode = "curious";
+        w.eager = true;
         minds[best].curiousSince = t;
         minds[best].seat = drawn;
-        minds[best].seatSide = wisps[best].x < pointer.x ? -1 : 1;
-        wisps[best].untilSnap = Math.min(wisps[best].untilSnap, 0.25);
+        // The second takes the side the first left free.
+        minds[best].seatSide = first >= 0 ? -minds[first].seatSide : w.x < pointer.x ? -1 : 1;
         drawn += 1;
       }
     }
@@ -109,36 +124,55 @@ export function direct(
   wisps.forEach((w, i) => {
     const m = minds[i];
     if (w.mode === "flee") return;
-    if (w.mode === "curious" || w.mode === "settle") {
+    if (drawnTo(w)) {
       if (!pointer || (w.mode === "settle" && pointer.speed > RELEASE_SPEED)) {
-        goHome(w, m, map, t, random);
-        w.untilSnap = Math.min(w.untilSnap, 0.8);
+        roamOn(w, m, i, wisps, map, random);
         return;
       }
-      // Hang just under the pointer's tip, the umbrella above it.
-      // The second sits beside the first, on the side it came from.
-      const side = m.seat === 0 ? 0 : m.seatSide;
-      w.goalX = pointer.x + side * 34;
-      w.goalY = pointer.y + w.bw * 0.15 + (m.seat === 0 ? 0 : 8);
-      if (w.mode === "curious" && Math.hypot(w.goalX - w.x, w.goalY - w.y) < SETTLE_PX) w.mode = "settle";
+      // Beside the pointer and a little under it, so the bell stands by the tip, not on it.
+      const sx = pointer.x + m.seatSide * w.size * 0.62;
+      const sy = pointer.y + w.size * (m.seat === 0 ? 0.3 : 0.48);
+      const seat = inAvoid(map, sx, sy) ? nearestFree(map, sx, sy) : { x: sx, y: sy };
+      w.goalX = seat.x;
+      w.goalY = seat.y;
+      const d = Math.hypot(w.goalX - w.x, w.goalY - w.y);
+      if (w.mode === "curious" && d < w.size * 0.75) w.mode = "settle";
+      else if (w.mode === "settle" && d > w.size * 1.9) w.mode = "curious";
       return;
     }
-    const dHome = Math.hypot(w.x - m.home.x, w.y - m.home.y);
-    // Strayed (a scatter, a dart): swim home in purposeful strokes until back in its patch.
-    // Resting on the title, the text or the face is not allowed either: go home (always free).
-    if (dHome > map.patch * 1.5 || inAvoid(map, w.x, w.y)) w.hurry = true;
-    else if (dHome < map.patch * 0.8) w.hurry = false;
-    if (w.hurry) {
-      w.goalX = m.home.x;
-      w.goalY = m.home.y;
-    } else if (t >= m.goalUntil || !isFree(map, w.goalX, w.goalY)) {
-      goHome(w, m, map, t, random);
+    const d = Math.hypot(w.goalX - w.x, w.goalY - w.y);
+    if (!m.arrived && d < w.size * 0.8) {
+      m.arrived = true;
+      m.goalUntil = t + 3 + random() * 5;
     }
+    // The title has come between it and its goal (it drifted, or was pushed): choose again.
+    const cut = !m.arrived && t >= m.checkAt && !inAvoid(map, w.x, w.y) && wayBlocked(map, w, { x: w.goalX, y: w.goalY });
+    if (!m.arrived && t >= m.checkAt) m.checkAt = t + 1.5;
+    if (t >= m.goalUntil || cut || !isFree(map, w.goalX, w.goalY)) roamOn(w, m, i, wisps, map, random);
   });
 }
 
-/** Startles every woodsprite within STARTLE_PX of a fast pointer's path. */
-export function startleNear(
+/**
+ * The steering push on one sprite: off the title, text, face and edges, and
+ * away from another sprite closer than about two bells.
+ */
+export function pushOn(w: Wisp, wisps: readonly Wisp[], map: RoamMap, out: Vec) {
+  pushOff(map, w.x, w.y, out);
+  for (const o of wisps) {
+    if (o === w) continue;
+    const dx = w.x - o.x;
+    const dy = w.y - o.y;
+    const d = Math.hypot(dx, dy);
+    const keep = (w.size + o.size) * 1.25;
+    if (d >= keep || d < 0.01) continue;
+    const k = (1 - d / keep) * 3.2;
+    out.x += (dx / d) * k;
+    out.y += (dy / d) * k;
+  }
+}
+
+/** A fast pointer's path from (x0, y0) to (x1, y1): everything within SWIPE_PX of it swims away. */
+export function swipeNear(
   wisps: readonly Wisp[],
   minds: readonly Mind[],
   x0: number,
@@ -150,34 +184,43 @@ export function startleNear(
   const fx = x1 - x0;
   const fy = y1 - y0;
   const len2 = fx * fx + fy * fy || 1;
+  const len = Math.sqrt(len2);
   let n = 0;
   wisps.forEach((w, i) => {
-    if (w.mode === "flee") return;
     const u = Math.max(0, Math.min(1, ((w.x - x0) * fx + (w.y - y0) * fy) / len2));
     const dx = w.x - (x0 + fx * u);
     const dy = w.y - (y0 + fy * u);
     const d = Math.hypot(dx, dy);
-    if (d > STARTLE_PX) return;
-    const len = Math.sqrt(len2);
-    // Directly away from the path (along the swat if it passed right through).
-    const ax = d > 1 ? dx / d : fx / len;
-    const ay = d > 1 ? dy / d : fy / len;
-    startle(w, ax, ay, 2);
+    if (d > SWIPE_PX) return;
     minds[i].curiousAfter = t + 3;
+    minds[i].arrived = true;
+    minds[i].goalUntil = t + 2.5;
+    // Several move events of one swipe: keep the first direction.
+    if (w.mode === "flee" && w.fleeLeft > 2) return;
+    // Away from the path, and a little along the swat (the hand's wake).
+    let ax = (d > 1 ? dx / d : 0) + (fx / len) * 0.45;
+    let ay = (d > 1 ? dy / d : 0) + (fy / len) * 0.45;
+    const al = Math.hypot(ax, ay) || 1;
+    ax /= al;
+    ay /= al;
+    const close = 1 - d / SWIPE_PX;
+    fleeFrom(w, ax, ay, 0.7 + 0.5 * close, (70 + 90 * close) * (0.7 + 0.3 * w.depth));
     n += 1;
   });
   return n;
 }
 
-/** A click or tap on empty space: everyone flashes and snaps away from it. */
+/** A click or tap on empty space: everyone brightens and swims away from it, gently. */
 export function scatterAll(wisps: readonly Wisp[], minds: readonly Mind[], x: number, y: number, width: number, t: number) {
   wisps.forEach((w, i) => {
     const dx = w.x - x;
     const dy = w.y - y;
     const d = Math.hypot(dx, dy) || 1;
-    const strength = Math.max(0.5, 2 * (1 - d / (width * 0.6)));
-    scatterFrom(w, dx / d, dy / d, strength);
+    const close = Math.max(0, 1 - d / (width * 0.55));
+    w.flash = 0.5 + 0.5 * close;
+    fleeFrom(w, dx / d, dy / d, 0.35 + 0.65 * close, 90 * close * (0.7 + 0.3 * w.depth));
     minds[i].curiousAfter = t + 3;
-    minds[i].goalUntil = t + 4 + (i % 3);
+    minds[i].arrived = true;
+    minds[i].goalUntil = t + 2 + (i % 3) * 0.6;
   });
 }

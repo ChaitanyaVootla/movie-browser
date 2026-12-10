@@ -1,46 +1,54 @@
 /**
- * The Avatar hero: five woodsprites (atokirina', seeds of the Tree of Souls;
- * three on phones) swim about the hero like tiny jellyfish, in strokes
- * (`wisp.ts`), each wandering its own patch of the empty hero (`layout.ts`)
- * and reacting to the visitor the way the seeds react to Jake
- * (`behaviour.ts`): they come to a still pointer and settle on it; a swat
- * startles them; a click scatters them all; scrolling leaves them behind for
- * a moment, and they fade with the hero.
+ * The Avatar hero: a few woodsprites (atokirina', seeds of the Tree of Souls;
+ * five on desktop, three on phones) swim about the whole hero like tiny
+ * jellyfish, in smooth pulses (`wisp.ts`), each going where it likes
+ * (`layout.ts`) and reacting to the visitor the way the seeds react to Jake
+ * (`behaviour.ts`): they come to a still pointer and settle beside it; a swat
+ * sends the near ones swimming away; a click scatters them gently; scrolling
+ * leaves them behind for a moment, and they fade with the hero.
  *
- * Phone: a resting finger calls the nearest, a flick startles, a tap on empty
- * space scatters. Never on a control; scrolling is never blocked.
+ * Phone: a resting finger calls the nearest, a flick sends them away, a tap on
+ * empty space scatters. Never on a control; scrolling is never blocked.
  *
  * Cost model:
- * - bodies step at a fixed 60 Hz, filaments once per drawn frame;
- * - 60 fps while anything moves quickly (a snap, a startle, the visitor
- *   playing, a scroll), 30 fps for the slow glides and sinking between;
+ * - one simulation step per drawn frame, of the real frame time;
+ * - drawn every frame (the motion is slow and continuous, so a lower rate
+ *   shows as judder); 30 fps at the frame governor's level 2;
  * - one 2D canvas at most 1.5x device pixels, additive, baked halo sprites;
  * - no layout reads in the frame loop or the event handlers;
  * - stops off screen, in a hidden tab, scrolled away, and at the frame
- *   governor's level 3 (a still frame); level 2 drops the soft pass and the
- *   canvas goes to 1x.
+ *   governor's level 3 (a still frame); level 2 drops the wide glow pass and
+ *   the canvas goes to 1x.
  */
 
 import {
   CURIOUS_SPEED,
-  STARTLE_SPEED,
+  SWIPE_SPEED,
   direct,
   makeMind,
+  pushOn,
   scatterAll,
-  startleNear,
+  swipeNear,
   type Mind,
   type PointerState,
 } from "./behaviour";
 import { bakeInk, drawWisp } from "./draw";
-import { PHONE_WIDTH, homesFor, inAvoid, rng, roamMapFor, type RoamMap } from "./layout";
+import { PHONE_WIDTH, homesFor, rng, roamMapFor, type RoamMap } from "./layout";
 import { measureHero } from "./measure";
 import { phoneCount, type EywaParams } from "./params";
-import { DEPTHS, createWisp, nudgeWisp, settleWisp, stepWisp, type Steer, type Wisp, type WispStyle } from "./wisp";
+import { createWisp, settleWisp, shiftWisp, stepWisp, type Steer, type Vec, type Wisp, type WispStyle } from "./wisp";
 
 const STEP_MS = 1000 / 60;
-const AMBIENT_MS = 1000 / 30;
+const FRAME_MS = 14;
+const CHEAP_MS = 1000 / 30;
+/**
+ * Filament length of the nearest sprite, CSS px. Its open bell is 1.5x that across: about
+ * 86px on desktop and 62px on a phone (v1: about 60 and 36).
+ */
+const DESK_SIZE = 56;
+const PHONE_SIZE = 40;
 /** Scroll lag: the most a sprite is left behind, px (near; less for the far ones). */
-const LAG_PX = 30;
+const LAG_PX = 24;
 const LAG_TAU_S = 0.28;
 /** A touch shorter than this is a tap (scatter), longer a resting finger (curious). */
 const TAP_MS = 260;
@@ -61,7 +69,7 @@ interface EywaDebug {
   wisps: number;
   mode: string;
   scatters: number;
-  state?: () => { kind: string; x: number; y: number; mode: string; phase: string; bw: number }[];
+  state?: () => { depth: number; x: number; y: number; vx: number; vy: number; heading: number; mode: string; phase: number; size: number }[];
 }
 
 export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: EywaParts): () => void {
@@ -84,7 +92,11 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
   let wisps: Wisp[] = [];
   let minds: Mind[] = [];
   let lags: number[] = [];
-  const style: WispStyle = { drift: params.drift, sea: params.tint === "sea", lean: false };
+  /** Per sprite: how much of the pointer parallax it takes, eased (0 beside the pointer). */
+  let pars: number[] = [];
+  /** Draw order: far first. */
+  let order: number[] = [];
+  const style: WispStyle = { ribs: 20, tendrils: 3, drift: params.drift, sea: params.tint === "sea" };
   let quality = 0;
 
   // Pointer, client coords (converted to canvas space when used).
@@ -102,9 +114,7 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
   let parX = 0;
   let parY = 0;
 
-  let lastScroll = window.scrollY;
   let smoothScroll = window.scrollY;
-  let lastScrollAt = 0;
   let fadeAlpha = 1;
 
   let running = false;
@@ -136,38 +146,52 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     }
   }
 
+  function sizeFor(phone: boolean, depth: number): number {
+    return (phone ? PHONE_SIZE : DESK_SIZE) * params.size * (0.62 + 0.38 * depth);
+  }
+
   function build() {
     if (!map) return;
-    style.lean = map.phone;
+    style.ribs = map.phone ? 16 : 20;
+    style.tendrils = map.phone ? 2 : 3;
     const count = map.phone ? phoneCount(params.count) : params.count;
-    // Bell widths are shares of the hero's height (desktop ~540px; a phone's hero is shorter, keep a floor).
-    const ref = Math.max(map.phone ? 380 : 420, height) * params.size;
     wisps = [];
     minds = [];
     homesFor(map, count).forEach((home, i) => {
-      const bw = DEPTHS[home.kind].bell * ref;
       // They rise into place as they fade in (still: right at home).
-      const start = { x: home.x, y: home.y + (reducedMotion ? 0 : 24 + random() * 30) };
-      const w = createWisp(start, home.kind, bw, style, random);
+      const start = { x: home.x, y: home.y + (reducedMotion ? 0 : 14 + random() * 16) };
+      const w = createWisp(start, home.depth, sizeFor(map?.phone ?? false, home.depth), style, random);
       w.goalX = home.x;
       w.goalY = home.y;
-      if (reducedMotion) w.fade = 1;
-      else w.untilSnap = 0.2 + i * 0.45 + random() * 0.5;
-      settleWisp(w);
+      // Spread over the cycle, so they never pulse together.
+      w.phase = (i * 0.37 + random() * 0.2) % 1;
+      if (reducedMotion) {
+        w.fade = 1;
+        w.pulse = 0.6;
+      }
+      settleWisp(w, style);
       wisps.push(w);
-      minds.push(makeMind({ x: home.x, y: home.y }));
+      const mind = makeMind({ x: home.x, y: home.y });
+      // Hover at home a while first, one after another.
+      mind.goalUntil = 2.5 + i * 1.8 + random() * 2;
+      minds.push(mind);
     });
     lags = wisps.map(() => 0);
+    pars = wisps.map(() => 1);
+    order = wisps.map((_, i) => i).sort((a, b) => wisps[a].depth - wisps[b].depth);
     if (debug) {
       debug.wisps = wisps.length;
       debug.state = () =>
         wisps.map((w) => ({
-          kind: w.kind,
-          x: Math.round(w.x),
-          y: Math.round(w.y),
+          depth: w.depth,
+          x: Math.round(w.x * 10) / 10,
+          y: Math.round(w.y * 10) / 10,
+          vx: Math.round(w.vx * 10) / 10,
+          vy: Math.round(w.vy * 10) / 10,
+          heading: Math.round(w.heading * 1000) / 1000,
           mode: w.mode,
-          phase: w.phase,
-          bw: Math.round(w.bw),
+          phase: Math.round(w.phase * 1000) / 1000,
+          size: Math.round(w.size),
         }));
     }
   }
@@ -179,8 +203,8 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     originX = m.originX;
     originY = m.originY;
     const before = map;
-    // Margins grow with the biggest umbrella (size param included).
-    const reach = DEPTHS.near.bell * Math.max(m.width < PHONE_WIDTH ? 380 : 420, m.height) * params.size * 0.5;
+    // Margins grow with the biggest bell (size param included).
+    const reach = sizeFor(m.width < PHONE_WIDTH, 1) * 0.85;
     map = roamMapFor(m.boxes, reach);
     resizeCanvas();
     if (!map) {
@@ -190,7 +214,7 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     if (!wisps.length || !before || before.phone !== map.phone || Math.abs(before.width - map.width) > 40) {
       build();
     } else {
-      // Same group, new geometry: move their homes, they swim over.
+      // Same group, new geometry: move their homes; a goal that is no longer free is re-picked.
       const homes = homesFor(map, wisps.length);
       minds.forEach((mind, i) => {
         if (homes[i]) mind.home = { x: homes[i].x, y: homes[i].y };
@@ -206,14 +230,14 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     ctx.globalCompositeOperation = "lighter";
     const cheap = quality >= 2;
     // Far first, near last.
-    for (const kind of ["far", "mid", "near"] as const) {
-      for (const w of wisps) {
-        if (w.kind !== kind) continue;
-        // Parallax by depth, none for one sitting on the pointer.
-        const p = w.mode === "settle" || w.mode === "curious" ? 0 : DEPTHS[kind].parallax;
-        drawWisp(ctx, w, ink, { alpha: fadeAlpha, cheap, dx: -parX * p, dy: -parY * p });
-      }
+    for (const i of order) {
+      const w = wisps[i];
+      // Parallax by depth (eased out for one beside the pointer).
+      const p = (3 + 7 * w.depth) * pars[i];
+      ctx.setTransform(dpr, 0, 0, dpr, -parX * p * dpr, -parY * p * dpr);
+      drawWisp(ctx, w, ink, { alpha: fadeAlpha, cheap });
     }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     if (debug) debug.mode = cheap ? "cheap" : "full";
@@ -232,36 +256,30 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     return { x: p.x, y: p.y, speed: sp, stillFor: (now - stillSince) / 1000 };
   }
 
-  /** A calm stroke must not end over the title, the text, a face, or up in the navbar band. */
-  function blocked(x: number, y: number): boolean {
-    return !!map && (inAvoid(map, x, y) || y < map.y0 * 0.8);
+  /** Steering off the title, the text, the face, the edges and each other. */
+  function push(w: Wisp, out: Vec) {
+    if (map) pushOn(w, wisps, map, out);
   }
 
   function tick(now: number) {
     if (!running) return;
     raf = window.requestAnimationFrame(tick);
     const scroll = window.scrollY;
-    if (scroll !== lastScroll) lastScrollAt = now;
     // No move events while the mouse rests: its speed decays to zero.
     if (now - lastMoveAt > 100) speed = 0;
-    const busy =
-      pointerOn ||
-      touchHeld ||
-      now - lastScrollAt < 900 ||
-      wisps.some((w) => w.phase !== "glide" || w.mode === "flee" || w.mode === "settle" || Math.hypot(w.vx, w.vy) > 25);
-    const minGap = busy && quality < 2 ? STEP_MS : AMBIENT_MS;
-    if (now - lastFrame < minGap - 2) return;
+    // About 60 fps (every second frame of a 120 or 144 Hz display); 30 at the governor's level 2.
+    if (now - lastFrame < (quality >= 2 ? CHEAP_MS : FRAME_MS) - 2) return;
     const frameDt = Math.min(0.1, (now - lastFrame) / 1000);
     lastFrame = now;
     const t0 = debug ? performance.now() : 0;
 
     // Scroll: the page leaves them behind for a moment (near most), then they catch up.
-    lastScroll = scroll;
     smoothScroll += (scroll - smoothScroll) * (1 - Math.exp(-frameDt / LAG_TAU_S));
     const behind = Math.max(-LAG_PX, Math.min(LAG_PX, scroll - smoothScroll));
     wisps.forEach((w, i) => {
-      const lag = behind * DEPTHS[w.kind].lag;
-      nudgeWisp(w, lag - lags[i]);
+      // Eased, so even an instant jump of the page carries them smoothly, whole (no smear).
+      const lag = lags[i] + (behind * (0.3 + 0.7 * w.depth) - lags[i]) * (1 - Math.exp(-frameDt / 0.18));
+      shiftWisp(w, 0, lag - lags[i]);
       lags[i] = lag;
     });
     fadeAlpha = scrollFade(scroll);
@@ -273,21 +291,20 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     const ease = 1 - Math.exp(-frameDt / 0.5);
     parX += (tx - parX) * ease;
     parY += (ty - parY) * ease;
+    wisps.forEach((w, i) => {
+      pars[i] += ((w.mode === "settle" || w.mode === "curious" ? 0 : 1) - pars[i]) * ease;
+    });
 
     if (map) direct(wisps, minds, map, pointer, simT, random);
 
-    // Fixed 60 Hz steps for the bodies; the filaments once, covering them all.
+    // One step of the real frame time (true to the clock at 60, 120 or 144 Hz; a long gap
+    // is one ordinary step, never a jump).
     const gap = now - lastSim;
-    let steps = Math.round(gap / STEP_MS);
     lastSim = now;
-    if (steps < 1) steps = 1;
-    if (gap > 250) steps = 1;
-    else if (steps > 4) steps = 4;
-    for (let s = 0; s < steps; s++) {
-      simT += 1 / 60;
-      const steer: Steer = { t: simT, random, blocked };
-      for (const w of wisps) stepWisp(w, style, steer, s === steps - 1 ? steps : 0);
-    }
+    const dt = gap > 250 ? STEP_MS / 1000 : Math.min(0.05, Math.max(0.004, gap / 1000));
+    simT += dt;
+    const steer: Steer = { t: simT, random, push };
+    for (const w of wisps) stepWisp(w, style, steer, dt * 60, dt);
     draw();
     if (debug) {
       debug.frames += 1;
@@ -352,10 +369,10 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     const inside = insideHero(e.clientX, e.clientY);
     if (inside && !pointerOn) stillSince = now;
     pointerOn = inside;
-    if (inside && speed > STARTLE_SPEED) {
+    if (inside && speed > SWIPE_SPEED) {
       const a = toCanvas(px, py);
       const b = toCanvas(e.clientX, e.clientY);
-      const n = startleNear(wisps, minds, a.x, a.y, b.x, b.y, simT);
+      const n = swipeNear(wisps, minds, a.x, a.y, b.x, b.y, simT);
       if (debug && n > 0) debug.scatters += 1;
     }
     if (inside) start();
@@ -413,10 +430,10 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     const dt = now - touchAt;
     if (dt > 0 && dt < 120) {
       const v = (Math.hypot(t.clientX - touchX, t.clientY - touchY) / Math.max(dt, 12)) * 1000;
-      if (v > STARTLE_SPEED && insideHero(t.clientX, t.clientY)) {
+      if (v > SWIPE_SPEED && insideHero(t.clientX, t.clientY)) {
         const a = toCanvas(touchX, touchY);
         const b = toCanvas(t.clientX, t.clientY);
-        startleNear(wisps, minds, a.x, a.y, b.x, b.y, simT);
+        swipeNear(wisps, minds, a.x, a.y, b.x, b.y, simT);
       }
     }
     touchX = t.clientX;
@@ -425,9 +442,6 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
   }
   function onPointerOut(e: PointerEvent) {
     if (e.pointerType === "mouse" && !e.relatedTarget) pointerOn = false;
-  }
-  function onBlur() {
-    pointerOn = false;
   }
   function onScroll() {
     start();
@@ -488,7 +502,6 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     window.addEventListener("click", onClick, { passive: true });
     window.addEventListener("touchmove", onTouchMove, { passive: true });
     document.addEventListener("pointerout", onPointerOut, { passive: true });
-    window.addEventListener("blur", onBlur);
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
     start();
@@ -509,7 +522,6 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
     window.removeEventListener("click", onClick);
     window.removeEventListener("touchmove", onTouchMove);
     document.removeEventListener("pointerout", onPointerOut);
-    window.removeEventListener("blur", onBlur);
     window.removeEventListener("scroll", onScroll);
     document.removeEventListener("visibilitychange", onVisibility);
   };

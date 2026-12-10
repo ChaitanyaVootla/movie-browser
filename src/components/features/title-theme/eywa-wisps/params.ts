@@ -3,14 +3,15 @@
  * parsed into typed, clamped values. Pure; never throws: a missing, unknown or
  * non-finite value takes the default.
  *
- * - count 1..6 [5]: how many woodsprites swim in the hero (art direction: 5 on
- *   desktop, 3 on phones, never more). Phones take at most 3.
+ * - count 1..6 [5]: how many woodsprites swim in the hero (few, moving freely).
+ *   Phones take at most 3.
  * - tint "forest" | "sea": forest = the Tree of Souls' white-to-cyan glow
- *   (Avatar); sea = a greener aqua, slightly longer glides
+ *   (Avatar); sea = a greener aqua, a slower pulse and longer under-wisps
  *   (The Way of Water). Defaults per title, see `defaultTintForScope`.
- * - drift 0.3..1.6 [forest 1, sea 0.9]: how often they stroke.
- * - size 0.6..1.5 [1]: scales the bell widths (12% / 7.5% / 4.5% of the hero height:
- *   1.7x the art direction's, after the controller's review); the avoid margins scale too.
+ * - drift 0.3..1.6 [forest 1, sea 0.85]: liveliness: how fast they pulse and
+ *   how keenly they swim to a new spot.
+ * - size 0.6..1.5 [1]: scales the sprites (the nearest one's bell is about 86px
+ *   across on desktop, 62px on a phone); the avoid margins scale too.
  */
 
 import type { SkinParams } from "../skin-params";
@@ -25,7 +26,7 @@ export interface EywaParams {
 }
 
 export const EYWA_DEFAULTS: EywaParams = { count: 5, tint: "forest", drift: 1, size: 1 };
-const SEA_DRIFT = 0.9;
+const SEA_DRIFT = 0.85;
 
 function num(raw: number | string | undefined, fallback: number, min: number, max: number): number {
   const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
@@ -58,7 +59,7 @@ export function parseEywaParams(params: SkinParams, fallbackTint: WispTint = "fo
   };
 }
 
-/** Phones: at most 3 (one near, two mid). */
+/** Phones: at most 3. */
 export function phoneCount(count: number): number {
   return Math.min(3, count);
 }

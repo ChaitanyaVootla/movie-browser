@@ -1,13 +1,16 @@
 /**
- * A woodsprite's filaments as verlet chains: hair-fine strands rising from the
- * core into an open umbrella. Each is pulled toward its rest shape, stiff at
- * the root and loose at the tip (the tip follows ~120 ms late), then held at
- * its segment lengths: on a snap the tips trail and whip in, in the glide they
- * overshoot outward and settle. Pure (no DOM).
+ * A woodsprite's filaments as follow-the-leader verlet chains (v1's model). Each
+ * is pulled toward its rest shape, stiff at the root and loose at the tip, then
+ * held at its segment lengths: when the bell draws in the tips arrive late, on
+ * the glide they stream behind and settle. Pure (no DOM).
+ *
+ * The filaments are laid out in 3D around the bell's axis (azimuth, a profile in
+ * the radial/axial plane) and projected: seen from a little above, so the rim
+ * reads as an ellipse.
  */
 
 export interface Chain {
-  /** Nodes, root first. The root follows the core every step. */
+  /** Nodes, root first. The root follows the body every step. */
   x: Float32Array;
   y: Float32Array;
   px: Float32Array;
@@ -18,14 +21,15 @@ export interface Chain {
   seg: number;
 }
 
-export const FILAMENT_NODES = 6;
-/** Seen from a little above: the rim of the umbrella reads as an ellipse. */
-const VIEW_SIN = Math.sin(0.3);
-const VIEW_COS = Math.cos(0.3);
+export const RIB_NODES = 7;
+export const TENDRIL_NODES = 5;
+const MAX_NODES = Math.max(RIB_NODES, TENDRIL_NODES);
+const VIEW_SIN = Math.sin(0.32);
+const VIEW_COS = Math.cos(0.32);
 
 /** Scratch targets for the chain being updated. */
-const TX = new Float32Array(FILAMENT_NODES);
-const TY = new Float32Array(FILAMENT_NODES);
+const TX = new Float32Array(MAX_NODES);
+const TY = new Float32Array(MAX_NODES);
 
 export function makeChain(n: number, seg: number, x: number, y: number): Chain {
   const c: Chain = {
@@ -46,12 +50,12 @@ export function makeChain(n: number, seg: number, x: number, y: number): Chain {
 }
 
 /**
- * A filament's rest shape into the scratch targets. `angle` is how far its tip
- * leans from the umbrella's axis (radians); it curves outward along its length
- * (steeper at the root), is turned to its azimuth around the axis, projected,
+ * A bell filament's rest shape into the scratch targets. Its angle from the
+ * axis grows along it: it leaves the hub at `rise`, fans out, arches over and
+ * droops, `rise + bend` at the tip (`early` > 1 bends it sooner). Then it is turned to its azimuth, projected,
  * and rotated to the sprite's heading (0 = up, clockwise).
  */
-export function filamentShape(c: Chain, azimuth: number, angle: number, heading: number) {
+export function ribShape(c: Chain, azimuth: number, rise: number, bend: number, early: number, heading: number) {
   const n = c.x.length;
   const sa = Math.sin(azimuth);
   const ca = Math.cos(azimuth) * VIEW_SIN;
@@ -63,13 +67,25 @@ export function filamentShape(c: Chain, azimuth: number, angle: number, heading:
   TY[0] = c.y[0];
   for (let k = 1; k < n; k++) {
     const s = (k - 0.5) / (n - 1);
-    const th = angle * (0.55 + 0.6 * s);
+    const th = rise + bend * s * (early - (early - 1) * s);
     r += Math.sin(th) * c.seg;
     z += Math.cos(th) * c.seg;
     const lx = r * sa;
     const ly = -z * VIEW_COS + r * ca;
     TX[k] = c.x[0] + lx * cr - ly * sr;
     TY[k] = c.y[0] + lx * sr + ly * cr;
+  }
+}
+
+/** A short trailing wisp under the seed, with a slow travelling wave. `angle`: 0 = up, clockwise. */
+export function tendrilShape(c: Chain, angle: number, wave: number, amp: number) {
+  const n = c.x.length;
+  TX[0] = c.x[0];
+  TY[0] = c.y[0];
+  for (let k = 1; k < n; k++) {
+    const a = angle + Math.sin(wave - k * 0.7) * amp * (k / n);
+    TX[k] = TX[k - 1] + Math.sin(a) * c.seg;
+    TY[k] = TY[k - 1] - Math.cos(a) * c.seg;
   }
 }
 
