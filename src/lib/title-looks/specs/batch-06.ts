@@ -238,11 +238,11 @@ export const BATCH_06: TitleLook[] = [
   },
   {
     key: "movie:872585",
-    version: 1,
-    frozenAt: "2026-12-07",
+    version: 2,
+    frozenAt: "2026-12-11",
     tier: "top",
     notes:
-      "Oppenheimer: the man standing in the fire of Trinity. Fission orange accent, the black-and-white strand's steel as the secondary; sparks lift off the fire beside the title (his visions of particles), IMAX grain.",
+      "Oppenheimer: the man standing in the fire of Trinity. Fission orange accent, the black-and-white strand's steel as the secondary; sparks lift off the fire beside the title (his visions of particles). The one object is the glass bowl of marbles standing on the logo, the tally of uranium: a click drops one more marble in; when it is full they spill along the letters.",
     images: {
       // Oppenheimer in the fireball clouds, centre; fire fades to dark on the left.
       backdrop: { tmdbPath: "/neeNHeXjMF5fXoCJRsOmkNGC7q.jpg", focal: { x: 0.5, y: 0.4 } },
@@ -256,8 +256,8 @@ export const BATCH_06: TitleLook[] = [
     layers: {
       air: [{ kind: "embers", intensity: 1, density: 0.55, scale: 1.2, seed: 872585 }],
       light: null,
-      film: { kind: "grain", intensity: 0.9 },
-      skin: null,
+      film: null,
+      skin: { id: "marbles" },
     },
   },
   {

@@ -14,6 +14,8 @@ import { BATCH_11 } from "./batch-11";
 import { BATCH_12 } from "./batch-12";
 import { BATCH_13A } from "./batch-13a";
 import { BATCH_13B } from "./batch-13b";
+import { BATCH_13C } from "./batch-13c";
+import { BATCH_13D } from "./batch-13d";
 
 export const SPECS: TitleLook[] = [
   ...CREAM,
@@ -31,4 +33,6 @@ export const SPECS: TitleLook[] = [
   ...BATCH_12,
   ...BATCH_13A,
   ...BATCH_13B,
+  ...BATCH_13C,
+  ...BATCH_13D,
 ];

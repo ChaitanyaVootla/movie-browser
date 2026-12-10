@@ -28,6 +28,8 @@
  *                store) · styleWriter (write a transform / opacity only when it changed).
  * logo-pixels.ts loadReadableCopy (CORS copy of the logo, with the retry) · readAlpha · logoInkBox
  *                · firstInkLine · letterTops · perchPoints (where to land on the letters).
+ * ledge.ts       watchLogoLedge(layer, section, changed) -> read(): the logo's ink box + letter tops with the
+ *                CORS plumbing done · ledgeLevel(tops, ink, x0, x1): the y a base of that span rests on.
  *
  * Not in the kit, on purpose: the `next/dynamic` wrapper. Next's compiler must see a literal
  * `dynamic(() => import("./x-layer"), { ssr: false, loading: () => null })` in the prop's own
@@ -46,3 +48,4 @@ export * from "./loop";
 export * from "./input";
 export * from "./canvas";
 export * from "./logo-pixels";
+export * from "./ledge";

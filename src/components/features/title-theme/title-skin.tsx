@@ -28,6 +28,14 @@ import { LazyMjolnir } from "./mjolnir/lazy-mjolnir";
 import { LazyWeb } from "./web/lazy-web";
 import { LazySlingRing } from "./sling-ring/lazy-sling-ring";
 import { LazyWheat } from "./wheat/lazy-wheat";
+import { LazyCowboyHat } from "./cowboy-hat/lazy-cowboy-hat";
+import { LazyShield } from "./shield/lazy-shield";
+import { LazyIdol } from "./idol/lazy-idol";
+import { LazyMarbles } from "./marbles/lazy-marbles";
+import { LazyAlienEgg } from "./alien-egg/lazy-alien-egg";
+import { LazyHawkmoth } from "./hawkmoth/lazy-hawkmoth";
+import { LazyRose } from "./rose/lazy-rose";
+import { LazyBats } from "./bats/lazy-bats";
 import { LazyAmber } from "./amber/lazy-amber";
 import { LazyBriefcase } from "./briefcase/lazy-briefcase";
 import { LazyDalgona } from "./dalgona/lazy-dalgona";
@@ -120,6 +128,22 @@ export function TitleSkin({ skin, params }: { skin: SkinId; params?: SkinParams 
       return <LazyWheat params={params} />;
     case "tumbleweed":
       return <LazyTumbleweed params={params} />;
+    case "cowboy-hat":
+      return <LazyCowboyHat params={params} />;
+    case "shield":
+      return <LazyShield params={params} />;
+    case "idol":
+      return <LazyIdol params={params} />;
+    case "marbles":
+      return <LazyMarbles params={params} />;
+    case "alien-egg":
+      return <LazyAlienEgg params={params} />;
+    case "hawkmoth":
+      return <LazyHawkmoth params={params} />;
+    case "rose":
+      return <LazyRose params={params} />;
+    case "bats":
+      return <LazyBats params={params} />;
     case "amber":
       return <LazyAmber params={params} />;
     case "briefcase":

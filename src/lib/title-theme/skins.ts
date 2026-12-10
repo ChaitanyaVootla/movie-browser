@@ -10,13 +10,16 @@
 import type { TitlePalette } from "./palette";
 
 export const SKIN_IDS = [
+  "alien-egg",
   "amber",
   "balloons",
+  "bats",
   "black-hole",
   "briefcase",
   "christmas-lights",
   "code-rain",
   "compass",
+  "cowboy-hat",
   "dalgona",
   "diary",
   "doodles",
@@ -27,16 +30,21 @@ export const SKIN_IDS = [
   "frost",
   "goblet-fire",
   "golden-snitch",
+  "hawkmoth",
   "hud",
+  "idol",
   "joker-card",
+  "marbles",
   "memory-orbs",
   "mixtape",
   "mjolnir",
   "one-ring",
   "paint-can",
   "raven",
+  "rose",
   "saber",
   "seedling",
+  "shield",
   "sling-ring",
   "snap-dust",
   "soot-sprites",
@@ -54,7 +62,12 @@ export type SkinId = (typeof SKIN_IDS)[number];
  * The review page (/design/title-fx/top) lists their titles as "in progress"
  * instead of under the live props. Remove an id when its prop ships.
  */
-export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>([]);
+export const SKINS_IN_PROGRESS: ReadonlySet<SkinId> = new Set<SkinId>([
+  "alien-egg",
+  "hawkmoth",
+  "rose",
+  "bats",
+]);
 
 export interface TitleSkinDef {
   id: SkinId;
@@ -167,6 +180,14 @@ const SKINS: Record<string, TitleSkinDef> = {
   "movie:284052": { id: "sling-ring", slot: "overlay" },
   // Gladiator: wheat stalks behind the text that part under the passing hand.
   "movie:98": { id: "wheat", slot: "behind-title" },
+  "movie:862": { id: "cowboy-hat", slot: "overlay" }, // Toy Story: Dec 11 batch (the builder may change the slot)
+  "movie:1771": { id: "shield", slot: "overlay" }, // Captain America: The First Avenger: Dec 11 batch (the builder may change the slot)
+  "movie:85": { id: "idol", slot: "overlay" }, // Raiders of the Lost Ark: Dec 11 batch (the builder may change the slot)
+  "movie:872585": { id: "marbles", slot: "overlay" }, // Oppenheimer: Dec 11 batch (the builder may change the slot)
+  "movie:348": { id: "alien-egg", slot: "overlay" }, // Alien: Dec 11 batch (the builder may change the slot)
+  "movie:274": { id: "hawkmoth", slot: "overlay" }, // The Silence of the Lambs: Dec 11 batch (the builder may change the slot)
+  "movie:321612": { id: "rose", slot: "overlay" }, // Beauty and the Beast: Dec 11 batch (the builder may change the slot)
+  "movie:272": { id: "bats", slot: "overlay" }, // Batman Begins: Dec 11 batch (the builder may change the slot)
   "movie:329": { id: "amber", slot: "overlay" }, // Jurassic Park: Dec 10 batch (the builder may change the slot)
   "movie:680": { id: "briefcase", slot: "overlay" }, // Pulp Fiction: Dec 10 batch (the builder may change the slot)
   "series:93405": { id: "dalgona", slot: "overlay" }, // Squid Game: Dec 10 batch (the builder may change the slot)

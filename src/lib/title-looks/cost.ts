@@ -126,6 +126,19 @@ export const COST: Record<Atmosphere | Light | Texture | SkinId, number> = {
   web: 6,
   "sling-ring": 7,
   wheat: 8,
+  // Dec 11 batch (Fable builds): provisional until measured.
+  // cowboy-hat: 0 frames hanging still, ~0.4% own work at 4x while it swings and flies (dev build): one transform per frame, painted once.
+  "cowboy-hat": 4,
+  // shield: 0 frames at rest, ~3.8% own work at 4x while it spins and rings down (one ~210px canvas redrawn per frame, dev build).
+  shield: 5,
+  // idol: 0 frames at rest, ~2.2% own work at 4x through a lift with its dust (dev build); +1 for the dust canvas and five moved layers.
+  idol: 5,
+  // marbles: 0 frames at rest, ~2% own work at 4x while marbles drop and are stirred (dirty-rect redraw, dev build).
+  marbles: 4,
+  "alien-egg": 6,
+  hawkmoth: 6,
+  rose: 6,
+  bats: 6,
   // Dec 10 batch (Fable builds): provisional until measured.
   // amber: ~0.6% own work at 4x (dev build), painted once; +1 for the masked window it moves.
   amber: 5,

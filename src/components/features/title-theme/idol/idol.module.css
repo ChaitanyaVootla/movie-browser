@@ -1,0 +1,43 @@
+/* The idol on its pedestal beside the logo: never catches a click. */
+.fade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.layer[data-on="1"] {
+  opacity: 1;
+}
+.group,
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.idol {
+  transform-origin: 50% 96%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .fade {
+      animation: idol-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes idol-out {
+  to {
+    opacity: 0.2;
+  }
+}
