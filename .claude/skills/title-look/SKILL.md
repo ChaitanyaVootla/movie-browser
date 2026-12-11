@@ -1,6 +1,6 @@
 ---
 name: title-look
-description: Give a movie or series title its designed hero on this site (backdrop, logo, palette, and at most one living element — assembled atmosphere presets or a hand-made interactive prop built on the shared prop kit), verify it, and ship it to beta. Use when asked to "give <title> a look/hero/prop", to build or polish a title prop, or to add titles to the title-looks set. Also covers how to run the work with agents (which model for which role), the owner's taste, and the traps learned on the first ~45 titles.
+description: Give a movie or series title its designed hero on this site (backdrop, logo, palette, one hero element — a hand-made interactive prop built on the shared prop kit and/or atmosphere presets the film earns), verify it, and ship it to beta. Use when asked to "give <title> a look/hero/prop", to build or polish a title prop, or to add titles to the title-looks set. Also covers how to run the work with agents (which model for which role), the owner's taste, and the traps learned on the first ~45 titles.
 ---
 
 # Title look: from a title to a shipped hero
@@ -20,11 +20,29 @@ Docs: `D = .superpowers/sdd/2026-12-07-title-looks/`. Rules: `.claude/rules/titl
 
 ## 1. The owner's taste (apply before anything is built)
 
-- One living thing per hero, **specific to the film** (an object or phenomenon that IS the
+- One **hero element** per title, **specific to the film** (an object or phenomenon that IS the
   film), or atmosphere the still already shows, or nothing. Never generic embers/stars/bokeh.
+- **Weather and props combine** (owner, Dec 11 2026: "why can't we have weather with props,
+  don't have such rules, we should embrace that"). Stranger Things = string lights + fog +
+  thunder; Breaking Bad = tumbleweed + desert wind and dust; Game of Thrones = raven + snow.
+  Add the film's own weather when the world has it; skip it only when it fights the prop
+  (hides it, or sits over faces/text) or the cost cap of 30 says no.
 - **Never the same thing twice**: the still must not contain a painted copy of the prop.
 - **Big enough at 1x**: a single object ≥ 20% of hero height; read every judgement at 1x.
 - **Real, worn, not shiny CG**; study references first (photos, film stills, replicas).
+- **Never cartoony, never clean** (owner, Dec 11 2026; the commonest send-back). Grime in the
+  recesses, pitting, chips, uneven forms and dull highlights; the film's mood decides the
+  material (Alien: wet, mottled, crude; Raiders: aged, pitted cast gold; the raven: ragged and
+  ominous, not round and friendly). If a still of the prop could be clip art, it is wrong.
+- **Beside the logo by default** (owner, Dec 11 2026). An object prop sits right of the wordmark
+  on its baseline, level with it, or on a letter (perched, hooked, standing), so the title and
+  the prop read as one unit. Do not float it up in the picture (the Alien egg and the rose were
+  sent back for that). Exceptions need a reason: hanging from the top (paint can, ceiling bats),
+  a creature that flies, a world-filling effect. Keep clear of the tagline under the logo (prod
+  has it, dev does not: render with one injected).
+- **Motion must suit the object.** A reaction that reads as the wrong object is a fail (the
+  shield ringing down like a coin). Prefer the film's own gesture (Cap's throw and return, the
+  idol swap).
 - **Smooth motion with rests** (jellyfish pulse, not snaps); one fun reaction (pointer,
   click, scroll); things that live ON the logo (perch, stand, roll on letter tops) delight.
 - **Text stays legible**: props sit beside the logo, never on faces or under text; atmosphere
@@ -48,7 +66,8 @@ Docs: `D = .superpowers/sdd/2026-12-07-title-looks/`. Rules: `.claude/rules/titl
   fog-low, mist, snow, blizzard, stars, dust-motes, embers, petals, leaves, confetti, smoke,
   film-grain, vignette, projector, desert-wind, string-lights) with knobs (intensity, density,
   speed, wind, color, band, tint) — assemble, do not hand-tune raw layers; or
-- `layers.skin = { id, params }` for a prop (no other air/light unless the direction says so).
+- `layers.skin = { id, params }` for a prop, plus the film's own weather/light presets where the
+  world has them (they combine; the cost cap of 30 is the only limit).
 Render: `npx tsx D/tools/render.mjs movie:<id> --out D/renders/<batch>` (prints `lookCost`).
 
 ## 4. The prop (only if directed)

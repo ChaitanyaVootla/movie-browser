@@ -19,13 +19,18 @@ describe("rose layout", () => {
     expect(roseHeight(420, true, 1)).toBeGreaterThanOrEqual(88);
   });
 
-  it("stands beside the logo on desktop and in the seam on a phone", () => {
+  it("stands right beside the logo on its baseline, on desktop and on a phone", () => {
     const s = roseScene(1425, 540, false, ROSE_DEFAULTS, logo);
-    expect(s.x - s.H * 0.3).toBeGreaterThan(logo.left + logo.width);
-    expect(s.y).toBeGreaterThanOrEqual(logo.top + logo.height);
-    const p = roseScene(390, 420, true, ROSE_DEFAULTS, { left: 50, top: 200, width: 290, height: 70 });
-    expect(p.y).toBeLessThan(200);
-    expect(p.x).toBeLessThan(195);
+    const right = logo.left + logo.width;
+    expect(s.x - s.H * 0.28).toBeGreaterThan(right);
+    expect(s.x - s.H * 0.28 - right).toBeLessThan(s.H * 0.15);
+    expect(s.y).toBe(logo.top + logo.height);
+    const p = roseScene(390, 420, true, ROSE_DEFAULTS, { left: 65, top: 190, width: 260, height: 62 });
+    expect(p.y).toBe(252);
+    expect(p.x - p.H * 0.28).toBeGreaterThanOrEqual(325);
+    expect(p.x + p.H * 0.28).toBeLessThanOrEqual(390);
+    // No margin beside a full-width wordmark: the seam above it.
+    expect(roseScene(390, 420, true, ROSE_DEFAULTS, { left: 10, top: 200, width: 370, height: 70 }).y).toBeLessThan(200);
     expect(Number.isFinite(roseScene(1425, 540, false, ROSE_DEFAULTS, null).x)).toBe(true);
   });
 });

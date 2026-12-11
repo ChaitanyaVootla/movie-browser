@@ -19,26 +19,32 @@ describe("alien-egg layout", () => {
     expect(eggHeight(420, true, 1)).toBeGreaterThanOrEqual(78);
   });
 
-  it("stands beside the logo on desktop, never over it", () => {
+  it("stands right beside the logo on desktop, on its baseline", () => {
     const s = eggScene(1425, 540, false, ALIEN_EGG_DEFAULTS, logo);
-    expect(s.x - s.H * 0.4).toBeGreaterThan(logo.left + logo.width);
-    expect(s.y).toBeGreaterThan(logo.top + logo.height);
-    expect(s.y).toBeLessThanOrEqual(540 - 14);
+    const right = logo.left + logo.width;
+    expect(s.x - s.H * 0.4).toBeGreaterThan(right);
+    // Beside it, not off in the picture: within a fifth of an egg of the last letter.
+    expect(s.x - s.H * 0.4 - right).toBeLessThan(s.H * 0.2);
+    expect(s.y).toBe(logo.top + logo.height);
   });
 
-  it("stands in the seam above the logo on a phone", () => {
-    const s = eggScene(390, 420, true, ALIEN_EGG_DEFAULTS, { left: 60, top: 190, width: 270, height: 30 });
-    expect(s.y).toBeLessThan(190);
-    expect(s.x).toBeGreaterThan(195);
+  it("on a phone stands in the margin right of the wordmark, on its baseline, when it fits", () => {
+    const word = { left: 62, top: 185, width: 266, height: 30 };
+    const s = eggScene(390, 420, true, ALIEN_EGG_DEFAULTS, word);
+    expect(s.y).toBe(215);
+    expect(s.x - s.H * 0.43).toBeGreaterThanOrEqual(327);
+    expect(s.x + s.H * 0.4).toBeLessThanOrEqual(390);
+    expect(s.H).toBeGreaterThanOrEqual(62);
+    // A wordmark that fills the width leaves no margin: the seam above the logo instead.
+    const wide = eggScene(390, 420, true, ALIEN_EGG_DEFAULTS, { left: 20, top: 190, width: 350, height: 30 });
+    expect(wide.y).toBeLessThan(190);
   });
 
-  it("stands clear of a tagline that runs wider than the logo", () => {
+  it("stands clear of text level with it", () => {
     const free = eggScene(1425, 540, false, ALIEN_EGG_DEFAULTS, logo);
     const pushed = eggScene(1425, 540, false, ALIEN_EGG_DEFAULTS, logo, 624);
     expect(pushed.x - pushed.H * 0.5).toBeGreaterThan(624);
-    expect(pushed.x).toBeGreaterThan(free.x);
     expect(pushed.y).toBe(free.y);
-    // Text that stops short of it changes nothing.
     expect(eggScene(1425, 540, false, ALIEN_EGG_DEFAULTS, logo, 300).x).toBe(free.x);
   });
 

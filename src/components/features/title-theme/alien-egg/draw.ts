@@ -30,12 +30,15 @@ export interface EggPose {
 
 function bodyPath(ctx: CanvasRenderingContext2D): void {
   ctx.beginPath();
-  ctx.moveTo(-0.215, 0);
-  ctx.bezierCurveTo(-0.4, -0.08, -0.41, -0.46, -0.27, -0.72);
-  ctx.bezierCurveTo(-0.225, -0.82, -0.2, -0.9, -0.168, -0.93);
+  // Not a turned shape: it sags to one side, its belly low on the left and its right shoulder slack.
+  ctx.moveTo(-0.2, 0);
+  ctx.bezierCurveTo(-0.33, -0.02, -0.44, -0.16, -0.415, -0.36);
+  ctx.bezierCurveTo(-0.4, -0.5, -0.33, -0.6, -0.285, -0.7);
+  ctx.bezierCurveTo(-0.24, -0.81, -0.21, -0.9, -0.168, -0.93);
   ctx.bezierCurveTo(-0.1, -0.985, 0.1, -0.985, 0.168, -0.93);
-  ctx.bezierCurveTo(0.205, -0.9, 0.22, -0.83, 0.262, -0.73);
-  ctx.bezierCurveTo(0.4, -0.47, 0.385, -0.09, 0.215, 0);
+  ctx.bezierCurveTo(0.215, -0.895, 0.2, -0.8, 0.272, -0.71);
+  ctx.bezierCurveTo(0.34, -0.6, 0.39, -0.47, 0.385, -0.33);
+  ctx.bezierCurveTo(0.38, -0.14, 0.31, -0.03, 0.215, 0);
   ctx.bezierCurveTo(0.1, 0.035, -0.1, 0.035, -0.215, 0);
   ctx.closePath();
 }
@@ -99,28 +102,29 @@ export function paintBody(ctx: CanvasRenderingContext2D, seed = 348): void {
   ctx.save();
   bodyPath(ctx);
   const base = ctx.createRadialGradient(-0.12, -0.62, 0.04, 0, -0.5, 0.78);
-  base.addColorStop(0, "#565233");
-  base.addColorStop(0.3, "#35331f");
-  base.addColorStop(0.7, "#17180f");
-  base.addColorStop(1, "#070806");
+  base.addColorStop(0, "#6a6240");
+  base.addColorStop(0.3, "#433e27");
+  base.addColorStop(0.7, "#1e1c12");
+  base.addColorStop(1, "#070706");
   ctx.fillStyle = base;
   ctx.fill();
   ctx.clip();
 
   // Mottled hide: dark and pale patches, small and many.
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 300; i++) {
     const t = rng();
-    const hw = halfWidth(t);
+    const hw = halfWidth(t) + 0.04;
     const x = r(-hw, hw);
-    const dark = rng() < 0.62;
-    ctx.fillStyle = dark ? `rgba(6,7,4,${r(0.08, 0.26).toFixed(3)})` : `rgba(150,146,96,${r(0.03, 0.1).toFixed(3)})`;
+    const k = rng();
+    // Dark rot, pale hide, and a sour brown stain here and there.
+    ctx.fillStyle = k < 0.6 ? `rgba(4,5,3,${r(0.1, 0.3).toFixed(3)})` : k < 0.85 ? `rgba(150,140,92,${r(0.03, 0.11).toFixed(3)})` : `rgba(84,44,20,${r(0.08, 0.22).toFixed(3)})`;
     ctx.beginPath();
     ctx.ellipse(x, -t, r(0.012, 0.06), r(0.01, 0.045), r(0, Math.PI), 0, Math.PI * 2);
     ctx.fill();
   }
 
   // Veins under the hide, climbing from the roots and thinning out: a dark line with a pale edge.
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 15; i++) {
     const f = r(-0.92, 0.92);
     const top = r(0.5, 0.92);
     const wob = r(0.012, 0.03);
@@ -133,8 +137,8 @@ export function paintBody(ctx: CanvasRenderingContext2D, seed = 348): void {
     for (const pass of [0, 1]) {
       ctx.beginPath();
       pts.forEach(([x, y], k) => (k ? ctx.lineTo(x + pass * 0.007, y) : ctx.moveTo(x + pass * 0.007, y)));
-      ctx.strokeStyle = pass ? "rgba(140,138,92,0.13)" : "rgba(5,6,3,0.5)";
-      ctx.lineWidth = pass ? 0.005 : r(0.008, 0.016);
+      ctx.strokeStyle = pass ? "rgba(150,146,100,0.2)" : "rgba(3,4,2,0.7)";
+      ctx.lineWidth = pass ? 0.006 : r(0.01, 0.024);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.stroke();
@@ -179,7 +183,7 @@ export function paintBody(ctx: CanvasRenderingContext2D, seed = 348): void {
 
   // The cold light from the left: a soft sheen, then wet catches on the bumps.
   const sheen = ctx.createRadialGradient(-0.16, -0.64, 0.01, -0.14, -0.6, 0.27);
-  sheen.addColorStop(0, "rgba(186,214,196,0.34)");
+  sheen.addColorStop(0, "rgba(176,200,184,0.3)");
   sheen.addColorStop(1, "rgba(176,206,192,0)");
   ctx.fillStyle = sheen;
   ctx.fillRect(-0.5, -1.1, 1, 1.2);
@@ -197,25 +201,80 @@ export function paintBody(ctx: CanvasRenderingContext2D, seed = 348): void {
     ctx.fill();
   }
 
-  // The sheet of blue light lying on the mist, where it crosses the shell.
-  for (const [w, a] of [
-    [0.05, 0.06],
-    [0.018, 0.12],
-    [0.005, 0.38],
-  ] as const) {
+  // Warts and blisters: a dark underside, a wet top.
+  for (let i = 0; i < 70; i++) {
+    const t = r(0.04, 0.9);
+    const hw = halfWidth(t);
+    const x = r(-hw, hw) * 0.96;
+    const rad = r(0.007, 0.022);
+    ctx.fillStyle = `rgba(2,3,1,${r(0.35, 0.7).toFixed(2)})`;
     ctx.beginPath();
-    ctx.ellipse(0, -0.2, halfWidth(0.2) * 1.01, 0.034, 0, 0.04, Math.PI - 0.04);
-    ctx.strokeStyle = `rgba(96,214,226,${a})`;
-    ctx.lineWidth = w;
-    ctx.stroke();
+    ctx.ellipse(x + rad * 0.25, -t + rad * 0.3, rad, rad * 0.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(96,92,58,${r(0.25, 0.6).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(x, -t, rad * 0.8, rad * 0.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (x < 0 && rng() < 0.6) {
+      ctx.fillStyle = `rgba(214,228,210,${r(0.25, 0.7).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(x - rad * 0.3, -t - rad * 0.25, rad * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
+  // Crust round the foot: dried, grey, flaking.
+  for (let i = 0; i < 46; i++) {
+    const t = r(0, 0.24) ** 1.6;
+    const hw = halfWidth(t) + 0.03;
+    ctx.fillStyle = rng() < 0.5 ? `rgba(120,116,96,${r(0.08, 0.26).toFixed(2)})` : `rgba(2,2,1,${r(0.3, 0.6).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(r(-hw, hw), -t, r(0.012, 0.05), r(0.006, 0.02), r(-0.3, 0.3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Slime run down from the mouth: long wet tracks, each ending in a bead.
+  for (let i = 0; i < 9; i++) {
+    const f = r(-0.85, 0.7);
+    const t0 = r(0.72, 0.9);
+    const t1 = t0 - r(0.16, 0.5);
+    ctx.beginPath();
+    for (let k = 0; k <= 8; k++) {
+      const t = lerp(t0, t1, k / 8);
+      const x = f * halfWidth(t) + Math.sin(k * 1.7 + i) * 0.006;
+      if (k) ctx.lineTo(x, -t);
+      else ctx.moveTo(x, -t);
+    }
+    const lit = f < 0.1 ? 1 : 0.4;
+    ctx.strokeStyle = `rgba(190,204,176,${(r(0.1, 0.24) * lit).toFixed(3)})`;
+    ctx.lineWidth = r(0.006, 0.013);
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.fillStyle = `rgba(214,226,200,${(0.5 * lit).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(f * halfWidth(t1), -t1 + 0.006, 0.007, 0.011, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Grime: the lower third is all but black.
+  const grime = ctx.createLinearGradient(0, -0.5, 0, 0);
+  grime.addColorStop(0, "rgba(10,7,3,0)");
+  grime.addColorStop(1, "rgba(6,4,2,0.45)");
+  ctx.fillStyle = grime;
+  ctx.fillRect(-0.5, -0.5, 1, 0.6);
+  // The one cold light there is, raking it from the left: a wet edge down that side and over the shoulder.
+  bodyPath(ctx);
+  const rake = ctx.createLinearGradient(-0.43, 0, 0.1, 0);
+  rake.addColorStop(0, "rgba(176,206,196,0.75)");
+  rake.addColorStop(0.5, "rgba(150,186,178,0.16)");
+  rake.addColorStop(1, "rgba(150,186,178,0)");
+  ctx.strokeStyle = rake;
+  ctx.lineWidth = 0.034;
+  ctx.stroke();
   ctx.restore();
 
   // The mist's glow on its lower edge.
   bodyPath(ctx);
   const rim = ctx.createLinearGradient(0, -0.5, 0, 0);
   rim.addColorStop(0, "rgba(96,190,196,0)");
-  rim.addColorStop(1, "rgba(96,190,196,0.42)");
+  rim.addColorStop(1, "rgba(90,130,128,0.2)");
   ctx.strokeStyle = rim;
   ctx.lineWidth = 0.009;
   ctx.stroke();
@@ -287,7 +346,7 @@ function lip(ctx: CanvasRenderingContext2D, i: number, open: number): [number, n
   // The hide: all of the lip while shut, a thick rim round the flesh once open.
   outline();
   const hide = ctx.createLinearGradient(hx, hy, tip[0], tip[1]);
-  const h = 26 + 44 * L.lit;
+  const h = 18 + 34 * L.lit;
   hide.addColorStop(0, `rgb(${Math.round(h * 0.7)},${Math.round(h * 0.68)},${Math.round(h * 0.46)})`);
   hide.addColorStop(1, `rgb(${Math.round(h)},${Math.round(h * 0.96)},${Math.round(h * 0.64)})`);
   ctx.fillStyle = hide;
@@ -311,8 +370,8 @@ function lip(ctx: CanvasRenderingContext2D, i: number, open: number): [number, n
     const a = smoothstep(0.1, 0.4, o);
     const g = ctx.createLinearGradient(hx, hy, tip[0], tip[1]);
     g.addColorStop(0, `rgba(${mix(30, 44, L.lit)},${mix(16, 22, L.lit)},${mix(12, 16, L.lit)},${a})`);
-    g.addColorStop(0.6, `rgba(${mix(46, 92, L.lit)},${mix(30, 62, L.lit)},${mix(24, 50, L.lit)},${a})`);
-    g.addColorStop(1, `rgba(${mix(58, 124, L.lit)},${mix(42, 94, L.lit)},${mix(34, 74, L.lit)},${a})`);
+    g.addColorStop(0.6, `rgba(${mix(34, 70, L.lit)},${mix(24, 50, L.lit)},${mix(18, 38, L.lit)},${a})`);
+    g.addColorStop(1, `rgba(${mix(44, 98, L.lit)},${mix(34, 78, L.lit)},${mix(26, 58, L.lit)},${a})`);
     ctx.fillStyle = g;
     ctx.fill();
     ctx.save();
@@ -453,70 +512,35 @@ export function drawTop(ctx: CanvasRenderingContext2D, pose: EggPose): void {
 }
 
 /** The mist's canvas, in egg heights: its size and where the egg's foot is in it. */
-export const MIST_BOX = { w: 3.6, h: 0.9, ox: 1.8, oy: 0.62 } as const;
+export const MIST_BOX = { w: 2.6, h: 0.5, ox: 1.3, oy: 0.34 } as const;
 
 /**
- * Paints one sheet of the low mist round the egg's foot (`front` also carries the thin sheet
- * of blue light lying on it). Every patch fades to nothing well inside the canvas, so it has
- * no edge. Unit coordinates, origin at the middle of the egg's foot. Painted once: a drifting
- * CSS layer of this size cost a frame step of scroll and 5% of the main thread at 4x.
+ * Paints one sheet of the haze round the egg's foot: low, cold, dirty, and dark (the owner
+ * found a brighter one "too bright": it is a stain on the air, not a glow). Every patch fades
+ * to nothing well inside the canvas, so it has no edge. Unit coordinates, origin at the
+ * middle of the egg's foot. Painted once: a drifting CSS layer of this size cost a frame
+ * step of scroll and 5% of the main thread at 4x.
  */
 export function paintMist(ctx: CanvasRenderingContext2D, front: boolean, seed = 349): void {
   const rng = createRng(seed + (front ? 17 : 0));
   const r = (a: number, b: number) => a + (b - a) * rng();
-  const n = front ? 13 : 11;
+  const n = front ? 12 : 10;
   for (let i = 0; i < n; i++) {
-    // More of it on the picture's side than toward the title.
-    const x = r(-0.8, 1.3);
-    const y = front ? r(-0.06, 0.16) : r(-0.2, 0.06);
-    const rx = r(0.22, 0.52) * (1 - Math.abs(x) * 0.3);
-    const ry = rx * r(0.2, 0.42);
-    const a = r(0.16, 0.38) * (1 - Math.abs(x) / 1.7) * (front ? 1.1 : 0.9);
+    const x = r(-0.85, 0.95);
+    // It lies on the ground: nothing of it stands higher than the egg's ankle.
+    const y = front ? r(-0.02, 0.07) : r(-0.09, 0.02);
+    const rx = r(0.16, 0.36) * (1 - Math.abs(x) * 0.35);
+    const ry = rx * r(0.16, 0.3);
+    const a = r(0.045, 0.12) * (1 - Math.abs(x) / 1.25);
+    const c = Math.round(r(64, 96));
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(1, ry / rx);
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-    g.addColorStop(0, `rgba(${Math.round(r(100, 150))},${Math.round(r(170, 206))},${Math.round(r(172, 200))},${a.toFixed(3)})`);
-    g.addColorStop(1, "rgba(110,180,184,0)");
+    g.addColorStop(0, `rgba(${c},${c + Math.round(r(14, 26))},${c + Math.round(r(12, 24))},${a.toFixed(3)})`);
+    g.addColorStop(1, "rgba(70,90,88,0)");
     ctx.fillStyle = g;
     ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
-    ctx.restore();
-  }
-  // A few wisps standing up out of it.
-  for (let i = 0; i < (front ? 3 : 5); i++) {
-    const x = r(-0.9, 0.9);
-    const hgt = r(0.16, 0.34);
-    ctx.save();
-    ctx.translate(x, -0.02 - hgt * 0.5);
-    ctx.rotate(r(-0.3, 0.3));
-    ctx.scale(r(0.22, 0.4), 1);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, hgt);
-    g.addColorStop(0, `rgba(130,196,196,${r(0.1, 0.22).toFixed(3)})`);
-    g.addColorStop(1, "rgba(130,196,196,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(-hgt, -hgt, hgt * 2, hgt * 2);
-    ctx.restore();
-  }
-  if (front) {
-    // The sheet of light: brightest where it leaves the egg, gone within an egg's width each side.
-    const line = ctx.createLinearGradient(-0.62, 0, 0.95, 0);
-    line.addColorStop(0, "rgba(110,224,236,0)");
-    line.addColorStop(0.3, "rgba(110,224,236,0.32)");
-    line.addColorStop(0.5, "rgba(110,224,236,0.1)");
-    line.addColorStop(0.7, "rgba(110,224,236,0.32)");
-    line.addColorStop(1, "rgba(110,224,236,0)");
-    ctx.fillStyle = line;
-    ctx.fillRect(-0.62, -0.203, 1.57, 0.007);
-    const halo = ctx.createLinearGradient(0, -0.23, 0, -0.17);
-    halo.addColorStop(0, "rgba(90,200,220,0)");
-    halo.addColorStop(0.5, "rgba(90,200,220,0.1)");
-    halo.addColorStop(1, "rgba(90,200,220,0)");
-    ctx.save();
-    ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.ellipse(0.12, -0.2, 0.74, 0.03, 0, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
   }
 }

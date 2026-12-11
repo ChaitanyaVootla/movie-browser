@@ -7,7 +7,7 @@ import { defaultsOf, parseNumbers, type ParamSpec } from "../kit/params";
 import type { SkinParams } from "../skin-params";
 
 export interface AlienEggParams {
-  /** 0.6..1.5 [1]: size multiplier (the default egg is about 30% of the hero's height). */
+  /** 0.6..1.5 [1]: size multiplier (the default egg is about 28% of the hero's height). */
   size: number;
   /** 0..1 [0 = beside the logo]: the egg's centre as a share of the hero's width on desktop. */
   x: number;

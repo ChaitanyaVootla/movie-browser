@@ -80,6 +80,11 @@ the script's tsc on the beta tree fails otherwise.
 
 ## Hard rules (every prop; the owner sent props back for each)
 
+- **Beside the logo, worn and gritty** (owner, Dec 11 2026). Object props sit beside the
+  wordmark (right of it on the baseline, or on a letter), not floating up in the picture; and
+  they are never cartoony or clean: grime, pitting, chips, uneven forms, the film's mood in the
+  material. Reactions use the object's own gesture, never a generic one (a shield is not a coin).
+  Details and the send-back list are in the `title-look` skill, section 1.
 - **No film grain, anywhere** (owner, Dec 10 2026: "looks weird on all titles"). `resolveLook`
   drops a `grain` texture from both the automatic pick and authored specs (`withoutGrain`,
   tested in `title-looks.test.ts`). Specs and the `film-grain` preset still name it; they

@@ -173,7 +173,7 @@ export function runAlienEgg(parts: AlienEggParts): () => void {
     setEgg(`translate3d(${(scene.x - EGG_BOX.ox * H).toFixed(1)}px, ${(scene.y - EGG_BOX.oy * H).toFixed(1)}px, 0)`);
     const mx = scene.x - MIST_BOX.ox * H;
     const my = scene.y - MIST_BOX.oy * H;
-    const d = H * 0.09;
+    const d = H * 0.05;
     setBack(`translate3d(${(mx + Math.sin(stirred * 0.23) * d).toFixed(1)}px, ${my.toFixed(1)}px, 0)`);
     setFront(`translate3d(${(mx - Math.sin(stirred * 0.17 + 1) * d * 1.3).toFixed(1)}px, ${(my + Math.cos(stirred * 0.21) * d * 0.12).toFixed(1)}px, 0)`);
   }

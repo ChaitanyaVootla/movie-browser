@@ -22,27 +22,40 @@ export interface EggScene {
 
 /** Pure: the egg's height for a hero of this size. */
 export function eggHeight(height: number, phone: boolean, size: number): number {
-  return Math.round((phone ? clamp(height * 0.2, 78, 96) : clamp(height * 0.31, 120, 176)) * size);
+  return Math.round((phone ? clamp(height * 0.2, 78, 96) : clamp(height * 0.28, 112, 160)) * size);
 }
 
-/** Pure: where the egg's foot would be on desktop with nothing in its way (x beside the logo, y a little under its foot). */
+/** The egg's width with its roots, in egg heights. */
+const SPAN = 0.88;
+
+/** Pure: where the egg's foot would be on desktop with nothing in its way: right beside the logo, standing on its baseline. */
 export function eggSpot(width: number, height: number, params: AlienEggParams, logo: Rect | null): { H: number; x: number; y: number } {
   const H = eggHeight(height, false, params.size);
-  const x = logo ? Math.max(logo.left + logo.width + H * 0.62, width * 0.43) : width * 0.5;
-  const y = clamp(params.y > 0 ? params.y * height : logo ? logo.top + logo.height + H * 0.3 : height * 0.66, H * 1.1, height - 14);
+  const x = logo ? logo.left + logo.width + H * (0.12 + SPAN / 2) : width * 0.5;
+  const y = clamp(params.y > 0 ? params.y * height : logo ? logo.top + logo.height : height * 0.66, H * 1.1, height - 14);
   return { H, x, y };
 }
 
 /**
- * Pure: the scene, given the hero's size and where the logo is. `textRight` = the right edge
- * of any text of the title column that lies level with the egg (the tagline under the logo
- * runs wider than the logo): the egg stands clear of it.
+ * Pure: the scene, given the hero's size and where the logo's letters are. The egg stands
+ * BESIDE the logo, on its baseline: right of the last letter on desktop, and on a phone in
+ * the margin right of the wordmark when it fits there (a little smaller if it must), else
+ * in the seam above the logo. `textRight` = the right edge of any text of the title column
+ * level with the egg: it stands clear of it.
  */
 export function eggScene(width: number, height: number, phone: boolean, params: AlienEggParams, logo: Rect | null, textRight: number | null = null): EggScene {
   const H = eggHeight(height, phone, params.size);
   if (phone) {
+    if (logo) {
+      const right = logo.left + logo.width;
+      const room = width - right - 3;
+      if (room >= H * SPAN * 0.72) {
+        const h = Math.round(Math.min(H, room / SPAN));
+        return { width, height, phone, H: h, x: Math.min(right + 2 + h * SPAN * 0.56, width - 3 - h * SPAN * 0.5), y: Math.max(h * 1.05, logo.top + logo.height) };
+      }
+    }
     const x = clamp(width * params.phoneX, H * 0.5, width - H * 0.5);
-    // Its base in the seam between the picture and the logo.
+    // No room beside the wordmark: its base in the seam between the picture and the logo.
     const y = logo ? logo.top - 4 : height * 0.5;
     return { width, height, phone, H, x, y: Math.max(H * 1.05, y) };
   }
@@ -83,7 +96,7 @@ export function measureEggScene(layer: HTMLElement, section: HTMLElement, params
   if (!phone && ink) {
     // Text of the title column level with the egg (the tagline, badges): its right edge.
     const spot = eggSpot(width, height, params, ink);
-    const band = { top: spot.y - spot.H * 0.98, bottom: spot.y + spot.H * 0.12 };
+    const band = { top: spot.y - spot.H * 0.98, bottom: spot.y + 2 };
     for (const t of Array.from(section.querySelectorAll("h1, h2, h3, p, blockquote, span, a, button, [role='button']"))) {
       if (layer.contains(t) || t.closest("[aria-hidden='true'], [data-title-fx], [data-testid='hero-logo']")) continue;
       const tr = t.getBoundingClientRect();
