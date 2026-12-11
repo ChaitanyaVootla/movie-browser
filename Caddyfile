@@ -235,6 +235,32 @@ themoviebrowser.com {
 		close
 	}
 
+	# @nosecfetchchromium (Dec 11 2026) — desktop Chromium sends `Sec-Fetch-*`
+	# on EVERY request to an HTTPS origin: navigations, its own RSC fetches,
+	# API calls (shipped in Chrome 76). The Dec 11 fleet (Windows "Chrome/120-
+	# 156", residential IPs in BR/AR/VN/PK/BD/US, 217 ASNs in 20 s, no cookie,
+	# one-request "sessions") sends a Chrome UA and `Sec-CH-UA` but NO
+	# `Sec-Fetch-*` at all, and replays `?_rsc=` + `RSC: 1` prefetches and
+	# /api/* calls. It doubled origin renders (~19k -> ~37k/hr) and took render
+	# p50 from ~225 ms to ~1.2 s. In a 20 s Caddy->Next capture it was 330 of
+	# 604 requests; every signed-in request in the same capture carried
+	# `Sec-Fetch-*`, and so did every genuine RSC fetch. `Sec-CH-UA` is required
+	# so curl-style clients and crawlers (which send neither) never match.
+	# Same exclusions and guards as @forgedchromium, minus the navigation guard
+	# (the missing header IS the signal).
+	@nosecfetchchromium {
+		header_regexp User-Agent (?i)\bChrome/[1-9]\d\d\.\d+\.\d+\.\d+\s+Safari/537\.36
+		not header_regexp User-Agent (?i)(Mobile|Android|wv\)|CriOS|OPR/|YaBrowser|SamsungBrowser|Electron|HeadlessChrome|bot|spider|crawl|preview|fetch)
+		header Sec-CH-UA *
+		not header Sec-Fetch-Mode *
+		not header_regexp Cookie (authjs\.session-token|__Secure-authjs\.session-token)
+		not header X-Verified-Bot true
+	}
+	header @nosecfetchchromium Cache-Control "private, no-store"
+	respond @nosecfetchchromium 429 {
+		close
+	}
+
 	reverse_proxy localhost:3002 {
 		header_up X-Real-IP {remote_host}
 		header_up X-Forwarded-For {remote_host}

@@ -259,8 +259,50 @@ describe("isForgedBrowserPersona", () => {
         })
       )
     ).toBeNull();
-    // No Sec-Fetch headers at all (Googlebot, unfurlers, curl) — can never match.
+    // No Sec-Fetch AND no client hints (Googlebot, unfurlers, curl) — can never match.
     expect(isForgedBrowserPersona(headers({ "user-agent": CHROME_UA, accept: PRE_SXG_ACCEPT }))).toBeNull();
+  });
+
+  describe("no_sec_fetch (Dec 11 2026)", () => {
+    const CH = '"Chromium";v="154", "Google Chrome";v="154", "Not A(Brand";v="99"';
+    const UA154 =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36";
+
+    it("matches a desktop Chrome UA with Sec-CH-UA but no Sec-Fetch-*: page GETs and replayed RSC fetches", () => {
+      expect(
+        isForgedBrowserPersona(
+          headers({ "user-agent": UA154, "sec-ch-ua": CH, accept: REAL_CHROME_ACCEPT, referer: "https://themoviebrowser.com/" })
+        )
+      ).toBe("no_sec_fetch");
+      expect(isForgedBrowserPersona(headers({ "user-agent": UA154, "sec-ch-ua": CH, rsc: "1", accept: "*/*" }))).toBe(
+        "no_sec_fetch"
+      );
+    });
+
+    it("never matches real Chrome, which sends Sec-Fetch-* on navigations and on its own RSC fetches", () => {
+      expect(
+        isForgedBrowserPersona(headers({ ...NAV, "user-agent": UA154, "sec-ch-ua": CH, accept: REAL_CHROME_ACCEPT }))
+      ).toBeNull();
+      expect(
+        isForgedBrowserPersona(
+          headers({ "user-agent": UA154, "sec-ch-ua": CH, rsc: "1", "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" })
+        )
+      ).toBeNull();
+    });
+
+    it("never matches mobile/WebView, declared bots, or non-Chromium UAs without Sec-Fetch", () => {
+      expect(isForgedBrowserPersona(headers({ "user-agent": ANDROID_UA, "sec-ch-ua": CH }))).toBeNull();
+      expect(
+        isForgedBrowserPersona(
+          headers({
+            "user-agent":
+              "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/144.0.0.0 Safari/537.36",
+            "sec-ch-ua": CH,
+          })
+        )
+      ).toBeNull();
+      expect(isForgedBrowserPersona(headers({ "user-agent": FF_UA }))).toBeNull();
+    });
   });
 
   it("excludes browsers we do not assert SXG for: Brave, mobile/WebView, Opera, pre-100 Chrome, declared bots", () => {

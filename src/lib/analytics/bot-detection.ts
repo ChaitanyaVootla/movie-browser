@@ -282,8 +282,19 @@ export function isForgedOriginReferer(referer: string | null): boolean {
  *    Dotted versions exist only in `Sec-CH-UA-Full-Version-List`. The Dec 6
  *    fleet (Mac "Chrome/142|145|146", zh-CN, ~44k cold renders/hr) sends
  *    `"Not/A)Brand";v="99.0.0.0"` while passing both checks above. Any UA.
+ *  - "no_sec_fetch" (Dec 11 2026): desktop Chromium sends `Sec-Fetch-*` on
+ *    EVERY request to an HTTPS origin (navigations, its own RSC fetches, API
+ *    calls; Chrome 76+). The Dec 11 fleet (Windows "Chrome/120-156",
+ *    residential IPs in BR/AR/VN/PK/BD/US, 217 ASNs in 20 s, no cookie) sends
+ *    a Chrome UA and `Sec-CH-UA` with NO `Sec-Fetch-*` at all: 330 of 604
+ *    requests in a 20 s capture, while every signed-in request and every
+ *    genuine RSC fetch in the same capture carried them. It doubled origin
+ *    renders and took render p50 from ~225 ms to ~1.2 s. `Sec-CH-UA` is
+ *    required so crawlers and curl (which send neither) never match. This is
+ *    the ONE persona check that is not limited to navigations: the missing
+ *    header is the signal.
  *
- * Document navigations only (`Sec-Fetch-Mode: navigate` + `Sec-Fetch-Dest:
+ * The other three are document navigations only (`Sec-Fetch-Mode: navigate` + `Sec-Fetch-Dest:
  * document`): RSC/prefetch/API fetches are `cors`, and crawlers that send no
  * Sec-Fetch headers at all (Googlebot, link unfurlers) can never match. The
  * caller must still exempt signed-in sessions and Cloudflare-verified bots.
@@ -291,11 +302,11 @@ export function isForgedOriginReferer(referer: string | null): boolean {
  * costs one render.
  *
  * TWIN of the `@forgedchromium` / `@forgedfirefox` / `@forgedclienthints` matchers in the Caddyfile,
- * which shed first (a Caddy 429 never reaches Next, so it never becomes a
+ * (and `@nosecfetchchromium`), which shed first (a Caddy 429 never reaches Next, so it never becomes a
  * page_view row — Caddy's /metrics is where those show up). Keep the two in
  * sync. Tests: bot-detection.test.ts ("isForgedBrowserPersona").
  */
-export type ForgedPersona = "forged_chromium" | "forged_firefox" | "forged_client_hints";
+export type ForgedPersona = "forged_chromium" | "forged_firefox" | "forged_client_hints" | "no_sec_fetch";
 
 /** A dotted version inside a `Sec-CH-UA` brand entry, e.g. `v="99.0.0.0"`. */
 const DOTTED_SEC_CH_UA_VERSION_RE = /v="\d+\.\d/;
@@ -312,6 +323,16 @@ export function isForgedBrowserPersona(headers: {
   try {
     const ua = headers.get("user-agent") ?? "";
     if (!ua) return null;
+
+    if (
+      headers.get("sec-fetch-mode") === null &&
+      headers.get("sec-ch-ua") !== null &&
+      CHROMIUM_DESKTOP_UA_RE.test(ua) &&
+      !CHROMIUM_PERSONA_EXCLUDE_RE.test(ua)
+    ) {
+      return "no_sec_fetch";
+    }
+
     if ((headers.get("sec-fetch-mode") ?? "").trim().toLowerCase() !== "navigate") return null;
     if ((headers.get("sec-fetch-dest") ?? "").trim().toLowerCase() !== "document") return null;
     const accept = headers.get("accept") ?? "";

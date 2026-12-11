@@ -82,6 +82,8 @@ export const SHED_BOT_TYPES: readonly string[] = [
   "forged_firefox",
   // Dec 6 2026 — dotted version in Sec-CH-UA (isForgedBrowserPersona).
   "forged_client_hints",
+  // Dec 11 2026 — Chrome UA + Sec-CH-UA but no Sec-Fetch-* (isForgedBrowserPersona).
+  "no_sec_fetch",
   "webdriver",
   "headless_hint",
   "missing_client_hints",
@@ -189,6 +191,7 @@ export const SHED_REASON_LABELS: Record<string, string> = {
   forged_chromium: "Forged Chromium persona (Accept lacks signed-exchange)",
   forged_firefox: "Forged Firefox persona (Accept lacks image/webp, no UIR)",
   forged_client_hints: "Forged client hints (dotted version in Sec-CH-UA)",
+  no_sec_fetch: "Chrome UA, client hints, no Sec-Fetch",
   webdriver: "navigator.webdriver",
   headless_hint: "Headless client hint",
   missing_client_hints: "Chrome UA, no client hints",

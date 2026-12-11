@@ -431,6 +431,22 @@ minute of the reload, load 3.9 → 0.7, in-flight 50 → 3. The fleet also sent
 `x-browser-validation` / `x-browser-channel` / `x-browser-copyright` / `x-browser-year`,
 which Chrome sends only to Google's own domains; unused so far, a second tell if it adapts.
 
+**Fourth shed, Dec 11 2026: `@nosecfetchchromium` (label `no_sec_fetch`).** From ~09:00 UTC a
+fleet of Windows "Chrome/120-156" UAs on residential IPs (BR/US/AR/VN/PK/BD…, 217 ASNs in
+20 s, no cookie, sessions ≈ requests, ~28k unlabelled origin requests per 30 min) doubled
+origin renders (~19k → ~37k/hr): render p50 225 ms → 1.2 s, event-loop p99 50 → 750 ms,
+uncached pages 4-11 s, Caddy 503s at 15 s. It runs JS (calls `/api/geo`,
+`/api/auth/session`, `/api/youtube`, `enrich`) and replays `?_rsc=` + `RSC: 1` prefetches.
+The tell (same tcpdump recipe, cross-tab on presence of `Sec-Fetch-Mode`): **a desktop
+Chrome UA with `Sec-CH-UA` but NO `Sec-Fetch-*` at all.** Chrome sends `Sec-Fetch-*` on
+every request to an HTTPS origin, its own RSC/API fetches included; in the capture every
+signed-in request and every genuine RSC fetch had them, and 330 of 604 requests did not.
+Unlike the other persona sheds it is not limited to navigations (the missing header is the
+signal); `Sec-CH-UA` is required so curl and crawlers (which send neither) never match.
+Same exclusions and guards as `@forgedchromium`. Live within a minute: render p50 back to
+220 ms, event-loop p99 66 ms, in-flight 25 → 9, ~370 Caddy 429s in the first minute.
+A Chrome version above "now" is NOT a forgery tell by itself: Chrome is ~156 in Dec 2026.
+
 **Admission control — the structural fix, independent of any fingerprint.** Next has
 no concurrency limit, so memory scales with in-flight renders: at the crash there
 were 450–520 ESTAB connections on `:3002` (351 in CLOSE-WAIT = rendering for
