@@ -1,67 +1,52 @@
 /**
- * Where the bowl stands, in layer space: its foot on the logo's letter tops,
- * and the ground the marbles that spill out roll on (the same letter tops).
- * Pure; the DOM reading is the kit's `watchLogoLedge`.
+ * Where the gadget's tower frame stands, in layer space. Desktop: beside the
+ * logo, right of its end, the floor on the logo's bottom line. Phone: on the
+ * logo's letters at its left end. Pure; the DOM reading is the kit's `watchLogoLedge`.
  */
 
-import type { Rect } from "../kit/geometry";
 import { NAVBAR_PX } from "../kit/hero-dom";
 import { ledgeLevel, type LogoLedge } from "../kit/ledge";
-import type { MarblesParams } from "./params";
-import { FOOT_Y, MARBLE_R, MOUTH_Y, type World } from "./sim";
+import { FRAME } from "./gadget-paint";
+import type { GadgetParams } from "./params";
 
-export interface MarblesScene {
+export interface GadgetScene {
   width: number;
   height: number;
   phone: boolean;
-  /** Bowl radius, px, and its centre. */
+  /** The sphere's radius, px, and its rest centre. */
   R: number;
   cx: number;
   cy: number;
-  /** Marble radius, px. */
-  r: number;
-  /** The box the marbles can be seen in (their canvas). */
-  box: Rect;
-  /** Where a new marble is let go, in bowl radii above the centre (negative). */
-  dropFrom: number;
+  /** The ground the frame stands on. */
+  ground: number;
 }
 
-/** Pure: the bowl's radius for a hero of this size, limited by the room above the ledge. */
-export function bowlRadius(height: number, phone: boolean, size: number, room: number): number {
-  const want = (phone ? Math.min(40, Math.max(32, height * 0.09)) : Math.min(64, Math.max(48, height * 0.115))) * size;
-  // The bowl is about 1.75 radii tall and a marble needs a little air above the lip.
-  return Math.round(Math.max(phone ? 24 : 32, Math.min(want, room / 2.2)));
+/** The frame's whole height and half-width, in sphere radii. */
+export const FRAME_H = FRAME.foot - FRAME.top + 0.1;
+export const FRAME_HALF = FRAME.half + 0.22;
+
+/** Pure: the sphere's radius for a hero of this size, limited by the room above the ground. */
+export function gadgetRadius(height: number, phone: boolean, size: number, room: number): number {
+  const want = (phone ? Math.min(38, Math.max(32, height * 0.085)) : Math.min(66, Math.max(52, height * 0.118))) * size;
+  return Math.floor(Math.max(phone ? 24 : 34, Math.min(want, room / FRAME_H)));
 }
 
-/** Pure: the scene and the marbles' world from the logo reading. */
-export function marblesScene(ledge: LogoLedge, params: MarblesParams): { scene: MarblesScene; world: World } {
+/** Pure: the scene from the logo reading. */
+export function gadgetScene(ledge: LogoLedge, params: GadgetParams): GadgetScene {
   const { width, height, phone } = ledge;
-  const ink = ledge.ink ?? { left: width * 0.05, top: height * 0.5, width: width * 0.32, height: height * 0.14 };
-  const rough = bowlRadius(height, phone, params.size, 1e6);
-  const cx = Math.min(width - rough - 6, Math.max(rough + 6, ink.left + ink.width * (phone ? params.phoneX : params.x)));
-  const fallback = ink.top + ink.height * params.drop;
-  const level = ledgeLevel(ledge.tops, ink, cx - rough * 0.34, cx + rough * 0.34, 0.15) ?? fallback;
-  const ceiling = phone ? 6 : NAVBAR_PX + 6;
-  const R = bowlRadius(height, phone, params.size, level - ceiling);
-  const cy = level + 4 - FOOT_Y * R;
-  const top = Math.max(ceiling - 4, cy - 3.1 * R);
-  const left = Math.max(0, Math.min(ink.left, cx - R) - 3 * R * MARBLE_R - 16);
-  const right = Math.min(width, Math.max(ink.left + ink.width, cx + R) + 3 * R * MARBLE_R + 16);
-  const bottom = Math.min(height, ink.top + ink.height + 46);
-  const tops = ledge.tops;
-  const scale = tops ? ink.width / tops.length : 1;
-  const world: World = {
-    ground: (x) => {
-      const px = cx + x * R;
-      if (px < ink.left || px > ink.left + ink.width) return Infinity;
-      if (!tops) return (fallback - cy) / R;
-      const t = tops[Math.max(0, Math.min(tops.length - 1, Math.round((px - ink.left) / scale)))];
-      return Number.isFinite(t) ? (ink.top + t * scale - cy) / R : Infinity;
-    },
-    floorY: (bottom + 12 - cy) / R,
-  };
-  return {
-    scene: { width, height, phone, R, cx, cy, r: MARBLE_R * R, box: { left, top, width: right - left, height: bottom - top }, dropFrom: Math.min(MOUTH_Y - 0.5, (top - cy) / R + MARBLE_R) },
-    world,
-  };
+  const ink = ledge.ink ?? { left: width * 0.05, top: height * 0.55, width: width * 0.32, height: height * 0.08 };
+  const ceiling = phone ? 4 : NAVBAR_PX + 6;
+  let left: number;
+  let ground: number;
+  if (phone) {
+    left = Math.max(4, ink.left + ink.width * params.phoneX - 2);
+    const rough = gadgetRadius(height, true, params.size, 1e6);
+    ground = (ledgeLevel(ledge.tops, ink, left, left + FRAME_HALF * 2 * rough, 0.2) ?? ink.top + ink.height * params.drop) + 2;
+  } else {
+    left = ink.left + ink.width + width * params.gap;
+    ground = ink.top + ink.height;
+  }
+  const R = gadgetRadius(height, phone, params.size, ground - ceiling);
+  if (!phone) left = Math.min(left, width * 0.6 - FRAME_HALF * 2 * R);
+  return { width, height, phone, R, cx: left + FRAME_HALF * R, cy: ground - FRAME.foot * R, ground };
 }

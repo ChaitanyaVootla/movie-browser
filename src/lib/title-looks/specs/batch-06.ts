@@ -238,11 +238,11 @@ export const BATCH_06: TitleLook[] = [
   },
   {
     key: "movie:872585",
-    version: 2,
+    version: 3,
     frozenAt: "2026-12-11",
     tier: "top",
     notes:
-      "Oppenheimer: the man standing in the fire of Trinity. Fission orange accent, the black-and-white strand's steel as the secondary; sparks lift off the fire beside the title (his visions of particles). The one object is the glass bowl of marbles standing on the logo, the tally of uranium: a click drops one more marble in; when it is full they spill along the letters.",
+      "Oppenheimer: the man standing in the fire of Trinity. Fission orange accent, the black-and-white strand's steel as the secondary; sparks lift off the fire beside the title (his visions of particles). The one object is the Trinity gadget in its tower frame beside the logo (skin id `marbles`, kept from the first version), a counter strapped to it: a click starts the countdown, and at zero the hero goes white and the light blooms away.",
     images: {
       // Oppenheimer in the fireball clouds, centre; fire fades to dark on the left.
       backdrop: { tmdbPath: "/neeNHeXjMF5fXoCJRsOmkNGC7q.jpg", focal: { x: 0.5, y: 0.4 } },

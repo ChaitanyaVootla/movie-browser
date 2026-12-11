@@ -21,7 +21,8 @@ export const TOP_RY = 0.3;
 export const PLATE = 0.62;
 export const DRUM_H = 1.5;
 
-const GOLD = { light: "#ffe9a0", high: "#f5cd5e", mid: "#d49a25", low: "#93600f", dark: "#4d2c06", pit: "#241202" };
+// Old cast gold: ochre going to bronze, nothing bright.
+const GOLD = { light: "#e9cf8a", high: "#cfa448", mid: "#a57a24", low: "#6a4710", dark: "#3d2406", pit: "#1c0f02" };
 
 function goldFill(ctx: Ctx, x: number, y: number, r: number): CanvasGradient {
   // Lit from the upper left; the far side falls off to a deep bronze.
@@ -39,9 +40,62 @@ function mass(ctx: Ctx, H: number, path: () => void, cx: number, cy: number, r: 
   ctx.fillStyle = goldFill(ctx, cx * H, cy * H, r * H);
   ctx.fill();
   path();
-  ctx.strokeStyle = "rgba(60, 32, 4, 0.75)";
-  ctx.lineWidth = Math.max(0.8, H * 0.014);
+  // The seam between two masses: a soft dark fold, not a drawn line.
+  ctx.save();
+  ctx.shadowColor = "rgba(30, 16, 2, 0.9)";
+  ctx.shadowBlur = H * 0.03;
+  ctx.strokeStyle = "rgba(46, 26, 4, 0.5)";
+  ctx.lineWidth = Math.max(0.6, H * 0.008);
   ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Grit: every painted pixel of the canvas gets coarse and fine noise in its brightness, and
+ * its edge is nibbled, so nothing reads as a clean vector shape. `amount` 0..1.
+ */
+export function weather(ctx: Ctx, seed: number, amount: number): void {
+  const { width, height } = ctx.canvas;
+  if (width < 2 || height < 2) return;
+  let image: ImageData;
+  try {
+    image = ctx.getImageData(0, 0, width, height);
+  } catch (error: unknown) {
+    void error;
+    return;
+  }
+  const rand = createRng(seed + 4049);
+  const d = image.data;
+  // Coarse blotches on a grid a few pixels wide, smoothed between its points.
+  const cell = Math.max(3, Math.round(Math.min(width, height) / 26));
+  const gw = Math.ceil(width / cell) + 2;
+  const gh = Math.ceil(height / cell) + 2;
+  const grid = new Float32Array(gw * gh);
+  for (let i = 0; i < grid.length; i++) grid[i] = rand() * 2 - 1;
+  for (let y = 0; y < height; y++) {
+    const gy = y / cell;
+    const y0 = Math.floor(gy);
+    const fy = gy - y0;
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const a = d[i + 3];
+      if (a === 0) continue;
+      const gx = x / cell;
+      const x0 = Math.floor(gx);
+      const fx = gx - x0;
+      const top = grid[y0 * gw + x0] * (1 - fx) + grid[y0 * gw + x0 + 1] * fx;
+      const bottom = grid[(y0 + 1) * gw + x0] * (1 - fx) + grid[(y0 + 1) * gw + x0 + 1] * fx;
+      const coarse = top * (1 - fy) + bottom * fy;
+      const fine = rand() * 2 - 1;
+      const k = 1 + (coarse * 0.2 + fine * 0.13) * amount;
+      d[i] = Math.min(255, d[i] * k);
+      d[i + 1] = Math.min(255, d[i + 1] * k);
+      d[i + 2] = Math.min(255, d[i + 2] * k * (1 - 0.04 * amount));
+      // The edge: part-covered pixels come and go.
+      if (a < 250) d[i + 3] = a * (0.55 + rand() * 0.45);
+    }
+  }
+  ctx.putImageData(image, 0, 0);
 }
 
 /** The idol, sitting with its base at y = H. Context origin: the idol's top centre. */
@@ -144,7 +198,7 @@ export function paintIdol(ctx: Ctx, H: number, seed: number): void {
   // Cheeks: two soft swellings, and the shadow under the brow.
   for (const s of [-1, 1]) {
     const c = ctx.createRadialGradient(s * 0.19 * H - 0.03 * H, 0.38 * H, 0, s * 0.19 * H, 0.4 * H, 0.1 * H);
-    c.addColorStop(0, "rgba(255, 236, 170, 0.55)");
+    c.addColorStop(0, "rgba(240, 220, 160, 0.3)");
     c.addColorStop(1, "rgba(255, 236, 170, 0)");
     ctx.fillStyle = c;
     ctx.fillRect(-0.5 * H, 0.25 * H, H, 0.3 * H);
@@ -295,6 +349,68 @@ export function paintIdol(ctx: Ctx, H: number, seed: number): void {
     ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
     ctx.stroke();
   }
+  // Casting pits: small dark holes with a lighter lip under them.
+  for (let i = 0; i < Math.round(H * 1.5); i++) {
+    const x = (rand() - 0.5) * 0.86 * H;
+    const y = rand() * H;
+    const r = Math.max(0.45, H * (0.003 + rand() * rand() * rand() * 0.012));
+    ctx.fillStyle = `rgba(28, 15, 2, ${0.25 + rand() * 0.4})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = `rgba(236, 214, 150, ${0.12 + rand() * 0.16})`;
+    ctx.beginPath();
+    ctx.arc(x + r * 0.5, y + r * 0.7, r * 0.6, 0, TAU);
+    ctx.fill();
+  }
+  // Grime packed into every fold: under the cap, round the eyes and mouth, the neck, between arm and body, the lap.
+  for (const [gx, gy, rx, ry, a] of [
+    [0, 0.125, 0.3, 0.03, 0.75],
+    [-0.15, 0.3, 0.11, 0.05, 0.6],
+    [0.15, 0.3, 0.11, 0.05, 0.6],
+    [0, 0.48, 0.19, 0.07, 0.6],
+    [0, 0.585, 0.28, 0.04, 0.8],
+    [-0.27, 0.7, 0.05, 0.13, 0.7],
+    [0.27, 0.7, 0.05, 0.13, 0.7],
+    [0, 0.92, 0.2, 0.05, 0.8],
+    [-0.3, 0.36, 0.04, 0.1, 0.6],
+    [0.3, 0.36, 0.04, 0.1, 0.6],
+    [0.06, 0.33, 0.035, 0.06, 0.5],
+  ] as const) {
+    ctx.save();
+    ctx.translate(gx * H, gy * H);
+    ctx.scale(rx * H, ry * H);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, `rgba(22, 14, 4, ${a})`);
+    g.addColorStop(0.55, `rgba(30, 22, 8, ${a * 0.45})`);
+    g.addColorStop(1, "rgba(30, 22, 8, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+  // Tarnish and earth: dull brown-green blooms, uneven, heavier on one side.
+  for (let i = 0; i < 46; i++) {
+    const x = (rand() - 0.35) * 0.8 * H;
+    const y = rand() * H;
+    const r = H * (0.025 + rand() * 0.08);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const green = rand() < 0.4;
+    g.addColorStop(0, green ? `rgba(58, 70, 40, ${0.16 + rand() * 0.2})` : `rgba(52, 32, 10, ${0.18 + rand() * 0.26})`);
+    g.addColorStop(1, "rgba(52, 32, 10, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  // Runs of dirt where water has come down it.
+  for (let i = 0; i < 7; i++) {
+    const x = (rand() - 0.5) * 0.6 * H;
+    const y = (0.1 + rand() * 0.5) * H;
+    const len = H * (0.1 + rand() * 0.22);
+    const g = ctx.createLinearGradient(0, y, 0, y + len);
+    g.addColorStop(0, "rgba(26, 16, 4, 0.34)");
+    g.addColorStop(1, "rgba(26, 16, 4, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, Math.max(1, H * (0.008 + rand() * 0.014)), len);
+  }
   // Where hands have rubbed it bright: the brow, a cheek, the belly, a knee, the cap's corner.
   for (const [hx, hy, hr] of [
     [-0.13, 0.19, 0.07],
@@ -306,8 +422,8 @@ export function paintIdol(ctx: Ctx, H: number, seed: number): void {
     [-0.33, 0.68, 0.035],
   ] as const) {
     const g = ctx.createRadialGradient(hx * H, hy * H, 0, hx * H, hy * H, hr * H);
-    g.addColorStop(0, "rgba(255, 252, 232, 0.8)");
-    g.addColorStop(0.4, "rgba(255, 240, 180, 0.3)");
+    g.addColorStop(0, "rgba(246, 230, 180, 0.36)");
+    g.addColorStop(0.4, "rgba(240, 220, 160, 0.14)");
     g.addColorStop(1, "rgba(255, 240, 180, 0)");
     ctx.fillStyle = g;
     ctx.fillRect((hx - hr) * H, (hy - hr) * H, 2 * hr * H, 2 * hr * H);
@@ -319,6 +435,7 @@ export function paintIdol(ctx: Ctx, H: number, seed: number): void {
   ctx.fillStyle = rim;
   ctx.fillRect(0.2 * H, 0, 0.3 * H, H);
   ctx.globalCompositeOperation = "source-over";
+  weather(ctx, seed, 1);
 }
 
 /** The moving light on the gold: drawn over the idol's own pixels at (x, y) idol px, strength 0..1. */
@@ -326,15 +443,15 @@ export function drawGlint(ctx: Ctx, H: number, x: number, y: number, strength: n
   if (strength <= 0.01) return;
   ctx.globalCompositeOperation = "source-atop";
   const g = ctx.createRadialGradient(x, y, 0, x, y, H * 0.3);
-  g.addColorStop(0, `rgba(255, 250, 225, ${0.6 * strength})`);
-  g.addColorStop(0.3, `rgba(255, 238, 170, ${0.28 * strength})`);
+  g.addColorStop(0, `rgba(250, 232, 180, ${0.34 * strength})`);
+  g.addColorStop(0.3, `rgba(244, 220, 150, ${0.16 * strength})`);
   g.addColorStop(1, "rgba(255, 238, 170, 0)");
   ctx.fillStyle = g;
   ctx.fillRect(x - H * 0.3, y - H * 0.3, H * 0.6, H * 0.6);
   ctx.globalCompositeOperation = "source-over";
 }
 
-const STONE = { light: "#8d8574", mid: "#6b6457", dark: "#3d382f", pit: "#16130f" };
+const STONE = { light: "#7f786a", mid: "#5d574c", dark: "#3d382f", pit: "#100e0b" };
 
 function stoneNoise(ctx: Ctx, rand: () => number, x0: number, y0: number, w: number, h: number, n: number, size: number): void {
   for (let i = 0; i < n; i++) {
@@ -370,6 +487,7 @@ export function paintPedestalBack(ctx: Ctx, W: number, seed: number): void {
   ctx.ellipse(0, 0, W * (PLATE + 0.03), ry * (PLATE + 0.03), 0, 0, TAU);
   ctx.fillStyle = STONE.pit;
   ctx.fill();
+  weather(ctx, seed + 1, 1);
 }
 
 /** The loose plate the idol sits on: its top face and a little of its side. Origin: the centre of its top face. */
@@ -393,8 +511,8 @@ export function paintPlate(ctx: Ctx, W: number, seed: number): void {
   ctx.beginPath();
   ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
   const g = ctx.createLinearGradient(-rx, -ry, rx, ry);
-  g.addColorStop(0, "#a39a86");
-  g.addColorStop(1, "#7a7263");
+  g.addColorStop(0, "#8c8473");
+  g.addColorStop(1, "#655e52");
   ctx.fillStyle = g;
   ctx.fill();
   ctx.save();
@@ -415,6 +533,8 @@ export function paintPlate(ctx: Ctx, W: number, seed: number): void {
   ctx.beginPath();
   ctx.ellipse(0, 0, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.6);
   ctx.stroke();
+  dust(ctx, rand, rx, ry, 60);
+  weather(ctx, seed + 2, 1);
 }
 
 /**
@@ -444,7 +564,17 @@ export function paintPedestalFront(ctx: Ctx, W: number, seed: number): void {
   ctx.save();
   side();
   ctx.clip();
-  stoneNoise(ctx, rand, -W, 0, 2 * W, h + ry, 260, W * 0.035);
+  stoneNoise(ctx, rand, -W, 0, 2 * W, h + ry, 420, W * 0.04);
+  // Water stains down from the rim.
+  for (let i = 0; i < 12; i++) {
+    const x = (rand() - 0.5) * 1.9 * W;
+    const len = h * (0.2 + rand() * 0.6);
+    const g2 = ctx.createLinearGradient(0, ry * 0.5, 0, ry * 0.5 + len);
+    g2.addColorStop(0, `rgba(12, 10, 7, ${0.25 + rand() * 0.3})`);
+    g2.addColorStop(1, "rgba(12, 10, 7, 0)");
+    ctx.fillStyle = g2;
+    ctx.fillRect(x, ry * 0.3, W * (0.03 + rand() * 0.09), len);
+  }
   // Courses: the drum is two blocks.
   ctx.strokeStyle = "rgba(8, 6, 4, 0.6)";
   ctx.lineWidth = Math.max(1, W * 0.022);
@@ -457,8 +587,8 @@ export function paintPedestalFront(ctx: Ctx, W: number, seed: number): void {
   ctx.ellipse(0, h * 0.5 + W * 0.025, W * 1.02, ry * 1.02, 0, 0, Math.PI);
   ctx.stroke();
   // Cracks.
-  for (let i = 0; i < 5; i++) {
-    let x = (rand() - 0.5) * 1.6 * W;
+  for (let i = 0; i < 9; i++) {
+    let x = (rand() - 0.5) * 1.8 * W;
     let y = ry * 0.6 + rand() * h * 0.5;
     ctx.strokeStyle = "rgba(6, 5, 3, 0.7)";
     ctx.lineWidth = Math.max(0.6, W * 0.012);
@@ -497,8 +627,8 @@ export function paintPedestalFront(ctx: Ctx, W: number, seed: number): void {
   ctx.ellipse(0, 0, W * (PLATE + 0.03), ry * (PLATE + 0.03), 0, Math.PI, 0, true);
   ctx.closePath();
   const tg = ctx.createLinearGradient(-W, 0, W, ry);
-  tg.addColorStop(0, "#989080");
-  tg.addColorStop(1, "#6a6356");
+  tg.addColorStop(0, "#827b6c");
+  tg.addColorStop(1, "#59534a");
   ctx.fillStyle = tg;
   ctx.fill();
   ctx.save();
@@ -516,4 +646,71 @@ export function paintPedestalFront(ctx: Ctx, W: number, seed: number): void {
   ctx.beginPath();
   ctx.ellipse(0, 0, W * (PLATE + 0.03), ry * (PLATE + 0.03), 0, 0, Math.PI);
   ctx.stroke();
+  // Dust lying on the rim, and run down the side from it.
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(0, 0, W, ry, 0, 0, Math.PI);
+  ctx.ellipse(0, 0, W * (PLATE + 0.03), ry * (PLATE + 0.03), 0, Math.PI, 0, true);
+  ctx.clip();
+  dust(ctx, rand, W, ry, 150);
+  ctx.restore();
+  for (let i = 0; i < 16; i++) {
+    const a = Math.PI * (0.08 + rand() * 0.84);
+    const x = Math.cos(a) * W;
+    const y = Math.sin(a) * ry;
+    const len = W * (0.1 + rand() * 0.45);
+    const g = ctx.createLinearGradient(0, y, 0, y + len);
+    g.addColorStop(0, `rgba(200, 184, 150, ${0.2 + rand() * 0.2})`);
+    g.addColorStop(1, "rgba(200, 184, 150, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - W * 0.012, y, W * (0.015 + rand() * 0.03), len);
+  }
+  // Chips: bites out of the rim's edge and the drum's sides, each with a dark broken face under it.
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI * (0.02 + rand() * 0.96);
+    const x = Math.cos(a) * W;
+    const y = Math.sin(a) * ry;
+    const r = W * (0.018 + rand() * rand() * 0.06);
+    ctx.fillStyle = "rgba(34, 30, 24, 0.8)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.5, r * 1.15, r * 0.9, rand() * 3, 0, TAU);
+    ctx.fill();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const t = (k / 6) * TAU;
+      const rr = r * (0.6 + rand() * 0.6);
+      ctx.lineTo(x + Math.cos(a) * r * 0.5 + Math.cos(t) * rr, y - r * 0.2 + Math.sin(t) * rr * 0.8);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+  }
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const y = ry + rand() * W * DRUM_H * 0.7;
+      const r = W * (0.02 + rand() * 0.05);
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.beginPath();
+      ctx.ellipse(sx * W * (1.01 + (y / (W * DRUM_H)) * 0.03), y, r, r * (1 + rand() * 1.4), 0, 0, TAU);
+      ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+    }
+  }
+  weather(ctx, seed + 3, 1);
+}
+
+/** Pale dust and grit lying on a level face of half-widths rx, ry. */
+function dust(ctx: Ctx, rand: () => number, rx: number, ry: number, n: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = rand() * TAU;
+    const r = Math.sqrt(rand());
+    const x = Math.cos(a) * r * rx;
+    const y = Math.sin(a) * r * ry;
+    const big = rand() < 0.12;
+    ctx.fillStyle = big ? `rgba(70, 64, 54, ${0.7 + rand() * 0.3})` : `rgba(206, 190, 156, ${0.18 + rand() * 0.34})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx * (big ? 0.018 + rand() * 0.02 : 0.008 + rand() * 0.03), ry * (big ? 0.05 : 0.03 + rand() * 0.07), 0, 0, TAU);
+    ctx.fill();
+  }
 }

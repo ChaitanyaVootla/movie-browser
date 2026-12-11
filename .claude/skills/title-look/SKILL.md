@@ -93,7 +93,7 @@ Reuse other props' pure helpers read-only (e.g. joker-card's burn/fx, feather's 
   CR, runs tsc/vitest/eslint, commits, pushes `beta`; with `--prod` it skips `beta` and
   fast-forwards `next`, i.e. deploys prod). Since Dec 10 2026 the owner wants polish straight to
   prod (`--prod`); use the beta only to preview new feature work. It copies but never deletes:
-  `git rm` removed files in `C:/dev/mb-beta` yourself. Include `kit` when the prop imports it.
+  it mirrors deletions inside a shipped folder (since Dec 11 2026), but a deleted single file or folder outside the shipped paths still needs `git rm` in `C:/dev/mb-beta`. Include `kit` when the prop imports it.
   **Never run two ships at once** (git collides): wait for one to print its commit.
 
 ## 6. Running it with agents (efficiency)

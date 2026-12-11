@@ -1,4 +1,4 @@
-/* The bowl of marbles on the logo: never catches a click. */
+/* The Trinity gadget beside the logo (skin id `marbles`): never catches a click. */
 .fade {
   position: absolute;
   inset: 0;
@@ -16,11 +16,26 @@
 .layer[data-on="1"] {
   opacity: 1;
 }
-.canvas {
+.canvas,
+.hung {
   position: absolute;
   left: 0;
   top: 0;
   pointer-events: none;
+}
+/* The flash: white over the whole hero, with a warm bloom that outlasts it. Not part of the scroll fade's children order: it sits on top. */
+.flash,
+.bloom {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.flash {
+  background: #fff;
+}
+.bloom {
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 244, 214, 1) 0%, rgba(255, 196, 120, 0.85) 30%, rgba(255, 140, 50, 0.35) 62%, rgba(255, 120, 40, 0) 100%);
 }
 
 @media (prefers-reduced-motion: no-preference) {
