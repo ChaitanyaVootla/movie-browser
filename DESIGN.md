@@ -1191,7 +1191,7 @@ with "Rent or buy", or the release wording from `getReleaseInfo` ("Coming Dec 16
 ### Trailers (owned by the trailers work; edit there)
 
 <!-- Trailers subsection: maintained by the trailers agent. -->
-**The theater** (`TheaterLayout` + `theater-classes.ts` in `components/features/media/theater/`, shared with the title page's Videos so the two cannot drift): a stage (`aspect-video`), a caption about what is on it, and a **queue** of every trailer, the chosen one included. Nothing sits beside the stage but the queue, so there is no empty band at any width (owner, 3 Dec 2026: the old 800px stage + narrow details + pinned column left 700 to 900px of nothing at 2560).
+**The theater** (`TheaterLayout` + `theater-classes.ts` in `components/features/media/theater/`, shared with the title page's Videos so the two cannot drift; the overlay caption below is the home page's, Videos keeps its caption under the stage): a stage (`aspect-video`), a caption about what is on it, and a **queue** of every trailer, the chosen one included. Nothing sits beside the stage but the queue, so there is no empty band at any width (owner, 3 Dec 2026: the old 800px stage + narrow details + pinned column left 700 to 900px of nothing at 2560).
 - **Phones and tablets**: stage, then the queue as a strip of cards (160/192px thumbnails, title, one line), then the caption.
 - **1024 to 1279px**: the stage (1120px at most, the rest of the row after a queue of 20rem or more) with the caption under it; beside both the queue as a boxed "up next" panel (`bg-card border rounded-xl`) exactly the stage column's height, scrolling inside. About 640px with the heading at 1024.
 - **From 1280px**: the caption lies over the stage's lower left (`max-w-[40rem]`) on a bottom scrim (`from-black/90 via-black/55`, white text, the over-imagery exception), cinema style, and the panel is exactly the stage's height. Stage 857×482 at 1280, 1017×572 at 1440 (section about 620px), 1120×630 from about 1600px (section 674 to 680px).
@@ -1289,24 +1289,36 @@ A real image (a portrait, a logo, a still) is always fine.
 - **Videos** (`VideoGallery`): the home page's trailer theater (`TheaterLayout`,
   DESIGN.md → Home page → Trailers: same widths, same queue shapes, same column
   fit), padded with `PAGE_PADDING_X`. `SectionHeading` "Videos" with the YouTube
-  mark, type chips on the right (`h-10 md:h-8`). The stage is a click-to-play
-  still (`maxresdefault`, `hqdefault` as the fallback), 1120×630 at most. The
-  caption is the chosen video's: its name, then type · channel · age, then the
-  **audience line** (`AudiencePulseBar`, numbers from the pure `audiencePulse`):
-  the liked share as the number ("97%" `text-sm`/`xl:text-base` semibold
-  tabular, then "liked"), a 4px two-part bar (liked in `foreground`, a 2px gap,
-  disliked in `foreground/25`; white and `white/30` over the stage), the thumb
-  counts (255K, 6.7K) and the views. No pulse without a dislike estimate, with
-  likes hidden, or under 50 votes (the views stay). The row's 20px height is held
-  while the stats load, so nothing moves; it fades in. Monochrome on purpose:
-  green/red are go/stop feedback only, and the percent and thumbs carry the
-  meaning. Then "Comments from YouTube" (from `md`; the comments open
-  under the theater, on request). Phones: stage, caption, then the strip;
-  1024 to 1279px under the stage; over its lower left from 1280px, gone while
-  the video plays. A queue entry: 16:9 thumbnail (`hqdefault`, cropped to 16:9)
-  with the type and duration, the title on two lines, one line ("Now showing" /
-  "Now playing" on the chosen one, else the view count). The chosen entry is
-  `bg-muted` with its thumbnail dimmed under the play disc; hover only brightens.
+  mark (`YouTubeWordmark`, letters in `currentColor`), type chips on the right
+  (`rounded-full h-10 md:h-8`, `bg-muted text-muted-foreground`; the chosen one
+  inverted, `bg-foreground text-background`: a `bg-secondary` fill could not be
+  told from the black canvas). The stage is a click-to-play
+  still (`maxresdefault`, `hqdefault` as the fallback), 1120×630 at most.
+  **The caption stays right under the stage at every width, playing or not**
+  (`captionPlacement="under"`, `VideoCaption`; owner, 16 Dec 2026: it used to lie
+  over the stage from 1280px and vanish with the likes and views as soon as a
+  video played). Left: the channel's picture (40px, its initial when the picture
+  fails: `YouTubeAvatar`), the video's name, then type · channel · age. Right, 18rem
+  wide (under the left part, full width, while the column is narrower than 40rem):
+  the **audience block** (`AudiencePulseBar`, numbers from the pure
+  `audiencePulse`), the liked share ("97%" `text-base` semibold, then "liked")
+  facing the views, over a 6px two-part bar (liked in `foreground`, a 2px gap,
+  disliked in `foreground/25`) with the likes and dislikes at its two ends. No bar
+  without a dislike estimate, with likes hidden, or under 50 votes (the views
+  stay). Monochrome on purpose: green/red are go/stop feedback only, and the
+  percent and thumbs carry the meaning. Then one 44px `bg-muted/50` row with the
+  **top YouTube comment** on one line and the comment count, on phones too; it
+  opens the comments (plain text, four, then "Show n more", two columns from
+  1024px) right under it, above the strip on phones. Every part's height is held
+  while the numbers load, so a switch moves nothing. Phones: stage, caption, then
+  the strip; from 1024px the queue panel is the stage and caption's height.
+  Picking from the queue plays the video, brings the stage into view if it is
+  partly off screen and the chosen entry fully into its list. A queue entry: 16:9
+  thumbnail (`hqdefault`, cropped to 16:9) with the type and duration, the title
+  on two lines, one line ("Now showing" / "Now playing" on the chosen one, else the
+  view count; no liked share there, because dislike estimates are only fetched for
+  a video somebody opened). The chosen entry is `bg-muted` with its thumbnail
+  dimmed under the play disc; hover only brightens.
 - **Similar / Recommended / More like this** are our recommendation: titles rated
   below 5.5 by 20 or more voters are left out for everyone (`SIMILAR_FLOOR`,
   `@/lib/picks/quality`), and after the store hydrates, what the viewer watched

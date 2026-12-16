@@ -49,3 +49,29 @@ describe("Google avatar mirror", () => {
     expect(sameOriginImageUrl("https://example.com/a.jpg")).toBeNull();
   });
 });
+
+describe("YouTube avatar mirror", () => {
+  it("accepts channel and commenter pictures, old and new form", async () => {
+    const { parseYoutubeAvatarPath } = await import("./path");
+    expect(parseYoutubeAvatarPath(["ytc", "AIdro_mU8P-x9=s48-c-k-c0x00ffffff-no-rj"])).toBe(
+      "/ytc/AIdro_mU8P-x9=s48-c-k-c0x00ffffff-no-rj"
+    );
+    expect(parseYoutubeAvatarPath(["SfaSlCdrdaDv7yh8FzGlZ_6=s88-c-k-c0x00ffffff-no-rj"])).toBe(
+      "/SfaSlCdrdaDv7yh8FzGlZ_6=s88-c-k-c0x00ffffff-no-rj"
+    );
+  });
+  it("rejects anything else, including full-size originals", async () => {
+    const { parseYoutubeAvatarPath } = await import("./path");
+    expect(parseYoutubeAvatarPath([])).toBeNull();
+    expect(parseYoutubeAvatarPath(["ytc"])).toBeNull();
+    expect(parseYoutubeAvatarPath(["ytc", "AIdro_mU8P-x9"])).toBeNull();
+    expect(parseYoutubeAvatarPath(["ytc", "AIdro_mU8P-x9=s0"])).toBeNull();
+    expect(parseYoutubeAvatarPath(["ytc", "AIdro_mU8P-x9=w2000-h2000"])).toBeNull();
+    expect(parseYoutubeAvatarPath(["x", "AIdro_mU8P-x9=s48-c"])).toBeNull();
+    expect(parseYoutubeAvatarPath(["..", "AIdro_mU8P-x9=s48-c"])).toBeNull();
+  });
+  it("maps yt3 URLs to the same-origin route", async () => {
+    const { sameOriginImageUrl } = await import("./path");
+    expect(sameOriginImageUrl("https://yt3.ggpht.com/ytc/AIdro_x=s48-c")).toBe("/yt-avatar/ytc/AIdro_x=s48-c");
+  });
+});

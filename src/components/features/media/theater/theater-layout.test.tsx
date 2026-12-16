@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { TheaterLayout } from "./theater-layout";
 import {
   THEATER_CAPTION,
+  THEATER_GRID,
   THEATER_GRID_BASE,
   THEATER_QUEUE_CELL,
   THEATER_QUEUE_CONTROL,
@@ -43,7 +44,7 @@ describe("TheaterLayout", () => {
     expect(THEATER_CAPTION).toContain("[grid-area:caption]");
     expect(THEATER_CAPTION).toContain("xl:[grid-area:stage]");
     expect(THEATER_CAPTION).toContain("xl:self-end");
-    expect(THEATER_GRID_BASE).toContain("xl:[grid-template-areas:'stage_queue']");
+    expect(THEATER_GRID.overlay).toContain("xl:[grid-template-areas:'stage_queue']");
     // The stage never grows past 1120px; the queue takes the rest of the row.
     expect(THEATER_GRID_BASE).toContain("lg:grid-cols-[minmax(0,1120px)_minmax(20rem,1fr)]");
   });
@@ -58,12 +59,33 @@ describe("TheaterLayout", () => {
     expect(playing).not.toMatch(/(^|\s)hidden(\s|$)/);
   });
 
+  it("keeps an `under` caption under the stage at every width, player or not", () => {
+    const root = html({ captionPlacement: "under", hideOverlayCaption: true });
+    const caption = root.querySelector("[data-theater-caption]")?.getAttribute("class") ?? "";
+    expect(caption).toContain("[grid-area:caption]");
+    expect(caption).not.toMatch(/hidden|grid-area:stage|bg-gradient/);
+    expect(THEATER_GRID.under).not.toContain("xl:");
+  });
+
+  it("gives an `under` footer its own row right after the caption, and none without one", () => {
+    const grid = (root: HTMLElement) =>
+      root.querySelector("[data-theater-stage]")?.parentElement?.getAttribute("class") ?? "";
+    expect(grid(html({ captionPlacement: "under" }))).not.toContain("footer");
+    const root = html({ captionPlacement: "under", footer: <p>Comments</p> });
+    expect(root.querySelectorAll("[data-theater-footer]")).toHaveLength(1);
+    // DOM order = phone order, or scroll anchoring jumps past a growing footer.
+    const parts = [...root.querySelectorAll("[data-theater-footer], [data-theater-queue]")];
+    expect(parts[0].hasAttribute("data-theater-footer")).toBe(true);
+    expect(grid(root)).toContain("'caption'_'footer'_'queue'");
+    expect(grid(root)).toContain("'caption_queue'_'footer_footer'");
+  });
+
   it("puts the queue strip or the caption first on phones", () => {
     const grid = (root: HTMLElement) =>
       root.querySelector("[data-theater-stage]")?.parentElement?.getAttribute("class") ?? "";
     const classes = (root: HTMLElement) => grid(root).split(/\s+/);
     expect(classes(html())).toContain("[grid-template-areas:'stage'_'queue'_'caption']");
-    expect(classes(html({ phoneOrder: "caption-first" }))).toContain(
+    expect(classes(html({ captionPlacement: "under" }))).toContain(
       "[grid-template-areas:'stage'_'caption'_'queue']"
     );
   });

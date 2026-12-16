@@ -9,8 +9,9 @@
  * - from 1024px: the stage (1120×630 at most) and beside it the queue, a boxed
  *   column at least 20rem wide that takes the rest of the row and is exactly the
  *   stage column's height (it scrolls inside). 1024 to 1279px: the caption sits
- *   under the stage. From 1280px: the caption is laid over the stage's lower
- *   left on a scrim, cinema style, so nothing sits beside the stage but the queue.
+ *   under the stage. From 1280px the home page lays the caption over the stage's
+ *   lower left on a scrim, cinema style (`overlay`); the title page keeps it
+ *   under the stage at every width (`under`), so it stays while a video plays.
  * - The queue column is a size container (`@container/queue`): narrower than
  *   39rem it lists rows (thumbnail beside two lines), from 39rem a grid of
  *   cards (thumbnail over two lines), as many 18rem columns as fit. So a 2560px
@@ -22,29 +23,43 @@
  * `lg:`.
  */
 
-/** The grid: stage, caption and queue. Phones put the queue or the caption first. */
+/**
+ * Where the caption goes. `overlay` (home): under the queue strip on phones, under
+ * the stage from 1024px, over it from 1280px. `under` (title pages): right under
+ * the stage at every width, with an optional `footer` row under that.
+ */
 export const THEATER_GRID = {
-  "queue-first": "[grid-template-areas:'stage'_'queue'_'caption']",
-  "caption-first": "[grid-template-areas:'stage'_'caption'_'queue']",
+  overlay: [
+    "[grid-template-areas:'stage'_'queue'_'caption']",
+    "lg:[grid-template-areas:'stage_queue'_'caption_queue']",
+    // From 1280px the caption is over the stage, so the queue spans the stage only.
+    "xl:[grid-template-areas:'stage_queue']",
+  ].join(" "),
+  under:
+    "[grid-template-areas:'stage'_'caption'_'queue'] lg:[grid-template-areas:'stage_queue'_'caption_queue']",
+  "under-footer":
+    "[grid-template-areas:'stage'_'caption'_'footer'_'queue'] lg:[grid-template-areas:'stage_queue'_'caption_queue'_'footer_footer']",
 } as const;
 
 export const THEATER_GRID_BASE = [
   "grid grid-cols-[minmax(0,1fr)] gap-4",
   // From 1024px: the stage takes up to 1120px, the queue the rest (20rem at least).
-  "lg:grid-cols-[minmax(0,1120px)_minmax(20rem,1fr)] lg:gap-x-6 lg:[grid-template-areas:'stage_queue'_'caption_queue']",
-  // From 1280px the caption is over the stage, so the queue spans the stage only.
-  "xl:[grid-template-areas:'stage_queue']",
+  "lg:grid-cols-[minmax(0,1120px)_minmax(20rem,1fr)] lg:gap-x-6",
 ].join(" ");
 
 /** The 16:9 frame. Everything inside it is absolutely placed. */
 export const THEATER_STAGE =
   "relative aspect-video min-w-0 self-start overflow-hidden rounded-xl bg-muted [grid-area:stage] scroll-mb-20 scroll-mt-4 md:scroll-mb-4 md:scroll-mt-20";
 
+/** The `under` caption: the stage column's width, a size container for its own layout. */
+export const THEATER_CAPTION_UNDER =
+  "@container/caption flex min-w-0 flex-col gap-3 [grid-area:caption]";
+
 /**
- * The caption: under the stage (phones, tablets, 1024 to 1279px), over its
+ * The `overlay` caption: under the stage (phones, tablets, 1024 to 1279px), over its
  * lower left on a scrim from 1280px. Its text uses theme colours, switched to
  * white with `xl:` classes; anything clickable inside needs `pointer-events-auto`
- * (the overlay lets clicks through to the stage, e.g. the title page's play facade).
+ * (the overlay lets clicks through to the stage).
  */
 export const THEATER_CAPTION = [
   "flex min-w-0 flex-col gap-3 [grid-area:caption]",

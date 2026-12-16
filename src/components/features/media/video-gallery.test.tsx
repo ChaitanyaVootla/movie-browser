@@ -43,11 +43,14 @@ beforeEach(() => {
       happyDOM?: {
         settings: {
           fetch: { interceptor: { beforeAsyncRequest: () => Promise<Response> } | null };
+          disableIframePageLoading: boolean;
         };
       };
     }
   ).happyDOM;
   if (happyDOM) {
+    // A frame still "navigating" when a test ends throws past teardown.
+    happyDOM.settings.disableIframePageLoading = true;
     happyDOM.settings.fetch.interceptor = {
       beforeAsyncRequest: async () => new window.Response("", { status: 204 }),
     };
@@ -166,11 +169,14 @@ describe("VideoGallery — single responsive layout", () => {
     expect(document.querySelector('[data-testid="video-thumbnails"]')?.getAttribute("class")).toBe(
       THEATER_QUEUE_LIST
     );
-    // Playing hides the caption only where it lies over the stage (from 1280px).
+    // The caption (likes bar, views) lies UNDER the stage at every width, so playing
+    // changes nothing about it. It used to be laid over the stage from 1280px and
+    // hidden while a video played (reported Dec 16 2026).
     const caption = () => document.querySelector("[data-theater-caption]")?.getAttribute("class") ?? "";
-    expect(caption()).not.toMatch(/(^|\s)xl:hidden(\s|$)/);
+    const idle = caption();
+    expect(idle).not.toMatch(/hidden|grid-area:stage/);
     pressPlay();
-    expect(caption()).toMatch(/(^|\s)xl:hidden(\s|$)/);
+    expect(caption()).toBe(idle);
   });
 
   it("server-renders one thumbnail list", async () => {
@@ -293,7 +299,7 @@ describe("VideoGallery — audience pulse", () => {
   it("shows the playing video's liked share, labelled for assistive tech", async () => {
     stubYouTube((key) => STATS(key, 254_603, 6_738));
     await renderGallery();
-    const pulse = await screen.findByRole("img", { name: "97% liked, 255K likes, 6.7K dislikes" });
+    const pulse = await screen.findByRole("img", { name: "97% liked, 255K likes, 6.7K dislikes, 44M views" });
     expect(pulse).toHaveTextContent("97%");
     expect(pulse).toHaveTextContent("liked");
     expect(document.querySelector('[data-pulse="pending"]')).toBeNull();
@@ -338,5 +344,85 @@ describe("VideoGallery — audience pulse", () => {
     await screen.findByRole("img", { name: /^90% liked/ });
     pressPlay();
     expect(screen.getByRole("img", { name: /^90% liked/ })).toBeInTheDocument();
+  });
+});
+
+describe("VideoGallery — comments, views and avatars", () => {
+  const comment = (id: string, textOriginal: string) => ({
+    id,
+    author: { displayName: `@${id}`, profileImageUrl: "", channelUrl: "" },
+    textDisplay: `${textOriginal}<img src=x onerror=alert(1)>`,
+    textOriginal,
+    likeCount: 40_097,
+    publishedAt: "2016-10-09T11:25:41Z",
+    updatedAt: "2016-10-09T11:25:41Z",
+    replyCount: 0,
+    isHearted: false,
+  });
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        const key = new URL(url, "http://localhost").searchParams.get("videoId");
+        const body = key
+          ? {
+              stats: {
+                videoId: key,
+                viewCount: 1_000,
+                likeCount: 900,
+                dislikeCount: 100,
+                commentCount: 6_570,
+                channelTitle: "Warner Bros.",
+                publishedAt: "2014-05-16T17:00:22.000Z",
+              },
+              comments: {
+                comments: Array.from({ length: 8 }, (_, i) => comment(`${key}-${i}`, `${key} says ${i}`)),
+                totalCount: 6_570,
+              },
+            }
+          : { videos: { def456: { viewCount: 778_300, likeCount: 960, dislikeCount: 40, duration: "PT1M", title: "Teaser" } } };
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+      })
+    );
+  });
+
+  const toggle = () => screen.findByRole("button", { name: /6.6K comments/ });
+
+  it("shows the top comment, opens the list in plain text, and closes it on a switch", async () => {
+    await renderGallery();
+    expect(await toggle()).toHaveTextContent("abc123 says 0");
+    expect(screen.queryByRole("list", { name: "Comments from YouTube" })).toBeNull();
+
+    fireEvent.click(await toggle());
+    const list = screen.getByRole("list", { name: "Comments from YouTube" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+    // YouTube's HTML is never rendered.
+    expect(list.querySelector("img")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show 4 more" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(8);
+
+    // Playing the shown video keeps the list open; another video closes it.
+    pressPlay();
+    expect(screen.getByRole("list", { name: "Comments from YouTube" })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId("video-thumbnails")).getByRole("button", { name: /Teaser/ }));
+    expect(screen.queryByRole("list", { name: "Comments from YouTube" })).toBeNull();
+    expect(await toggle()).toHaveTextContent("def456 says 0");
+  });
+
+  it("shows the views on the other queue entries", async () => {
+    await renderGallery();
+    const teaser = within(screen.getByTestId("video-thumbnails")).getByRole("button", { name: /Teaser/ });
+    await waitFor(() => expect(teaser).toHaveTextContent("778K views"));
+  });
+
+  it("falls back to the channel's initial when its picture fails", async () => {
+    const { YouTubeAvatar } = await import("./youtube-avatar");
+    const { container } = render(
+      <YouTubeAvatar src="https://yt3.ggpht.com/x" name="@warner" className="h-10 w-10" />
+    );
+    fireEvent.error(container.querySelector("img")!);
+    await waitFor(() => expect(container.querySelector("img")).toBeNull());
+    expect(container).toHaveTextContent("W");
   });
 });

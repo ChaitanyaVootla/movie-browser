@@ -32,6 +32,18 @@ describe("TMDB image fallback script", () => {
     expect(img.getAttribute("src")).toBe("https://image.themoviebrowser.com/movie/1/poster.webp");
   });
 
+  // yt3.ggpht.com answers bursts with 429 (Dec 16 2026): that is the host's rate
+  // limit, not a blocked network, so it must not send every TMDB image to our origin.
+  it("retries a rate-limited YouTube avatar without marking the network blocked", () => {
+    const img = document.createElement("img");
+    img.setAttribute("src", "https://yt3.ggpht.com/ytc/AIdro_x=s48-c");
+    document.body.appendChild(img);
+    img.dispatchEvent(new Event("error"));
+    expect(img.getAttribute("src")).toBe("/yt-avatar/ytc/AIdro_x=s48-c");
+    img.dispatchEvent(new Event("load"));
+    expect(localStorage.getItem("tmdb-img-blocked")).toBeNull();
+  });
+
   it("does not mark TMDB blocked until the proxied copy loads, then rewrites new images up front", async () => {
     expect(localStorage.getItem("tmdb-img-blocked")).toBeNull();
     const first = document.createElement("img");

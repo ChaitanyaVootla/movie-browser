@@ -48,6 +48,22 @@ export function parseGoogleAvatarPath(segments: readonly string[]): string | nul
   return `/${kind}/${id}`;
 }
 
+/** Same-origin fallback for YouTube channel and commenter pictures (`/yt-avatar/ytc/<id>=s48-…`). */
+export const YT_AVATAR_PROXY_PREFIX = "/yt-avatar";
+
+// The size is required (48 to 999px): without one Google serves the original upload.
+const YT_AVATAR_FILE = /^[A-Za-z0-9_-]{8,200}=s[1-9]\d{1,2}(-[a-z0-9]{1,12}){0,8}$/;
+
+/** `["ytc","AIdro_…=s48-c-k"]` or `["SfaSl…=s48-c-k"]` → the upstream path, or null. */
+export function parseYoutubeAvatarPath(segments: readonly string[]): string | null {
+  if (segments.length < 1 || segments.length > 2) return null;
+  if (segments.length === 2 && segments[0] !== "ytc") return null;
+  return YT_AVATAR_FILE.test(segments[segments.length - 1]) ? `/${segments.join("/")}` : null;
+}
+
+/** The YouTube avatar host. */
+export const YT_AVATAR_HOST = "https://yt3.ggpht.com/";
+
 /**
  * Third-party image URL prefixes and the same-origin route that mirrors each.
  * Shared by the inline <head> fallback script and `sameOriginImageUrl`.
@@ -57,6 +73,7 @@ export const IMG_PROXY_MAP: ReadonlyArray<readonly [string, string]> = [
   ["https://img.youtube.com/vi/", "/yt-img/vi/"],
   ["https://i.ytimg.com/vi/", "/yt-img/vi/"],
   ["https://lh3.googleusercontent.com/a", "/g-avatar/a"],
+  [YT_AVATAR_HOST, "/yt-avatar/"],
 ];
 
 /** The same-origin mirror of a third-party image URL, or null if it has none. */

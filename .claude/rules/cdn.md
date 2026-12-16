@@ -1162,6 +1162,14 @@ What ships instead (no per-component edits):
   the component. Pinned by `user-avatar.test.tsx`, which fails on the old code.
   Public pages show no Google photos (signed-in surfaces only), so a prod Playwright
   pass can't exercise this path. The test fakes `window.Image` instead.
+- **YouTube channel and commenter pictures: `/yt-avatar/…` mirrors `yt3.ggpht.com`
+  (Dec 16 2026).** That host answers some bursts with a 429 HTML page (the browser logs
+  `ERR_BLOCKED_BY_ORB`); it is intermittent and per visitor, the referrer made no
+  difference in an interleaved A/B, and a comment list asks for up to 20 at once. Same
+  retry script, with one exception: a rescued avatar never sets the "blocked" flag,
+  because a rate limit is not a blocked network and the flag sends every TMDB image
+  through our origin for a day. Test it by fulfilling `yt3.ggpht.com/**` with a 429 in
+  Playwright, not by waiting for a real one.
 - **Country flags are self-hosted (Nov 19 2026).** `flagcdn.com` was blocked on the same
   networks; the nav-bar flag (the only image a signed-out visitor sees top-right) showed as a
   broken image. Flags now live in `public/images/flags/<iso2>.png` (flagcdn's w40 set, 252

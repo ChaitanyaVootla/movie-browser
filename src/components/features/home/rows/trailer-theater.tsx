@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { TheaterLayout } from "@/components/features/media/theater/theater-layout";
 import { THEATER_CAPTION_COPY } from "@/components/features/media/theater/theater-classes";
+import { bringStageIntoView } from "@/components/features/media/theater/theater-scroll";
 import { CARD_ONE_LINER } from "@/lib/design";
 import { cn } from "@/lib/utils";
 import { BLANK_IMG, useArtDeferred } from "@/hooks/use-after-page-load";
@@ -92,16 +93,6 @@ export function TrailerTheater({
 
   if (!current) return null;
 
-  /** After a switch, bring the stage into view if it is partly off screen (phones). */
-  const bringStageIntoView = () => {
-    const el = stageRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const top = window.matchMedia("(min-width: 768px)").matches ? 64 : 0;
-    if (r.top >= top && r.bottom <= window.innerHeight) return;
-    el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "nearest" });
-  };
-
   const select = (i: number) => {
     if (i === state.selected) {
       dispatch({ type: "focus", index: i });
@@ -111,7 +102,7 @@ export function TrailerTheater({
     setPreviewKey(null);
     setRevealedKey(null);
     dispatch({ type: "select", index: i });
-    bringStageIntoView();
+    bringStageIntoView(stageRef.current);
   };
 
   const setSound = (on: boolean) => {
@@ -240,7 +231,6 @@ export function TrailerTheater({
       captionClassName={cn(switched && SWITCH_DETAILS)}
       // With sound the player's own controls need the whole frame.
       hideOverlayCaption={sound}
-      phoneOrder="queue-first"
       queueCount={trailers.length}
       queue={
         <TrailerQueue

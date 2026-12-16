@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { queueGridColumns } from "./theater-columns";
 import {
   THEATER_CAPTION,
+  THEATER_CAPTION_UNDER,
   THEATER_GRID,
   THEATER_GRID_BASE,
   THEATER_QUEUE_CELL,
@@ -25,8 +26,8 @@ import {
  * page's Trailers (`TrailerTheater`) and the title page's Videos
  * (`VideoGallery`); each supplies its own stage layers, caption and list.
  *
- * Each part is rendered ONCE at every width (the caption moves from under the
- * stage to over it with CSS grid placement), so a stateful child (the action
+ * Each part is rendered ONCE at every width (the overlay caption moves from under
+ * the stage to over it with CSS grid placement), so a stateful child (the action
  * row, a player) is never duplicated across breakpoints (pwa-mobile.md).
  */
 export function TheaterLayout({
@@ -40,7 +41,7 @@ export function TheaterLayout({
   hideOverlayCaption = false,
   queue,
   queueCount,
-  phoneOrder = "queue-first",
+  captionPlacement = "overlay",
   footer,
   className,
 }: {
@@ -52,37 +53,54 @@ export function TheaterLayout({
   stage: ReactNode;
   stageRef?: Ref<HTMLDivElement>;
   stageClassName?: string;
-  /** What is on the stage: under it on narrow screens, over it from 1280px. */
+  /** What is on the stage. */
   caption: ReactNode;
+  /**
+   * `overlay`: under the stage on narrow screens, over it from 1280px (home).
+   * `under`: right under the stage at every width (title pages).
+   */
+  captionPlacement?: "overlay" | "under";
   /** Re-keys the caption (e.g. so it fades up with a new title). */
   captionKey?: string;
   captionClassName?: string;
-  /** Hide the caption where it would cover the stage (a player with its own controls). */
+  /** Hide an `overlay` caption where it would cover the stage (a player with its own controls). */
   hideOverlayCaption?: boolean;
   /** The list of entries (a `ul` with `THEATER_QUEUE_LIST`). */
   queue: ReactNode;
-  /** Below 1024px: the queue strip right under the stage (home), or the caption first. */
-  phoneOrder?: keyof typeof THEATER_GRID;
-  /** Full width under the theater (e.g. comments opened on request). */
+  /** `under` only: right under the caption, full width from 1024px (comments opened on request). */
   footer?: ReactNode;
   className?: string;
 }) {
   const queueRef = useRef<HTMLDivElement>(null);
   const queueStyle = useQueueGridColumns(queueRef, queueCount);
+  const under = captionPlacement === "under";
+  const grid = !under ? "overlay" : footer ? "under-footer" : "under";
   return (
     <section className={cn("space-y-4", className)} data-theater="">
       {heading}
-      <div className={cn(THEATER_GRID_BASE, THEATER_GRID[phoneOrder])}>
+      <div className={cn(THEATER_GRID_BASE, THEATER_GRID[grid])}>
         <div ref={stageRef} className={cn(THEATER_STAGE, stageClassName)} data-theater-stage="">
           {stage}
         </div>
         <div
           key={captionKey}
-          className={cn(THEATER_CAPTION, hideOverlayCaption && "xl:hidden", captionClassName)}
+          className={cn(
+            under ? THEATER_CAPTION_UNDER : THEATER_CAPTION,
+            !under && hideOverlayCaption && "xl:hidden",
+            captionClassName
+          )}
           data-theater-caption=""
         >
           {caption}
         </div>
+        {/* Before the queue in the DOM, as on phones: scroll anchoring holds the first
+            visible node, so with the strip first, comments added above it threw the
+            page past them. */}
+        {under && footer && (
+          <div className="min-w-0 [grid-area:footer]" data-theater-footer="">
+            {footer}
+          </div>
+        )}
         <div
           ref={queueRef}
           className={THEATER_QUEUE_CELL}
@@ -92,7 +110,6 @@ export function TheaterLayout({
           {queue}
         </div>
       </div>
-      {footer}
     </section>
   );
 }

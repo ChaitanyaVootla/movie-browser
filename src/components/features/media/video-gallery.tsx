@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useId, useRef } from "react";
 import Image from "next/image";
-import { Play, Eye, MessageCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Play, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -11,13 +10,14 @@ import { PAGE_PADDING_X } from "@/lib/design";
 import { SectionHeading } from "@/components/features/layout/section-heading";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useWakeLock } from "@/hooks/use-wake-lock";
-import { formatViewCount, formatDuration, formatRelativeTime } from "@/lib/youtube-utils";
+import { formatDuration } from "@/lib/youtube-utils";
 import { VideoComments } from "./video-comments";
-import { audiencePulse, compactCount } from "./audience-pulse";
-import { AudiencePulseBar } from "./audience-pulse-bar";
+import { compactCount } from "./audience-pulse";
+import { VideoCaption } from "./video-caption";
+import { YouTubeWordmark } from "./youtube-wordmark";
 import { TheaterLayout } from "./theater/theater-layout";
+import { bringStageIntoView, revealInList } from "./theater/theater-scroll";
 import {
-  THEATER_CAPTION_COPY,
   THEATER_QUEUE_ACTIVE,
   THEATER_QUEUE_CONTROL,
   THEATER_QUEUE_IDLE,
@@ -205,7 +205,7 @@ function VideoThumbnail({ video, isActive, isPlaying, onClick, onUnavailable, me
             ) : metadata?.viewCount ? (
               <>
                 <Eye className="h-3 w-3 flex-shrink-0" aria-hidden />
-                <span className="truncate">{formatViewCount(metadata.viewCount)} views</span>
+                <span className="truncate">{compactCount(metadata.viewCount)} views</span>
               </>
             ) : null}
           </span>
@@ -289,9 +289,9 @@ function PlayerFacade({
 /**
  * The title page's Videos (DESIGN.md -> Title, person and search pages ->
  * Videos), on the shared `TheaterLayout` (the home page's Trailers use the same
- * one): a stage, the chosen video's caption (its name, then type, channel and
- * age, then the audience line: `AudiencePulseBar`, liked share + views), and
- * every video as a queue beside the stage.
+ * one): a stage, the chosen video's caption right under it, playing or not
+ * (`VideoCaption`: channel, name, likes bar, views, top comment), and every video
+ * as a queue beside the two.
  */
 export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGalleryProps) {
   const { trackTrailerPlay } = useAnalytics();
@@ -305,6 +305,9 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
   // YouTube players at once (double audio, Aug 2026). See .claude/rules/pwa-mobile.md.
   const [filter, setFilter] = useState("All");
   const [showComments, setShowComments] = useState(false);
+  const commentsId = useId();
+  const stageRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   // Keys of videos YouTube no longer serves (deleted/private): their tiles are dropped.
   const [unavailableKeys, setUnavailableKeys] = useState<ReadonlySet<string>>(() => new Set());
   const markUnavailable = useCallback((key: string) => {
@@ -315,7 +318,7 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
   const [videoMetadata, setVideoMetadata] = useState<Map<string, VideoMetadata>>(new Map());
   // The last finished full-data fetch (stats, dislikes, comments) and which video
   // it was for: `data` is null when it failed. Until `key` is the active video,
-  // its data is not shown and the caption keeps the pulse row's height.
+  // its data is not shown and the caption keeps each part's height.
   const [activeFetch, setActiveFetch] = useState<{ key: string; data: FullVideoData | null } | null>(
     null
   );
@@ -392,8 +395,19 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
     if (mediaId && mediaType) {
       trackTrailerPlay(mediaId, mediaType, video.name);
     }
+    if (video.key !== activeVideo.key) setShowComments(false);
     setCurrentVideo(video);
     setIsPlaying(true); // Autoplay when user explicitly selects a video
+  };
+
+  // Queue click: the same, and the player comes into view (on phones the strip
+  // sits a screen below it) with the chosen entry fully inside its list.
+  const handleQueueSelect = (video: Video, index: number) => {
+    handleVideoSelect(video);
+    bringStageIntoView(stageRef.current);
+    const list = listRef.current;
+    const item = list?.children[index];
+    if (list && item instanceof HTMLElement) revealInList(list, item);
   };
 
   // Facade click: play the video already shown in the main slot.
@@ -403,42 +417,35 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
   // HTML). Never the previous video's: it must not show under another name.
   const activeSettled = activeFetch?.key === activeVideo.key;
   const activeVideoData = activeSettled ? activeFetch.data : null;
-  const activeStats = activeVideoData?.stats;
-  const pulse = audiencePulse(activeStats);
+  const activeStats = activeVideoData?.stats ?? null;
   const activeComments = activeVideoData?.comments?.comments || [];
-  const facts = [
-    activeVideo.type,
-    activeStats?.channelTitle,
-    activeStats?.publishedAt ? formatRelativeTime(activeStats.publishedAt) : null,
-  ].filter(Boolean);
 
   const heading = (
     <div className="flex items-center justify-between gap-4">
       <div className="flex shrink-0 items-center gap-3">
         <SectionHeading>Videos</SectionHeading>
-        <Image
-          src="/images/youtube.svg"
-          alt="From YouTube"
-          width={72}
-          height={16}
-          className="h-4 opacity-80"
-          style={{ width: "auto" }}
-        />
+        <YouTubeWordmark className="h-4 w-auto opacity-80" />
       </div>
       {videoTypes.length > 2 && (
         <ScrollArea className="min-w-0 max-w-[60%]">
           <div className="flex gap-2">
             {videoTypes.map((type) => (
-              <Button
+              <button
                 key={type}
-                variant={activeFilter === type ? "secondary" : "ghost"}
-                size="sm"
+                type="button"
                 aria-pressed={activeFilter === type}
-                className="h-10 md:h-8 px-3 text-xs shrink-0"
+                className={cn(
+                  "inline-flex h-10 shrink-0 items-center rounded-full px-3.5 text-xs font-medium outline-none transition-colors md:h-8",
+                  // Inset: the scroll area clips an outside ring.
+                  "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  activeFilter === type
+                    ? "bg-foreground text-background"
+                    : "bg-muted text-muted-foreground hover:text-foreground"
+                )}
                 onClick={() => setFilter(type)}
               >
                 {type}
-              </Button>
+              </button>
             ))}
           </div>
           <ScrollBar orientation="horizontal" className="invisible" />
@@ -462,60 +469,40 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
     <PlayerFacade video={activeVideo} onPlay={handlePlayActive} onUnavailable={markUnavailable} />
   );
 
-  // Under the stage on narrower screens, over its lower left from 1280px
-  // (theme colours under it, white over it).
-  const caption = (
-    <div className={cn(THEATER_CAPTION_COPY, "gap-1.5")}>
-      <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground md:text-base xl:text-lg xl:text-white">
-        {activeVideo.name}
-      </h3>
-      <p className="flex min-h-4 flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground xl:text-white/70">
-        <span>{facts.join(" · ")}</span>
-      </p>
-      <AudiencePulseBar
-        pulse={pulse}
-        views={activeStats && activeStats.viewCount > 0 ? compactCount(activeStats.viewCount) : null}
-        reserve={!activeSettled}
-        className="mt-0.5"
-      />
-      {/* YouTube comments: desktop only, and only on request (they open under the theater). */}
-      {activeComments.length > 0 && (
-        <div className="hidden md:block">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-expanded={showComments}
-            className="pointer-events-auto -ml-3 h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground xl:text-white/80 xl:hover:bg-white/10 xl:hover:text-white"
-            onClick={() => setShowComments((v) => !v)}
-          >
-            <MessageCircle className="h-3.5 w-3.5" />
-            {showComments ? "Hide comments" : "Comments from YouTube"}
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-
   return (
     <TheaterLayout
       className={cn(PAGE_PADDING_X, className)}
       heading={heading}
       stage={stage}
+      stageRef={stageRef}
       stageClassName="bg-black"
-      caption={caption}
-      // A playing video's own controls need the whole frame.
-      hideOverlayCaption={isPlaying}
-      phoneOrder="caption-first"
+      caption={
+        <VideoCaption
+          video={activeVideo}
+          stats={activeStats}
+          comments={activeComments}
+          settled={activeSettled}
+          commentsOpen={showComments}
+          onToggleComments={() => setShowComments((v) => !v)}
+          commentsId={commentsId}
+        />
+      }
+      captionPlacement="under"
       queueCount={filteredVideos.length}
       queue={
-        <ul data-testid="video-thumbnails" aria-label="Videos" className={THEATER_QUEUE_LIST}>
-          {filteredVideos.map((video) => (
+        <ul
+          ref={listRef}
+          data-testid="video-thumbnails"
+          aria-label="Videos"
+          className={THEATER_QUEUE_LIST}
+        >
+          {filteredVideos.map((video, index) => (
             <VideoThumbnail
               key={video.id ?? video.key}
               video={video}
               isActive={video.key === activeVideo.key}
               isPlaying={isPlaying}
-              onClick={() => handleVideoSelect(video)}
+              onClick={() => handleQueueSelect(video, index)}
               onUnavailable={markUnavailable}
               metadata={videoMetadata.get(video.key)}
             />
@@ -524,9 +511,7 @@ export function VideoGallery({ videos, mediaId, mediaType, className }: VideoGal
       }
       footer={
         showComments && activeComments.length > 0 ? (
-          <div className="hidden max-w-3xl md:block">
-            <VideoComments comments={activeComments} />
-          </div>
+          <VideoComments key={activeVideo.key} id={commentsId} comments={activeComments} />
         ) : null
       }
     />

@@ -29,7 +29,7 @@ export { ContentWarningLink } from "./content-warning-link";
 export { ScrollContainer, useScrollDrag } from "./scroll-container";
 export { MediaScroller } from "./media-scroller";
 export { VideoGallery, VideoCard, sortVideos } from "./video-gallery";
-export { VideoComments, VideoCommentsPreview } from "./video-comments";
+export { VideoComments } from "./video-comments";
 export { ImageGallery } from "./image-gallery";
 
 // Related content components

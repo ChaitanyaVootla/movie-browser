@@ -1,171 +1,168 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import { ThumbsUp, MessageCircle, ChevronDown, ChevronUp, Heart } from "lucide-react";
+import { ChevronDown, Heart, MessageCircle, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { formatViewCount, formatRelativeTime } from "@/lib/youtube-utils";
+import { formatRelativeTime } from "@/lib/youtube-utils";
 import type { YouTubeComment } from "@/types";
+import { compactCount } from "./audience-pulse";
+import { YouTubeAvatar } from "./youtube-avatar";
 
-interface VideoCommentsProps {
-  comments: YouTubeComment[];
-  isLoading?: boolean;
-  className?: string;
-}
+/** Comments shown before "Show more". */
+const FIRST_COMMENTS = 4;
+/** A comment longer than this is cut to four lines until asked for. */
+const LONG_COMMENT = 280;
 
 /**
- * Single comment item
+ * The row under the video's stats: the top YouTube comment on one line, which
+ * opens and closes the list (`VideoComments`). While the list is open it names
+ * it instead, so the top comment is never shown twice.
  */
-function CommentItem({
-  comment,
-  isExpanded: initialExpanded = false,
+export function VideoCommentsToggle({
+  topComment,
+  total,
+  open,
+  onToggle,
+  controls,
 }: {
-  comment: YouTubeComment;
-  isExpanded?: boolean;
+  topComment: YouTubeComment;
+  /** YouTube's own comment count (we hold only the top ones), 0 when unknown. */
+  total: number;
+  open: boolean;
+  onToggle: () => void;
+  /** id of the list it opens. */
+  controls: string;
 }) {
-  const [isExpanded, setIsExpanded] = useState(initialExpanded);
-  const isLongComment = comment.textOriginal.length > 200;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={open ? controls : undefined}
+      className={cn(
+        "flex h-11 w-full min-w-0 items-center gap-2.5 rounded-lg bg-muted/50 px-3 text-left text-sm outline-none",
+        "transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+        "animate-in fade-in duration-300 motion-reduce:animate-none"
+      )}
+    >
+      {open ? (
+        <span className="min-w-0 flex-1 truncate font-medium">Comments from YouTube</span>
+      ) : (
+        <>
+          <YouTubeAvatar
+            src={topComment.author.profileImageUrl}
+            name={topComment.author.displayName}
+            className="h-6 w-6 text-xs"
+          />
+          <span className="min-w-0 flex-1 truncate text-foreground/80">
+            <span className="sr-only">Top YouTube comment: </span>
+            {topComment.textOriginal}
+          </span>
+        </>
+      )}
+      <span className="flex flex-shrink-0 items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground">
+        {total > 0 && (
+          <>
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden />
+            {compactCount(total)}
+            <span className="sr-only"> comments</span>
+          </>
+        )}
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 transition-transform duration-200 motion-reduce:transition-none",
+            open && "rotate-180"
+          )}
+          aria-hidden
+        />
+      </span>
+    </button>
+  );
+}
+
+function CommentItem({ comment }: { comment: YouTubeComment }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = comment.textOriginal.length > LONG_COMMENT;
 
   return (
-    <div className="flex gap-2.5 py-2">
-      {/* Author avatar */}
-      <div className="relative h-6 w-6 flex-shrink-0 rounded-full overflow-hidden bg-muted">
-        {comment.author.profileImageUrl && (
-          <Image
-            src={comment.author.profileImageUrl}
-            alt={comment.author.displayName}
-            fill
-            className="object-cover"
-            sizes="24px"
-            unoptimized
-          />
-        )}
-      </div>
-
-      {/* Comment content */}
-      <div className="flex-1 min-w-0 space-y-0.5">
-        {/* Author name and date */}
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-          <span className="font-medium text-foreground/80 truncate">
+    <li className="flex min-w-0 gap-3">
+      <YouTubeAvatar
+        src={comment.author.profileImageUrl}
+        name={comment.author.displayName}
+        className="h-8 w-8 text-xs"
+      />
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
+          <span className="truncate font-medium text-foreground/80">
             {comment.author.displayName}
           </span>
-          <span>{formatRelativeTime(comment.publishedAt)}</span>
-        </div>
-
-        {/* Comment text */}
-        <div
+          <span className="flex-shrink-0">{formatRelativeTime(comment.publishedAt)}</span>
+        </p>
+        {/* Plain text, never YouTube's HTML (`textDisplay`). */}
+        <p
           className={cn(
-            "text-xs text-foreground/90 leading-relaxed",
-            !isExpanded && isLongComment && "line-clamp-2"
+            "whitespace-pre-line text-sm leading-relaxed text-foreground/90 [overflow-wrap:anywhere]",
+            long && !expanded && "line-clamp-4"
           )}
-          dangerouslySetInnerHTML={{ __html: comment.textDisplay }}
-        />
-
-        {/* Show more/less for long comments */}
-        {isLongComment && (
+        >
+          {comment.textOriginal}
+        </p>
+        {long && (
           <button
-            onClick={() => setIsExpanded(!isExpanded)}
-            className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className="min-h-10 text-xs font-medium text-muted-foreground hover:text-foreground md:min-h-6"
           >
-            {isExpanded ? "less" : "more"}
+            {expanded ? "Show less" : "Read more"}
           </button>
         )}
-
-        {/* Like count and reply count - compact */}
-        <div className="flex items-center gap-2.5 text-muted-foreground text-[10px]">
-          <div className="flex items-center gap-0.5">
-            <ThumbsUp className="h-2.5 w-2.5" />
-            <span>{formatViewCount(comment.likeCount)}</span>
-          </div>
-
-          {comment.isHearted && <Heart className="h-2.5 w-2.5 text-red-500 fill-current" />}
-
+        <p className="flex items-center gap-3 text-xs font-medium tabular-nums text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <ThumbsUp className="h-3 w-3" aria-hidden />
+            {compactCount(comment.likeCount)}
+            <span className="sr-only"> likes</span>
+          </span>
           {comment.replyCount > 0 && (
-            <div className="flex items-center gap-0.5">
-              <MessageCircle className="h-2.5 w-2.5" />
-              <span>{comment.replyCount}</span>
-            </div>
+            <span className="inline-flex items-center gap-1">
+              <MessageCircle className="h-3 w-3" aria-hidden />
+              {compactCount(comment.replyCount)}
+              <span className="sr-only"> replies</span>
+            </span>
           )}
-        </div>
+          {comment.isHearted && (
+            <Heart className="h-3 w-3 fill-current" role="img" aria-label="Liked by the channel" />
+          )}
+        </p>
       </div>
-    </div>
+    </li>
   );
 }
 
-/**
- * Video comments section component - in a card
- */
-export function VideoComments({ comments, isLoading = false, className }: VideoCommentsProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
-
-  if (isLoading && comments.length === 0) {
-    return (
-      <div className={cn("rounded-lg bg-muted/30 p-3", className)}>
-        <div className="flex gap-2.5">
-          <div className="h-6 w-6 rounded-full bg-muted animate-pulse" />
-          <div className="flex-1 space-y-1.5">
-            <div className="h-2.5 w-24 bg-muted animate-pulse rounded" />
-            <div className="h-3 w-full bg-muted animate-pulse rounded" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (comments.length === 0 && !isLoading) {
-    return null;
-  }
-
-  const firstComment = comments[0];
+/** The video's top YouTube comments, opened from `VideoCommentsToggle`. */
+export function VideoComments({ comments, id }: { comments: YouTubeComment[]; id?: string }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? comments : comments.slice(0, FIRST_COMMENTS);
 
   return (
-    <div className={cn("rounded-lg bg-muted/30 overflow-hidden", className)}>
-      {/* Collapsed view: first comment + show more */}
-      {!isExpanded && (
-        <div className="p-3">
-          <CommentItem comment={firstComment} isExpanded />
-          {comments.length > 1 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full h-6 text-[11px] text-muted-foreground hover:text-foreground mt-1 -mb-1"
-              onClick={() => setIsExpanded(true)}
-            >
-              Show more <ChevronDown className="h-3 w-3 ml-1" />
-            </Button>
-          )}
-        </div>
-      )}
-
-      {/* Expanded view: scrollable list */}
-      {isExpanded && (
-        <div className="p-3">
-          <div className="flex items-center justify-end mb-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-5 text-[10px] text-muted-foreground hover:text-foreground px-2"
-              onClick={() => setIsExpanded(false)}
-            >
-              <ChevronUp className="h-2.5 w-2.5 mr-0.5" /> Less
-            </Button>
-          </div>
-          <ScrollArea className="h-[250px]">
-            <div className="space-y-1 pr-3">
-              {comments.map((comment) => (
-                <CommentItem key={comment.id} comment={comment} />
-              ))}
-            </div>
-          </ScrollArea>
-        </div>
+    <div
+      id={id}
+      className="space-y-4 animate-in fade-in duration-200 motion-reduce:animate-none"
+    >
+      <ul
+        aria-label="Comments from YouTube"
+        className="grid grid-cols-1 items-start gap-x-10 gap-y-5 lg:grid-cols-2"
+      >
+        {shown.map((comment) => (
+          <CommentItem key={comment.id} comment={comment} />
+        ))}
+      </ul>
+      {shown.length < comments.length && (
+        <Button variant="secondary" size="sm" className="h-10 md:h-8" onClick={() => setAll(true)}>
+          Show {comments.length - shown.length} more
+        </Button>
       )}
     </div>
   );
-}
-
-// Deprecated
-export function VideoCommentsPreview() {
-  return null;
 }
