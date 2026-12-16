@@ -595,6 +595,8 @@ export interface YouTubeComment {
   updatedAt: string;
   replyCount: number;
   isHearted: boolean;
+  /** Same-origin address of the attached image or GIF, when there is one. */
+  imagePath?: string;
 }
 
 export interface YouTubeCommentsResponse {

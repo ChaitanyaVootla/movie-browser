@@ -1170,6 +1170,15 @@ What ships instead (no per-component edits):
   because a rate limit is not a blocked network and the flag sends every TMDB image
   through our origin for a day. Test it by fulfilling `yt3.ggpht.com/**` with a 429 in
   Playwright, not by waiting for a real one.
+- **Images and GIFs in YouTube comments: `/yt-comment-img/<commentId>/<sig>` (Dec 16
+  2026).** The Data API has had `comment.snippet.imageUrl` since Sep 30 2026, but it is a
+  signed link that dies after SIX HOURS, and we keep comments 1 to 7 days. So never store
+  or send that URL: `videos.top_comments` keeps `hasImage`, and the route asks
+  `comments.list` for a fresh link (one quota unit) and streams the picture, edge-cached a
+  week. The HMAC (`AUTH_SECRET`) is what stops anyone walking comment ids to spend the
+  day's quota; rotating the secret only changes the addresses. Comments stored before that
+  deploy have no `hasImage` until their normal refresh. About 1 comment in 90 has one, on
+  new trailers; they are 230 to 350KB animated WebP.
 - **Country flags are self-hosted (Nov 19 2026).** `flagcdn.com` was blocked on the same
   networks; the nav-bar flag (the only image a signed-out visitor sees top-right) showed as a
   broken image. Flags now live in `public/images/flags/<iso2>.png` (flagcdn's w40 set, 252

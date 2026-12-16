@@ -38,7 +38,7 @@ export const THEATER_GRID = {
   under:
     "[grid-template-areas:'stage'_'caption'_'queue'] lg:[grid-template-areas:'stage_queue'_'caption_queue']",
   "under-footer":
-    "[grid-template-areas:'stage'_'caption'_'footer'_'queue'] lg:[grid-template-areas:'stage_queue'_'caption_queue'_'footer_footer']",
+    "[grid-template-areas:'stage'_'caption'_'footer'_'queue'] lg:[grid-template-areas:'stage_queue'_'caption_queue'_'footer_queue']",
 } as const;
 
 export const THEATER_GRID_BASE = [

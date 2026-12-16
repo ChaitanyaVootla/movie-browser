@@ -67,7 +67,7 @@ describe("TheaterLayout", () => {
     expect(THEATER_GRID.under).not.toContain("xl:");
   });
 
-  it("gives an `under` footer its own row right after the caption, and none without one", () => {
+  it("gives an `under` footer its own row right after the caption, in the stage's column, and none without one", () => {
     const grid = (root: HTMLElement) =>
       root.querySelector("[data-theater-stage]")?.parentElement?.getAttribute("class") ?? "";
     expect(grid(html({ captionPlacement: "under" }))).not.toContain("footer");
@@ -77,7 +77,7 @@ describe("TheaterLayout", () => {
     const parts = [...root.querySelectorAll("[data-theater-footer], [data-theater-queue]")];
     expect(parts[0].hasAttribute("data-theater-footer")).toBe(true);
     expect(grid(root)).toContain("'caption'_'footer'_'queue'");
-    expect(grid(root)).toContain("'caption_queue'_'footer_footer'");
+    expect(grid(root)).toContain("'caption_queue'_'footer_queue'");
   });
 
   it("puts the queue strip or the caption first on phones", () => {

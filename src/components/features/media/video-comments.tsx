@@ -1,16 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Heart, MessageCircle, ThumbsUp } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Image from "next/image";
+import { ChevronDown, Heart, ImageIcon, MessageCircle, ThumbsUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "@/lib/youtube-utils";
 import type { YouTubeComment } from "@/types";
 import { compactCount } from "./audience-pulse";
 import { YouTubeAvatar } from "./youtube-avatar";
 
-/** Comments shown before "Show more". */
-const FIRST_COMMENTS = 4;
 /** A comment longer than this is cut to four lines until asked for. */
 const LONG_COMMENT = 280;
 
@@ -57,8 +55,11 @@ export function VideoCommentsToggle({
           />
           <span className="min-w-0 flex-1 truncate text-foreground/80">
             <span className="sr-only">Top YouTube comment: </span>
-            {topComment.textOriginal}
+            {topComment.textOriginal.trim() || "Posted an image"}
           </span>
+          {topComment.imagePath && (
+            <ImageIcon className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden />
+          )}
         </>
       )}
       <span className="flex flex-shrink-0 items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground">
@@ -81,6 +82,29 @@ export function VideoCommentsToggle({
   );
 }
 
+/**
+ * The image or GIF attached to a comment. Its size is unknown, so the box has a
+ * fixed height (nothing under it moves when it loads). Gone if it fails: the comment
+ * may have been deleted on YouTube since.
+ */
+function CommentImage({ src, author }: { src: string; author: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <span className="relative my-1 block h-40 w-full max-w-72">
+      <Image
+        src={src}
+        alt={`Image posted by ${author}`}
+        fill
+        sizes="288px"
+        className="rounded-lg object-contain object-left"
+        onError={() => setFailed(true)}
+        unoptimized
+      />
+    </span>
+  );
+}
+
 function CommentItem({ comment }: { comment: YouTubeComment }) {
   const [expanded, setExpanded] = useState(false);
   const long = comment.textOriginal.length > LONG_COMMENT;
@@ -99,15 +123,17 @@ function CommentItem({ comment }: { comment: YouTubeComment }) {
           </span>
           <span className="flex-shrink-0">{formatRelativeTime(comment.publishedAt)}</span>
         </p>
-        {/* Plain text, never YouTube's HTML (`textDisplay`). */}
-        <p
-          className={cn(
-            "whitespace-pre-line text-sm leading-relaxed text-foreground/90 [overflow-wrap:anywhere]",
-            long && !expanded && "line-clamp-4"
-          )}
-        >
-          {comment.textOriginal}
-        </p>
+        {/* Plain text, never YouTube's HTML (`textDisplay`). Empty when only an image was posted. */}
+        {comment.textOriginal.trim() && (
+          <p
+            className={cn(
+              "whitespace-pre-line text-sm leading-relaxed text-foreground/90 [overflow-wrap:anywhere]",
+              long && !expanded && "line-clamp-4"
+            )}
+          >
+            {comment.textOriginal}
+          </p>
+        )}
         {long && (
           <button
             type="button"
@@ -118,6 +144,7 @@ function CommentItem({ comment }: { comment: YouTubeComment }) {
             {expanded ? "Show less" : "Read more"}
           </button>
         )}
+        {comment.imagePath && <CommentImage src={comment.imagePath} author={comment.author.displayName} />}
         <p className="flex items-center gap-3 text-xs font-medium tabular-nums text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <ThumbsUp className="h-3 w-3" aria-hidden />
@@ -140,29 +167,29 @@ function CommentItem({ comment }: { comment: YouTubeComment }) {
   );
 }
 
-/** The video's top YouTube comments, opened from `VideoCommentsToggle`. */
+/**
+ * The video's top YouTube comments, opened from `VideoCommentsToggle`: one column
+ * that scrolls in its own box, so opening them does not push the page away.
+ */
 export function VideoComments({ comments, id }: { comments: YouTubeComment[]; id?: string }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? comments : comments.slice(0, FIRST_COMMENTS);
-
   return (
     <div
       id={id}
-      className="space-y-4 animate-in fade-in duration-200 motion-reduce:animate-none"
+      role="region"
+      aria-label="Comments from YouTube"
+      // Focusable, so the keyboard can scroll it.
+      tabIndex={0}
+      className={cn(
+        "scrollbar-thin max-h-96 overflow-y-auto rounded-lg bg-muted/50 p-3 outline-none md:p-4",
+        "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        "animate-in fade-in duration-200 motion-reduce:animate-none"
+      )}
     >
-      <ul
-        aria-label="Comments from YouTube"
-        className="grid grid-cols-1 items-start gap-x-10 gap-y-5 lg:grid-cols-2"
-      >
-        {shown.map((comment) => (
+      <ul className="max-w-3xl space-y-5">
+        {comments.map((comment) => (
           <CommentItem key={comment.id} comment={comment} />
         ))}
       </ul>
-      {shown.length < comments.length && (
-        <Button variant="secondary" size="sm" className="h-10 md:h-8" onClick={() => setAll(true)}>
-          Show {comments.length - shown.length} more
-        </Button>
-      )}
     </div>
   );
 }

@@ -67,7 +67,7 @@ export function TheaterLayout({
   hideOverlayCaption?: boolean;
   /** The list of entries (a `ul` with `THEATER_QUEUE_LIST`). */
   queue: ReactNode;
-  /** `under` only: right under the caption, full width from 1024px (comments opened on request). */
+  /** `under` only: right under the caption, in the stage's column (comments opened on request). The queue grows with it. */
   footer?: ReactNode;
   className?: string;
 }) {
@@ -97,7 +97,7 @@ export function TheaterLayout({
             visible node, so with the strip first, comments added above it threw the
             page past them. */}
         {under && footer && (
-          <div className="min-w-0 [grid-area:footer]" data-theater-footer="">
+          <div className="-mt-2 min-w-0 [grid-area:footer]" data-theater-footer="">
             {footer}
           </div>
         )}

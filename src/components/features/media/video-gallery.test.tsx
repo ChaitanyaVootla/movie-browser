@@ -392,22 +392,33 @@ describe("VideoGallery — comments, views and avatars", () => {
   it("shows the top comment, opens the list in plain text, and closes it on a switch", async () => {
     await renderGallery();
     expect(await toggle()).toHaveTextContent("abc123 says 0");
-    expect(screen.queryByRole("list", { name: "Comments from YouTube" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Comments from YouTube" })).toBeNull();
 
     fireEvent.click(await toggle());
-    const list = screen.getByRole("list", { name: "Comments from YouTube" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+    // One column in its own scroll box: every comment is there at once.
+    const list = screen.getByRole("region", { name: "Comments from YouTube" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(8);
     // YouTube's HTML is never rendered.
     expect(list.querySelector("img")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show 4 more" }));
-    expect(within(list).getAllByRole("listitem")).toHaveLength(8);
 
     // Playing the shown video keeps the list open; another video closes it.
     pressPlay();
-    expect(screen.getByRole("list", { name: "Comments from YouTube" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Comments from YouTube" })).toBeInTheDocument();
     fireEvent.click(within(screen.getByTestId("video-thumbnails")).getByRole("button", { name: /Teaser/ }));
-    expect(screen.queryByRole("list", { name: "Comments from YouTube" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Comments from YouTube" })).toBeNull();
     expect(await toggle()).toHaveTextContent("def456 says 0");
+  });
+
+  it("shows an attached image, says so when there is no text, and drops one that fails", async () => {
+    const { VideoComments, VideoCommentsToggle } = await import("./video-comments");
+    const gif = { ...comment("gif", ""), imagePath: "/yt-comment-img/gif/sig" };
+    render(<VideoCommentsToggle topComment={gif} total={1} open={false} onToggle={() => {}} controls="c" />);
+    expect(screen.getByRole("button")).toHaveTextContent("Posted an image");
+    render(<VideoComments comments={[gif]} />);
+    const img = screen.getByRole("img", { name: "Image posted by @gif" });
+    expect(img.getAttribute("src")).toContain("/yt-comment-img/gif/sig");
+    fireEvent.error(img);
+    await waitFor(() => expect(screen.queryByRole("img", { name: /Image posted/ })).toBeNull());
   });
 
   it("shows the views on the other queue entries", async () => {

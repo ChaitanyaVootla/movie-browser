@@ -1308,8 +1308,11 @@ A real image (a portrait, a logo, a still) is always fine.
   stay). Monochrome on purpose: green/red are go/stop feedback only, and the
   percent and thumbs carry the meaning. Then one 44px `bg-muted/50` row with the
   **top YouTube comment** on one line and the comment count, on phones too; it
-  opens the comments (plain text, four, then "Show n more", two columns from
-  1024px) right under it, above the strip on phones. Every part's height is held
+  opens the comments right under it, above the strip on phones: ONE column of plain
+  text (`max-w-3xl`) scrolling in its own `bg-muted/50` box, 24rem tall at most, in
+  the stage's column, with the queue panel growing beside it (owner, 16 Dec 2026: two
+  columns down the page read as odd). A comment's image or GIF sits under its text,
+  160px tall. Every part's height is held
   while the numbers load, so a switch moves nothing. Phones: stage, caption, then
   the strip; from 1024px the queue panel is the stage and caption's height.
   Picking from the queue plays the video, brings the stage into view if it is

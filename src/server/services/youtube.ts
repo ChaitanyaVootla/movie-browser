@@ -13,6 +13,7 @@
 import { cachedFetch, cacheGet, cacheSet } from "@/lib/cache";
 import { dataLogger } from "@/lib/logger";
 import { getVideoDislike } from "./youtube-dislike";
+import { commentImagePath } from "./youtube-comment-image";
 import type {
   YouTubeVideoStats,
   YouTubeComment,
@@ -192,6 +193,8 @@ interface YouTubeCommentThreadsResponse {
           likeCount: number;
           publishedAt: string;
           updatedAt: string;
+          /** Signed link, dead after six hours: never store it (youtube-comment-image.ts). */
+          imageUrl?: string;
         };
       };
       totalReplyCount: number;
@@ -390,7 +393,7 @@ export async function getVideoComments(
     return { comments: [], totalCount: 0 };
   }
 
-  const cacheKey = `comments:${videoId}:${maxResults}:${pageToken || "first"}`;
+  const cacheKey = `comments:v2:${videoId}:${maxResults}:${pageToken || "first"}`;
 
   // Check cache first
   const cached = cacheGet<YouTubeCommentsResponse>("youtube", cacheKey);
@@ -447,6 +450,7 @@ export async function getVideoComments(
         updatedAt: comment.updatedAt,
         replyCount: item.snippet.totalReplyCount,
         isHearted: false, // Would need additional API call to check
+        ...(comment.imageUrl ? { imagePath: commentImagePath(item.id) } : {}),
       };
     });
 
@@ -464,6 +468,43 @@ export async function getVideoComments(
   } catch (error) {
     console.error("Failed to fetch comments:", error);
     return { comments: [], totalCount: 0 };
+  }
+}
+
+/**
+ * A fresh link to the image attached to a comment (one quota unit), or null:
+ * no image any more, comment deleted, or the API is out of quota.
+ */
+export async function getCommentImageUrl(commentId: string): Promise<string | null> {
+  if (!YOUTUBE_API_KEY || isYouTubeQuotaBackoff()) return null;
+  try {
+    const url = new URL(`${YOUTUBE_API_BASE}/comments`);
+    url.searchParams.set("part", "snippet");
+    url.searchParams.set("id", commentId);
+    url.searchParams.set("key", YOUTUBE_API_KEY);
+    const response = await fetch(url.toString(), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      const reason = await readYouTubeErrorReason(response);
+      if (classifyYouTubeError(response.status, reason) === "quota") {
+        noteYouTubeQuotaExhausted("comments", response.status, reason);
+      }
+      return null;
+    }
+    const data = (await response.json()) as {
+      items?: Array<{ snippet?: { imageUrl?: string } }>;
+    };
+    const imageUrl = data.items?.[0]?.snippet?.imageUrl;
+    return imageUrl?.startsWith("https://") ? imageUrl : null;
+  } catch (error: unknown) {
+    dataLogger.warn({
+      event: "youtube_comment_image_failed",
+      commentId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
   }
 }
 

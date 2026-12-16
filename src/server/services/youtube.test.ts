@@ -20,6 +20,7 @@ vi.mock("@/lib/cache", () => ({
 
 import {
   classifyYouTubeError,
+  getCommentImageUrl,
   getVideoComments,
   getVideoStats,
   __resetYouTubeQuotaBackoffForTests,
@@ -115,5 +116,51 @@ describe("getVideoComments error handling", () => {
     expect(await getVideoComments("vid5", 20)).toEqual({ comments: [], totalCount: 0 });
     expect(consoleError).toHaveBeenCalledTimes(1);
     expect(cacheStore.size).toBe(0);
+  });
+});
+
+describe("comment images", () => {
+  const ID = "UgxGikczHaY8fmN-4rZ4AaABAg";
+  const SIGNED = "https://lh3.googleusercontent.com/x?expires=6h";
+  const thread = (id: string, imageUrl?: string) => ({
+    id,
+    snippet: {
+      topLevelComment: { id, snippet: { textDisplay: "", textOriginal: "", authorDisplayName: "@a", likeCount: 1, ...(imageUrl ? { imageUrl } : {}) } },
+      totalReplyCount: 0,
+    },
+  });
+  beforeEach(() => {
+    cacheStore.clear();
+    __resetYouTubeQuotaBackoffForTests();
+    vi.stubEnv("AUTH_SECRET", "test-secret");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("gives our own address, never YouTube's expiring link", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ items: [thread(ID, SIGNED), thread("UgxNoImage-0000000000")] })));
+    const { comments } = await getVideoComments("vid12345678");
+    expect(comments[0].imagePath).toMatch(new RegExp(`^/yt-comment-img/${ID}/`));
+    expect(comments[1]).not.toHaveProperty("imagePath");
+    expect(JSON.stringify([...cacheStore.values()])).not.toContain("expires=6h");
+  });
+
+  it("asks YouTube for a fresh link, and gives null when there is none", async () => {
+    const fetchMock = vi.fn(async (_url: string) => Response.json({ items: [{ snippet: { imageUrl: SIGNED } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await getCommentImageUrl(ID)).toBe(SIGNED);
+    expect(fetchMock.mock.calls[0][0]).toContain(`id=${ID}`);
+    fetchMock.mockResolvedValueOnce(Response.json({ items: [] }));
+    expect(await getCommentImageUrl(ID)).toBeNull();
+  });
+
+  it("stops asking once the quota is spent", async () => {
+    const fetchMock = vi.fn(async () => errorResponse(403, "quotaExceeded"));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await getCommentImageUrl(ID)).toBeNull();
+    expect(await getCommentImageUrl(ID)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

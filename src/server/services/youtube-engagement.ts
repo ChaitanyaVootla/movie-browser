@@ -20,6 +20,7 @@
 import { prisma } from "@/server/db/postgres";
 import { getVideoStats, lookupVideoDislike, getVideoComments } from "./youtube";
 import { dislikeCountToStore } from "./youtube-dislike";
+import { commentImagePath } from "./youtube-comment-image";
 import type { YouTubeVideoStats, YouTubeComment } from "@/types";
 import { dataLogger } from "@/lib/logger";
 
@@ -228,6 +229,36 @@ export async function getVideoEngagement(
   }
 }
 
+/** A comment as kept in `videos.top_comments` (JSON). */
+type StoredComment = {
+  id: string;
+  author: string;
+  authorChannel: string;
+  authorImage: string;
+  text: string;
+  likeCount: number;
+  publishedAt: string;
+  replyCount: number;
+  isHearted: boolean;
+  /** An image or GIF is attached. Its link expires, so only this is kept. */
+  hasImage?: true;
+};
+
+function toStoredComment(c: YouTubeComment): StoredComment {
+  return {
+    id: c.id,
+    author: c.author.displayName,
+    authorChannel: c.author.channelUrl,
+    authorImage: c.author.profileImageUrl,
+    text: c.textOriginal,
+    likeCount: c.likeCount,
+    publishedAt: c.publishedAt,
+    replyCount: c.replyCount,
+    isHearted: c.isHearted,
+    ...(c.imagePath ? { hasImage: true as const } : {}),
+  };
+}
+
 /**
  * Fetch engagement from YouTube API and store in PostgreSQL
  */
@@ -259,17 +290,7 @@ async function fetchAndStoreEngagement(video: VideoDbRecord): Promise<VideoEngag
   const dislikeCount = dislikeUpdate ?? video.dislikeCount ?? 0;
 
   // Prepare top comments for storage (serializable JSON)
-  const topCommentsJson = commentsData.comments.map((c) => ({
-    id: c.id,
-    author: c.author.displayName,
-    authorChannel: c.author.channelUrl,
-    authorImage: c.author.profileImageUrl,
-    text: c.textOriginal,
-    likeCount: c.likeCount,
-    publishedAt: c.publishedAt,
-    replyCount: c.replyCount,
-    isHearted: c.isHearted,
-  }));
+  const topCommentsJson = commentsData.comments.map(toStoredComment);
 
   // Prepare metadata for storage
   const metadataJson: VideoMetadata = {
@@ -341,17 +362,7 @@ async function fetchAndStoreDislikesAndComments(
   const dislikeCount = dislikeUpdate ?? 0;
 
   // Prepare top comments for storage
-  const topCommentsJson = commentsData.comments.map((c) => ({
-    id: c.id,
-    author: c.author.displayName,
-    authorChannel: c.author.channelUrl,
-    authorImage: c.author.profileImageUrl,
-    text: c.textOriginal,
-    likeCount: c.likeCount,
-    publishedAt: c.publishedAt,
-    replyCount: c.replyCount,
-    isHearted: c.isHearted,
-  }));
+  const topCommentsJson = commentsData.comments.map(toStoredComment);
 
   // Update PostgreSQL with dislikes and comments only
   await prisma.video.update({
@@ -397,17 +408,7 @@ function dbRecordToEngagement(video: VideoDbRecord): VideoEngagement {
   // Parse stored comments
   const topComments: YouTubeComment[] = Array.isArray(video.topComments)
     ? (
-        video.topComments as Array<{
-          id: string;
-          author: string;
-          authorChannel: string;
-          authorImage: string;
-          text: string;
-          likeCount: number;
-          publishedAt: string;
-          replyCount: number;
-          isHearted: boolean;
-        }>
+        video.topComments as unknown as StoredComment[]
       ).map((c) => ({
         id: c.id,
         author: {
@@ -422,6 +423,7 @@ function dbRecordToEngagement(video: VideoDbRecord): VideoEngagement {
         updatedAt: c.publishedAt,
         replyCount: c.replyCount,
         isHearted: c.isHearted,
+        ...(c.hasImage ? { imagePath: commentImagePath(c.id) } : {}),
       }))
     : [];
 
