@@ -18,7 +18,7 @@ import { AgentState, type AgentStateType } from "./state";
 import { createChatModel, getCurrentModelId as getProviderModelId } from "./provider";
 import { allTools } from "./tools";
 import { toolsForAudience } from "./tools/audience";
-import { buildNavigationPath } from "./tools/navigation";
+import { latestNavigation } from "./tools/navigation";
 import { getSystemPrompt } from "./prompts/system";
 import { dropUnverifiedIds, idsFromToolResults, stripLeakedReasoning, tidyTags } from "./reply-guards";
 import { clearInvocationBudget } from "./invocation-budget";
@@ -1124,24 +1124,6 @@ function getPageTypeFromContext(
 export function extractNavigation(
   state: AgentStateType
 ): { path: string; id?: number; type?: string } | null {
-  // Look through messages for navigation tool calls (path logic lives in navigation.ts)
-  for (const msg of state.messages) {
-    if (msg instanceof AIMessage && msg.tool_calls) {
-      for (const toolCall of msg.tool_calls) {
-        if (toolCall.name === "navigate_to") {
-          const args = toolCall.args as {
-            type: string;
-            id?: number;
-            query?: string;
-            key?: string;
-            username?: string;
-          };
-          const built = buildNavigationPath(args);
-          if ("error" in built) continue;
-          return { path: built.path, id: args.id, type: args.type };
-        }
-      }
-    }
-  }
-  return null;
+  // This turn only; path logic lives in navigation.ts.
+  return latestNavigation(state.messages);
 }

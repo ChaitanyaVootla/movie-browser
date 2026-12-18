@@ -31,3 +31,20 @@ describe("navigate_to paths", () => {
     }
   });
 });
+
+describe("latestNavigation", () => {
+  it("returns only the current turn's navigation, not one from an earlier turn", async () => {
+    const { AIMessage, HumanMessage, ToolMessage } = await import("@langchain/core/messages");
+    const { latestNavigation } = await import("./navigation");
+    const navCall = (id: number) =>
+      new AIMessage({ content: "", tool_calls: [{ id: `c${id}`, name: "navigate_to", args: { type: "movie", id } }] });
+    const earlier = [new HumanMessage("take me to Dune"), navCall(438631), new ToolMessage({ content: "{}", tool_call_id: "c438631" }), new AIMessage("Off you go.")];
+
+    expect(latestNavigation([...earlier, new HumanMessage("is it long?"), new AIMessage("2h35.")])).toBeNull();
+    expect(latestNavigation([...earlier, new HumanMessage("now Arrival"), navCall(329865), new AIMessage("Go.")])).toEqual({
+      path: "/movie/329865",
+      id: 329865,
+      type: "movie",
+    });
+  });
+});

@@ -142,6 +142,34 @@ export function buildNavigationPath(input: {
   }
 }
 
+/** The parts of a LangChain message this reads (duck-typed: no class import needed). */
+interface MessageLike {
+  getType(): string;
+  tool_calls?: { name: string; args: Record<string, unknown> }[];
+}
+
+/**
+ * The navigation the CURRENT turn asked for: the last navigate_to call after
+ * the latest user message. The thread holds every earlier turn too, so
+ * scanning all of it re-offered an old "Go to page" on every later reply.
+ */
+export function latestNavigation(
+  messages: readonly MessageLike[]
+): { path: string; id?: number; type?: string } | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i];
+    if (msg.getType() === "human") return null;
+    const calls = msg.tool_calls ?? [];
+    for (let j = calls.length - 1; j >= 0; j--) {
+      if (calls[j].name !== "navigate_to") continue;
+      const args = calls[j].args as { type: string; id?: number; query?: string; key?: string; username?: string };
+      const built = buildNavigationPath(args);
+      if (!("error" in built)) return { path: built.path, id: args.id, type: args.type };
+    }
+  }
+  return null;
+}
+
 /**
  * Navigate to a page in the app
  *
