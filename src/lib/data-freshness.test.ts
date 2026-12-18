@@ -58,4 +58,35 @@ describe("isSeriesCoreStale", () => {
   it("never-fetched is stale", () => {
     expect(isSeriesCoreStale(base, NOW)).toBe(true);
   });
+
+  // Dec 2026: a returning show between seasons sat on the 30/90-day cadence of
+  // its last airing, so a newly announced season reached PG only weeks later
+  // (or when its first episode aired). Running shows refresh at least weekly.
+  it("refreshes a running series between seasons at least weekly", () => {
+    const between = { ...base, lastEpisodeAirDate: daysAgo(400), tmdbUpdatedAt: daysAgo(8) };
+    expect(isSeriesCoreStale(between, NOW)).toBe(false); // ended-style cadence
+    expect(isSeriesCoreStale({ ...between, status: "Returning Series" }, NOW)).toBe(true);
+    expect(isSeriesCoreStale({ ...between, status: "In Production" }, NOW)).toBe(true);
+    expect(isSeriesCoreStale({ ...between, inProduction: true }, NOW)).toBe(true);
+    expect(
+      isSeriesCoreStale({ ...between, status: "Returning Series", tmdbUpdatedAt: daysAgo(3) }, NOW)
+    ).toBe(false);
+  });
+
+  it("keeps the slow cadence for ended or canceled series", () => {
+    const ended = { ...base, lastEpisodeAirDate: daysAgo(400), tmdbUpdatedAt: daysAgo(20) };
+    expect(isSeriesCoreStale({ ...ended, status: "Ended", inProduction: false }, NOW)).toBe(false);
+    expect(isSeriesCoreStale({ ...ended, status: "Canceled" }, NOW)).toBe(false);
+  });
+
+  it("does not slow down a running series that is airing now", () => {
+    // Daily cadence from a recent airing wins over the weekly cap.
+    const airing = {
+      ...base,
+      status: "Returning Series",
+      lastEpisodeAirDate: daysAgo(3),
+      tmdbUpdatedAt: daysAgo(2),
+    };
+    expect(isSeriesCoreStale(airing, NOW)).toBe(true);
+  });
 });

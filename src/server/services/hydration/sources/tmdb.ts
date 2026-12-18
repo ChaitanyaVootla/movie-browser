@@ -408,44 +408,58 @@ export async function fetchAllSeasonEpisodes(
   seasons: TmdbSeriesData["seasons"]
 ): Promise<TmdbSeasonWithEpisodes[]> {
   const limit = pLimit(SEASON_FETCH_CONCURRENCY);
-  // Filter out seasons with no episodes
-  const seasonsToFetch = seasons.filter((s) => s.episode_count > 0);
+  const fetchCount = seasons.filter((s) => s.episode_count > 0).length;
 
-  hydrationDebug(`[Hydration/TMDB] Fetching ${seasonsToFetch.length} seasons for series ${seriesId}`);
+  hydrationDebug(`[Hydration/TMDB] Fetching ${fetchCount} seasons for series ${seriesId}`);
 
-  // Fetch all seasons in parallel using the central TMDB service (has retry logic)
-  const seasonPromises = seasonsToFetch.map((season) =>
-    limit(async () => {
-      try {
-        const data = await getTmdbSeasonDetails(seriesId, season.season_number);
-        const episodes = (data.episodes as TmdbEpisode[]) || [];
+  // Fetch all seasons in parallel using the central TMDB service (has retry logic).
+  // A season TMDB lists with 0 episodes (announced, episodes not entered yet) is
+  // KEPT with an authoritative empty list and no per-season call. Dropping it
+  // (Dec 2026 bug) meant the upsert never wrote its row, so the series page and
+  // season picker hid an announced season until TMDB listed its episodes,
+  // usually right before it aired.
+  const seasonPromises = seasons.map((season) =>
+    season.episode_count > 0
+      ? limit(async () => {
+          try {
+            const data = await getTmdbSeasonDetails(seriesId, season.season_number);
+            const episodes = (data.episodes as TmdbEpisode[]) || [];
 
-        hydrationDebug(`[Hydration/TMDB] Season ${season.season_number}: ${episodes.length} episodes`);
+            hydrationDebug(
+              `[Hydration/TMDB] Season ${season.season_number}: ${episodes.length} episodes`
+            );
 
-        return {
-          id: data.id as number,
-          season_number: data.season_number as number,
-          name: data.name as string,
-          overview: data.overview as string | null,
-          poster_path: data.poster_path as string | null,
-          air_date: data.air_date as string | null,
-          episode_count: episodes.length || season.episode_count,
-          episodes,
-        } as TmdbSeasonWithEpisodes;
-      } catch (error) {
-        console.warn(`[Hydration/TMDB] Failed to fetch season ${season.season_number}:`, error);
-        // No `episodes` key: "unknown", so the upsert keeps the stored episodes.
-        return {
+            return {
+              id: data.id as number,
+              season_number: data.season_number as number,
+              name: data.name as string,
+              overview: data.overview as string | null,
+              poster_path: data.poster_path as string | null,
+              air_date: data.air_date as string | null,
+              episode_count: episodes.length || season.episode_count,
+              episodes,
+            } as TmdbSeasonWithEpisodes;
+          } catch (error) {
+            console.warn(`[Hydration/TMDB] Failed to fetch season ${season.season_number}:`, error);
+            // No `episodes` key: "unknown", so the upsert keeps the stored episodes.
+            return {
+              ...season,
+              overview: season.overview || null,
+            } as TmdbSeasonWithEpisodes;
+          }
+        })
+      : Promise.resolve({
           ...season,
           overview: season.overview || null,
-        } as TmdbSeasonWithEpisodes;
-      }
-    })
+          episodes: [],
+        } as TmdbSeasonWithEpisodes)
   );
 
   const results = await Promise.all(seasonPromises);
   const totalEpisodes = results.reduce((sum, s) => sum + (s.episodes?.length ?? 0), 0);
-  hydrationDebug(`[Hydration/TMDB] Total: ${totalEpisodes} episodes across ${results.length} seasons`);
+  hydrationDebug(
+    `[Hydration/TMDB] Total: ${totalEpisodes} episodes across ${results.length} seasons`
+  );
 
   return results;
 }

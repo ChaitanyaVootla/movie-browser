@@ -81,6 +81,23 @@ export interface SeriesFreshnessInput {
   lastAirDate: Date | null;
   lastEpisodeAirDate: Date | null;
   nextEpisodeAirDate: Date | null;
+  /** TMDB status ("Returning Series", "In Production", "Planned", "Ended", ...). */
+  status?: string | null;
+  inProduction?: boolean | null;
+}
+
+/** TMDB statuses of a series that will air more episodes. */
+const RUNNING_SERIES_STATUSES = new Set(["Returning Series", "In Production", "Planned"]);
+
+/**
+ * Longest core-refresh interval for a series that is still running. Between
+ * seasons its last airing can be a year old (30/90-day cadence), but TMDB adds
+ * the next season, its date and its episodes during that gap.
+ */
+export const RUNNING_SERIES_MAX_THRESHOLD = 7 * DAY_MS;
+
+export function isRunningSeries(s: Pick<SeriesFreshnessInput, "status" | "inProduction">): boolean {
+  return s.inProduction === true || (s.status != null && RUNNING_SERIES_STATUSES.has(s.status));
 }
 
 /**
@@ -94,6 +111,9 @@ export interface SeriesFreshnessInput {
  *   premiered in 2016 and aired an episode last week refreshes daily, not every
  *   90 days (the premiere anchor kept new episodes out of PG for up to 3 months).
  * - A known next episode that has aired since the last fetch makes it stale now.
+ * - A running series (returning / in production) refreshes at least weekly
+ *   (Dec 2026): on the cadence of its last airing, a newly announced season
+ *   reached PG only weeks later, or when its first episode aired.
  */
 export function isSeriesCoreStale(s: SeriesFreshnessInput, now: Date = new Date()): boolean {
   const fetchedAt = s.tmdbUpdatedAt ?? s.updatedAt;
@@ -108,5 +128,7 @@ export function isSeriesCoreStale(s: SeriesFreshnessInput, now: Date = new Date(
     .filter((d): d is Date => d instanceof Date && !isNaN(d.getTime()) && d <= now)
     .reduce<Date | null>((a, d) => (a === null || d > a ? d : a), null);
 
-  return now.getTime() - fetchedAt.getTime() > getRefreshThreshold(anchor, now);
+  const threshold = getRefreshThreshold(anchor, now);
+  const capped = isRunningSeries(s) ? Math.min(threshold, RUNNING_SERIES_MAX_THRESHOLD) : threshold;
+  return now.getTime() - fetchedAt.getTime() > capped;
 }

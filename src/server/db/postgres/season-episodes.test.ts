@@ -67,4 +67,16 @@ describe("getDefaultSeasonNumber", () => {
     expect(getDefaultSeasonNumber([{ season_number: 0 }])).toBe(0);
     expect(getDefaultSeasonNumber([])).toBe(1);
   });
+  it("opens on the latest season with episodes, not an announced empty one", () => {
+    const seasons = [
+      { season_number: 1, episode_count: 9 },
+      { season_number: 2, episode_count: 10 },
+      { season_number: 3, episode_count: 0 },
+    ];
+    expect(getDefaultSeasonNumber(seasons)).toBe(2);
+    // Once TMDB lists episodes for it, the new season becomes the default.
+    expect(getDefaultSeasonNumber([...seasons.slice(0, 2), { season_number: 3, episode_count: 8 }])).toBe(3);
+    // Only announced seasons: still pick the latest regular one.
+    expect(getDefaultSeasonNumber([{ season_number: 1, episode_count: 0 }])).toBe(1);
+  });
 });

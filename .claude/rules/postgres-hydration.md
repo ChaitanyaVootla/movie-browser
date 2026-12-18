@@ -145,8 +145,31 @@ episodes 1,619 del/min vs 52 ins/min, persons 122 upd/min, movie_countries
    the serve path schedule a FULL refresh, and the tracking actions call
    `ensureSeriesEpisodes` (TMDB → `reconcileSeasons`, refuses partial fetches)
    before writing; `setPosition` writes nothing and the action errors when no
-   episode matches. Freshness keyed on `updated_at` instead of `tmdbUpdatedAt` is
-   the deeper cause and is still open.
+   episode matches. The deeper cause (freshness keyed on `updated_at`) was fixed
+   later in Nov 2026: `isSeriesCoreStale` (`lib/data-freshness.ts`) reads
+   `tmdbUpdatedAt` and anchors cadence to the latest airing.
+
+9. **Announced seasons were dropped before the upsert (Dec 18 2026).** Owner
+   report: an upcoming season did not show on the series page, not even in the
+   season picker, until about when it aired. Cause: `fetchAllSeasonEpisodes`
+   (`sources/tmdb.ts`) filtered out seasons with `episode_count === 0` and
+   returned only the fetched ones, so `reconcileSeasons` never got (or deleted)
+   the row of a season TMDB lists before its episodes are entered. It appeared
+   once TMDB listed episodes AND a core refresh ran, which for a show between
+   seasons waited on a 30/90-day cadence (its last airing is months old).
+   Measured on prod: 113 of 790 running series lacked a TMDB season, many
+   fetched from TMDB days before (Severance S3, Wednesday S3, Bridgerton S5,
+   The Gilded Age S5; RuPaul's Drag Race S19 airing Jan 8 with a fetch 25 days
+   old). Fix: 0-episode seasons are kept with `episodes: []` (authoritative
+   empty, no per-season call; `seriesHasEpisodeGap` already ignores
+   `episodeCount: 0`), a running series (`Returning Series` / `In Production` /
+   `Planned` / `in_production`) refreshes at least weekly
+   (`RUNNING_SERIES_MAX_THRESHOLD`), and `getDefaultSeasonNumber` skips trailing
+   empty seasons so the page does not open on an empty row. Pinned by
+   `sources/tmdb.test.ts`, `data-freshness.test.ts`, `season-episodes.test.ts`.
+   Recipe that found it: pull `seasons` per running series with a
+   `BEGIN READ ONLY` psql, fetch `/tv/{id}` for the same ids, list TMDB seasons
+   missing from PG, and read `tmdb_updated_at` next to each.
 
 Also: the person-page write-back (`services/person-persist.ts`) is
 change-detected (one read, write only changed fields).
