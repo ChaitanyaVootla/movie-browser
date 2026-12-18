@@ -16,6 +16,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { getUserIdForDb } from "@/lib/user-id";
 import { checkSpeakRateLimit, getClientIp } from "@/server/ai/chat-rate-limit";
+import { CROSS_SITE_ERROR, isSameSiteRequest } from "@/server/ai/request-origin";
 import {
   DailyCharBudget,
   TTS_DAILY_CHAR_BUDGET,
@@ -49,6 +50,9 @@ function dailyBudget(): DailyCharBudget {
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
 export async function POST(request: NextRequest) {
+  if (!isSameSiteRequest(request.headers)) {
+    return NextResponse.json({ error: CROSS_SITE_ERROR }, { status: 403, headers: NO_STORE });
+  }
   let body: unknown;
   try {
     body = await request.json();

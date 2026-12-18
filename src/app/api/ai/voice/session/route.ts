@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkTranscribeRateLimit } from "@/server/ai/chat-rate-limit";
 import { startSession } from "@/server/ai/stt-sessions";
 import { voiceOwner } from "@/server/ai/voice-owner";
+import { CROSS_SITE_ERROR, isSameSiteRequest } from "@/server/ai/request-origin";
 import { sttLanguageFor } from "@/lib/ai/stt-language";
 
 export const runtime = "nodejs";
@@ -14,6 +15,9 @@ export const runtime = "nodejs";
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
 export async function POST(request: NextRequest) {
+  if (!isSameSiteRequest(request.headers)) {
+    return NextResponse.json({ error: CROSS_SITE_ERROR }, { status: 403, headers: NO_STORE });
+  }
   const owner = await voiceOwner();
   const limit = checkTranscribeRateLimit({ userId: owner.userId, ip: owner.ip });
   if (!limit.allowed) {

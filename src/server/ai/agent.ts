@@ -22,6 +22,7 @@ import { latestNavigation } from "./tools/navigation";
 import { getSystemPrompt } from "./prompts/system";
 import { dropUnverifiedIds, idsFromToolResults, stripLeakedReasoning, tidyTags } from "./reply-guards";
 import { clearInvocationBudget } from "./invocation-budget";
+import { chatBudget } from "./chat-budget";
 import { aiLogger, usageLogger, aiToolLogger } from "@/lib/logger";
 import { calculateUsageStats, type UsageStats } from "@/lib/model-pricing";
 import { trackAIUsage } from "@/lib/analytics/track";
@@ -653,19 +654,33 @@ export async function invokeAgent(
     console.log("🎬".repeat(35) + "\n");
   }
 
-  const result = await agent.invoke(initialState, {
-    recursionLimit: MAX_RECURSION_LIMIT,
-    configurable: {
-      invocationId,
-      thread_id: effectiveThreadId,
-    },
-  });
+  const modelId = getProviderModelId();
+  const costSoFar = () =>
+    calculateUsageStats(
+      modelId,
+      ctx.turnUsages.reduce((sum, u) => sum + u.inputTokens, 0),
+      ctx.turnUsages.reduce((sum, u) => sum + u.outputTokens, 0)
+    );
+
+  let result: Awaited<ReturnType<typeof agent.invoke>>;
+  try {
+    result = await agent.invoke(initialState, {
+      recursionLimit: MAX_RECURSION_LIMIT,
+      configurable: {
+        invocationId,
+        thread_id: effectiveThreadId,
+      },
+    });
+  } catch (error: unknown) {
+    // The model calls made before the failure are billed: count them against
+    // the daily cap too.
+    chatBudget().record(costSoFar().totalCost);
+    throw error;
+  }
 
   // Calculate total token usage across all turns
-  const totalInputTokens = ctx.turnUsages.reduce((sum, u) => sum + u.inputTokens, 0);
-  const totalOutputTokens = ctx.turnUsages.reduce((sum, u) => sum + u.outputTokens, 0);
-  const modelId = getProviderModelId();
-  const usageStats = calculateUsageStats(modelId, totalInputTokens, totalOutputTokens);
+  const usageStats = costSoFar();
+  chatBudget().record(usageStats.totalCost);
 
   // Update stats with final timing
   if (ctx.invocationStats) {

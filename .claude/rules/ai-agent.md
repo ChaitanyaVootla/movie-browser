@@ -123,6 +123,21 @@ credits. Protections:
   limit is the actual cost bound (the old client-only 3-message limit was trivially bypassable
   with direct POSTs).
 - Request body is Zod-validated (message ≤4k chars, history ≤40 msgs, threadId uuid).
+- **Site-wide daily spend cap (Dec 18 2026)** — `chat-budget.ts`, `CHAT_DAILY_USD_BUDGET`
+  (default $5, UTC day). Per-visitor limits do not bound MANY IPs or accounts (100 rotating
+  IPs × 60 guest turns × ~$0.015 ≈ $90/day; one signed-in user alone spent $3.82 on Dec 4).
+  `invokeAgent` records each turn's real cost (failed turns too, from the model calls made
+  before the throw); the route refuses with 429 `reason: "daily_budget"` once today's spend
+  reaches the cap (checked BEFORE the per-visitor limit; the client shows the message and does
+  NOT open the sign-in dialog for it). In-memory, so the first request after a restart seeds
+  today's spend from ClickHouse `ai_usage` (2s timeout, fail open, retried after 5 min) — a
+  deploy does not reset the cap. Log line `chat_daily_budget_reached`. Voice keeps its own caps
+  (`TTS_DAILY_CHAR_BUDGET`, `STT_DAILY_SECONDS_BUDGET`, ~$1.20/day each).
+- **Origin check** (`request-origin.ts`) on `/api/ai/chat`, `/api/ai/speak` and
+  `/api/ai/voice/session`: `Origin` must equal the request's host or NEXT_PUBLIC_SITE_URL's,
+  else 403. Stops other websites spending Cue through their visitors; a script can forge the
+  header, so it is not the cost guard — the limits and caps are. Never call these endpoints
+  from a script without an `Origin` header (it will 403).
 
 ## Web Search Credit Budget
 

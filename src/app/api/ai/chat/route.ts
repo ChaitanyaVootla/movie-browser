@@ -14,6 +14,13 @@ import { auth } from "@/lib/auth";
 import { getUserIdForDb } from "@/lib/user-id";
 import { extractNavigation, invokeAgent, getAgentResponse, resolveMediaTags } from "@/server/ai";
 import { checkChatRateLimit, getClientIp } from "@/server/ai/chat-rate-limit";
+import {
+  CHAT_DAILY_USD_BUDGET,
+  chatBudget,
+  ensureChatBudgetSeeded,
+  secondsUntilUtcMidnight,
+} from "@/server/ai/chat-budget";
+import { CROSS_SITE_ERROR, isSameSiteRequest } from "@/server/ai/request-origin";
 import { HumanMessage, AIMessage, BaseMessage } from "@langchain/core/messages";
 import { apiLogger } from "@/lib/logger";
 
@@ -89,6 +96,10 @@ function convertHistory(history: ChatMessage[]): BaseMessage[] {
  * provides consistent client-side handling.
  */
 export async function POST(request: NextRequest) {
+  if (!isSameSiteRequest(request.headers)) {
+    apiLogger.warn({ route: "/api/ai/chat", event: "cross_site_rejected", origin: request.headers.get("origin") });
+    return NextResponse.json({ error: CROSS_SITE_ERROR, reason: "cross_site" }, { status: 403 });
+  }
   try {
     // Get numeric userId (Google sub) for database queries
     const numericUserId = await getUserIdForDb();
@@ -125,6 +136,27 @@ export async function POST(request: NextRequest) {
 
     if (!message.trim()) {
       return NextResponse.json({ error: "Message is required" }, { status: 400 });
+    }
+
+    // Site-wide daily spend cap (chat-budget.ts). Checked before the per-visitor
+    // limit so a refused turn does not use up anyone's allowance.
+    await ensureChatBudgetSeeded();
+    if (chatBudget().isExhausted()) {
+      apiLogger.warn({
+        route: "/api/ai/chat",
+        event: "chat_daily_budget_reached",
+        spentUsd: Number(chatBudget().spentToday().toFixed(4)),
+        limitUsd: CHAT_DAILY_USD_BUDGET,
+      });
+      const retryAfter = secondsUntilUtcMidnight();
+      return NextResponse.json(
+        {
+          error: "Cue has reached its limit for today. It will be back after midnight UTC.",
+          reason: "daily_budget",
+          retryAfterSeconds: retryAfter,
+        },
+        { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "private, no-store" } }
+      );
     }
 
     // Server-side rate limit — the client-side anon message limit is advisory only;

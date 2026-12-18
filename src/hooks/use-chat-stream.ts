@@ -259,7 +259,10 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
 
         if (response.status === 429) {
           // Server-side rate limit — show its friendly message instead of a generic error
-          const data = (await response.json().catch(() => null)) as { error?: string } | null;
+          const data = (await response.json().catch(() => null)) as {
+            error?: string;
+            reason?: string;
+          } | null;
           setMessages((prev) =>
             prev.map((msg) =>
               msg.id === assistantId
@@ -273,7 +276,8 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
                 : msg
             )
           );
-          if (!isAuthenticatedRef.current) setRequiresLogin(true);
+          // Signing in raises the per-visitor limit; it does not lift the site's daily cap.
+          if (!isAuthenticatedRef.current && data?.reason !== "daily_budget") setRequiresLogin(true);
           return;
         }
 
