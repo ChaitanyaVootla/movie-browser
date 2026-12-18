@@ -135,8 +135,18 @@ The `costs` type returns unified cost breakdown: `{ llmChat, llmSearchParsing, e
 `GET /api/[mediaType]/[id]/enrich` — Server-Sent Events endpoint for streaming enrichment status updates to detail pages.
 
 - Validates `mediaType` (`movie` | `series`) and `id` (positive integer) with Zod
-- **Fast path**: If ratings and AI data both exist, sends `{ type: "done", refreshing: false }` immediately
-- **Slow path**: Sends `{ type: "status", refreshing: true }`, polls PG every 3 seconds for changes (ratings, AI data), streams updates, closes after `done` or 120 second max
+- Every stream opens with a `ratings` snapshot of PG (stale cached HTML self-heals).
+- **Fast path**: no background refresh or AI enrichment is running for the title
+  (`isTitleWorkInFlight`, `src/server/services/enrichment/title-work.ts`) → snapshot + `done` at once.
+- **Slow path**: work IS running → `{ type: "status", refreshing: true }` (the "Updating" dot),
+  poll PG every 3 s, re-send ratings whenever `ratingsScrapedAt` advances, send AI when it lands,
+  `done` on the first tick after the work ends (or at 120 s).
+- **Never decide "something is coming" from PG state** (Dec 2026 bug). AI is generated only for
+  popularity >= 10 and only when a refresh runs, so ~1.25M long-tail titles never get it; the old
+  "poll until ratings scraped AND AI exists" rule showed "Updating" for 120 s on every visit to them
+  and held one of Caddy's admission slots each time. Work that the stream must wait for registers
+  with `beginTitleWork` (hydration background refresh, progressive enrichment); the registry is on
+  `globalThis` because the route handler and the page renders can be separate module instances.
 - Events: `status`, `ratings`, `ai`, `done`
 - Client: `useEnrichmentStream` hook (`src/hooks/use-enrichment-stream.ts`) uses `EventSource` API
 - Does NOT trigger enrichment directly — the Server Component render triggers hydration → progressive enrichment. SSE just observes PG state.

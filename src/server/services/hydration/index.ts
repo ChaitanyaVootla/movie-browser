@@ -59,6 +59,7 @@ import { getMovieFromPostgres } from "@/server/db/postgres/movies";
 import { getSeriesFromPostgres } from "@/server/db/postgres/series";
 import type { EnrichedData, HydrationResult, MediaType } from "./types";
 import { triggerProgressiveEnrichment } from "@/server/services/enrichment/progressive";
+import { beginTitleWork } from "@/server/services/enrichment/title-work";
 import { triggerUserEpisodeReconcile } from "@/server/services/hydration/reconcile-user-episodes";
 import pLimit from "p-limit";
 import { trackPending } from "@/lib/render-context";
@@ -153,6 +154,8 @@ function backgroundRefreshMovie(
   if (tmdbGone.has("movie", movieId)) return; // TMDB deleted it: a refresh cannot succeed
   if (backgroundRefreshSlotsFull()) return;
   inFlightMovieRefresh.add(movieId);
+  // Tells the SSE enrich stream something is on its way (title-work.ts).
+  const endWork = beginTitleWork("movie", movieId);
   void (async () => {
     try {
       const freshTmdb = tmdbData ?? (await fetchMovieFromTmdb(movieId));
@@ -182,6 +185,7 @@ function backgroundRefreshMovie(
       console.error(`[Hydration] Background movie refresh ${movieId} failed:`, e);
     } finally {
       inFlightMovieRefresh.delete(movieId);
+      endWork();
     }
   })();
 }
@@ -207,6 +211,8 @@ function backgroundRefreshSeries(
   if (tmdbGone.has("series", seriesId)) return; // TMDB deleted it: a refresh cannot succeed
   if (backgroundRefreshSlotsFull()) return;
   inFlightSeriesRefresh.add(seriesId);
+  // Tells the SSE enrich stream something is on its way (title-work.ts).
+  const endWork = beginTitleWork("series", seriesId);
   void (async () => {
     try {
       const freshTmdb = tmdbData ?? (await fetchSeriesFromTmdb(seriesId));
@@ -236,6 +242,7 @@ function backgroundRefreshSeries(
       console.error(`[Hydration] Background series refresh ${seriesId} failed:`, e);
     } finally {
       inFlightSeriesRefresh.delete(seriesId);
+      endWork();
     }
   })();
 }

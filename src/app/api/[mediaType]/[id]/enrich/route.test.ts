@@ -16,6 +16,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { GET } from "./route";
+import { beginTitleWork } from "@/server/services/enrichment/title-work";
 
 const pgRow = {
   ratingsScrapedAt: new Date("2026-10-08T10:00:00Z"),
@@ -62,6 +63,47 @@ describe("enrich SSE route", () => {
     getAIData.mockResolvedValue(ai);
     const ev = await events("http://localhost/api/movie/157336/enrich?once=1&ai=1");
     expect(ev.map((e) => e.type)).toEqual(["ratings", "ai", "done"]);
+  });
+
+  it("long-tail title with no AI and nothing running: done at once, never 'refreshing'", async () => {
+    // Below the AI popularity gate AI never arrives; the old stream waited 120s for it.
+    findUnique.mockResolvedValue(pgRow);
+    getAIData.mockResolvedValue(null);
+    const ev = await events("http://localhost/api/movie/157336/enrich");
+    expect(ev.map((e) => e.type)).toEqual(["ratings", "done"]);
+    expect(ev.some((e) => e.type === "status")).toBe(false);
+  });
+
+  it("never scraped and nothing running: done at once (no refresh will fill it)", async () => {
+    findUnique.mockResolvedValue({ ratingsScrapedAt: null, ratings: [] });
+    getAIData.mockResolvedValue(null);
+    const ev = await events("http://localhost/api/movie/157336/enrich");
+    expect(ev.map((e) => e.type)).toEqual(["done"]);
+  });
+
+  it("work in flight: streams 'refreshing', delivers new ratings + AI, closes when the work ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const end = beginTitleWork("movie", 157336);
+      findUnique.mockResolvedValue({ ...pgRow, ratingsScrapedAt: new Date("2026-10-01T00:00:00Z") });
+      getAIData.mockResolvedValue(null);
+      const res = await GET(new NextRequest("http://localhost/api/movie/157336/enrich"), {
+        params: Promise.resolve({ mediaType: "movie", id: "157336" }),
+      });
+      const body = res.text();
+      await vi.advanceTimersByTimeAsync(3_000); // poll 1: nothing new yet
+      findUnique.mockResolvedValue(pgRow); // refresh wrote newer ratings
+      getAIData.mockResolvedValue(ai); // enrichment stored AI
+      end();
+      await vi.advanceTimersByTimeAsync(3_000); // poll 2: final read, then done
+      const types = (await body)
+        .split("\n\n")
+        .filter((c) => c.startsWith("data: "))
+        .map((c) => (JSON.parse(c.slice(6)) as { type: string }).type);
+      expect(types).toEqual(["status", "ratings", "ratings", "ai", "done"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("no ratings rows: no ratings event (client keeps HTML)", async () => {

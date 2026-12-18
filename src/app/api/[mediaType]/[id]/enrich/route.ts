@@ -18,6 +18,12 @@
  * opened by LiveAISections/LiveAIHook only when the HTML had no AI.
  * Neither path triggers hydration/scrapes; both are pure PG reads.
  *
+ * When to poll (Dec 2026): only while a background refresh or AI enrichment is
+ * running for this title (`isTitleWorkInFlight`, title-work.ts). Otherwise the
+ * snapshot is the final state and the stream closes at once. The old rule
+ * ("poll until ratings are scraped AND AI exists") never ended for titles
+ * under the AI popularity gate: "Updating" for 120 s on every long-tail visit.
+ *
  * Events:
  * - { type: "status", refreshing: boolean }
  * - { type: "ratings", data: {...} }
@@ -30,6 +36,7 @@ import { z } from "zod";
 import { prisma } from "@/server/db/postgres";
 import { getAIData, type AIDataResponse } from "@/server/services/ai-data-service";
 import { apiLogger } from "@/lib/logger";
+import { isTitleWorkInFlight } from "@/server/services/enrichment/title-work";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -175,17 +182,17 @@ export async function GET(
   // Capture initial state
   const initialRatings = await getRatingsSnapshot(mediaType, id);
   const initialAI = await checkAIData(mediaType, id);
-
-  // Ratings are "settled" once a scrape has been ATTEMPTED (ratingsScrapedAt set),
-  // even if it returned zero ratings — many titles legitimately have none, and no
-  // further ratings will appear without a new hydration cycle. Keying on the
-  // timestamp (not ratings.length) avoids polling a pointless 120s and holding the
-  // page in a "refreshing" state on every revisit to a no-ratings title.
-  const ratingsSettled = initialRatings.ratingsScrapedAt !== null;
   const hasAI = initialAI !== null;
   const snapshotEvent = ratingsEvent(initialRatings);
 
-  if (once || (ratingsSettled && hasAI)) {
+  // Only stream (and show "Updating") while a refresh or AI enrichment is
+  // actually running for this title. PG state cannot say whether anything is
+  // coming: no AI row is the permanent state for every title under the AI
+  // popularity gate, and a missing scrape stamp only fills if a refresh runs.
+  // Guessing from PG held "Updating" for 120 s on ~1.25M long-tail titles.
+  const workInFlight = isTitleWorkInFlight(mediaType, id);
+
+  if (once || !workInFlight) {
     log.debug({ mediaType, id, once }, "Sending PG snapshot + done immediately");
     const encoder = new TextEncoder();
     const events: Record<string, unknown>[] = [];
@@ -242,8 +249,8 @@ export async function GET(
       // when no further change arrives during this stream.
       if (snapshotEvent) send(snapshotEvent);
 
-      // Track what we've already sent
-      let sentRatings = ratingsSettled;
+      // Track what we've already sent. A refresh can RE-scrape ratings a title
+      // already had, so ratings are re-sent whenever the scrape stamp advances.
       let sentAI = hasAI;
       let lastRatingsScrapedAt = initialRatings.ratingsScrapedAt?.getTime() ?? 0;
 
@@ -264,20 +271,18 @@ export async function GET(
         }
 
         try {
-          // Check for ratings changes
-          if (!sentRatings) {
-            const currentRatings = await getRatingsSnapshot(mediaType, id);
-            const currentScrapedAt = currentRatings.ratingsScrapedAt?.getTime() ?? 0;
+          // Read this BEFORE the PG reads: if the work has ended, its writes
+          // are committed, so this tick's reads are the final state.
+          const stillWorking = isTitleWorkInFlight(mediaType, id);
 
-            if (currentScrapedAt > lastRatingsScrapedAt && currentRatings.ratings.length > 0) {
-              lastRatingsScrapedAt = currentScrapedAt;
-              sentRatings = true;
-              const ev = ratingsEvent(currentRatings);
-              if (ev) send(ev);
-            }
+          const currentRatings = await getRatingsSnapshot(mediaType, id);
+          const currentScrapedAt = currentRatings.ratingsScrapedAt?.getTime() ?? 0;
+          if (currentScrapedAt > lastRatingsScrapedAt) {
+            lastRatingsScrapedAt = currentScrapedAt;
+            const ev = ratingsEvent(currentRatings);
+            if (ev) send(ev);
           }
 
-          // Check for AI data appearance
           if (!sentAI) {
             const currentAI = await checkAIData(mediaType, id);
             if (currentAI) {
@@ -286,8 +291,7 @@ export async function GET(
             }
           }
 
-          // If both sent, we're done
-          if (sentRatings && sentAI) {
+          if (!stillWorking) {
             send({ type: "done" });
             close();
             return;

@@ -32,6 +32,7 @@ import { pingIndexNow } from "@/server/services/indexnow";
 import { getMediaPath } from "@/lib/utils";
 import type { InsightCategory, SpoilerLevel } from "@prisma/client";
 import { prisma } from "@/server/db/postgres";
+import { beginTitleWork } from "./title-work";
 
 // =============================================================================
 // Configuration
@@ -458,6 +459,10 @@ export async function triggerProgressiveEnrichment(
     return existing;
   }
 
+  // Begun before the limiter so a QUEUED enrichment also counts, and before the
+  // calling refresh ends, so the SSE stream never sees a gap (title-work.ts).
+  const endWork = beginTitleWork(mediaType, id);
+
   // Create enrichment Promise with concurrency limiting
   const promise = llmLimit(() => runEnrichment(mediaType, id, tmdbData))
     .catch((error: unknown) => {
@@ -470,6 +475,7 @@ export async function triggerProgressiveEnrichment(
     })
     .finally(() => {
       dedupMap.delete(key);
+      endWork();
     });
 
   dedupMap.set(key, promise);
