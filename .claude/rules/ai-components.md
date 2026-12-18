@@ -150,7 +150,16 @@ Like other chat apps: the text box always works, plus two buttons in every input
   changes the page when it finishes (Cue's reply says "Opening Moana 2 now", so a "Go" button
   contradicted it). Mobile uses `navigateFromOverlay`; a typed request closes the drawer, a
   spoken one keeps it open (voice chat lives in it). `pendingNavigation` + its button remain
-  only for a surface that passes no `onNavigate`.
+  only for a surface that passes no `onNavigate`. **The path MUST be canonical (slugged)**:
+  `api/ai/chat` runs `canonicalNavigation()` (`server/ai/navigation-canonical.ts`) on
+  `extractNavigation`. A slugless `/movie/123` gets the proxy's 308, a 308 mid client-navigation
+  loses the RSC header (Cloudflare strips `rsc` without `_rsc`), Next falls back to a FULL page
+  load and Cue's chat closes and forgets the conversation (prod, Dec 18 2026).
+- **Every chat view renders the same chips.** The compact panel and the mobile drawer strip all
+  tags from the text, so any tag kind they do not render as a chip is simply LOST. They showed
+  only ratings/watch/person: a cited link (`[SOURCE:url|title]`) appeared as "Here you go:" and
+  nothing (prod, Dec 18 2026). They now render trailer and source chips too
+  (`minimal-view.test.tsx`). When adding a tag kind, add it to all three views.
 - **Speech to text**: Amazon Transcribe streaming THROUGH OUR SERVER, not a presigned
   websocket in the browser (that could stream for hours with nothing able to stop it).
   `server/ai/stt-sessions.ts` + `api/ai/voice/session/**` (create / SSE events / audio chunks /

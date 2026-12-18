@@ -17,7 +17,8 @@ import {
 } from "@/lib/ai/parse-media-tags";
 import { TuneTagSlot } from "./tune-tag-slot";
 import { stripTuneTag } from "./tune-tag-text";
-import { ChatRatings, ChatWatchOptions, PersonChip, useTagData } from "./chat-tags";
+import { ChatRatings, ChatTrailer, ChatWatchOptions, PersonChip, useTagData } from "./chat-tags";
+import { SourceChip } from "./source-chip";
 import { GlowContainer, PulsingSpark, BottomGlow } from "./ai-animations";
 import { PosterCardLarge } from "./poster-card-large";
 import { CARD_WIDTH, CARD_HEIGHT, TRANSITION_EASE, type MinimalViewProps } from "./types";
@@ -123,7 +124,7 @@ export function MinimalView({
         mediaTags: [],
         cleanText: "",
         parsedContent: null,
-        dataFetchIds: { movieIds: [], seriesIds: [], personIds: [] },
+        dataFetchIds: { movieIds: [], seriesIds: [], personIds: [], trailerMovieIds: [], trailerSeriesIds: [] },
         isReceivingTag: false,
       };
     }
@@ -150,13 +151,20 @@ export function MinimalView({
   const { data: tagData, isLoading: isTagDataLoading } = useTagData(
     dataFetchIds.movieIds,
     dataFetchIds.seriesIds,
-    dataFetchIds.personIds
+    dataFetchIds.personIds,
+    dataFetchIds.trailerMovieIds,
+    dataFetchIds.trailerSeriesIds
   );
 
   const hasInlineTags = useMemo(() => {
     if (!parsedContent) return false;
     return parsedContent.allTags.some(
-      (tag) => tag.kind === "ratings" || tag.kind === "watch" || tag.kind === "person"
+      (tag) =>
+        tag.kind === "ratings" ||
+        tag.kind === "watch" ||
+        tag.kind === "person" ||
+        tag.kind === "trailer" ||
+        tag.kind === "source"
     );
   }, [parsedContent]);
 
@@ -447,6 +455,20 @@ export function MinimalView({
                                     isLoading={isTagDataLoading && !!tag.id}
                                   />
                                 );
+                              }
+                              if (tag.kind === "trailer") {
+                                return (
+                                  <ChatTrailer
+                                    key={`trailer-${tag.mediaType}-${tag.id}-${idx}`}
+                                    tag={tag}
+                                    trailerData={tagData.trailers[`${tag.mediaType}:${tag.id}`]}
+                                    isLoading={isTagDataLoading}
+                                  />
+                                );
+                              }
+                              // A web link Cue cites ([SOURCE:url|title]): its text is stripped, so the chip IS the link.
+                              if (tag.kind === "source") {
+                                return <SourceChip key={`source-${tag.url}-${idx}`} tag={tag} />;
                               }
                               return null;
                             })}

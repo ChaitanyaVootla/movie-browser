@@ -6,6 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { canonicalNavigation } from "@/server/ai/navigation-canonical";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { pickPageQuery } from "@/lib/ai-page-query";
@@ -173,7 +174,8 @@ export async function POST(request: NextRequest) {
         threadId
       );
       let responseText = getAgentResponse(result);
-      const navigation = extractNavigation(result);
+      // Canonical (slugged) path: a proxy redirect mid-navigation reloads the app and loses the chat.
+      const navigation = await canonicalNavigation(extractNavigation(result));
 
       // Resolve any media tags without IDs
       responseText = await resolveMediaTags(responseText);
@@ -209,7 +211,8 @@ export async function POST(request: NextRequest) {
             threadId
           );
           let responseText = getAgentResponse(result);
-          const navigation = extractNavigation(result);
+          // Canonical (slugged) path: a proxy redirect mid-navigation reloads the app and loses the chat.
+          const navigation = await canonicalNavigation(extractNavigation(result));
 
           // Resolve any media tags without IDs
           responseText = await resolveMediaTags(responseText);
