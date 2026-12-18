@@ -1,14 +1,17 @@
 /**
- * Which tools the model may SEE for a given audience. The guest prompt lists
- * the personal tools as never-call, but Kimi still called `explain_title_fit`
- * for a guest "would I like X?" in a `yarn test:ai` run (Oct 12 2026). The
- * descriptions are shared, so the prompt alone can't win. These tools are
- * therefore not bound for guests at all. The ToolNode keeps every tool, and
- * each handler still refuses a missing userId.
+ * Which tools the model may SEE for a given audience. A prompt note that
+ * guests can't use a tool does not stop Kimi from calling it: it called
+ * `explain_title_fit` for a guest "would I like X?" (Oct 12 2026), and
+ * `get_user_profile` / `recommend_for_me` for a guest "what should I watch
+ * tonight" (Dec 18 2026, each a wasted ~10k-token model call ending in an
+ * error). So personal tools are not bound for guests at all. The ToolNode keeps
+ * every tool, and each handler still refuses a missing userId.
  */
 
-/** Taste v2 tools (§5.3): signed-in only, never offered to a guest. */
+/** Personal tools: signed-in only, never offered to a guest. */
 export const SIGNED_IN_ONLY_TOOLS: ReadonlySet<string> = new Set([
+  "get_user_profile",
+  "recommend_for_me",
   "get_taste_detail",
   "explain_title_fit",
   "compare_taste",

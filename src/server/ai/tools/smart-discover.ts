@@ -101,26 +101,18 @@ const smartDiscoverSchema = z.object({
   mediaType: z
     .enum(["movie", "tv"])
     .default("movie")
-    .describe("Type of content: 'movie' for films, 'tv' for series"),
+    .describe("'movie' or 'tv' (series)"),
 
   // ===== Semantic Search (THE NEW POWER!) =====
   semanticQuery: z
     .string()
     .optional()
-    .describe(
-      "Natural language description for semantic ranking. " +
-        "Examples: 'dark atmospheric thrillers', 'mind-bending sci-fi', 'feel-good comedies about friendship'. " +
-        "When provided, results are ranked by semantic similarity to this query."
-    ),
+    .describe("Mood/vibe in plain words, ranks results by meaning: 'dark atmospheric', 'feel-good friendship'. Don't repeat the filters in it."),
 
   similarTo: z
     .number()
     .optional()
-    .describe(
-      "TMDB ID of a movie/series to find similar content. " +
-        "Use instead of semanticQuery when user says 'more like this' or 'similar to [title]'. " +
-        "Requires the ID from a previous search or get_details call."
-    ),
+    .describe("Id of a title for 'more like X' (from search, a tool result or the current page)."),
 
   // Result control
   limit: z
@@ -128,95 +120,82 @@ const smartDiscoverSchema = z.object({
     .min(1)
     .max(MAX_LIMIT)
     .default(DEFAULT_LIMIT)
-    .describe(`Number of results (1-${MAX_LIMIT}, default ${DEFAULT_LIMIT})`),
+    .describe(`1-${MAX_LIMIT}, default ${DEFAULT_LIMIT}`),
 
   // User library flags
-  hideWatched: z.boolean().default(false).describe("Exclude watched items"),
-  hideDisliked: z.boolean().default(true).describe("Exclude disliked items (default: on)"),
-  hideInWatchlist: z.boolean().default(false).describe("Exclude watchlist items"),
+  hideWatched: z.boolean().default(false).describe("Signed in: drop titles they've watched"),
+  hideDisliked: z.boolean().default(true).describe("Signed in: drop titles they disliked"),
+  hideInWatchlist: z.boolean().default(false).describe("Signed in: drop titles on their watchlist"),
   fromWatchlist: z
     .boolean()
     .default(false)
-    .describe(
-      "ONLY return items from user's watchlist (with full details). " +
-        "Use for 'my watchlist', 'what's in my list'. Filters still apply."
-    ),
+    .describe("Signed in: list THEIR watchlist ('what's on my list'); other filters still apply."),
   forMe: z
     .boolean()
     .default(false)
-    .describe(
-      "Signed-in only. With semanticQuery or similarTo: rank the matches by the query AND the user's taste " +
-        "profile, and drop anything they've watched, saved or rated. Use for 'a dark thriller I'd like', " +
-        "'something for me like X'. Ignored for guests and for filter-only queries."
-    ),
+    .describe("Signed in, with semanticQuery or similarTo: also rank by THEIR taste and drop what they've seen, saved or rated ('a dark thriller I'd like')."),
 
   // ===== Genre Filters =====
   genres: z
     .array(z.string())
     .optional()
-    .describe("Genre names: 'Action', 'Comedy', 'Horror', 'Thriller', 'Sci-Fi', 'Drama'"),
-  excludeGenres: z.array(z.string()).optional().describe("Genre names to exclude"),
-  genreMode: z
-    .enum(["and", "or"])
-    .default("or")
-    .describe("'and' = must match ALL genres, 'or' = match ANY genre (default)"),
+    .describe("Genre names, e.g. 'Horror', 'Sci-Fi'"),
+  excludeGenres: z.array(z.string()).optional(),
+  genreMode: z.enum(["and", "or"]).default("or").describe("and = all genres, or = any"),
 
   // ===== Date Filters =====
-  year: z.number().optional().describe("Specific release year (e.g., 2024)"),
-  decade: z.number().optional().describe("Decade start year (e.g., 1990 for 90s)"),
+  year: z.number().optional(),
+  decade: z.number().optional().describe("e.g. 1990 for the 90s"),
   releasedAfter: z
     .string()
     .optional()
-    .describe(
-      "YYYY-MM-DD, YYYY, or shortcuts: 'recent' (2yr), 'new' (6mo), 'this year', 'last year'"
-    ),
-  releasedBefore: z.string().optional().describe("YYYY-MM-DD, YYYY, or 'classic' (pre-1980)"),
+    .describe("YYYY, YYYY-MM-DD, 'recent' (2 years), 'new' (6 months), 'this year', 'last year'"),
+  releasedBefore: z.string().optional().describe("YYYY, YYYY-MM-DD or 'classic' (before 1980)"),
 
   // ===== Rating Filters =====
-  minRating: z.number().min(0).max(10).optional().describe("Minimum TMDB rating (0-10)"),
-  maxRating: z.number().min(0).max(10).optional().describe("Maximum TMDB rating"),
-  minVotes: z.number().optional().describe("Minimum vote count"),
+  minRating: z.number().min(0).max(10).optional(),
+  maxRating: z.number().min(0).max(10).optional(),
+  minVotes: z.number().optional(),
   quality: z
     .enum(["any", "decent", "good", "great", "masterpiece"])
     .optional()
-    .describe("Quick quality: 'decent' (6+), 'good' (7+), 'great' (7.5+), 'masterpiece' (8+)"),
+    .describe("decent 6+, good 7+, great 7.5+, masterpiece 8+ (with a vote floor)"),
 
   // ===== Runtime (movies only) =====
-  minRuntime: z.number().optional().describe("Minimum runtime in minutes (movies only)"),
-  maxRuntime: z.number().optional().describe("Maximum runtime in minutes"),
+  minRuntime: z.number().optional().describe("Minutes"),
+  maxRuntime: z.number().optional().describe("Minutes"),
 
   // ===== Language & Region =====
-  language: z.string().optional().describe("Original language code: 'en', 'ko', 'ja', 'hi'"),
-  originCountry: z.string().optional().describe("Country code: 'US', 'KR', 'JP', 'IN'"),
+  language: z.string().optional().describe("Original language code: 'ko', 'hi'"),
+  originCountry: z.string().optional().describe("Country code: 'KR', 'IN'"),
 
   // ===== Streaming =====
   watchProviders: z
     .array(z.string())
     .optional()
-    .describe("Streaming services: 'Netflix', 'Prime Video', 'Disney+', 'Hulu'"),
-  streamingAnywhere: z.boolean().default(false).describe("Show only streamable content"),
-  watchRegion: z.string().default("US").describe("Region for streaming (default: US)"),
+    .describe("Service names, e.g. 'Netflix', 'Prime Video'"),
+  watchRegion: z.string().optional().describe("Country for watchProviders; defaults to the user's region"),
 
   // ===== Cast/Crew =====
-  castNames: z.array(z.string()).optional().describe("Actor names: 'Tom Hanks', 'Meryl Streep'"),
-  crewNames: z.array(z.string()).optional().describe("Director/writer names: 'Christopher Nolan'"),
-  castMode: z.enum(["and", "or"]).default("or").describe("'and' = ALL actors, 'or' = ANY actor"),
-  withoutCastNames: z.array(z.string()).optional().describe("Actor names to exclude"),
-  withoutCrewNames: z.array(z.string()).optional().describe("Crew names to exclude"),
+  castNames: z.array(z.string()).optional().describe("Actor names"),
+  crewNames: z.array(z.string()).optional().describe("Director/writer names"),
+  castMode: z.enum(["and", "or"]).default("or"),
+  withoutCastNames: z.array(z.string()).optional(),
+  withoutCrewNames: z.array(z.string()).optional(),
 
   // ===== Keywords =====
   keywordNames: z
     .array(z.string())
     .optional()
-    .describe("Thematic keywords: 'time travel', 'heist', 'based on true story'"),
-  withoutKeywordNames: z.array(z.string()).optional().describe("Keywords to exclude"),
-  keywordMode: z.enum(["and", "or"]).default("or").describe("'and' = ALL keywords, 'or' = ANY"),
+    .describe("Plot keywords: 'time travel', 'heist', 'based on true story'"),
+  withoutKeywordNames: z.array(z.string()).optional(),
+  keywordMode: z.enum(["and", "or"]).default("or"),
 
   // ===== Sorting =====
   sortBy: z
     .enum(["relevance", "popularity", "rating", "release_date", "vote_count"])
     .optional()
-    .describe("Sort order (default: relevance if semanticQuery, else popularity)"),
+    .describe("Default: relevance with semanticQuery, else popularity"),
 });
 
 type SmartDiscoverInput = z.infer<typeof smartDiscoverSchema>;
@@ -225,37 +204,18 @@ type SmartDiscoverInput = z.infer<typeof smartDiscoverSchema>;
 // Tool Implementation
 // =============================================================================
 
-const TOOL_DESCRIPTION = `Discover movies/series with filters AND optional semantic search.
+const TOOL_DESCRIPTION = `Find movies or series by criteria, mood or similarity — the main discovery tool. Put everything in ONE call.
 
-THE POWER COMBO: Combine natural language with filters in ONE call!
-Example: semanticQuery="dark atmospheric thrillers" + genres=["Horror"] + releasedAfter="2020"
+Use when: genre/year/cast/crew/keyword/service/rating/runtime filters, a mood or vibe (semanticQuery), "more like X" (similarTo), or their watchlist (fromWatchlist).
+Don't use when: they name one title or person (search), want what's trending (get_trending) or coming soon (get_upcoming).
 
-USE CASES:
-1. FILTER-ONLY (like old discover):
-   { genres: ["Action"], castNames: ["Tom Cruise"], releasedAfter: "recent" }
+Examples:
+- "Korean horror from the 2020s" → { genres: ["Horror"], originCountry: "KR", releasedAfter: "2020" }
+- "feel-good Tom Hanks movies" → { semanticQuery: "feel-good heartwarming", castNames: ["Tom Hanks"] }
+- "more like Inception" → { similarTo: 27205 }
+- "crime series on Netflix" → { mediaType: "tv", genres: ["Crime"], watchProviders: ["Netflix"] }
 
-2. SEMANTIC-ONLY (like old semantic_search):
-   { semanticQuery: "mind-bending sci-fi about identity", limit: 8 }
-
-3. SEMANTIC + FILTERS (the magic combo!):
-   { semanticQuery: "dark and atmospheric", genres: ["Horror"], quality: "good" }
-
-4. SIMILAR TO (like old find_similar):
-   { similarTo: 27205, limit: 8 } // 27205 = Inception
-
-SEMANTIC QUERY TIPS:
-- Use descriptive phrases: "cozy winter movies", "visually stunning", "dialogue-driven"
-- Works great with mood/vibe: "feel-good", "dark", "intense", "thought-provoking"
-- Don't repeat filter info in query: just "atmospheric" not "atmospheric horror from 2020"
-
-QUALITY PRESETS: 'decent' (6+), 'good' (7+), 'great' (7.5+), 'masterpiece' (8+)
-DATE SHORTCUTS: 'recent' (2yr), 'new' (6mo), 'classic' (pre-1980)
-USER FILTERS: hideWatched, hideDisliked (default: on), hideInWatchlist
-WATCHLIST: fromWatchlist=true → show user's saved items (with full details, filters apply)
-FOR ME (signed-in): forMe=true + semanticQuery/similarTo → query matches re-ranked by THEIR taste
-  (0.65 query + 0.35 taste), already-seen/saved/rated titles removed.
-  Use when: "a dark thriller I'd like", "something like Inception that I'd enjoy".
-  Don't use when: guest, filter-only lists, or "my watchlist" (fromWatchlist).`;
+Returns id, title, year, rating, a short overview and genres per title; warnings name filters it couldn't match.`;
 
 export const smartDiscoverTool = tool(
   async (input: SmartDiscoverInput, config?: RunnableConfig) => {
@@ -419,13 +379,8 @@ export const smartDiscoverTool = tool(
         }
         result.notFound.forEach((n) => warnings.push(`Unknown provider: "${n}"`));
       }
-      if (input.streamingAnywhere) {
-        // We'll need to handle this - for now, note it
-        warnings.push("streamingAnywhere not yet implemented - use specific providers");
-      }
-      // Prefer user's actual region over schema default ("US")
-      const userRegion = getRegionFromConfig(config);
-      filters.watchRegion = input.watchRegion !== "US" ? input.watchRegion : userRegion;
+      // The user's region unless the model names another country.
+      filters.watchRegion = input.watchRegion?.trim().toUpperCase() || getRegionFromConfig(config);
 
       // ===== User Library Filters =====
       const userId = getUserIdFromConfig(config);
@@ -553,9 +508,8 @@ export const smartDiscoverTool = tool(
         error: error instanceof Error ? error.message : String(error),
       });
       return JSON.stringify({
-        error: "Smart discover failed",
-        movies: [],
-        series: [],
+        error: "smart_discover failed",
+        hint: "Don't retry the same call. Try fewer filters, or recommend from knowledge with [MOVIE::Title (Year)|hook] tags.",
       });
     }
   },

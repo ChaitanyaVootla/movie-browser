@@ -14,11 +14,11 @@ const trendingSchema = z.object({
   mediaType: z
     .enum(["movie", "tv", "all"])
     .optional()
-    .describe("Type of content: 'movie', 'tv', or 'all' (default)"),
+    ,
   timeWindow: z
     .enum(["day", "week"])
     .optional()
-    .describe("Time window: 'day' for today's trends, 'week' for this week (default)"),
+    ,
 });
 
 type TrendingInput = z.infer<typeof trendingSchema>;
@@ -79,17 +79,11 @@ export const getTrendingTool = tool(
   },
   {
     name: "get_trending",
-    description: `What's popular/trending right now on TMDB (real-time data, not from your knowledge).
+    description: `What's popular right now (live, not from your knowledge).
 
-Use when: "What's hot?", "Popular movies?", "What's everyone watching?", "Trending shows"
-Don't use when: User wants filtered discovery (use smart_discover with sortBy: "popularity" instead).
-
-Parameters:
-- mediaType: "movie", "tv", or "all" (default: "all" — returns both)
-- timeWindow: "day" (today's trends) or "week" (this week's trends, default)
-
-Returns: Up to 10 trending items with id, title, year, rating, overview.
-Use the returned IDs for [MOVIE]/[SERIES]/[RATINGS]/[WATCH] tags.`,
+Use when: "what's hot?", "what's everyone watching?", "trending shows".
+Don't use when: they add filters (genre, year, service): smart_discover with sortBy "popularity".
+mediaType movie | tv | all (default); timeWindow day | week (default). Returns up to 10 titles with ids.`,
     schema: trendingSchema,
   }
 );

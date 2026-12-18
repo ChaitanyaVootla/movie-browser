@@ -63,11 +63,10 @@ export async function recommendForMeHandler(
 
 export const recommendForMeTool = tool(recommendForMeHandler, {
   name: "recommend_for_me",
-  description: `Personal picks for the signed-in user from their taste profile (ratings, hearts, Four Favorites, watch history). Each pick carries a reason such as "because they loved Arrival" — use it in your reply.
+  description: `Personal picks for the signed-in user from their ratings, hearts, favourites and watch history. Each pick has a reason ("because they loved Arrival"); work it into your reply. Excludes what they've watched, saved or rated.
 
-Use when: open-ended "what should I watch?", "recommend something for me", "surprise me", "something I'd like" — FIRST, before smart_discover.
-Don't use when: the user gave constraints the picks can't honour (a specific genre, actor, provider, year, mood) — use smart_discover with hideWatched instead; or the user is a guest (returns an error).
-
-Returns: picks [{id, mediaType, title, year, rating, genres, reason}], basis ("ok" taste-based | "cold_start" popular in their genres | "no_index" TMDB-based). Already excludes watched, watchlisted and rated titles.`,
+Use when: open-ended "what should I watch?", "recommend something for me", "surprise me" — call it first.
+Don't use when: they gave a constraint (genre, actor, service, year, mood): use smart_discover with forMe: true, or steer_recs for shorter/darker/series-only tweaks.
+basis: "ok" (taste-based), "cold_start" (popular in their genres), "no_index".`,
   schema: RecommendForMeSchema,
 });

@@ -149,22 +149,22 @@ export type ContentSegment =
 /**
  * Media tags: [MOVIE:id:title|desc] or [SERIES:id:title|desc]
  */
-const MEDIA_TAG_REGEX = /\[(MOVIE|SERIES):(?:(\d+):)?:?([^|\]]+)(?:\|([^\]]+))?\]/gi;
+const MEDIA_TAG_REGEX = /\[(MOVIE|SERIES|TV):(?:(\d+):)?:?([^|\]]+)(?:\|([^\]]+))?\]/gi;
 
 /**
  * Ratings tags: [RATINGS:movie:550] or [RATINGS:series:1396]
  */
-const RATINGS_TAG_REGEX = /\[RATINGS:(movie|series):(\d+)\]/gi;
+const RATINGS_TAG_REGEX = /\[RATINGS:(movie|series|tv):(\d+)\]/gi;
 
 /**
  * Watch tags: [WATCH:movie:550] or [WATCH:series:1396]
  */
-const WATCH_TAG_REGEX = /\[WATCH:(movie|series):(\d+)\]/gi;
+const WATCH_TAG_REGEX = /\[WATCH:(movie|series|tv):(\d+)\]/gi;
 
 /**
  * Trailer tags: [TRAILER:movie:550] or [TRAILER:series:1396]
  */
-const TRAILER_TAG_REGEX = /\[TRAILER:(movie|series):(\d+)\]/gi;
+const TRAILER_TAG_REGEX = /\[TRAILER:(movie|series|tv):(\d+)\]/gi;
 
 /**
  * Person tags: [PERSON:287:Brad Pitt] or [PERSON::Tom Hanks]
@@ -174,28 +174,42 @@ const PERSON_TAG_REGEX = /\[PERSON:(?:(\d+):)?:?([^\]]+)\]/gi;
 /**
  * Source citation tags: [SOURCE:https://variety.com/article|Variety]
  */
-const SOURCE_TAG_REGEX = /\[SOURCE:([^|]+)\|([^\]]+)\]/gi;
+const SOURCE_TAG_REGEX = /\[SOURCE:([^|\]]+)(?:\|([^\]]+))?\]/gi;
 
 /**
  * Web image tags: [WEB_IMAGE:https://example.com/photo.jpg|Description]
  */
-const WEB_IMAGE_TAG_REGEX = /\[WEB_IMAGE:([^|]+)\|([^\]]+)\]/gi;
+const WEB_IMAGE_TAG_REGEX = /\[WEB_IMAGE:([^|\]]+)(?:\|([^\]]+))?\]/gi;
 
 /**
  * Combined regex for stripping all tags
  */
-const ALL_TAGS_REGEX = /\[(MOVIE|SERIES|RATINGS|WATCH|TRAILER|PERSON|SOURCE|WEB_IMAGE):[^\]]+\]/gi;
+const ALL_TAGS_REGEX = /\[(MOVIE|SERIES|TV|RATINGS|WATCH|TRAILER|PERSON|SOURCE|WEB_IMAGE):[^\]]+\]/gi;
 
 // =============================================================================
 // Parse Functions
 // =============================================================================
+
+/** "movie" stays a movie; "series" and the model's occasional "tv" are series. */
+function toMediaType(raw: string): MediaType {
+  return raw.toLowerCase() === "movie" ? "movie" : "series";
+}
+
+/** Site name for a citation the model left untitled: "variety.com". */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
 
 /**
  * Parse a single media tag match
  */
 function parseMediaMatch(match: RegExpExecArray): ParsedMediaTag {
   const [raw, typeStr, idStr, title, description] = match;
-  const type: MediaType = typeStr.toUpperCase() === "MOVIE" ? "movie" : "series";
+  const type: MediaType = typeStr.toUpperCase() === "MOVIE" ? "movie" : "series"; // SERIES or TV
   const id = idStr ? parseInt(idStr, 10) : null;
 
   return {
@@ -218,7 +232,7 @@ function parseRatingsMatch(match: RegExpExecArray): ParsedRatingsTag {
   const [raw, mediaTypeStr, idStr] = match;
   return {
     kind: "ratings",
-    mediaType: mediaTypeStr.toLowerCase() as MediaType,
+    mediaType: toMediaType(mediaTypeStr),
     id: parseInt(idStr, 10),
     raw,
     startIndex: match.index,
@@ -233,7 +247,7 @@ function parseWatchMatch(match: RegExpExecArray): ParsedWatchTag {
   const [raw, mediaTypeStr, idStr] = match;
   return {
     kind: "watch",
-    mediaType: mediaTypeStr.toLowerCase() as MediaType,
+    mediaType: toMediaType(mediaTypeStr),
     id: parseInt(idStr, 10),
     raw,
     startIndex: match.index,
@@ -248,7 +262,7 @@ function parseTrailerMatch(match: RegExpExecArray): ParsedTrailerTag {
   const [raw, mediaTypeStr, idStr] = match;
   return {
     kind: "trailer",
-    mediaType: mediaTypeStr.toLowerCase() as MediaType,
+    mediaType: toMediaType(mediaTypeStr),
     id: parseInt(idStr, 10),
     raw,
     startIndex: match.index,
@@ -281,7 +295,7 @@ function parseSourceMatch(match: RegExpExecArray): ParsedSourceTag {
   return {
     kind: "source",
     url: url.trim(),
-    title: title.trim(),
+    title: title?.trim() || hostOf(url.trim()),
     raw,
     startIndex: match.index,
     endIndex: match.index + raw.length,
@@ -296,7 +310,7 @@ function parseWebImageMatch(match: RegExpExecArray): ParsedWebImageTag {
   return {
     kind: "webimage",
     url: url.trim(),
-    description: description.trim(),
+    description: description?.trim() ?? "",
     raw,
     startIndex: match.index,
     endIndex: match.index + raw.length,
@@ -455,6 +469,28 @@ export function stripAllTags(content: string): string {
 }
 
 /**
+ * The chat's text line: tags removed and the markdown the model sometimes
+ * writes flattened to plain text (the chat renders text as-is). Shared by the
+ * three chat views (minimal, expanded, mobile drawer).
+ */
+export function toChatText(content: string): string {
+  return stripAllTags(content)
+    .replace(/\[([^\]]+)\]\((?:https?:\/\/|\/)[^)\s]*\)/g, "$1") // [text](url) → text
+    .replace(/`+/g, "")
+    .replace(/\*+/g, "")
+    .replace(/(^|\s)_([^_\n]+)_(?=[\s.,!?;:]|$)/g, "$1$2") // _italics_
+    .replace(/"\s*"/g, "") // quotes left empty around a removed tag
+    .replace(/^\s*(?:[-•]|\d+[.)])\s+/gm, "") // list markers
+    .replace(/^>\s*/gm, "")
+    .replace(/^#+\s*/gm, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/^\s+|\s+$/gm, "")
+    .replace(/\s*[,]+\s*$/g, "")
+    .trim();
+}
+
+/**
  * Strip only media tags from content (legacy alias)
  */
 export function stripMediaTags(content: string): string {
@@ -512,9 +548,11 @@ export function applyResolvedIds(
       if (resolved) {
         // Build new tag with resolved ID
         const typeStr = tag.type === "movie" ? "MOVIE" : "SERIES";
+        // The "(1999)" hint was for the lookup; the card shows the plain title.
+        const title = tag.title.replace(/\s*[([]\d{4}[)\]]\s*$/, "");
         const newTag = tag.description
-          ? `[${typeStr}:${resolved.id}:${tag.title}|${tag.description}]`
-          : `[${typeStr}:${resolved.id}:${tag.title}]`;
+          ? `[${typeStr}:${resolved.id}:${title}|${tag.description}]`
+          : `[${typeStr}:${resolved.id}:${title}]`;
 
         result = result.slice(0, tag.startIndex) + newTag + result.slice(tag.endIndex);
       }

@@ -191,13 +191,11 @@ export const getUserProfileTool = tool(
   },
   {
     name: "get_user_profile",
-    description: `Get the user's taste profile: top genres, recent watches, series they're mid-way through, and activity counts.
+    description: `The signed-in user's history and taste: top genres, recent watches (with when), series they're mid-way through (id + S#E#), counts, and once they have enough history a taste summary (standout moods, genres, directors, languages; axes like Mainstream↔Niche; taste clusters with a representative title).
 
-Use when: Starting a conversation to personalize recs, "what should I watch?", "recommend something for me", "what was I watching?", or when you want to understand their taste.
-Don't use when: User already told you what they want (specific genre, title, person), or the user is not logged in (returns an error — just help them without it).
-
-Returns: topGenres (ranked), recentWatched (title + when), currentlyWatching (series with id + S#E# position — great for "continue watching" nudges), recentlyBrowsed, counts (watched, watchlist, likes, dislikes), and (once they have enough history) taste: moods/genres/keywords/directors/languages that stand out vs the catalog, axes (0-1 between the low/high labels, e.g. Mainstream↔Niche) and clusters (distinct taste pockets, each with a representative title id). Talk about titles and tastes; never label the person.
-Use this to tailor tone and recommendations — "since you're into horror...", "you're mid-way through X, finish it or want something similar?".`,
+Use when: you need their history to personalize ("since you loved X…"), "what was I watching?", "continue my show", or to explain picks.
+Don't use when: they already said what they want; for personal picks use recommend_for_me.
+Talk about the titles and tastes; never label the person.`,
     schema: z.object({}),
   }
 );

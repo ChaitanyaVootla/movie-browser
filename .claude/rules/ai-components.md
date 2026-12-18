@@ -25,6 +25,7 @@ paths:
 **Chat UI:**
 - `chat-tags.tsx` - Tag-based message UI
 - `rich-message-content.tsx` - Rich content rendering
+- Reply text in all three views (minimal, expanded via `rich-message-content.tsx`, mobile drawer) goes through ONE cleaner, `toChatText` in `src/lib/ai/parse-media-tags.ts` (tags out, markdown flattened, quotes in prose kept). Don't add a per-view replace chain again; the three used to drift (one stripped every `"`, another kept markdown when a reply had no tags)
 - `poster-card-large.tsx` - Large poster cards in chat
 - `media-chip.tsx` - Compact media chips
 - `tune-tag-text.ts` / `tune-tag.ts` / `tune-tag-slot.tsx` / `tune-pill.tsx` - `[TUNE:…]` tag: strip from text (eager, no imports), validate + pill + `recs-tune` bridge (lazy). See `ai-agent.md` → `[TUNE:…]` contract

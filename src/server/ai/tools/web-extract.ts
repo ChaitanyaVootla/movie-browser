@@ -20,11 +20,11 @@ const webExtractSchema = z.object({
     .array(z.string().url())
     .min(1)
     .max(MAX_URLS)
-    .describe(`URLs to extract content from (max ${MAX_URLS}). Get URLs from web_search results.`),
+    .describe("URLs from web_search results"),
   extractDepth: z
     .enum(["basic", "advanced"])
     .optional()
-    .describe("'basic' (default, cheaper) or 'advanced' (better extraction for complex pages). Use advanced sparingly."),
+    .describe("basic (default) or advanced"),
 });
 
 type WebExtractInput = z.infer<typeof webExtractSchema>;
@@ -95,20 +95,10 @@ export const webExtractTool = tool(
   },
   {
     name: "web_extract",
-    description: `Extract full content from specific URLs. Use after web_search finds a URL with relevant content (article, review, interview).
+    description: `Read the full text of URLs found by web_search (up to ${MAX_URLS}; about 2,000 characters each).
 
-Use when: You found a URL via web_search and need the full article content (reviews, interviews, detailed reports).
-Don't use when: You just need quick facts — the web_search snippets and answer are usually sufficient.
-
-IMPORTANT: Default to basic extractDepth. Only use advanced for pages with complex layouts.
-
-Parameters:
-- urls: 1-5 URLs to extract (get these from web_search results)
-- extractDepth: "basic" (default) or "advanced" (for complex pages)
-
-Returns: Extracted content per URL (truncated to ~2000 chars), images, favicon. Failed URLs are listed separately.
-
-Use [SOURCE:url|title] to cite the extracted content in your response.`,
+Use when: the web_search snippets aren't enough and one article (review, interview, report) has the answer.
+Don't use when: the snippets already answer it. Keep extractDepth basic unless a page failed to extract.`,
     schema: webExtractSchema,
   }
 );

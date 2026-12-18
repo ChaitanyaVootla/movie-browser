@@ -20,6 +20,7 @@ import { allTools } from "./tools";
 import { toolsForAudience } from "./tools/audience";
 import { buildNavigationPath } from "./tools/navigation";
 import { getSystemPrompt } from "./prompts/system";
+import { dropUnverifiedIds, idsFromToolResults, stripLeakedReasoning, tidyTags } from "./reply-guards";
 import { clearInvocationBudget } from "./invocation-budget";
 import { aiLogger, usageLogger, aiToolLogger } from "@/lib/logger";
 import { calculateUsageStats, type UsageStats } from "@/lib/model-pricing";
@@ -248,7 +249,7 @@ async function agentNode(
   const isAuthenticated = !!state.userId;
   // Guests never SEE the signed-in-only taste tools (the prompt alone did not stop Kimi).
   const model = createChatModel().bindTools(toolsForAudience(allTools, isAuthenticated));
-  const systemPrompt = getSystemPrompt(isAuthenticated, state.userContext);
+  const systemPrompt = getSystemPrompt(isAuthenticated, state.userContext, state.pageContext);
 
   // Check if system message already exists
   const hasSystemMessage = state.messages[0] instanceof SystemMessage;
@@ -591,7 +592,7 @@ export async function invokeAgent(
 
   // Calculate system prompt size for stats
   const isAuthenticated = !!userId;
-  const systemPrompt = getSystemPrompt(isAuthenticated, userContext);
+  const systemPrompt = getSystemPrompt(isAuthenticated, userContext, pageContext);
 
   // Calculate history size (0 when checkpointer handles it)
   const historySize = hasExistingThread
@@ -978,6 +979,16 @@ function cleanModelOutput(content: string): string {
  * Handles both string content (standard models) and array content (reasoning models like Kimi K2)
  */
 export function getAgentResponse(state: AgentStateType): string {
+  const text = lastReplyText(state);
+  if (!text) return text;
+  const toolContents = state.messages
+    .filter((m) => m instanceof ToolMessage)
+    .map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content)));
+  const known = idsFromToolResults(toolContents, state.pageContext?.itemId);
+  return tidyTags(dropUnverifiedIds(stripLeakedReasoning(text), known)).trim();
+}
+
+function lastReplyText(state: AgentStateType): string {
   // Find the last AI message WITHOUT tool_calls (skip intermediate tool-calling messages)
   for (let i = state.messages.length - 1; i >= 0; i--) {
     const msg = state.messages[i];

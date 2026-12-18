@@ -3,7 +3,7 @@
 import { memo, useMemo } from "react";
 import {
   parseContent,
-  stripAllTags,
+  toChatText,
   getDataFetchIds,
   type ParsedMediaTag,
   type ParsedWebImageTag,
@@ -73,22 +73,9 @@ export const RichMessageContent = memo(function RichMessageContent({
 
   // Strip all tags from text when showing poster row (avoid redundancy)
   const cleanText = useMemo(() => {
-    if (!showPosterRow || parsed.allTags.length === 0) return null;
-    const stripped = stripAllTags(content)
-      .replace(/`+/g, "") // remove backticks
-      .replace(/\*+/g, "") // remove asterisks
-      .replace(/"+/g, "") // remove quotes
-      .replace(/^[-•]\s*/gm, "") // remove bullet point prefixes
-      .replace(/^>\s*/gm, "") // remove blockquote prefixes
-      .replace(/^#+\s*/gm, "") // remove heading prefixes
-      .trim();
-    // Clean up excessive whitespace but PRESERVE single newlines for readability
-    return stripped
-      .replace(/[ \t]+/g, " ") // collapse horizontal whitespace only
-      .replace(/\n{3,}/g, "\n\n") // max 2 newlines in a row
-      .replace(/^\s+|\s+$/gm, "") // trim each line
-      .trim();
-  }, [content, showPosterRow, parsed.allTags.length]);
+    if (!showPosterRow) return null;
+    return toChatText(content);
+  }, [content, showPosterRow]);
 
   // Check for inline tags (ratings, watch, trailer, person, source)
   const inlineTags = useMemo(() => {
@@ -117,7 +104,8 @@ export const RichMessageContent = memo(function RichMessageContent({
   }
 
   // If showing poster row, render clean text + interactive tags + cards
-  if (showPosterRow && parsed.allTags.length > 0) {
+  // (Also a reply with no tags at all: its text still needs the markdown flattened.)
+  if (showPosterRow) {
     return (
       <div className={cn("space-y-3", className)}>
         {/* Clean text without tags */}

@@ -147,11 +147,11 @@ export async function steerRecsHandler(input: SteerInput, config?: RunnableConfi
 
 export const steerRecsTool = tool(steerRecsHandler, {
   name: "steer_recs",
-  description: `Re-rank the signed-in user's personal For-you picks with simple constraints, or get "more like X" from their taste. Constraints: media (movie | series), maxRuntime 100 (shorter), tone (light | dark), era (classic | recent), up to 3 genres / 3 languages / 2 moods FROM THEIR PROFILE, surprise (novelty), seedTitle (more like this).
+  description: `Re-rank the signed-in user's For-you picks, or get "more like X" through their taste. Constraints: media, maxRuntime 100 (shorter), tone light|dark, era classic|recent, up to 3 genres / 3 languages / 2 moods FROM THEIR PROFILE, surprise, seedTitle.
 
-Use when: they tweak their picks — "something shorter", "darker", "only series", "older stuff", "tune my picks", "more like X but for me", "surprise me" — signed in.
-Don't use when: the user is a guest (returns an error); the constraint is outside this vocabulary (an actor, a provider, a specific year, a genre not in their profile) → smart_discover with forMe: true; the ask is open-ended with no constraint → recommend_for_me.
+Use when: they tweak their picks: "shorter", "darker", "only series", "older stuff", "surprise me", "tune my picks", "more like X but for me".
+Don't use when: the constraint is outside that list (an actor, a service, a year, a genre not in their profile): smart_discover with forMe: true. No constraint at all: recommend_for_me.
 
-Returns: picks [{id, mediaType, title, year, rating, genres, reason}], tune (normalized tokens), tuneTag ("[TUNE:…]" or null), ignored, basis. If they asked to CHANGE their For-you row, end your reply with tuneTag exactly as given.`,
+Returns picks [{id, mediaType, title, year, rating, genres, reason}], tuneTag, ignored (constraints it couldn't use), basis. Only if they asked to CHANGE their For-you row, end the reply with tuneTag exactly as given.`,
   schema: SteerRecsSchema,
 });

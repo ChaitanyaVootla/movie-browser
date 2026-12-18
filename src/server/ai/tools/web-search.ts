@@ -16,27 +16,27 @@ const MAX_CONTENT_LENGTH = 200;
 const MAX_RESULTS = 5;
 
 const webSearchSchema = z.object({
-  query: z.string().describe("Search query — be specific for best results"),
+  query: z.string().describe("Specific query"),
   searchDepth: z
     .enum(["basic", "advanced"])
     .optional()
-    .describe("'basic' (default, 1 credit) or 'advanced' (2 credits, deeper results). Use advanced sparingly."),
+    .describe("basic (default, 1 credit) or advanced (2 credits)"),
   topic: z
     .enum(["general", "news", "finance"])
     .optional()
-    .describe("'general' (default), 'news' (for current events, awards, releases), 'finance' (box office)"),
+    .describe("news for current events and awards, finance for box office, else general"),
   timeRange: z
     .enum(["day", "week", "month", "year"])
     .optional()
-    .describe("Limit results to this time range. Useful for 'latest' or 'recent' queries."),
+    .describe("Only results from this period, for 'latest' asks"),
   includeDomains: z
     .array(z.string())
     .optional()
-    .describe("Only search these domains (e.g., ['variety.com', 'deadline.com'])"),
+    .describe("e.g. ['variety.com', 'deadline.com']"),
   excludeDomains: z
     .array(z.string())
     .optional()
-    .describe("Exclude these domains from results"),
+    ,
 });
 
 type WebSearchInput = z.infer<typeof webSearchSchema>;
@@ -107,23 +107,13 @@ export const webSearchTool = tool(
   },
   {
     name: "web_search",
-    description: `Search the live web for information not available in TMDB.
+    description: `Search the live web.
 
-Use when: Box office numbers, awards results, critical reviews, industry news, events after June 2025, cast/crew news, behind-the-scenes content, real-world context.
-Don't use when: Movie/TV discovery, ratings, streaming availability, trending, upcoming — use TMDB tools instead (they're faster and free).
+Use when: box office, awards, news, cast announcements, reviews from the press, anything after June 2025 the catalog tools can't answer.
+Don't use when: discovery, ratings, streaming, trending or upcoming titles (the catalog tools are free and faster).
 
-IMPORTANT: Default to basic searchDepth (1 credit). Only use advanced for complex queries needing deeper results.
-
-Parameters:
-- query: Be specific — "Best Picture Oscar 2026" not "oscars"
-- topic: "news" for current events/awards, "finance" for box office, "general" for everything else
-- timeRange: "day"/"week"/"month"/"year" — use for recency-sensitive queries
-- includeDomains/excludeDomains: Filter specific sources
-
-Returns: Up to 5 results with title, url, content snippet, relevance score, favicon, images (with descriptions). Plus a synthesized answer and top images.
-
-Use [SOURCE:url|title] tags to cite 2-4 best sources in your response.
-Use [WEB_IMAGE:url|description] tags to surface 0-2 relevant images (only when description indicates clear visual value).`,
+Costs credits. ONE basic search is usually enough: answer from its answer and snippets. Search again (or use web_extract) only if the first result missed the question. Be specific ("Best Picture Oscar 2026", not "oscars").
+Returns a short answer, up to 5 results (title, url, snippet) and images with descriptions. Cite 2-4 with [SOURCE:url|Site name], preferring trade press and data sources (Variety, Deadline, THR, Box Office Mojo, The Numbers) over aggregators, forums or betting markets.`,
     schema: webSearchSchema,
   }
 );

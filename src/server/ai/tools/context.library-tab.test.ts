@@ -20,6 +20,6 @@ describe("get_page_context — library section awareness", () => {
   it("calls the bare /library the overview", async () => {
     const res = await run({ path: "/library" });
     expect(res.query).toBeUndefined();
-    expect(res.hint).toContain("library page, viewing the overview");
+    expect(res.hint).toContain("Their library, viewing the overview");
   });
 });

@@ -8,6 +8,7 @@
 
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
+import { FEATURES } from "@/lib/features/registry";
 
 // Destinations that require a TMDB id
 const ID_REQUIRED = new Set(["movie", "series", "person", "movie_discussions", "series_discussions"]);
@@ -19,6 +20,7 @@ const USER_PAGES: Record<string, string> = {
   diary: "/diary",
   stats: "/stats",
   library: "/library",
+  watching: "/library/watching",
   lists: "/lists",
   ratings: "/library/ratings",
   watched: "/library/watched",
@@ -43,11 +45,13 @@ const navigationSchema = z.object({
       "topic", // a specific topic page (key required)
       "search", // search results page (query required)
       "discussions", // cross-site discussions hub
+      "spotlight", // Spotlight index, or one page with key (universe slug or year)
       // User pages (logged-in users)
       "watchlist",
       "diary",
       "stats",
       "library",
+      "watching",
       "lists",
       "ratings",
       "watched",
@@ -65,11 +69,24 @@ const navigationSchema = z.object({
   key: z
     .string()
     .optional()
-    .describe("Topic key/slug — REQUIRED for type 'topic' (e.g. 'mind-bending', 'feel-good')"),
+    .describe("topic: the topic slug (e.g. 'mind-bending'). spotlight: optional universe slug or year (e.g. 'dune', '2025')"),
   username: z.string().optional().describe("Member username — REQUIRED for type 'profile'"),
 });
 
 type NavigationInput = z.infer<typeof navigationSchema>;
+
+/** Every Spotlight key the model may pass, from the one registry (so new pages appear on their own). */
+const SPOTLIGHT_KEYS = FEATURES.map((f) => (f.source.type === "universe" ? f.source.slug : String(f.source.year))).join(", ");
+
+/** A Spotlight page by universe slug ("dune", "Middle Earth") or year ("2025"); the index otherwise. */
+export function spotlightPath(key: string | undefined): string {
+  const want = (key ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+  if (!want) return "/spotlight";
+  const hit = FEATURES.find((f) =>
+    f.source.type === "universe" ? f.source.slug === want : String(f.source.year) === want
+  );
+  return hit?.href ?? "/spotlight";
+}
 
 /**
  * Build the app path for a navigation intent.
@@ -112,6 +129,8 @@ export function buildNavigationPath(input: {
       return { path: `/search?q=${encodeURIComponent(input.query.trim())}` };
     case "discussions":
       return { path: "/discussions" };
+    case "spotlight":
+      return { path: spotlightPath(input.key) };
     case "profile":
       if (!input.username?.trim()) return { error: "profile navigation requires a username" };
       return { path: `/u/${encodeURIComponent(input.username.trim())}` };
@@ -147,20 +166,16 @@ export const navigateTool = tool(
   },
   {
     name: "navigate_to",
-    description: `Navigate the user to any page in the app.
+    description: `Send the user to a page (they confirm with one tap). Say where in your reply.
 
-Use when: User explicitly asks to GO somewhere — "take me to Inception", "open my watchlist", "show me my stats", "go to the discussions", "search for heist movies" (as a page, not a chat answer).
-Don't use when: User just asks ABOUT something — "tell me about Inception" (use get_details), "recommend thrillers" (use smart_discover).
+Use when: they ask to GO somewhere ("take me to Inception", "open my watchlist", "show the Dune spotlight"). Don't use when: they ask ABOUT something; answer in chat instead.
 
 Destinations:
-- Detail pages: movie / series / person (id REQUIRED — call search or smart_discover first if you only have a name)
-- Per-title discussion boards: movie_discussions / series_discussions (id REQUIRED)
-- Site pages: home, browse, topics (index), topic (needs key), search (needs query — full results page), discussions (community hub)
-- User pages (logged-in only): watchlist, diary, stats, library, lists, ratings, watched, notifications, settings
-- Member profiles: profile (needs username)
-
-This returns a navigation intent — the user confirms with one tap; the client routes.
-Always tell the user where you're sending them in your text response.`,
+- movie / series / person, movie_discussions / series_discussions: need id (search first if you only have a name)
+- home, browse, topics, topic (key), search (query: full results page), discussions (community hub)
+- spotlight: the index, or one page with key = one of: ${SPOTLIGHT_KEYS}
+- signed in: watchlist, watching, watched, ratings, library, diary, stats, lists, notifications, settings
+- profile (username)`,
     schema: navigationSchema,
   }
 );

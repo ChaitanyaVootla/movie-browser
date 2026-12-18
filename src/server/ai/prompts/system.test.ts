@@ -1,52 +1,55 @@
 import { describe, expect, it } from "vitest";
 import { getSystemPrompt } from "./system";
+import { SIGNED_IN_ONLY_TOOLS } from "../tools/audience";
 
-const TASTE_TOOLS = ["get_taste_detail", "explain_title_fit", "compare_taste", "steer_recs", "record_rec_feedback"];
+const authed = getSystemPrompt(true, null);
+const guest = getSystemPrompt(false, null);
 
-describe("system prompt — taste tools (taste v2 §5.3)", () => {
-  const authed = getSystemPrompt(true, null);
-  const guest = getSystemPrompt(false, null);
-
-  it("lists 18 tools, including the five taste tools, in the quick reference", () => {
-    expect(authed).toContain("Tools Quick Reference (18 tools)");
-    const table = authed.slice(authed.indexOf("Tools Quick Reference"), authed.indexOf("## `navigate_to`"));
-    for (const n of TASTE_TOOLS) expect(table).toContain(`| \`${n}\` |`);
-    expect(table.match(/^\| `[a-z_]+` \|/gm)).toHaveLength(18);
+describe("system prompt", () => {
+  it("stays small: it is resent on every model call of a turn", () => {
+    // Dec 2026: 19.0k (guest) / 23.5k (signed-in) chars → ~5.2k / ~6.3k.
+    expect(guest.length).toBeLessThan(6500);
+    expect(authed.length).toBeLessThan(8000);
   });
 
-  it("guests are not shown the taste tools in the quick reference", () => {
-    expect(guest).toContain("Tools Quick Reference (13 tools)");
-    const table = guest.slice(guest.indexOf("Tools Quick Reference"), guest.indexOf("## `navigate_to`"));
-    for (const n of TASTE_TOOLS) expect(table).not.toContain(`| \`${n}\` |`);
-    expect(table.match(/^\| `[a-z_]+` \|/gm)).toHaveLength(13);
+  it("never names a personal tool, forMe or the [TUNE] tag to a guest (they aren't bound)", () => {
+    for (const n of SIGNED_IN_ONLY_TOOLS) expect(guest).not.toContain(n);
+    expect(guest).not.toContain("forMe");
+    expect(guest).not.toContain("[TUNE");
   });
 
-  it("guest prompt lists all five taste tools as never-call, in the final guest section too", () => {
-    const neverCall = guest.split("\n").filter((l) => /NEVER call|don't call them/i.test(l));
-    for (const n of TASTE_TOOLS) {
-      expect(neverCall.some((l) => l.includes(n))).toBe(true);
-    }
-    const guestTail = guest.slice(guest.indexOf("## Guest User"));
-    for (const n of TASTE_TOOLS) expect(guestTail).toContain(n);
-  });
-
-  it("guest prompt never teaches the [TUNE] tag or routes to taste tools", () => {
-    expect(guest).not.toContain("[TUNE:");
-    expect(guest).not.toMatch(/→ `?steer_recs/);
-    expect(guest).not.toMatch(/→ `?explain_title_fit/);
-  });
-
-  it("signed-in prompt routes the three intents and teaches the [TUNE] contract", () => {
+  it("routes the signed-in intents and teaches the [TUNE] contract", () => {
+    expect(authed).toMatch(/what should I watch[\s\S]*recommend_for_me/i);
     expect(authed).toMatch(/shorter[\s\S]*darker[\s\S]*steer_recs/i);
     expect(authed).toMatch(/would I like[\s\S]*explain_title_fit/i);
     expect(authed).toMatch(/and I[\s\S]*compare_taste/i);
-    expect(authed).toContain("[TUNE:");
     expect(authed).toMatch(/exactly ONE \[TUNE/i);
     expect(authed).toMatch(/never label the person/i);
   });
 
-  it("keeps the taste examples free of real titles (Kimi parrots examples)", () => {
-    const section = authed.slice(authed.indexOf("## Taste tools"), authed.indexOf("## Taste tools") + 4000);
-    expect(section).toContain("<Title>");
+  it("asks for a tag on every recommended title and for plain text", () => {
+    for (const p of [guest, authed]) {
+      expect(p).toMatch(/EVERY title you recommend gets its own tag/);
+      expect(p).toMatch(/no markdown/i);
+      expect(p).toMatch(/never tv/);
+    }
+  });
+
+  it("carries the current page so 'this' needs no tool call", () => {
+    const p = getSystemPrompt(false, { currentTime: "2026-12-18T21:00:00Z", region: "US", timezone: "UTC" }, {
+      path: "/movie/27205/inception",
+      mediaType: "movie",
+      itemId: 27205,
+      itemTitle: "Inception",
+    });
+    expect(p).toContain('Current page: Viewing "Inception" — movie id 27205');
+    expect(p).toContain("Region: US");
+    expect(p.indexOf("# Current context")).toBeGreaterThan(p.indexOf("# Examples"));
+  });
+
+  it("maps every site surface the tools can open", () => {
+    for (const s of ["Spotlight", "Browse", "Topics", "Discussions", "Library", "Diary", "Stats", "/u/{username}"]) {
+      expect(authed).toContain(s);
+    }
   });
 });

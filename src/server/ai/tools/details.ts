@@ -97,6 +97,26 @@ async function fetchRelated(
 // Unified Details Tool
 // =============================================================================
 
+/**
+ * The enrichment input minus what this tool already returns: its title line,
+ * Overview and Details sections repeat title/overview/genres/runtime/rating/
+ * cast (~60% of it). Keeps the tagline, keywords and any other section.
+ */
+export function compactAIContext(raw: string): string {
+  const kept: string[] = [];
+  let skipping = false;
+  for (const line of raw.replace(/\r\n/g, "\n").split("\n")) {
+    if (/^# /.test(line)) continue;
+    const heading = line.match(/^##\s+(.+)$/);
+    if (heading) {
+      skipping = /^(overview|details)\b/i.test(heading[1].trim());
+      if (skipping) continue;
+    }
+    if (!skipping) kept.push(line);
+  }
+  return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export const getDetailsTool = tool(
   async (
     input: {
@@ -189,8 +209,9 @@ export const getDetailsTool = tool(
       // Include enriched AI context if available (for both movies and series)
       // Contains plot details, themes, reception, etc. from PostgreSQL
       const rawAIInput = await getRawAIInput(input.id, input.mediaType);
-      if (rawAIInput) {
-        response.aiContext = rawAIInput;
+      const aiContext = rawAIInput ? compactAIContext(rawAIInput) : "";
+      if (aiContext) {
+        response.aiContext = aiContext;
       }
 
       // Add user context if logged in
@@ -224,22 +245,11 @@ export const getDetailsTool = tool(
   },
   {
     name: "get_details",
-    description: `Get movie/series info: ratings, cast, streaming, similar content, and user status.
+    description: `Facts about one movie or series: ratings (IMDb/RT/TMDB), runtime, cast, director/creators, streaming in their region, an AI summary of themes and reception, and (signed in) their status: isWatched, inWatchlist, userRating.
 
-Use when: "Is X good?", "Who's in X?", "Where to watch?", "Similar to X"
-NOT for trailers: Just output [TRAILER:movie:id] tag instead - UI renders it.
-
-Parameters:
-- id: From search/discover/get_page_context results
-- mediaType: "movie" or "series"
-- includeRelated: true for "similar to X" requests
-
-Returns: title, year, ratings (IMDb/RT/TMDB), cast, director, streaming, user status (inWatchlist, isWatched, userRating).
-Use the id for [RATINGS], [WATCH], [TRAILER] tags in your response.
-
-IMPORTANT: If user status shows isWatched=true or userRating exists, acknowledge it!
-- "You've already seen this one!" or "You rated this 👍"
-- Offer post-watch discussion or similar recommendations instead of "should you watch it"`,
+Use when: "is X good?", "who's in X?", "where can I watch X?", "how long is X?", or anything about the title on the current page.
+Don't use when: you only need a card (the id from search is enough), or for a trailer (output [TRAILER:movie:id]; the chat plays it).
+includeRelated: true adds similar titles ("more like X").`,
     schema: z.object({
       id: z.number().describe("TMDB movie or series ID"),
       mediaType: z.enum(["movie", "series"]).describe("Content type: 'movie' or 'series'"),

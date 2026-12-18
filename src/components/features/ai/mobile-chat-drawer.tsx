@@ -14,7 +14,7 @@ import { IS_IOS } from "@/lib/device";
 import {
   parseContent,
   parseMediaTags,
-  stripAllTags,
+  toChatText,
   getDataFetchIds,
   type ParsedMediaTag,
 } from "@/lib/ai/parse-media-tags";
@@ -175,19 +175,7 @@ export function MobileChatDrawer({
     const parsed = parseContent(content);
     const fetchIds = getDataFetchIds(content);
 
-    const stripped = stripAllTags(content)
-      .replace(/`+/g, "")
-      .replace(/\*+/g, "")
-      .replace(/"+/g, "")
-      .replace(/^[-•]\s*/gm, "")
-      .replace(/^>\s*/gm, "")
-      .replace(/^#+\s*/gm, "")
-      .replace(/[ \t]+/g, " ")
-      .replace(/\n{3,}/g, "\n\n")
-      .replace(/^\s+|\s+$/gm, "")
-      .replace(/\s*[,]+\s*$/g, "")
-      .replace(/:\s*$/g, ":")
-      .trim();
+    const stripped = toChatText(content);
 
     const isSubstantial = stripped.length > 3 && /[a-zA-Z]/.test(stripped);
 

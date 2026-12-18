@@ -34,12 +34,12 @@ function sanitizeReviewBody(body: string): string {
 }
 
 const communitySchema = z.object({
-  id: z.number().describe("TMDB movie or series ID (from search/discover/get_page_context)"),
-  mediaType: z.enum(["movie", "series"]).describe("Content type"),
+  id: z.number().describe("Title id"),
+  mediaType: z.enum(["movie", "series"]),
   seasonNumber: z
     .number()
     .optional()
-    .describe("Season number for season-level reviews (series only, omit for the whole series)"),
+    .describe("Series only: reviews of one season"),
 });
 
 type CommunityInput = z.infer<typeof communitySchema>;
@@ -119,20 +119,11 @@ export const getCommunityBuzzTool = tool(
   },
   {
     name: "get_community_buzz",
-    description: `What THIS app's community thinks of a title: member ratings, written reviews, and discussion activity.
+    description: `What THIS site's members think of a title: average stars (out of 5) and count, up to 5 spoiler-free review excerpts (author, stars, likes), and how many discussion comments it has.
 
-Use when: "What do people think of X?", "Any reviews for X?", "Is X worth watching?" (alongside get_details), or to add social proof to a recommendation.
-Don't use when: You need professional critic scores (IMDb/RT — use get_details + [RATINGS] tag) or external news/reception (web_search).
-
-Prefer this over web_search for audience reception — it's free, instant, and it's OUR community.
-
-Parameters:
-- id + mediaType: from search/discover/get_page_context
-- seasonNumber: optional, for season-level reviews of a series
-
-Returns: communityRating (average stars out of 5 + count), up to 5 public spoiler-free reviews (author, stars, excerpt, likes), discussionComments count.
-If there's an active discussion, mention it and offer to navigate them there (navigate_to movie_discussions/series_discussions).
-Quote or paraphrase the best review lines — with attribution — to make recs feel alive.`,
+Use when: "what do people think of X?", "any reviews?", or for social proof on a pick. Use it before web_search for audience reception.
+Don't use when: you want critic scores ([RATINGS] tag) or press coverage (web_search).
+Quote the best line with its author. If there's an active discussion, offer to open it (navigate_to movie_discussions / series_discussions).`,
     schema: communitySchema,
   }
 );
