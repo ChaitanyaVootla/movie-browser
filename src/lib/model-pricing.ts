@@ -343,3 +343,50 @@ export const TAVILY_COST_PER_CREDIT = 0.008;
 export function estimateTavilyCost(credits: number): number {
   return credits * TAVILY_COST_PER_CREDIT;
 }
+
+// =============================================================================
+// Voice Pricing (Cue's voice chat)
+// =============================================================================
+//
+// Source: the AWS public price list for ap-south-1 (Mumbai), the region both
+// clients call (`server/ai/tts.ts`, `server/ai/stt-sessions.ts`), read on
+// 2026-12-18 from
+//   https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonPolly/current/ap-south-1/index.json
+//     (published 2026-10-22: SynthesizeSpeech-Characters $4/1M,
+//      SynthesizeSpeechNeural-Characters $16/1M)
+//   https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/transcribe/current/ap-south-1/index.json
+//     (published 2026-11-21: APS3-StreamingAudio $0.0001667 per second = $0.01/min.
+//      us-east-1 lists $0.024/min; Mumbai is cheaper, so do not copy the US rate.)
+// Free-tier allowances are ignored: these are list-price estimates.
+
+/** Amazon Polly standard engine, USD per character (SSML tags are not billed). */
+export const POLLY_STANDARD_COST_PER_CHAR = 4 / 1_000_000;
+
+/** Amazon Polly neural engine, USD per character (4x standard). */
+export const POLLY_NEURAL_COST_PER_CHAR = 16 / 1_000_000;
+
+/** Amazon Transcribe streaming (standard), USD per billed second in ap-south-1. */
+export const TRANSCRIBE_STREAMING_COST_PER_SECOND = 0.0001667;
+
+/** Transcribe bills whole seconds with a 15-second minimum per request. */
+export const TRANSCRIBE_MIN_BILLED_SECONDS = 15;
+
+/**
+ * Seconds Transcribe bills for one streaming request carrying `audioSeconds`
+ * of audio: rounded up to a whole second, never under the 15-second minimum.
+ * A stream that never received audio is treated as unbilled (0).
+ */
+export function transcribeBilledSeconds(audioSeconds: number): number {
+  if (!Number.isFinite(audioSeconds) || audioSeconds <= 0) return 0;
+  return Math.max(TRANSCRIBE_MIN_BILLED_SECONDS, Math.ceil(audioSeconds));
+}
+
+/** Estimated Polly cost for characters synthesized on each engine. */
+export function estimatePollyCost(standardChars: number, neuralChars = 0): number {
+  return standardChars * POLLY_STANDARD_COST_PER_CHAR + neuralChars * POLLY_NEURAL_COST_PER_CHAR;
+}
+
+/** Estimated Transcribe streaming cost for already-billed seconds (see transcribeBilledSeconds). */
+export function estimateTranscribeCost(billedSeconds: number): number {
+  return billedSeconds * TRANSCRIBE_STREAMING_COST_PER_SECOND;
+}

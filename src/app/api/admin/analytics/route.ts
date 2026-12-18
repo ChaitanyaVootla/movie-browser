@@ -8,6 +8,7 @@
  * GET /api/admin/analytics?type=ai&range=30
  * GET /api/admin/analytics?type=alerts
  * GET /api/admin/analytics?type=system
+ * GET /api/admin/analytics?type=cue_spend
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -77,6 +78,7 @@ import {
   getEmbeddingUsageOverview,
   // Costs
   getUnifiedCostBreakdown,
+  getCueSpendSummary,
   // System
   getSystemMetricsHistory,
   getCPUHistory,
@@ -532,6 +534,26 @@ export async function GET(request: NextRequest) {
       case "costs": {
         const costBreakdown = await getUnifiedCostBreakdown(range);
         return NextResponse.json(costBreakdown);
+      }
+
+      // =======================================================================
+      // Cue spend (chat + voice), Today / 7d / 30d — the Users tab strip.
+      // Ignores `range` (fixed periods). Two single-pass queries, sequential
+      // inside getCueSpendSummary. ClickHouse down = `summary: null`, so the
+      // strip shows a dash and the rest of the tab is unaffected.
+      // =======================================================================
+      case "cue_spend": {
+        const summary = await getCueSpendSummary().catch((error: unknown) => {
+          adminApiLogger.warn({
+            event: "cue_spend_unavailable",
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return null;
+        });
+        return NextResponse.json(
+          { summary },
+          { headers: { "Cache-Control": "private, max-age=60" } }
+        );
       }
 
       // =======================================================================

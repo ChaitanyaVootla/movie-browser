@@ -33,6 +33,19 @@ const AUTH_RULES: LimitRule[] = [
   { windowMs: 24 * 60 * 60 * 1000, max: 300 },
 ];
 
+// Text-to-speech (`/api/ai/speak`): a spoken reply follows a chat turn, so the
+// budget is a little above the chat's, in its own buckets so listening never
+// spends the chat allowance.
+const SPEAK_ANON_RULES: LimitRule[] = [
+  { windowMs: 10 * 60 * 1000, max: 20 },
+  { windowMs: 24 * 60 * 60 * 1000, max: 80 },
+];
+
+const SPEAK_AUTH_RULES: LimitRule[] = [
+  { windowMs: 10 * 60 * 1000, max: 50 },
+  { windowMs: 24 * 60 * 60 * 1000, max: 350 },
+];
+
 const buckets = new Map<string, WindowState>();
 
 // Prevent unbounded Map growth under IP churn
@@ -63,12 +76,28 @@ export function checkChatRateLimit(opts: {
   userId: string | null;
   ip: string;
 }): RateLimitResult {
-  const now = Date.now();
-  sweep(now);
-
   const isAuthed = !!opts.userId;
   const key = isAuthed ? `u:${opts.userId}` : `ip:${opts.ip}`;
-  const rules = isAuthed ? AUTH_RULES : ANON_RULES;
+  return consume(key, isAuthed ? AUTH_RULES : ANON_RULES);
+}
+
+/** Check + record one speech-to-text request (same budget shape as speech out, own buckets). */
+export function checkTranscribeRateLimit(opts: { userId: string | null; ip: string }): RateLimitResult {
+  const isAuthed = !!opts.userId;
+  const key = isAuthed ? `stt:u:${opts.userId}` : `stt:ip:${opts.ip}`;
+  return consume(key, isAuthed ? SPEAK_AUTH_RULES : SPEAK_ANON_RULES);
+}
+
+/** Check + record one text-to-speech request (own buckets, see SPEAK_*_RULES). */
+export function checkSpeakRateLimit(opts: { userId: string | null; ip: string }): RateLimitResult {
+  const isAuthed = !!opts.userId;
+  const key = isAuthed ? `speak:u:${opts.userId}` : `speak:ip:${opts.ip}`;
+  return consume(key, isAuthed ? SPEAK_AUTH_RULES : SPEAK_ANON_RULES);
+}
+
+function consume(key: string, rules: LimitRule[]): RateLimitResult {
+  const now = Date.now();
+  sweep(now);
 
   let state = buckets.get(key);
   if (!state) {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useMemo, type KeyboardEvent } from "react";
 import { useFocusOnSignal } from "./use-chat-trigger";
 import { m } from "framer-motion";
-import { X, ArrowUp, ArrowRight, Minimize2, RotateCcw } from "lucide-react";
+import { X, ArrowRight, Minimize2, RotateCcw } from "lucide-react";
 import { AISparkIcon } from "./ai-icon";
 import { cn } from "@/lib/utils";
 import { useAnalytics } from "@/hooks/use-analytics";
@@ -11,6 +11,20 @@ import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { RichMessageContent, collectMediaTags } from "./rich-message-content";
 import { PulsingSpark } from "./ai-animations";
 import { TRANSITION_EASE, type ExpandedChatProps } from "./types";
+import { useCueVoice } from "./voice/cue-voice";
+import {
+  CueHeading,
+  ICON_BUTTON,
+  VoiceNotice,
+  VoiceRepliesToggle,
+  VoiceStage,
+  iconTone,
+  voicePlaceholder,
+} from "./voice/voice-controls";
+import { ComposerActions } from "./voice/composer-actions";
+import { toQuestionText } from "@/lib/ai/parse-media-tags";
+
+const HEADER_BUTTON = cn(ICON_BUTTON, iconTone("theme"));
 
 // =============================================================================
 // ExpandedChat Component
@@ -30,6 +44,7 @@ export function ExpandedChat({
   focusSignal,
 }: ExpandedChatProps) {
   const { trackAIChatSubmit } = useAnalytics();
+  const voice = useCueVoice();
   const inputRef = useRef<HTMLInputElement>(null);
   useFocusOnSignal(inputRef, focusSignal);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -59,6 +74,14 @@ export function ExpandedChat({
   // Calculate bottom position and height accounting for keyboard
   const bottomPosition = keyboardHeight > 0 ? keyboardHeight + 8 : undefined;
 
+  const live = voice?.mode === "live";
+  // ONE stage: the hero in the body when voice starts on an empty chat, else the dock.
+  const heroStage = live && messages.length === 0;
+  const send = () => {
+    if (input.trim()) trackAIChatSubmit(input);
+    onSend();
+  };
+
   return (
     <>
       {/* Backdrop */}
@@ -83,7 +106,8 @@ export function ExpandedChat({
           keyboardHeight === 0 && "h-[70dvh] md:h-[80dvh] max-h-[800px]", // Normal height when no keyboard
           "w-[calc(100vw-32px)] max-w-[600px]",
           "bg-background/95 backdrop-blur-xl",
-          "border border-border/50 rounded-2xl",
+          "border rounded-2xl transition-colors duration-200",
+          live ? "border-brand/35" : "border-border/50",
           "shadow-[0_8px_30px_rgba(0,0,0,0.5),0_16px_50px_rgba(0,0,0,0.4),0_24px_70px_rgba(0,0,0,0.3)]",
           "flex flex-col overflow-hidden"
         )}
@@ -99,45 +123,37 @@ export function ExpandedChat({
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
-          <div className="flex items-center gap-2">
-            <AISparkIcon size={20} className="text-brand" />
-            <span className="font-medium text-foreground">Cue</span>
-          </div>
-          <div className="flex items-center gap-1">
+          <CueHeading tone="theme" />
+          <div className="-mr-2 flex items-center">
             {messages.length > 0 && (
-              <button
-                onClick={onReset}
-                className="p-1.5 rounded-md hover:bg-muted/60 transition-colors"
-                title="New conversation"
-              >
-                <RotateCcw className="w-4 h-4 text-muted-foreground" />
+              <button type="button" onClick={onReset} data-testid="ai-new-chat-btn" className={HEADER_BUTTON} title="New conversation" aria-label="New conversation">
+                <RotateCcw className="size-4" />
               </button>
             )}
-            <button
-              onClick={onCollapse}
-              className="p-1.5 rounded-md hover:bg-muted/60 transition-colors"
-              title="Collapse"
-            >
-              <Minimize2 className="w-4 h-4 text-muted-foreground" />
+            <VoiceRepliesToggle tone="theme" />
+            <button type="button" onClick={onCollapse} data-testid="ai-collapse-btn" className={HEADER_BUTTON} title="Collapse" aria-label="Collapse">
+              <Minimize2 className="size-4" />
             </button>
-            <button
-              onClick={onDismiss}
-              className="p-1.5 rounded-md hover:bg-muted/60 transition-colors"
-              title="Close"
-            >
-              <X className="w-4 h-4 text-muted-foreground" />
+            <button type="button" onClick={onDismiss} data-testid="ai-close-btn" className={HEADER_BUTTON} title="Close" aria-label="Close">
+              <X className="size-4" />
             </button>
           </div>
         </div>
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {messages.length === 0 ? (
+          {heroStage ? (
+            <div className="flex h-full items-center justify-center">
+              <VoiceStage tone="theme" size="hero" lampSize={168} />
+            </div>
+          ) : messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center">
               <AISparkIcon size={32} className="text-brand mb-3" />
-              <p className="text-lg font-medium text-foreground">How can I help you today?</p>
-              <p className="text-sm text-muted-foreground mt-1">
-                Ask me for movie recommendations, search for titles, or explore trending content.
+              <p className="text-lg font-medium text-foreground">What are you in the mood for?</p>
+              <p className="text-sm text-muted-foreground mt-1 max-w-sm">
+                {voice?.micSupported
+                  ? "Ask for a recommendation, a title, or what’s trending. Type, or tap the waveform and talk."
+                  : "Ask for a recommendation, a title, or what’s trending."}
               </p>
             </div>
           ) : (
@@ -177,7 +193,7 @@ export function ExpandedChat({
                       <RichMessageContent content={msg.content} messageId={msg.id} fresh={msg.live} showPosterRow isStreaming={msg.isStreaming} />
                     )
                   ) : (
-                    <p className="text-sm">{msg.content}</p>
+                    <p className="text-sm">{toQuestionText(msg.content)}</p>
                   )}
                 </div>
               </div>
@@ -207,42 +223,29 @@ export function ExpandedChat({
         )}
 
         {/* Input */}
-        <div className="p-4 border-t border-border/30">
-          <div className="flex items-center gap-3">
+        <div className="p-4 border-t border-border/30 flex flex-col gap-3">
+          {!heroStage && <VoiceStage tone="theme" size="dock" lampSize={64} />}
+          <div className="flex items-center gap-1.5">
             <input
               ref={inputRef}
               type="text"
               value={input}
               onChange={(e) => onInputChange(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask Cue anything about movies..."
+              placeholder={voicePlaceholder(voice, "Ask Cue anything about movies...")}
               disabled={isLoading}
+              data-testid="ai-chat-input"
               className={cn(
-                "flex-1 px-4 py-3 text-sm rounded-xl",
-                "bg-muted/50 border border-border/30",
+                "min-w-0 flex-1 px-4 py-2.5 text-sm rounded-full",
+                "bg-muted/50 border border-border",
                 "placeholder:text-muted-foreground/60",
-                "focus:outline-none focus:border-brand/40",
+                "focus:outline-none focus:border-brand/50",
                 "disabled:opacity-50 transition-colors duration-200"
               )}
             />
-            {!isLoading && (
-              <button
-                onClick={() => {
-                  if (input.trim()) trackAIChatSubmit(input);
-                  onSend();
-                }}
-                disabled={!input.trim()}
-                className={cn(
-                  "p-3 rounded-xl",
-                  "bg-brand text-brand-foreground",
-                  "disabled:opacity-50 hover:bg-brand/90",
-                  "transition-colors duration-200"
-                )}
-              >
-                <ArrowUp className="w-5 h-5" strokeWidth={2.5} />
-              </button>
-            )}
+            <ComposerActions tone="theme" hasText={!!input.trim()} disabled={isLoading} onSend={send} />
           </div>
+          <VoiceNotice tone="theme" />
         </div>
       </m.div>
     </>

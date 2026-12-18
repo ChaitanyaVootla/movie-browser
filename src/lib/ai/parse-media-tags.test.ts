@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { getDataFetchIds, parseAllTags, parseContent, stripAllTags, toChatText } from "./parse-media-tags";
+import {
+  getDataFetchIds,
+  parseAllTags,
+  parseContent,
+  stripAllTags,
+  toChatText,
+  toQuestionText,
+} from "./parse-media-tags";
+
+describe("toQuestionText — a question as the user sees it", () => {
+  it("drops the title-page context note Cue gets", () => {
+    expect(
+      toQuestionText(
+        "If the ocean literally chose you, what would your first reaction be? Ask about dental? [About: Moana (2016), TMDB ID: 277834]"
+      )
+    ).toBe("If the ocean literally chose you, what would your first reaction be? Ask about dental?");
+    expect(toQuestionText("Is it scary? [About: Weapons, TMDB ID: 1078605]")).toBe("Is it scary?");
+  });
+
+  it("leaves a typed question alone", () => {
+    expect(toQuestionText("Movies like Moana?")).toBe("Movies like Moana?");
+  });
+});
 
 describe("parseAllTags — what Kimi actually writes", () => {
   it("reads tv as series in RATINGS / WATCH / TRAILER instead of dropping the chip", () => {
@@ -29,6 +51,15 @@ describe("parseAllTags — what Kimi actually writes", () => {
 });
 
 describe("toChatText — the text line of a reply", () => {
+  it("drops a 'Title:' label whose line held only rating/watch chips (the chips carry the title)", () => {
+    const reply = "Both are Disney+.\nMoana: [RATINGS:movie:277834] [WATCH:movie:277834]\nEncanto: [RATINGS:movie:568124]";
+    expect(toChatText(reply)).toBe("Both are Disney+.");
+  });
+
+  it("keeps a label that introduces real text", () => {
+    expect(toChatText("Verdict: watch it tonight. [RATINGS:movie:1]")).toBe("Verdict: watch it tonight.");
+  });
+
   it("removes every tag, including the new aliases", () => {
     expect(stripAllTags("a [TV:1:X] b [WATCH:tv:1] c").replace(/\s+/g, " ")).toBe("a b c");
   });
@@ -47,7 +78,23 @@ describe("toChatText — the text line of a reply", () => {
   });
 
   it("drops quotes left empty around a removed tag", () => {
-    expect(toChatText('Try "[MOVIE:550:Fight Club]" tonight.')).toBe("Try tonight.");
+    expect(toChatText('Loved it. "[RATINGS:movie:550]"')).toBe("Loved it.");
+  });
+
+  it("keeps a title or name written into a sentence, as its name", () => {
+    expect(toChatText('Try "[MOVIE:550:Fight Club]" tonight.')).toBe('Try "Fight Club" tonight.');
+    expect(toChatText("His best: [MOVIE:1:Jumanji|2017], [MOVIE:2:Red One] and [PERSON:3:Kevin Hart] too.")).toBe(
+      "His best: Jumanji, Red One and Kevin Hart too."
+    );
+  });
+
+  it("drops title and person tags that stand on their own (cards and chips)", () => {
+    expect(toChatText("Great pick. [PERSON:18918:Dwayne Johnson]\n\nMore?")).toBe("Great pick.\n\nMore?");
+    expect(toChatText("Tonight:\n[MOVIE:1:Heat] [MOVIE:2:Ronin]\nAll tense.")).toBe("Tonight:\n\nAll tense.");
+  });
+
+  it("keeps the break between paragraphs", () => {
+    expect(toChatText("Hollywood.\n\nHis essentials: Jumanji.\n\n\n\nMore?")).toBe("Hollywood.\n\nHis essentials: Jumanji.\n\nMore?");
   });
 });
 

@@ -2,6 +2,23 @@
 
 import { useId } from "react";
 import { cn } from "@/lib/utils";
+import { CUE_SPARK_DIAGONAL_OPACITY, CUE_SPARK_RAYS } from "./cue-spark";
+
+/**
+ * The icon's paint order (indices into CUE_SPARK_RAYS, which is clockwise from
+ * the top) and each diagonal's pulse delay. Kept as the icon always drew them,
+ * so the output is unchanged.
+ */
+const ICON_PAINT_ORDER: readonly { ray: number; delay?: string }[] = [
+  { ray: 0 },
+  { ray: 4 },
+  { ray: 6 },
+  { ray: 2 },
+  { ray: 7, delay: "0s" },
+  { ray: 3, delay: "0.6s" },
+  { ray: 5, delay: "1.2s" },
+  { ray: 1, delay: "1.8s" },
+];
 
 interface AIIconProps {
   className?: string;
@@ -37,51 +54,22 @@ export function AISparkIcon({ className, size = 20, animated = true }: AIIconPro
         `}</style>
       )}
 
-      {/* Main vertical spark */}
-      <path
-        d="M12 3C12 3 13 8 13 10C13 11.1 12.55 12 12 12C11.45 12 11 11.1 11 10C11 8 12 3 12 3Z"
-        fill="currentColor"
-      />
-      <path
-        d="M12 21C12 21 11 16 11 14C11 12.9 11.45 12 12 12C12.55 12 13 12.9 13 14C13 16 12 21 12 21Z"
-        fill="currentColor"
-      />
-
-      {/* Horizontal spark */}
-      <path
-        d="M3 12C3 12 8 11 10 11C11.1 11 12 11.45 12 12C12 12.55 11.1 13 10 13C8 13 3 12 3 12Z"
-        fill="currentColor"
-      />
-      <path
-        d="M21 12C21 12 16 13 14 13C12.9 13 12 12.55 12 12C12 11.45 12.9 11 14 11C16 11 21 12 21 12Z"
-        fill="currentColor"
-      />
-
-      {/* Diagonal sparks - animated with staggered delays */}
-      <path
-        className={animated ? `spike-${uniqueId.replace(/:/g, "")}` : undefined}
-        style={animated ? { animationDelay: "0s" } : { opacity: 0.7 }}
-        d="M5.64 5.64C5.64 5.64 9.17 7.76 10.24 8.83C10.93 9.52 11.17 10.35 10.76 10.76C10.35 11.17 9.52 10.93 8.83 10.24C7.76 9.17 5.64 5.64 5.64 5.64Z"
-        fill="currentColor"
-      />
-      <path
-        className={animated ? `spike-${uniqueId.replace(/:/g, "")}` : undefined}
-        style={animated ? { animationDelay: "0.6s" } : { opacity: 0.7 }}
-        d="M18.36 18.36C18.36 18.36 14.83 16.24 13.76 15.17C13.07 14.48 12.83 13.65 13.24 13.24C13.65 12.83 14.48 13.07 15.17 13.76C16.24 14.83 18.36 18.36 18.36 18.36Z"
-        fill="currentColor"
-      />
-      <path
-        className={animated ? `spike-${uniqueId.replace(/:/g, "")}` : undefined}
-        style={animated ? { animationDelay: "1.2s" } : { opacity: 0.7 }}
-        d="M5.64 18.36C5.64 18.36 7.76 14.83 8.83 13.76C9.52 13.07 10.35 12.83 10.76 13.24C11.17 13.65 10.93 14.48 10.24 15.17C9.17 16.24 5.64 18.36 5.64 18.36Z"
-        fill="currentColor"
-      />
-      <path
-        className={animated ? `spike-${uniqueId.replace(/:/g, "")}` : undefined}
-        style={animated ? { animationDelay: "1.8s" } : { opacity: 0.7 }}
-        d="M18.36 5.64C18.36 5.64 16.24 9.17 15.17 10.24C14.48 10.93 13.65 11.17 13.24 10.76C12.83 10.35 13.07 9.52 13.76 8.83C14.83 7.76 18.36 5.64 18.36 5.64Z"
-        fill="currentColor"
-      />
+      {/* Cardinal sparks (up, down, left, right), then the diagonals with staggered delays */}
+      {ICON_PAINT_ORDER.map(({ ray, delay }) => {
+        const { d, kind } = CUE_SPARK_RAYS[ray];
+        // data-ray: the voice lamp renders this same icon and stretches each ray by index.
+        if (kind === "cardinal") return <path key={ray} data-ray={ray} d={d} fill="currentColor" />;
+        return (
+          <path
+            key={ray}
+            data-ray={ray}
+            className={animated ? `spike-${uniqueId.replace(/:/g, "")}` : undefined}
+            style={animated ? { animationDelay: delay } : { opacity: CUE_SPARK_DIAGONAL_OPACITY }}
+            d={d}
+            fill="currentColor"
+          />
+        );
+      })}
     </svg>
   );
 }

@@ -108,38 +108,8 @@ export function MediaBackdrop({
                 fetchPriority={priority ? "high" : undefined}
                 onError={handleImageError}
               />
-              {/* Gradient overlay - positioned on the image, fades left edge smoothly */}
-              {overlay !== "none" && (
-                <div
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    background:
-                      overlay === "light"
-                        ? `linear-gradient(to right,
-                          rgb(var(--hero-base-rgb)) 0%,
-                          rgb(var(--hero-base-rgb) / 0.9) 3%,
-                          rgb(var(--hero-base-rgb) / 0.7) 8%,
-                          rgb(var(--hero-base-rgb) / 0.4) 15%,
-                          rgb(var(--hero-base-rgb) / 0.15) 25%,
-                          transparent 35%)`
-                        : overlay === "medium"
-                          ? `linear-gradient(to right,
-                          rgb(var(--hero-base-rgb)) 0%,
-                          rgb(var(--hero-base-rgb) / 0.95) 5%,
-                          rgb(var(--hero-base-rgb) / 0.75) 12%,
-                          rgb(var(--hero-base-rgb) / 0.4) 22%,
-                          rgb(var(--hero-base-rgb) / 0.15) 35%,
-                          transparent 45%)`
-                          : `linear-gradient(to right,
-                          rgb(var(--hero-base-rgb)) 0%,
-                          rgb(var(--hero-base-rgb) / 0.95) 8%,
-                          rgb(var(--hero-base-rgb) / 0.8) 15%,
-                          rgb(var(--hero-base-rgb) / 0.5) 28%,
-                          rgb(var(--hero-base-rgb) / 0.2) 42%,
-                          transparent 55%)`,
-                  }}
-                />
-              )}
+              {/* Left-edge fade into the --hero-base panel: eased ramp in globals.css (DESIGN.md → Hero fades) */}
+              {overlay !== "none" && <div className="hero-left-fade" data-overlay={overlay} />}
             </div>
           </div>
         </>
@@ -157,14 +127,7 @@ export function MediaBackdrop({
           {/* Top gradient - for navbar readability */}
           <div className="absolute inset-x-0 top-0 h-16 bg-linear-to-b from-hero-base/25 to-transparent hidden md:block" />
           {/* Bottom fade: ends in solid --background, what sits under the hero (DESIGN.md → Hero fades) */}
-          <div
-            className={cn(
-              "hero-bottom-fade-desktop hidden md:block",
-              overlay === "light" && "h-[8%]",
-              overlay === "medium" && "h-[12%]",
-              overlay === "heavy" && "h-[20%]"
-            )}
-          />
+          <div className="hero-bottom-fade-desktop hidden md:block" data-overlay={overlay} />
         </>
       )}
 

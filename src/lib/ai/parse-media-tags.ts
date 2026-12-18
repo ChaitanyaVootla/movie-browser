@@ -473,8 +473,54 @@ export function stripAllTags(content: string): string {
  * writes flattened to plain text (the chat renders text as-is). Shared by the
  * three chat views (minimal, expanded, mobile drawer).
  */
+/**
+ * "Moana: [RATINGS:…] [WATCH:…]": a line that is only a short label plus chips.
+ * The chips render with their own title ("Moana ★76", "Watch Moana"), so once
+ * they leave the text the label would be stranded ("Moana:" on its own line).
+ */
+const LABEL_ONLY_CHIP_LINE = /^[^\n[:]{1,60}:[ \t]*((?:\[(?:RATINGS|WATCH|TRAILER):[^\]\n]+\][ \t]*)+)$/gm;
+
+/** A title or person tag; group 1 = title, group 2 = person name. */
+const NAMEABLE_TAG = /\[(?:MOVIE|SERIES|TV):(?:\d+:)?:?([^|\]]+)(?:\|[^\]]+)?\]|\[PERSON:(?:\d+:)?:?([^\]]+)\]/gi;
+/** Text before a tag that ends a sentence (or another tag): the tag starts nothing new. */
+const ENDS_SENTENCE = /(?:^|[.!?…]["'”’)]*|\])$/;
+/** Text after a tag that carries its sentence on ("…] is great", "…], …"). */
+const CONTINUES_SENTENCE = /^[a-z,;:]/;
+const YEAR_SUFFIX = /\s*[([]\d{4}[)\]]\s*$/;
+
+/**
+ * Title and person tags written INTO a sentence ("Try [MOVIE:1:Heat] tonight",
+ * "His best: [MOVIE:2:Jumanji], …") become their names; tags standing on their
+ * own (after the last sentence, on their own line, in a row of chips) stay, for
+ * stripAllTags to drop: those render as cards and chips, not words.
+ *
+ * The chat text and the voice both go through this, so Cue never says a name
+ * that is not in the text on screen (Dec 2026: a "[PERSON:…]" placed after a
+ * finished sentence was read aloud but only shown as a chip).
+ */
+export function nameInlineTags(content: string): string {
+  return content.replace(NAMEABLE_TAG, (raw: string, title: string | undefined, person: string | undefined, offset: number, all: string) => {
+    const name = (title ?? person ?? "").trim().replace(YEAR_SUFFIX, "");
+    if (!name) return raw;
+    const lineStart = all.lastIndexOf("\n", offset - 1) + 1;
+    const lineEndAt = all.indexOf("\n", offset + raw.length);
+    const before = all.slice(lineStart, offset).trimEnd();
+    const after = all.slice(offset + raw.length, lineEndAt < 0 ? all.length : lineEndAt).trimStart();
+    if (ENDS_SENTENCE.test(before) && !CONTINUES_SENTENCE.test(after)) return raw;
+    // "**Moana** [MOVIE:277834:Moana]": the name is already there.
+    const prior = before.replace(/[*_"'“”‘’]+$/, "").replace(YEAR_SUFFIX, "");
+    if (prior.toLowerCase().endsWith(name.toLowerCase())) return "";
+    return name;
+  });
+}
+
+/** The words of a reply with every tag gone: inline titles/names kept, cards and chips dropped. */
+export function stripTagsForText(content: string): string {
+  return stripAllTags(nameInlineTags(content.replace(LABEL_ONLY_CHIP_LINE, "$1")));
+}
+
 export function toChatText(content: string): string {
-  return stripAllTags(content)
+  return stripTagsForText(content)
     .replace(/\[([^\]]+)\]\((?:https?:\/\/|\/)[^)\s]*\)/g, "$1") // [text](url) → text
     .replace(/`+/g, "")
     .replace(/\*+/g, "")
@@ -484,10 +530,24 @@ export function toChatText(content: string): string {
     .replace(/^>\s*/gm, "")
     .replace(/^#+\s*/gm, "")
     .replace(/[ \t]+/g, " ")
+    // Trim each line, but keep blank lines: /^\s+|\s+$/gm also ate the "\n\n"
+    // between paragraphs ("Hollywood.\n\nHis…" → "Hollywood.His…").
+    .replace(/^[ \t]+|[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
-    .replace(/^\s+|\s+$/gm, "")
     .replace(/\s*[,]+\s*$/g, "")
     .trim();
+}
+
+/**
+ * A question as the user should see it. Questions sent from a title page
+ * (the quick questions, the post-watch prompt) end with a context note for
+ * Cue, "[About: Moana (2016), TMDB ID: 277834]". Cue needs it; the person
+ * never typed it, so it is dropped wherever a question is shown.
+ */
+const QUESTION_CONTEXT_SUFFIX = /\s*\[About:[^\]]*\]\s*$/;
+
+export function toQuestionText(content: string): string {
+  return toChatText(content.replace(QUESTION_CONTEXT_SUFFIX, ""));
 }
 
 /**

@@ -557,8 +557,40 @@ Pricing in `src/lib/model-pricing.ts`:
 | Cohere Embed v4 | $0.001/1K tokens | `api_calls` (service=embedding) |
 | Lambda (ratings scraper) | Estimated from invocation count | `api_calls` (service=lambda) |
 | Tavily (web search/extract) | $0.008/credit (free tier: $0, 1000 credits/month) | `api_calls` (service=tavily, quota_cost=credits) |
+| Cue voice: Polly TTS | $4/1M chars standard, $16/1M neural (ap-south-1) | `api_calls` (service=tts, tokens=characters, engine in `endpoint`) |
+| Cue voice: Transcribe STT | $0.0001667/s streaming in ap-south-1 (~$0.01/min), whole seconds, 15 s minimum per request | `api_calls` (service=stt, tokens=billed seconds) |
 
-Unified view: `getUnifiedCostBreakdown(range)` in `queries/costs.ts` aggregates all five services.
+Unified view: `getUnifiedCostBreakdown(range)` in `queries/costs.ts` aggregates all six services
+(voice = Polly + Transcribe, as "Cue Voice").
+
+### Cue voice cost tracking + the Users-tab spend strip (Dec 18 2026)
+
+- **Rows.** `/api/ai/speak` writes one `api_calls` row per Polly call (`service='tts'`,
+  `endpoint='polly:<engine>:<preset>'`, `tokens` = characters; only `status_code=200`
+  is billed). `server/ai/stt-sessions.ts` `finish()` writes one row per voice session
+  that received audio (`service='stt'`, `tokens` = billed seconds via
+  `transcribeBilledSeconds`, `response_size` = audio bytes, `request_id` = session id;
+  `status_code=500` when it ended in an error, still billed). `session_id` is
+  `u:<userId>` for signed-in visitors and `''` for guests (their owner key is an IP,
+  which stays out). No transcript or spoken text is ever recorded.
+- **Never use `quota_cost` for a count above 255** — it is `Nullable(UInt8)`. The first
+  speak route stored characters there; use `tokens` (UInt32).
+- **Prices** are constants in `model-pricing.ts`, read from the AWS public price list
+  JSON for ap-south-1 (URLs in the comment). Mumbai Transcribe streaming is $0.01/min,
+  NOT the us-east-1 $0.024/min. Cost is computed in TS at query time, so a price change
+  reprices history.
+- **Strip.** `components/features/admin/tabs/users/cue-spend-strip.tsx` on `/admin?tab=users`:
+  Today (since UTC midnight) / 7 days / 30 days, chat + voice total with a two-segment
+  split bar (`bg-viz-1` chat, `bg-viz-2` voice). API `type=cue_spend` →
+  `queries/cue-spend.ts` `getCueSpendSummary()`: two sequential single-pass queries
+  (`ai_usage`, `api_calls`) with `sumIf` per period over 30 days (`api_calls` has a
+  30-day TTL, so 30 days is the longest window). ClickHouse down → `{ summary: null }`
+  (200) → the strip shows dashes. Fixed periods: the dashboard range picker does not
+  apply.
+- **"Chat" = Cue agent turns only**: `ai_usage` minus `search_llm_parsing`,
+  `progressive_enrichment` and the embedding types (`NON_CHAT_QUERY_TYPES`). The Costs
+  tab's "LLM Chat" still includes progressive enrichment, so the two do not match. Tavily
+  (web search inside Cue) is not in the strip (free tier).
 
 ## Query Functions
 
@@ -566,7 +598,8 @@ Unified view: `getUnifiedCostBreakdown(range)` in `queries/costs.ts` aggregates 
 
 | File | Key Functions |
 |------|--------------|
-| `costs.ts` | `getUnifiedCostBreakdown()` -- 5-service aggregation with daily breakdown |
+| `costs.ts` | `getUnifiedCostBreakdown()` -- 6-service aggregation (incl. Cue voice) with daily breakdown |
+| `cue-spend.ts` | `getCueSpendSummary()` -- Cue chat + voice, Today/7d/30d (Users-tab strip); `getDailyVoiceCost()` |
 | `embedding.ts` | `getEmbeddingUsageOverview()`, `getDailyEmbeddingUsage()`, `getEmbeddingByType()` |
 | `ai.ts` | AI chat usage, token consumption, tool frequency |
 | `content.ts` | User action summary, per-action-type breakdown |

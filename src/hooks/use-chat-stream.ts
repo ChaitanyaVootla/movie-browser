@@ -140,6 +140,13 @@ interface UseChatStreamOptions {
   pageContext?: PageContext | null;
   /** Whether the user is authenticated (controls message limit) */
   isAuthenticated?: boolean;
+  /**
+   * Called when a reply moved the user ("take me there", navigate_to). Given,
+   * the page changes at once; without it the move waits as `pendingNavigation`
+   * for a "Go" button. Cue's reply already says "Here you go", so waiting
+   * contradicted it (Dec 2026).
+   */
+  onNavigate?: (navigation: NonNullable<StreamEvent["navigation"]>) => void;
 }
 
 /**
@@ -166,6 +173,9 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
   // Track auth in ref so sendMessage callback doesn't need it in deps
   const isAuthenticatedRef = useRef(options.isAuthenticated ?? false);
   isAuthenticatedRef.current = options.isAuthenticated ?? false;
+
+  const onNavigateRef = useRef(options.onNavigate);
+  onNavigateRef.current = options.onNavigate;
 
   /**
    * Generate unique message ID
@@ -374,9 +384,11 @@ export function useChatStream(options: UseChatStreamOptions = {}) {
                     )
                   );
 
-                  // Handle navigation
+                  // Handle navigation: go now when the surface can, else offer a button.
                   if (event.navigation) {
-                    setPendingNavigation(event.navigation);
+                    const go = onNavigateRef.current;
+                    if (go) go(event.navigation);
+                    else setPendingNavigation(event.navigation);
                   }
                   break;
 

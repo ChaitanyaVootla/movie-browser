@@ -14,30 +14,30 @@
   /* Protected zone: effects run at about a fifth of their strength over the
      logo and text (below the 16:9 image on phones, the left column on
      desktop), and never under the desktop navbar. One mask for every layer
-     in the box, so no effect has to know the layout. */
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0,
-    #000 calc(56.25vw - 28px),
-    rgb(0 0 0 / 0.2) calc(56.25vw + 28px)
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0,
-    #000 calc(56.25vw - 28px),
-    rgb(0 0 0 / 0.2) calc(56.25vw + 28px)
-  );
+     in the box, so no effect has to know the layout. The last layer ends every
+     effect on the hero's bottom fade (--hero-fx-edge-mask, globals.css), so
+     nothing lit stops at the hero's last row. */
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 0, #000 calc(56.25vw - 28px), rgb(0 0 0 / 0.2) calc(56.25vw + 28px)),
+    var(--hero-fx-edge-mask);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, #000 0, #000 calc(56.25vw - 28px), rgb(0 0 0 / 0.2) calc(56.25vw + 28px)),
+    var(--hero-fx-edge-mask);
+  mask-composite: intersect;
 }
 
 @media (min-width: 768px) {
   .box {
     -webkit-mask-image:
       linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px),
-      linear-gradient(to right, rgb(0 0 0 / 0.2) 0%, rgb(0 0 0 / 0.2) 40%, #000 60%);
+      linear-gradient(to right, rgb(0 0 0 / 0.2) 0%, rgb(0 0 0 / 0.2) 40%, #000 60%),
+      var(--hero-fx-edge-mask);
     -webkit-mask-composite: source-in;
     mask-image:
       linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px),
-      linear-gradient(to right, rgb(0 0 0 / 0.2) 0%, rgb(0 0 0 / 0.2) 40%, #000 60%);
+      linear-gradient(to right, rgb(0 0 0 / 0.2) 0%, rgb(0 0 0 / 0.2) 40%, #000 60%),
+      var(--hero-fx-edge-mask);
     mask-composite: intersect;
   }
 }

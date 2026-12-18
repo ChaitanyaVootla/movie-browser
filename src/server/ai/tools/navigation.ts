@@ -194,7 +194,7 @@ export const navigateTool = tool(
   },
   {
     name: "navigate_to",
-    description: `Send the user to a page (they confirm with one tap). Say where in your reply.
+    description: `Send the user to a page (it opens as soon as you reply). Say where in your reply.
 
 Use when: they ask to GO somewhere ("take me to Inception", "open my watchlist", "show the Dune spotlight"). Don't use when: they ask ABOUT something; answer in chat instead.
 

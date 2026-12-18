@@ -170,7 +170,12 @@ CREATE TABLE IF NOT EXISTS analytics.api_calls (
     session_id String DEFAULT '',
     request_id String DEFAULT '',
 
-    -- service: 'tmdb' | 'youtube' | 'mongodb' | 'lambda' | 'embedding'
+    -- service: 'tmdb' | 'youtube' | 'mongodb' | 'lambda' | 'embedding' | 'tavily'
+    --          | 'scraper' | 'cdn_purge' | 'tts' | 'stt'
+    -- Cue voice: 'tts' tokens = Polly characters (engine in endpoint
+    -- 'polly:<engine>:<preset>', billed when status_code = 200); 'stt' tokens =
+    -- Transcribe billed seconds (15 s minimum), response_size = audio bytes,
+    -- request_id = voice session id. session_id = 'u:<userId>' or '' for both.
     service LowCardinality(String),
     endpoint String DEFAULT '',
     method LowCardinality(String) DEFAULT 'GET',
@@ -182,6 +187,7 @@ CREATE TABLE IF NOT EXISTS analytics.api_calls (
     cached UInt8 DEFAULT 0,
     cache_hit LowCardinality(String) DEFAULT '',
 
+    -- UInt8: max 255. Never put a character/second count here (use tokens).
     quota_cost Nullable(UInt8),
 
     -- Token count for embedding calls (Cohere Embed v4)

@@ -27,6 +27,7 @@ const SERVICE_LABELS: Record<string, string> = {
   embedding: "Embeddings",
   lambda: "Lambda",
   tavily: "Tavily Web Search",
+  voice: "Cue Voice",
 };
 
 // =============================================================================
@@ -94,6 +95,11 @@ export function CostsTab({ range }: CostsTabProps) {
                   calls={data.tavily.calls}
                   extra={`${data.tavily.credits} credits`}
                 />
+                <ServiceMetric
+                  label="Cue Voice"
+                  cost={data.voice.cost}
+                  calls={data.voice.calls}
+                />
               </div>
             </div>
           ) : (
@@ -118,9 +124,10 @@ export function CostsTab({ range }: CostsTabProps) {
                 { name: SERVICE_LABELS.embedding, value: data.embedding.cost },
                 { name: SERVICE_LABELS.lambda, value: data.lambda.cost },
                 { name: SERVICE_LABELS.tavily, value: data.tavily.cost },
+                { name: SERVICE_LABELS.voice, value: data.voice.cost },
               ].filter((d) => d.value > 0)}
               size={160}
-              maxItems={5}
+              maxItems={6}
             />
           ) : (
             <EmptyState message="No cost data" height={160} />
@@ -209,6 +216,7 @@ function CostDriversList({ data }: CostDriversListProps) {
     { name: "Embeddings", ...data.embedding },
     { name: "Lambda", ...data.lambda },
     { name: "Tavily Web Search", ...data.tavily },
+    { name: "Cue Voice (Polly + Transcribe)", ...data.voice },
   ].sort((a, b) => b.cost - a.cost);
 
   if (data.total === 0) {

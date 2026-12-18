@@ -1,33 +1,48 @@
 "use client";
 
 import { m, AnimatePresence } from "framer-motion";
-import { ArrowRight, MessageCircle, Lightbulb, X } from "lucide-react";
+import { AudioLines, MessageCircle, Lightbulb, X } from "lucide-react";
 import { AISparkIcon } from "./ai-icon";
 import { cn } from "@/lib/utils";
 import { useAnalytics } from "@/hooks/use-analytics";
+import { useCueVoice } from "./voice/cue-voice";
+import { preloadVoiceStage } from "./voice/voice-controls";
 import type { IdleCircleProps, PromptConfig } from "./types";
 
 const TRANSITION_EASE = [0.4, 0, 0.2, 1] as const;
 
 // =============================================================================
-// IdleCircle Component - Smooth morphing animation
+// IdleCircle: the Cue bubble (DESIGN.md → Components → Cue bubble)
 // =============================================================================
 
+/**
+ * Always a labelled pill: "Ask Cue" says what it is, the waveform segment says
+ * you can talk to it. Three looks: resting ("Ask Cue"), awake (a suggestion
+ * slides out of the label), and conversation ("Cue" + the last question). It is
+ * on every page, so nothing in it moves unless it has something to say.
+ */
 export function IdleCircle({
   onExpand,
+  onExpandVoice,
   showPrompt,
   prompt,
   hasActiveConversation,
+  lastQuestion,
   postWatch,
   onPostWatchQuestion,
   onPostWatchDismiss,
 }: IdleCircleProps) {
   const { trackAIChatOpen } = useAnalytics();
+  const voice = useCueVoice();
 
   // Post-watch mode takes priority over normal prompt cycling
   const isPostWatch = !!postWatch;
   // If there's an active conversation, clicking should restore it (no prompt)
-  const isAwake = isPostWatch || (showPrompt && prompt && !hasActiveConversation);
+  const isAwake = !!(showPrompt && prompt && !hasActiveConversation);
+  const question = hasActiveConversation ? lastQuestion?.trim() : undefined;
+  // micSupported is false on the server and the first client render, so the
+  // segment appears only after mount (no hydration mismatch).
+  const canTalk = !!voice?.micSupported && !!onExpandVoice;
 
   if (isPostWatch && postWatch) {
     return (
@@ -45,132 +60,104 @@ export function IdleCircle({
   }
 
   return (
-    <m.button
-      onClick={() => {
-        trackAIChatOpen();
-        onExpand(isAwake ? (prompt as PromptConfig) : undefined);
-      }}
-      data-testid="ai-assistant-trigger"
-      // No onKeyDown: it's a native <button>, so Enter/Space already fire
-      // onClick. The old Enter/Space handler ran IN ADDITION to that click —
-      // the chat opened twice and ai_chat_open was tracked twice per keypress.
-      aria-label="Open Cue AI assistant"
-      layout
-      initial={false}
-      animate={{
-        width: isAwake ? "auto" : 40,
-        height: 40,
-        paddingLeft: isAwake ? 14 : 0,
-        paddingRight: isAwake ? 14 : 0,
-      }}
-      transition={{
-        layout: { duration: 0.35, ease: TRANSITION_EASE },
-        width: { duration: 0.35, ease: TRANSITION_EASE },
-        height: { duration: 0.35, ease: TRANSITION_EASE },
-        paddingLeft: { duration: 0.35, ease: TRANSITION_EASE },
-        paddingRight: { duration: 0.35, ease: TRANSITION_EASE },
-      }}
+    <div
       className={cn(
-        "relative flex items-center justify-center cursor-pointer rounded-full",
-        "bg-background/90 backdrop-blur-md",
-        "border border-border/50",
-        "shadow-lg shadow-black/10",
-        "hover:shadow-xl hover:shadow-black/15",
-        "hover:border-brand/30",
+        "relative flex h-10 items-center rounded-full",
+        "bg-background/90 backdrop-blur-md border shadow-lg shadow-black/10",
+        "transition-colors duration-200",
+        isAwake ? "border-brand/40" : "border-border/50 hover:border-border",
         // Allow wider expansion for longer AI-enriched questions
         "max-w-[280px] sm:max-w-[360px] md:max-w-[50vw]"
       )}
     >
-      {/* Awake state glow ring */}
-      <AnimatePresence>
-        {isAwake && (
-          <m.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="absolute -inset-px rounded-full ring-1 ring-brand/40 shadow-[0_0_10px_2px] shadow-brand/30 pointer-events-none"
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Icon - always present, animates size and position */}
-      <m.div
-        layout
-        className="relative shrink-0"
-        animate={{
-          scale: isAwake ? 0.75 : 1,
+      <button
+        type="button"
+        onClick={() => {
+          trackAIChatOpen();
+          onExpand(isAwake ? (prompt as PromptConfig) : undefined);
         }}
-        transition={{ duration: 0.35, ease: TRANSITION_EASE }}
+        data-testid="ai-assistant-trigger"
+        // No onKeyDown: it's a native <button>, so Enter/Space already fire
+        // onClick. The old Enter/Space handler ran IN ADDITION to that click —
+        // the chat opened twice and ai_chat_open was tracked twice per keypress.
+        aria-label={question ? `Continue your chat with Cue: ${question}` : "Chat with Cue, the AI movie guide"}
+        title="Chat with Cue, the AI movie guide"
+        className={cn(
+          "flex h-full min-w-0 items-center gap-2 rounded-full pl-3.5",
+          canTalk ? "pr-3" : "pr-4",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+        )}
       >
-        <m.div
-          animate={isAwake ? { rotate: [0, 15, -15, 0] } : { rotate: 0 }}
-          transition={
-            isAwake ? { duration: 0.5, repeat: Infinity, repeatDelay: 2 } : { duration: 0.2 }
-          }
-        >
-          <AISparkIcon size={22} className="text-brand" />
-        </m.div>
-
-        {/* Idle pulse ring - only when dormant and no active conversation */}
-        <AnimatePresence>
-          {!isAwake && !hasActiveConversation && (
-            <m.div
-              initial={{ scale: 1, opacity: 0.5 }}
-              animate={{ scale: [1, 1.8, 1.8], opacity: [0.5, 0, 0] }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 3, ease: "easeOut" }}
-              className="absolute inset-0 rounded-full border-2 border-brand/20"
-            />
+        <AISparkIcon size={18} animated={false} className="shrink-0 text-brand" />
+        <span
+          className={cn(
+            "shrink-0 text-sm font-semibold transition-colors duration-200",
+            isAwake ? "text-brand" : "text-foreground"
           )}
-        </AnimatePresence>
-      </m.div>
+        >
+          {question ? "Cue" : "Ask Cue"}
+        </span>
 
-      {/* Active conversation indicator dot */}
-      <AnimatePresence>
-        {hasActiveConversation && !isAwake && (
-          <m.div
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-brand border-2 border-background shadow-sm"
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Text content - animates width and opacity */}
-      <AnimatePresence>
-        {isAwake && prompt && (
-          <m.div
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: "auto", opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
-            transition={{
-              width: { duration: 0.35, ease: TRANSITION_EASE },
-              opacity: { duration: 0.2, delay: 0.1 },
-            }}
-            className="flex items-center gap-2 overflow-hidden min-w-0"
+        {question ? (
+          <span className="min-w-0 max-w-[24ch] truncate text-sm text-muted-foreground md:max-w-[36ch]" data-testid="ai-bubble-question">
+            &ldquo;{question}&rdquo;
+          </span>
+        ) : (
+          // Width grows with the CSS grid 0fr → 1fr trick (framer `layout` needs domMax).
+          <span
+            className="grid min-w-0 transition-[grid-template-columns] duration-[350ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
+            style={{ gridTemplateColumns: isAwake ? "1fr" : "0fr" }}
+            aria-hidden={!isAwake}
           >
-            {/* Use prompt.message (full text) instead of prompt.text (truncated to 25 chars).
-                `truncate` + `min-w-0` ellipsize long prompts cleanly instead of hard-clipping
-                mid-glyph; the arrow lives outside the truncating span (shrink-0) so it always renders. */}
-            <span className="text-sm font-medium text-foreground truncate min-w-0 pl-2">
-              {prompt.message}
+            <span className="relative min-w-0 overflow-hidden">
+              <AnimatePresence initial={false} mode="popLayout">
+                {isAwake && prompt && (
+                  <m.span
+                    key={prompt.message}
+                    className="block truncate text-sm font-medium text-foreground"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.2, ease: TRANSITION_EASE }}
+                  >
+                    {/* prompt.message is the full question (prompt.text is cut to 25 chars). */}
+                    {prompt.message}
+                  </m.span>
+                )}
+              </AnimatePresence>
             </span>
-            <m.div
-              initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -8 }}
-              transition={{ duration: 0.2, delay: 0.15 }}
-              className="shrink-0"
-            >
-              <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            </m.div>
-          </m.div>
+          </span>
         )}
-      </AnimatePresence>
-    </m.button>
+      </button>
+
+      {canTalk && (
+        <>
+          <span className="h-5 w-px shrink-0 bg-border" aria-hidden />
+          <button
+            type="button"
+            onClick={() => {
+              trackAIChatOpen();
+              // Open the chat and start voice chat in the same tap, so the mic
+              // prompt and the audio unlock happen inside the user gesture.
+              onExpandVoice?.();
+              voice?.startLive();
+            }}
+            onPointerEnter={preloadVoiceStage}
+            onFocus={preloadVoiceStage}
+            aria-label="Talk to Cue"
+            title="Talk to Cue (voice chat)"
+            data-testid="ai-bubble-talk"
+            className={cn(
+              "flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground",
+              "transition-colors duration-200 hover:bg-muted/60 hover:text-brand",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+            )}
+          >
+            <AudioLines className="size-4" />
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 

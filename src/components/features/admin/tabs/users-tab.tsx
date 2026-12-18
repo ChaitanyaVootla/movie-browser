@@ -23,7 +23,6 @@ import {
   Building,
   Search,
   Bot,
-  DollarSign,
   X,
   ExternalLink,
 } from "lucide-react";
@@ -53,6 +52,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import { FlagImage } from "@/components/features/shared/flag-image";
 import type { TimeRange } from "../analytics-types";
+import { CueSpendCard, CueSpendStrip } from "./users/cue-spend-strip";
 
 // =============================================================================
 // Types
@@ -210,6 +210,8 @@ export function UsersTab({ range }: UsersTabProps) {
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [sortField, setSortField] = useState<SortField>("lastVisited");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  /** The Cue spend strip, opened from the "AI cost" card. */
+  const [spendOpen, setSpendOpen] = useState(false);
 
   // Fetch users from MongoDB
   const {
@@ -444,14 +446,11 @@ export function UsersTab({ range }: UsersTabProps) {
           icon={Bot}
           isLoading={isLoading}
         />
-        <StatCard
-          title="AI Cost"
-          value={stats.totalAICost}
-          icon={DollarSign}
-          isLoading={isLoading}
-          format="currency"
-        />
+        {/* Cue chat + voice, rolling 30 days; opens the Today / 7d / 30d strip below. */}
+        <CueSpendCard open={spendOpen} onToggle={() => setSpendOpen((v) => !v)} />
       </div>
+
+      {spendOpen && <CueSpendStrip />}
 
       {/* Results Count */}
       {searchQuery || activityFilter !== "all" ? (

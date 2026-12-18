@@ -2,12 +2,14 @@
  * Unified Cost Breakdown Analytics Queries
  *
  * Aggregates costs across all services: LLM chat, LLM search parsing,
- * embeddings, and Lambda. Returns a unified view for the admin dashboard.
+ * embeddings, Lambda, Tavily and Cue voice (Polly + Transcribe). Returns a
+ * unified view for the admin dashboard.
  */
 
 import { query } from "../client";
 import { calculateEmbeddingCost, estimateTavilyCost } from "@/lib/model-pricing";
 import { estimateLambdaCost } from "./lambda";
+import { getDailyVoiceCost } from "./cue-spend";
 import { getTimeRangeCondition, type TimeRange } from "./types";
 
 // =============================================================================
@@ -28,6 +30,8 @@ export interface DailyCostBreakdown {
   embedding: number;
   lambda: number;
   tavily: number;
+  /** Cue voice: Polly text-to-speech + Transcribe speech-to-text. */
+  voice: number;
   total: number;
 }
 
@@ -37,6 +41,8 @@ export interface UnifiedCostBreakdown {
   embedding: ServiceCost;
   lambda: ServiceCost;
   tavily: ServiceCost & { credits: number };
+  /** Cue voice: Polly text-to-speech + Transcribe speech-to-text. */
+  voice: ServiceCost;
   total: number;
   daily: DailyCostBreakdown[];
 }
@@ -53,7 +59,7 @@ export async function getUnifiedCostBreakdown(range: TimeRange): Promise<Unified
   const timeCondition = getTimeRangeCondition(range);
 
   // Run all queries in parallel
-  const [llmChat, llmSearchParsing, embedding, lambda, tavilyResult, daily] = await Promise.all([
+  const [llmChat, llmSearchParsing, embedding, lambda, tavilyResult, daily, voiceDaily] = await Promise.all([
     // LLM chat costs (ai_usage excluding search_llm_parsing)
     query<{ cost: string; calls: string }>(`
       SELECT
@@ -99,9 +105,35 @@ export async function getUnifiedCostBreakdown(range: TimeRange): Promise<Unified
       WHERE service = 'tavily' AND ${timeCondition}
     `),
 
-    // Daily breakdown — union of all five sources
+    // Daily breakdown — union of the five sources above
     getDailyCostBreakdown(range),
+
+    // Cue voice per day (one api_calls pass); its totals are the sum of the days
+    getDailyVoiceCost(timeCondition),
   ]);
+
+  // Fold voice into the daily rows (adding days that had only voice spend)
+  for (const day of voiceDaily) {
+    const entry = daily.find((d) => d.date === day.date);
+    if (entry) {
+      entry.voice = day.cost;
+      entry.total += day.cost;
+    } else {
+      daily.push({
+        date: day.date,
+        llmChat: 0,
+        llmSearchParsing: 0,
+        embedding: 0,
+        lambda: 0,
+        tavily: 0,
+        voice: day.cost,
+        total: day.cost,
+      });
+    }
+  }
+  daily.sort((a, b) => a.date.localeCompare(b.date));
+  const voiceCost = voiceDaily.reduce((sum, d) => sum + d.cost, 0);
+  const voiceCalls = voiceDaily.reduce((sum, d) => sum + d.calls, 0);
 
   const llmChatResult = llmChat[0];
   const llmSearchResult = llmSearchParsing[0];
@@ -144,7 +176,11 @@ export async function getUnifiedCostBreakdown(range: TimeRange): Promise<Unified
       calls: parseInt(tavilyRow?.calls || "0", 10),
       credits: tavilyCredits,
     },
-    total: llmChatCost + llmSearchCost + embeddingCost + lambdaCost + tavilyCost,
+    voice: {
+      cost: voiceCost,
+      calls: voiceCalls,
+    },
+    total: llmChatCost + llmSearchCost + embeddingCost + lambdaCost + tavilyCost + voiceCost,
     daily,
   };
 }
@@ -225,7 +261,7 @@ async function getDailyCostBreakdown(range: TimeRange): Promise<DailyCostBreakdo
   const getOrCreate = (date: string): DailyCostBreakdown => {
     let entry = dateMap.get(date);
     if (!entry) {
-      entry = { date, llmChat: 0, llmSearchParsing: 0, embedding: 0, lambda: 0, tavily: 0, total: 0 };
+      entry = { date, llmChat: 0, llmSearchParsing: 0, embedding: 0, lambda: 0, tavily: 0, voice: 0, total: 0 };
       dateMap.set(date, entry);
     }
     return entry;

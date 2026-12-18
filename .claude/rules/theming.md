@@ -69,7 +69,7 @@ Applied via `.style-*` classes on `<html>`:
 | cool | Blue-tinted | `oklch(0.12 0.015 250)` |
 | cream | Light mode warm | `oklch(0.97 0.01 85)` |
 
-**Critical**: `--hero-base` and `--hero-base-rgb` MUST match `--background` for seamless gradient blending.
+**Critical**: `--hero-base` and `--hero-base-rgb` MUST match `--background` for seamless gradient blending, and `--hero-base-rgb` must be the exact sRGB of `--hero-base` (compute it with `oklchToRgb` from `src/lib/title-theme/color.ts`; do not eyeball it). Until Dec 2026 every pair except default dark was off (`28 28 28` for oklch 0.15, which is `11 11 11`): Tailwind's `bg-hero-base` utility fills with the OKLch value while the gradients use the triplet, so the picture's left edge showed a vertical line in light mode and in every style. `media/hero-fade.test.tsx` checks every pair in globals.css.
 
 ## Accent Colors
 
@@ -116,17 +116,11 @@ if (accent !== "default") html.classList.add(`accent-${accent}`);
 
 ## Hero Section Gradients
 
-### Left Edge Gradient (Desktop)
-Fades from solid hero-base on left to transparent on right:
-```javascript
-background: `linear-gradient(to right,
-  rgb(var(--hero-base-rgb)) 0%,
-  rgb(var(--hero-base-rgb) / 0.9) 3%,
-  rgb(var(--hero-base-rgb) / 0.7) 8%,
-  rgb(var(--hero-base-rgb) / 0.4) 15%,
-  rgb(var(--hero-base-rgb) / 0.15) 25%,
-  transparent 35%)`
-```
+### Left Edge Gradient (Desktop): `.hero-left-fade`
+A class in `globals.css` (`data-overlay` = light / medium / heavy, 35% / 45% / 55% of
+the picture), never an inline gradient. Solid `--hero-base` at the picture's left edge,
+then the same smoothstep ramp as the bottom fades. The old inline curve dropped 10% in
+its first 3%, and that kink drew a vertical line where the picture starts.
 
 ### Bottom fades (mobile + desktop) — use the classes, never an inline gradient
 `.hero-bottom-fade` (mobile) and `.hero-bottom-fade-desktop` (desktop) in
@@ -139,6 +133,20 @@ cut at ~86% and the desktop one stopped at 70%, a 0.03-0.26 OKLch L step under
 bright stills (Breaking Bad's desert, Gladiator's wheat). Pinned by
 `media/hero-fade.test.tsx`; recipe in DESIGN.md → Hero fades.
 
+The desktop fade's height is `--hero-fade-desktop`: 22% in `.dark`, 8% in light mode
+(`:root`). Dec 2026 (Solo, owner screenshot): at 8% in dark mode a bright still reached
+the base colour in ~45px, which read as a dark band, and a LINE sat under it. The line
+had three causes, each found by sampling screenshot pixels: (1) the title afterglow's SVG
+noise lifted its first row ~4/255 above the hero base (fixed: the noise is an `::after`
+that fades in with a mask); (2) the title effects (`title-fx` box and stage, stacked
+above the fade) ran at full strength to the hero's last row (fixed: their masks
+intersect `--hero-fx-edge-mask`); (3) in light mode and the `.style-*` themes, the
+`--hero-base-rgb` mismatch above. To check for a seam, sample a pixel column across the
+hero's bottom edge in a screenshot: every row should stay within ±1 of the hero base.
+
+Phones in light mode: `.hero-block-end` on the shell's content block eases its last
+2.5rem into the light page (the block is dark, the page is not).
+
 ## Tailwind Utilities
 
 ```css
@@ -146,6 +154,9 @@ bright stills (Breaking Bad's desert, Gladiator's wheat). Pinned by
   background-color: rgb(var(--hero-base-rgb));
 }
 ```
+Tailwind also generates a `bg-hero-base` utility from `--color-hero-base: var(--hero-base)`,
+and the utilities layer wins, so elements actually fill with the OKLch value. That is why
+the triplet must equal it.
 
 Use `bg-brand`, `text-brand`, `border-brand` for accent-colored elements.
 

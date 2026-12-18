@@ -48,9 +48,16 @@ export interface PostWatchContext {
 
 export interface IdleCircleProps {
   onExpand: (clickedPrompt?: PromptConfig) => void;
+  /**
+   * The bubble's waveform: open the chat surface. The bubble starts voice chat
+   * itself in the same click (the mic prompt and audio unlock need the gesture).
+   */
+  onExpandVoice?: () => void;
   showPrompt: boolean;
   prompt: PromptConfig | null;
   hasActiveConversation?: boolean;
+  /** The visitor's last question, shown in quotes while a conversation exists. */
+  lastQuestion?: string;
   /** Post-watch mode: show movie-specific discussion prompts */
   postWatch?: PostWatchContext | null;
   /** Callback when a post-watch question is clicked */
@@ -68,6 +75,8 @@ export interface MinimalViewProps {
   onExpand: () => void;
   /** Return to the idle bubble. Never clears the conversation. */
   onDismiss: () => void;
+  /** "New chat": the one destructive action, clears the conversation. */
+  onReset: () => void;
   prompts: PromptConfig[];
   featuredPrompt: PromptConfig | null;
   onPromptClick: (message: string) => void;

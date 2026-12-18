@@ -4,10 +4,20 @@ import { useRef, useEffect, useMemo, type KeyboardEvent } from "react";
 import { useFocusOnSignal } from "./use-chat-trigger";
 import Image from "next/image";
 import Link from "next/link";
-import { m, AnimatePresence } from "framer-motion";
-import { ArrowUp, ArrowRight, RotateCcw, ChevronDown, Film } from "lucide-react";
+import { m } from "framer-motion";
+import { ArrowRight, RotateCcw, ChevronDown, Film } from "lucide-react";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { AISparkIcon } from "./ai-icon";
+import { useCueVoice } from "./voice/cue-voice";
+import {
+  CueHeading,
+  ICON_BUTTON,
+  VoiceNotice,
+  VoiceRepliesToggle,
+  VoiceStage,
+  iconTone,
+  voicePlaceholder,
+} from "./voice/voice-controls";
+import { ComposerActions } from "./voice/composer-actions";
 import { cn, getMediaPath } from "@/lib/utils";
 import { CDN_IMAGE_BASE } from "@/lib/constants";
 import { IS_IOS } from "@/lib/device";
@@ -15,6 +25,7 @@ import {
   parseContent,
   parseMediaTags,
   toChatText,
+  toQuestionText,
   getDataFetchIds,
   type ParsedMediaTag,
 } from "@/lib/ai/parse-media-tags";
@@ -36,6 +47,7 @@ interface PromptConfig {
 
 const CARD_WIDTH = 120;
 const CARD_HEIGHT = 180;
+const HEADER_BUTTON = cn(ICON_BUTTON, iconTone("dark"));
 
 // =============================================================================
 // Utilities (shared with assistant-floaty)
@@ -140,6 +152,7 @@ export function MobileChatDrawer({
   focusSignal,
 }: MobileChatDrawerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const voice = useCueVoice();
   useFocusOnSignal(inputRef, focusSignal, 520);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -153,6 +166,9 @@ export function MobileChatDrawer({
     }
     return null;
   }, [messages]);
+
+  // The question this answer is for, shown above it (typed or spoken).
+  const lastUserMessage = useMemo(() => messages.findLast((msg) => msg.role === "user") ?? null, [messages]);
 
   const isWaitingForResponse = lastAssistantMessage?.isStreaming && !lastAssistantMessage?.content;
 
@@ -209,6 +225,14 @@ export function MobileChatDrawer({
   };
 
   const hasConversation = messages.length > 0;
+  const live = voice?.mode === "live";
+  // ONE stage: the hero in the body when voice starts on an empty chat, else the dock.
+  const heroStage = live && !hasConversation;
+  // Read in the focus timer below: entering voice must not open the keyboard over the stage.
+  const liveRef = useRef(live);
+  useEffect(() => {
+    liveRef.current = live;
+  });
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -232,7 +256,9 @@ export function MobileChatDrawer({
   // externally-controlled `open` prop, so time it to its 500ms transition.)
   useEffect(() => {
     if (!isOpen || messages.length > 0) return;
-    const timer = setTimeout(() => inputRef.current?.focus(), 520);
+    const timer = setTimeout(() => {
+      if (!liveRef.current) inputRef.current?.focus();
+    }, 520);
     return () => clearTimeout(timer);
   }, [isOpen, messages.length]);
 
@@ -240,40 +266,38 @@ export function MobileChatDrawer({
     <Drawer open={isOpen} onOpenChange={onOpenChange} repositionInputs={IS_IOS}>
       {/* 92dvh tracks the keyboard via interactive-widget=resizes-content (Android);
           vaul repositionInputs (gated to iOS above) covers iOS. */}
-      <DrawerContent className="bg-black border-white/10" style={{ maxHeight: "92dvh" }}>
+      <DrawerContent
+        className={cn("bg-black transition-colors duration-200", live ? "border-brand/35" : "border-white/10")}
+        style={{ maxHeight: "92dvh" }}
+      >
         <DrawerHeader className="flex flex-row items-center justify-between px-4 py-3 border-b border-white/10">
-          <div className="flex items-center gap-2">
-            <AISparkIcon size={18} className="text-brand" />
-            <DrawerTitle className="text-base font-semibold text-white">
-              Cue
-            </DrawerTitle>
-          </div>
-          <div className="flex items-center gap-1 -mr-2">
+          <DrawerTitle className="sr-only">Chat with Cue</DrawerTitle>
+          <CueHeading tone="dark" as="span" />
+          <div className="-mr-2 flex items-center">
             {hasConversation && (
-              <button
-                onClick={onReset}
-                className="p-2 rounded-full text-white/50 hover:text-white hover:bg-white/10 transition-colors"
-                title="New conversation"
-              >
-                <RotateCcw className="w-4 h-4" />
+              <button type="button" onClick={onReset} data-testid="ai-new-chat-btn" className={HEADER_BUTTON} title="New conversation" aria-label="New conversation">
+                <RotateCcw className="size-4" />
               </button>
             )}
-            <button
-              onClick={onClose}
-              className="p-2 rounded-full text-white/50 hover:text-white hover:bg-white/10 transition-colors"
-              title="Close"
-            >
-              <ChevronDown className="w-5 h-5" />
+            <VoiceRepliesToggle tone="dark" />
+            <button type="button" onClick={onClose} data-testid="ai-close-btn" className={HEADER_BUTTON} title="Close" aria-label="Close">
+              <ChevronDown className="size-5" />
             </button>
           </div>
         </DrawerHeader>
 
         <div className="flex-1 overflow-y-auto min-h-0">
-          {!hasConversation ? (
+          {heroStage ? (
+            <div className="flex min-h-full items-center justify-center px-4">
+              <VoiceStage tone="dark" size="hero" lampSize={144} />
+            </div>
+          ) : !hasConversation ? (
             // Empty state - show prompts
             <div className="p-4 space-y-4">
               <p className="text-sm text-white/60 text-center">
-                Ask me for recommendations, search for titles, or explore trending content.
+                {voice?.micSupported
+                  ? "Ask for a recommendation, a title, or what’s trending. Type, or tap the waveform and talk."
+                  : "Ask for a recommendation, a title, or what’s trending."}
               </p>
 
               {/* Featured prompt */}
@@ -282,8 +306,10 @@ export function MobileChatDrawer({
                   <button
                     onClick={() => onPromptClick(featuredPrompt.message)}
                     disabled={isLoading}
+                    title={featuredPrompt.text}
                     className={cn(
-                      "px-4 py-2.5 text-sm rounded-full",
+                      // Full question, up to two balanced lines (never a hard character cut).
+                      "max-w-full px-4 py-2.5 text-sm leading-snug rounded-3xl text-balance",
                       "bg-brand/25 hover:bg-brand/35 active:bg-brand/45",
                       "text-brand",
                       "border border-brand/40",
@@ -291,7 +317,7 @@ export function MobileChatDrawer({
                       "disabled:opacity-50"
                     )}
                   >
-                    {featuredPrompt.text}
+                    <span className="line-clamp-2">{featuredPrompt.text}</span>
                   </button>
                 </div>
               )}
@@ -306,8 +332,10 @@ export function MobileChatDrawer({
                       key={prompt.text}
                       onClick={() => onPromptClick(prompt.message)}
                       disabled={isLoading}
+                      title={prompt.text}
                       className={cn(
-                        "flex-1 min-w-fit px-3 py-2 text-sm rounded-full",
+                        // Chips share the row and wrap to two lines instead of truncating.
+                        "flex-1 basis-36 min-w-0 max-w-full px-3 py-2 text-sm leading-snug rounded-2xl",
                         "bg-white/10 hover:bg-white/20 active:bg-white/25",
                         "text-white/90",
                         "border border-white/15",
@@ -315,7 +343,7 @@ export function MobileChatDrawer({
                         "disabled:opacity-50"
                       )}
                     >
-                      {prompt.text}
+                      <span className="line-clamp-2">{prompt.text}</span>
                     </button>
                   ))}
               </div>
@@ -323,6 +351,17 @@ export function MobileChatDrawer({
           ) : (
             // Conversation view
             <div className="p-4 space-y-4">
+              {lastUserMessage && (
+                <div className="flex justify-end">
+                  <p
+                    className="max-w-[85%] rounded-2xl rounded-br-md bg-white/10 px-3.5 py-2 text-sm text-white/85 whitespace-pre-line"
+                    data-testid="ai-last-question"
+                  >
+                    {toQuestionText(lastUserMessage.content)}
+                  </p>
+                </div>
+              )}
+
               {/* Poster cards horizontal scroll */}
               {(mediaTags.length > 0 || isReceivingTag) && (
                 <div className="overflow-x-auto scrollbar-hide -mx-4 px-4">
@@ -448,44 +487,29 @@ export function MobileChatDrawer({
         </div>
 
         {/* Input area - always visible at bottom; safe-area pad for gesture bar */}
-        <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-white/10 bg-black">
-          <div className="flex items-center gap-2">
+        <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-white/10 bg-black flex flex-col gap-3">
+          {!heroStage && <VoiceStage tone="dark" size="dock" lampSize={64} />}
+          <div className="flex items-center gap-1.5">
             <input
               ref={inputRef}
               type="text"
               value={input}
               onChange={(e) => onInputChange(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={hasConversation ? "Ask Cue something else..." : "Ask Cue about movies..."}
+              placeholder={voicePlaceholder(voice, hasConversation ? "Ask Cue something else..." : "Ask Cue about movies...")}
               disabled={isLoading}
+              data-testid="ai-chat-input"
               className={cn(
-                "flex-1 px-4 py-3 text-base rounded-full",
+                "min-w-0 flex-1 px-4 py-2.5 text-base rounded-full",
                 "bg-white/5 text-white placeholder:text-white/40",
                 "border border-white/15",
                 "focus:outline-none focus:border-brand/50 focus:bg-white/10",
-                "disabled:opacity-50 transition-all duration-200"
+                "disabled:opacity-50 transition-colors duration-200"
               )}
             />
-            <AnimatePresence>
-              {!isLoading && (
-                <m.button
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  exit={{ scale: 0 }}
-                  onClick={onSend}
-                  disabled={!input.trim()}
-                  className={cn(
-                    "p-3 rounded-full",
-                    "bg-brand text-brand-foreground",
-                    "disabled:opacity-30 active:scale-95",
-                    "transition-all duration-200"
-                  )}
-                >
-                  <ArrowUp className="w-5 h-5" strokeWidth={2.5} />
-                </m.button>
-              )}
-            </AnimatePresence>
+            <ComposerActions tone="dark" hasText={!!input.trim()} disabled={isLoading} onSend={onSend} />
           </div>
+          <VoiceNotice tone="dark" />
         </div>
       </DrawerContent>
     </Drawer>

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { m, AnimatePresence } from "framer-motion";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { navigateFromOverlay } from "@/hooks/use-history-dismiss";
 import { cn } from "@/lib/utils";
 import { useSession } from "next-auth/react";
 import { useChatStream } from "@/hooks/use-chat-stream";
@@ -20,6 +21,18 @@ import { getContextualPrompts, IDLE_PROMPTS } from "./prompts";
 import { type FloatyState, type PromptConfig, type PostWatchContext, TRANSITION_EASE } from "./types";
 import { useChatTrigger } from "./use-chat-trigger";
 import { useHasTasteProfile } from "./use-has-taste-profile";
+import { CueVoiceProvider, type LatestReply } from "./voice/cue-voice";
+import dynamic from "next/dynamic";
+import { useAnalytics } from "@/hooks/use-analytics";
+import { toQuestionText } from "@/lib/ai/parse-media-tags";
+
+// Dev-only voice picker + mic debug panel; never part of a production bundle.
+// Hidden unless asked for (owner, Dec 18 2026): NEXT_PUBLIC_VOICE_LAB=1 in dev
+// shows it again, e.g. to read the "mic peak / Cue's echo" lines when tuning barge-in.
+const VoiceLab =
+  process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_VOICE_LAB === "1"
+    ? dynamic(() => import("./voice/voice-lab").then((m) => m.VoiceLab), { ssr: false })
+    : null;
 
 // =============================================================================
 // Main Component
@@ -69,8 +82,42 @@ export function AssistantFloaty({ className }: { className?: string }) {
     };
   }, [pathname, mediaContext]);
 
-  const { messages, isLoading, pendingNavigation, requiresLogin, sendMessage, executeNavigation, clearMessages } =
-    useChatStream({ pageContext, isAuthenticated });
+  // "Take me there": Cue's reply already says it moved you, so go now instead of
+  // waiting on a button. Mobile goes through navigateFromOverlay (the drawer owns
+  // a history entry); a typed request then closes the drawer so you see the page,
+  // a spoken one keeps it open because voice chat lives in it.
+  const router = useRouter();
+  const lastSendWasVoiceRef = useRef(false);
+  const autoNavigate = useCallback(
+    (navigation: { path: string }) => {
+      const here = `${window.location.pathname}${window.location.search}`;
+      if (navigation.path === here || navigation.path === window.location.pathname) return;
+      if (!isMobile) {
+        router.push(navigation.path);
+        return;
+      }
+      navigateFromOverlay(router, navigation.path);
+      if (!lastSendWasVoiceRef.current) setMobileDrawerOpen(false);
+    },
+    [isMobile, router]
+  );
+
+  const {
+    messages,
+    isLoading,
+    pendingNavigation,
+    requiresLogin,
+    sendMessage: sendChat,
+    executeNavigation,
+    clearMessages,
+  } = useChatStream({ pageContext, isAuthenticated, onNavigate: autoNavigate });
+  const sendMessage = useCallback(
+    (text: string) => {
+      lastSendWasVoiceRef.current = false;
+      sendChat(text);
+    },
+    [sendChat]
+  );
 
   // External chat triggers (AIQuestionsSection, CueEntryButton). `prefill`
   // opens the chat with the text in the input, focused, and does NOT send.
@@ -167,6 +214,41 @@ export function AssistantFloaty({ className }: { className?: string }) {
     };
   }, [state, promptCount]);
 
+  // Voice chat sends what was heard; it leaves the text box alone (you may be typing).
+  const { trackAIChatSubmit } = useAnalytics();
+  const handleVoiceFinal = useCallback(
+    (text: string) => {
+      if (!text.trim() || isLoading) return;
+      trackAIChatSubmit(text);
+      lastSendWasVoiceRef.current = true;
+      sendChat(text);
+    },
+    [isLoading, sendChat, trackAIChatSubmit]
+  );
+  // Dictation keeps what was already typed and adds the spoken words after it.
+  const dictationBaseRef = useRef("");
+  const handleDictationStart = useCallback(() => {
+    dictationBaseRef.current = input.trim();
+  }, [input]);
+  const handleDictation = useCallback((text: string) => {
+    const base = dictationBaseRef.current;
+    setInput(base ? `${base} ${text}` : text);
+  }, []);
+  const lastAssistant = messages.findLast((msg) => msg.role === "assistant");
+  // For the bubble: the last question, without the post-watch "[About: …]" context suffix.
+  const lastQuestion = useMemo(() => {
+    const last = messages.findLast((msg) => msg.role === "user");
+    return last ? toQuestionText(last.content) : undefined;
+  }, [messages]);
+  const latestReply: LatestReply | null = lastAssistant
+    ? {
+        id: lastAssistant.id,
+        content: lastAssistant.content,
+        done: !lastAssistant.isStreaming,
+        live: lastAssistant.live ?? false,
+      }
+    : null;
+
   const handleSend = useCallback(() => {
     if (!input.trim() || isLoading) return;
     sendMessage(input);
@@ -237,7 +319,13 @@ export function AssistantFloaty({ className }: { className?: string }) {
   // Mobile: Use drawer
   if (isMobile) {
     return (
-      <>
+      <CueVoiceProvider
+        active={mobileDrawerOpen}
+        latestReply={latestReply}
+        onDictationStart={handleDictationStart}
+        onDictation={handleDictation}
+        onSendVoice={handleVoiceFinal}
+      >
         {/* Wake-up border animation (post-watch engagement) */}
         <WakeUpBorder
           isActive={showWakeUpBorder}
@@ -254,7 +342,7 @@ export function AssistantFloaty({ className }: { className?: string }) {
               exit={{ opacity: 0, scale: 0.9 }}
               transition={{ duration: 0.2, ease: TRANSITION_EASE }}
               className={cn(
-                "fixed left-1/2 -translate-x-1/2 z-50",
+                "fixed left-1/2 -translate-x-1/2 z-50 w-max",
                 // Above the h-14 (56px) bottom nav + margin; the nav itself grows
                 // by the gesture-bar inset under edge-to-edge, so track it here too
                 "bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))]",
@@ -263,9 +351,14 @@ export function AssistantFloaty({ className }: { className?: string }) {
             >
               <IdleCircle
                 onExpand={handleMobileExpand}
+                onExpandVoice={() => {
+                  setShowIdlePrompt(false);
+                  setMobileDrawerOpen(true);
+                }}
                 showPrompt={showIdlePrompt}
                 prompt={contextualPrompts[idlePromptIndex % contextualPrompts.length] || IDLE_PROMPTS[0]}
                 hasActiveConversation={messages.length > 0}
+                lastQuestion={lastQuestion}
                 postWatch={postWatch}
                 onPostWatchQuestion={handlePostWatchQuestion}
                 onPostWatchDismiss={handlePostWatchDismiss}
@@ -294,13 +387,19 @@ export function AssistantFloaty({ className }: { className?: string }) {
         />
 
         <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} message={loginMessage} />
-      </>
+      </CueVoiceProvider>
     );
   }
 
   // Desktop: Use floating UI
   return (
-    <>
+    <CueVoiceProvider
+      active={state !== "idle"}
+      latestReply={latestReply}
+      onDictationStart={handleDictationStart}
+      onDictation={handleDictation}
+      onSendVoice={handleVoiceFinal}
+    >
       {/* Wake-up border animation (post-watch engagement) */}
       <WakeUpBorder
         isActive={showWakeUpBorder}
@@ -316,7 +415,7 @@ export function AssistantFloaty({ className }: { className?: string }) {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
             transition={{ duration: 0.2, ease: TRANSITION_EASE }}
-            className={cn("fixed left-1/2 -translate-x-1/2 z-50 bottom-6", className)}
+            className={cn("fixed left-1/2 -translate-x-1/2 z-50 bottom-6 w-max", className)}
           >
             <IdleCircle
               onExpand={(clickedPrompt) => {
@@ -328,9 +427,15 @@ export function AssistantFloaty({ className }: { className?: string }) {
                 }
                 setState("active");
               }}
+              onExpandVoice={() => {
+                setShowIdlePrompt(false);
+                setPostWatch(null);
+                setState("active");
+              }}
               showPrompt={showIdlePrompt}
               prompt={contextualPrompts[idlePromptIndex % contextualPrompts.length] || IDLE_PROMPTS[0]}
               hasActiveConversation={messages.length > 0}
+              lastQuestion={lastQuestion}
               postWatch={postWatch}
               onPostWatchQuestion={handlePostWatchQuestion}
               onPostWatchDismiss={handlePostWatchDismiss}
@@ -348,6 +453,7 @@ export function AssistantFloaty({ className }: { className?: string }) {
           onSend={handleSend}
           onExpand={() => setState("expanded")}
           onDismiss={handleDismiss}
+          onReset={handleReset}
           prompts={contextualPrompts}
           featuredPrompt={featuredPrompt}
           onPromptClick={handlePromptClick}
@@ -376,6 +482,7 @@ export function AssistantFloaty({ className }: { className?: string }) {
       </AnimatePresence>
 
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} message={loginMessage} />
-    </>
+      {VoiceLab && state !== "idle" && <VoiceLab />}
+    </CueVoiceProvider>
   );
 }

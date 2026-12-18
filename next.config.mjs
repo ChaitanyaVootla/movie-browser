@@ -347,7 +347,7 @@ const nextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()", // Disable unused features
+            value: "camera=(), microphone=(self), geolocation=()", // Microphone: Cue voice input (same origin only)
           },
           {
             key: "Content-Security-Policy",

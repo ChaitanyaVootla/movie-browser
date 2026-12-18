@@ -29,28 +29,44 @@
    image, fading up into it. Desktop: the left half, fading out across the
    picture. The desktop navbar strip stays clear. */
 .zoneStage {
-  -webkit-mask-image: linear-gradient(to top, #000 0, #000 calc(100% - 56.25vw + 2rem), rgb(0 0 0 / 0.18) 100%);
-  mask-image: linear-gradient(to top, #000 0, #000 calc(100% - 56.25vw + 2rem), rgb(0 0 0 / 0.18) 100%);
+  -webkit-mask-image:
+    linear-gradient(to top, #000 0, #000 calc(100% - 56.25vw + 2rem), rgb(0 0 0 / 0.18) 100%),
+    var(--hero-fx-edge-mask);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to top, #000 0, #000 calc(100% - 56.25vw + 2rem), rgb(0 0 0 / 0.18) 100%),
+    var(--hero-fx-edge-mask);
+  mask-composite: intersect;
 }
 
+/* Every zone ends on the hero's bottom fade (--hero-fx-edge-mask, globals.css):
+   the stage reaches the hero's last row, and an effect cut off there is a line. */
 .zoneFull {
-  -webkit-mask-image: none;
-  mask-image: none;
+  -webkit-mask-image: var(--hero-fx-edge-mask);
+  mask-image: var(--hero-fx-edge-mask);
 }
 
 @media (min-width: 768px) {
   .zoneStage {
     -webkit-mask-image:
       linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px),
-      linear-gradient(to right, #000 0%, #000 40%, rgb(0 0 0 / 0.3) 62%, rgb(0 0 0 / 0.12) 100%);
+      linear-gradient(to right, #000 0%, #000 40%, rgb(0 0 0 / 0.3) 62%, rgb(0 0 0 / 0.12) 100%),
+      var(--hero-fx-edge-mask);
     -webkit-mask-composite: source-in;
     mask-image:
       linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px),
-      linear-gradient(to right, #000 0%, #000 40%, rgb(0 0 0 / 0.3) 62%, rgb(0 0 0 / 0.12) 100%);
+      linear-gradient(to right, #000 0%, #000 40%, rgb(0 0 0 / 0.3) 62%, rgb(0 0 0 / 0.12) 100%),
+      var(--hero-fx-edge-mask);
     mask-composite: intersect;
   }
   .zoneFull {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px);
-    mask-image: linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px);
+    -webkit-mask-image:
+      linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px),
+      var(--hero-fx-edge-mask);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, transparent 0, transparent 56px, #000 112px),
+      var(--hero-fx-edge-mask);
+    mask-composite: intersect;
   }
 }

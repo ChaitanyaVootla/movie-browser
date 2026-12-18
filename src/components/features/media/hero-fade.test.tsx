@@ -4,6 +4,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { HeroBackdropShell } from "./hero-backdrop-shell";
 import { MediaBackdrop } from "./media-backdrop";
+import { oklchToRgb } from "@/lib/title-theme/color";
 
 /**
  * The hero picture must end in EXACTLY the base colour (DESIGN.md → Hero fades).
@@ -62,10 +63,87 @@ describe("hero fades end in the solid base colour", () => {
   it("desktop bottom fade reaches a fully opaque --background at the hero's last row", () => {
     const r = rule(".hero-bottom-fade-desktop");
     expect(r).toMatch(/to top,\s*var\(--background\) 0%,/);
+    // eased, not linear: the first step up from the edge is still nearly opaque
+    expect(r).toContain("color-mix(in oklab, var(--background) 97.2%, transparent) 10%");
+    expect(r).toContain("height: var(--hero-fade-desktop);");
     const { container } = render(<HeroBackdropShell mediaId={98} mediaType="movie" />);
     const desk = container.querySelector(".hero-bottom-fade-desktop");
-    expect(desk?.className).toContain("h-[8%]");
+    expect(desk?.getAttribute("data-overlay")).toBe("light");
     // no leftover Tailwind gradient that stops short of opaque
     expect(container.innerHTML).not.toMatch(/from-background\/\d+/);
+  });
+
+  /* Dec 2026: at 8% (~45px) the fade took a bright sea or desert to the base colour
+     so fast that the ramp read as a dark band with a line under it. Dark mode fades
+     over 22% of the hero; light mode keeps 8% (dark hero on a light page). */
+  it("dark mode fades over a tall share of the hero, light mode over a short one", () => {
+    const root = rule(":root");
+    const dark = rule(".dark");
+    const pct = (block: string) => Number(/--hero-fade-desktop: (\d+)%;/.exec(block)?.[1]);
+    expect(pct(dark)).toBeGreaterThanOrEqual(18);
+    expect(pct(root)).toBeLessThanOrEqual(10);
+  });
+
+  it.each([
+    ["HeroBackdropShell", <HeroBackdropShell key="s" mediaId={98} mediaType="movie" />],
+    ["MediaBackdrop", <MediaBackdrop key="m" item={{ id: 98, title: "Gladiator", backdrop_path: "/x.jpg" }} mediaType="movie" />],
+  ])("%s: the picture's left edge uses the eased .hero-left-fade (no inline curve)", (_name, ui) => {
+    const { container } = render(ui);
+    expect(container.querySelector(".hero-left-fade")?.getAttribute("data-overlay")).toBe("light");
+    // the old inline curve dropped 10% in its first 3% and drew a vertical line
+    expect(container.innerHTML).not.toContain("linear-gradient(to right");
+    const r = rule(".hero-left-fade");
+    expect(r).toMatch(/to right,\s*rgb\(var\(--hero-base-rgb\)\) 0,\s*rgb\(var\(--hero-base-rgb\) \/ 0\.972\)/);
+  });
+});
+
+/* Solid fills use --hero-base (OKLch); gradients use --hero-base-rgb. They must be the
+   same colour or every place a gradient meets a fill is a seam. Dec 2026: light mode
+   had oklch(0.15) (≈ rgb 11) against "28 28 28", a visible line at the picture's left
+   edge; every style-* pair was off the same way. */
+describe("--hero-base-rgb is the sRGB of --hero-base in every theme block", () => {
+  const pairs = [
+    ...css.matchAll(/--hero-base: oklch\(([\d.]+) ([\d.]+) ([\d.]+)\);\s*--hero-base-rgb: (\d+) (\d+) (\d+);/g),
+  ];
+
+  it("finds the pairs", () => {
+    // :root, .dark and the six .style-* blocks
+    expect(pairs.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it.each(pairs.map((m) => [m[0].replace(/\s+/g, " "), m] as const))("%s", (_label, m) => {
+    const rgb = oklchToRgb({ l: Number(m[1]), c: Number(m[2]), h: Number(m[3]) });
+    expect(Math.abs(rgb.r - Number(m[4]))).toBeLessThanOrEqual(1);
+    expect(Math.abs(rgb.g - Number(m[5]))).toBeLessThanOrEqual(1);
+    expect(Math.abs(rgb.b - Number(m[6]))).toBeLessThanOrEqual(1);
+  });
+});
+
+/* Two more ways a line appeared at the hero's last row (Dec 2026, Solo): the title
+   afterglow's dither noise lifted its first row ~4/255 above the hero base, and the
+   title effects (drawn above the fade) stopped dead at the hero's edge. */
+describe("nothing changes colour at the hero's last row", () => {
+  const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
+
+  it("the afterglow starts at the bare base colour; its noise fades in", () => {
+    const glow = read("src/components/features/title-theme/title-ambience.module.css");
+    const base = glow.slice(glow.indexOf(".afterglow {"), glow.indexOf("}", glow.indexOf(".afterglow {")));
+    expect(base).not.toContain("url(");
+    const noise = glow.slice(glow.indexOf(".afterglow::after {"));
+    expect(noise).toContain("url(");
+    expect(noise).toMatch(/mask-image: linear-gradient\(to bottom, transparent 0,/);
+  });
+
+  it.each([
+    "src/components/features/title-fx/title-fx.module.css",
+    "src/components/features/title-fx/title-fx-stage.module.css",
+  ])("%s: every mask ends on --hero-fx-edge-mask", (p) => {
+    const src = read(p);
+    const masks = [...src.matchAll(/(?<!-webkit-)mask-image:([^;]+);/g)]
+      .map((m) => m[1])
+      // .bandDesk masks a layer INSIDE the box, so the box's own mask already covers it
+      .filter((m) => !m.includes("--fx-band"));
+    expect(masks.length).toBeGreaterThan(0);
+    for (const m of masks) expect(m).toContain("var(--hero-fx-edge-mask)");
   });
 });

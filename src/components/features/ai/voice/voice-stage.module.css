@@ -1,0 +1,58 @@
+/*
+ * Cue voice stage (DESIGN.md → Components → Cue voice stage). Ships with the lazy
+ * voice-stage chunk; nothing here is global.
+ *
+ * The lamp is Cue's icon (AISparkIcon) and nothing else: no glow, halo or beam.
+ * Its per-frame ray transforms are written by the lamp's rAF loop.
+ */
+
+/* Captions: newest words at the bottom, a 12px fade where older words leave the top. */
+.fadeTop {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
+}
+
+/* ------------------------------------------------------------------ the lamp */
+
+.lamp {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.hit {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+}
+.hit:disabled {
+  cursor: default;
+}
+
+/* The icon, centred, in Cue's colour (as in the chat heading). */
+.star {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: var(--brand);
+}
+.star svg {
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp[data-phase="thinking"] .star {
+    animation: cue-pulse 1.2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes cue-pulse {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}

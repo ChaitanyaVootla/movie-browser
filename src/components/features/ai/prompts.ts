@@ -16,11 +16,6 @@ function pickRandom<T>(arr: T[], count: number): T[] {
 /**
  * Truncate text for button labels
  */
-function truncateForButton(text: string, maxLength: number = 25): string {
-  if (text.length <= maxLength) return text;
-  return text.slice(0, maxLength - 1).trim() + "...";
-}
-
 // =============================================================================
 // Dynamic Sassy Prompt Generators (using media context)
 // =============================================================================
@@ -278,7 +273,7 @@ export function getMovieDetailPrompts(
 
   // Convert AI questions to prompt configs (highest priority)
   const aiPrompts: PromptConfig[] = (aiQuestions || []).slice(0, 3).map((q) => ({
-    text: truncateForButton(q),
+    text: q, // full question; the chip wraps to two lines (CSS), never a hard 25-char cut
     message: q,
   }));
 
@@ -322,7 +317,7 @@ export function getSeriesDetailPrompts(
 
   // Convert AI questions to prompt configs (highest priority)
   const aiPrompts: PromptConfig[] = (aiQuestions || []).slice(0, 3).map((q) => ({
-    text: truncateForButton(q),
+    text: q, // full question; the chip wraps to two lines (CSS), never a hard 25-char cut
     message: q,
   }));
 

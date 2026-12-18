@@ -675,6 +675,8 @@ export interface DailyCostEntry {
   embedding: number;
   lambda: number;
   tavily: number;
+  /** Cue voice: Polly text-to-speech + Transcribe speech-to-text. */
+  voice: number;
   total: number;
 }
 
@@ -684,8 +686,28 @@ export interface CostsData {
   embedding: CostServiceBreakdown;
   lambda: CostServiceBreakdown;
   tavily: CostServiceBreakdown & { credits: number };
+  /** Cue voice: Polly text-to-speech + Transcribe speech-to-text. */
+  voice: CostServiceBreakdown;
   total: number;
   daily: DailyCostEntry[];
+}
+
+/** One period of the Users-tab Cue spend strip (`type=cue_spend`). */
+export interface CueSpendPeriodData {
+  period: "today" | "7d" | "30d";
+  total: number;
+  chat: number;
+  voice: number;
+  tts: number;
+  stt: number;
+  chatTurns: number;
+  ttsReplies: number;
+  sttSessions: number;
+}
+
+export interface CueSpendData {
+  /** null when ClickHouse is unavailable. */
+  summary: { periods: CueSpendPeriodData[] } | null;
 }
 
 // =============================================================================

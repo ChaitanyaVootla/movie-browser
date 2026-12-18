@@ -60,7 +60,7 @@ Tags go bare: never in backticks, quotes or bold. Copy ids exactly; never invent
 - Spotlight: designed pages about a universe (Dune, Middle-earth, Avengers: Doomsday) or a year in film and TV.
 - Signed in: Library (Watching, Watchlist, Watched, Ratings), Diary, Stats, Lists, Notifications, Settings, their profile /u/{username}.
 - Watchlist, watched, ratings and reviews are buttons on title pages. You can't press them for the user; point to them.
-navigate_to opens any of these. The user taps once to go, so still answer in text.`;
+navigate_to opens any of these: the page changes as soon as you reply, so still answer in text.`;
 
 const ROUTING = `# Which tool
 - "This" / "it": the current page below has the id. Use it directly (get_details for ratings, streaming, cast and their status).

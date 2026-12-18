@@ -286,11 +286,31 @@ so neither a step nor a Mach band shows under a bright still). Recipes live in
   (~0.05 OKLch L under grass, sea or snow). If you change the shell's `-mt-*`, change
   the overlap with it.
 - **Mobile top** (`.hero-top-scrim`): solid at y=0, see System bars below.
-- **Desktop bottom** (`.hero-bottom-fade-desktop`, height `h-[8%]` / `h-[12%]` /
-  `h-[20%]` by overlay strength): ends in a fully opaque `--background`, the colour
-  of whatever sits under the hero (the page, or the title afterglow, which starts at
-  the hero base).
-- **Desktop left edge**: the shell's left-edge gradient starts at solid `--hero-base`.
+- **Desktop bottom** (`.hero-bottom-fade-desktop`): ends in a fully opaque
+  `--background`, the colour of whatever sits under the hero (the page, or the title
+  afterglow, which starts at the hero base). Height is `--hero-fade-desktop`: **22%**
+  of the hero in dark mode (a bright sea or desert needs that much room to melt; the
+  old 8% read as a dark band with a line under it), **8%** in light mode (the hero
+  stays dark on a light page, and a tall fade washes the panel under the Watch row
+  to grey). `data-overlay="medium"` / `"heavy"` scale it by 1.25 / 1.5.
+- **Desktop left edge** (`.hero-left-fade`, on the picture): solid `--hero-base` at
+  the picture's left edge, the same smoothstep ramp over 35% / 45% / 55% of the
+  picture by overlay strength. A curve that drops fast at its solid end (the old
+  inline one lost 10% in its first 3%) draws a vertical line where the picture starts.
+- **Phones, light mode** (`.hero-block-end` on the shell's content block): the dark
+  block's last 2.5rem ease into the light `--background` (padding grows to 3.5rem so
+  nothing sits on the ramp). A no-op in dark mode.
+- **Everything drawn over the hero ends on the same ramp.** The title effects (the
+  `title-fx` box and stage) sit above the fades, so their masks intersect
+  `--hero-fx-edge-mask` (globals.css: eased to transparent over the desktop fade, or
+  the last 3rem on phones). An effect that runs to the hero's last row is a line.
+- **The title afterglow starts at the bare hero base.** Its dither noise is not
+  zero-mean (+~4/255), so it fades in with a mask; drawn from the first row it made
+  the page under the hero a step lighter than the hero's last row.
+- **`--hero-base-rgb` is the sRGB of `--hero-base`** in every theme block. Fills use
+  the OKLch value and gradients the triplet, so a mismatch is a seam wherever they
+  meet (light mode had `28 28 28` against oklch 0.15 ≈ `11 11 11`).
+  `hero-fade.test.tsx` checks every pair.
 
 Viewport rules: use `dvh`/`svh`, never `vh`, for anything full-height (mobile Safari).
 Respect `env(safe-area-inset-*)` on fixed/sticky top and bottom elements. Touch
@@ -1634,9 +1654,66 @@ alike: each kind of choice gets the control that fits it.
   (`bottom-[calc(8rem+safe-area)]`) on mobile.
 - **AI chat window controls** — X always dismisses to the bubble and never clears
   the conversation; "New conversation" (RotateCcw, shown only when a conversation
-  exists) is the sole destructive action. Desktop minimal view: Send · Expand · X.
-  Desktop expanded header: New · Collapse · X. Mobile drawer header: New ·
-  ChevronDown (plus swipe/scrim dismiss).
+  exists) is the sole destructive action. Window controls live in the HEADER on
+  every surface, in one order: `[spark] title … [New] [Speaker] [Expand/Collapse] [X]`
+  (drawer: New · Speaker · ChevronDown, plus swipe/scrim dismiss). Every header
+  button is `ICON_BUTTON` (`size-10 md:size-9 rounded-full`, from
+  `ai/voice/voice-controls.tsx`). The compact panel with a conversation has a slim
+  header (16px spark + "Cue", `text-sm font-semibold`); empty, it shows `CueHeading`.
+- **Cue input row** — `[ input ] [mic] [primary]` on all three surfaces
+  (`ComposerActions`, `ai/voice/composer-actions.tsx`). Input `rounded-full`, resting
+  border `border-border` (`border-white/15` on the black panel and drawer), focus
+  `border-brand/50`; never a brand border at rest (brand is red: it reads as an
+  error). Mic = dictation, a ghost icon button. Primary = a 40px disc (`md:` 36px):
+  input empty and a mic available → voice chat (`AudioLines`, `bg-brand/15
+  text-brand`); text typed, voice chat on, or no mic → send (`ArrowUp`, `bg-brand
+  text-brand-foreground`). The two swap with a 120ms cross-fade.
+- **Cue voice stage** ("the lamp and the subtitle", `ai/voice/voice-stage.tsx` +
+  `voice-lamp.tsx`) — shown only during a voice chat, mounted exactly ONCE per open
+  surface (pick the size in JS, never two copies hidden with CSS).
+  - *Rule:* the chat keeps the whole transcript in voice chat too: the question
+    bubble and the full reply stay on screen (compact panel, expanded chat and
+    drawer). The stage never replaces them (owner's call, Dec 18 2026, after the
+    compact panel hid both while live).
+  - *Dock* (whenever the conversation has messages, and always in the compact
+    panel): a strip above the input row, `min-h-[88px] rounded-2xl px-3 py-3 gap-3`,
+    dark `bg-white/[0.04] border-white/10`, theme `bg-muted/30 border-border/40`.
+    Lamp left (56px compact, 64px expanded/drawer), label (`text-xs font-medium`)
+    over a two-line caption box (`text-sm leading-5 h-10`), End right
+    (`h-10 md:h-9 rounded-full px-3 text-xs font-medium`).
+  - *Hero* (voice chat started on an EMPTY conversation, expanded 168px / drawer
+    144px lamp): centred column, `min-h-[260px] gap-4`, replaces the empty hint and
+    chips; Cue's sentence `text-lg font-medium leading-snug` (≤ 3 lines); a centred
+    "End voice chat" pill under it. Cross-fades to the dock when the first message
+    lands (opacity only).
+  - *Lamp:* the lamp renders `AISparkIcon` ITSELF (`animated={false}`, brand
+    colour, 0.8S), nothing else: no glow, halo, core, beam, blur, filter or scale
+    pop (owner, Dec 18 2026: those made it look glared and out of focus). The ray
+    geometry lives once in `ai/cue-spark.ts`; the icon tags each path `data-ray`.
+    Each frame only sets a per-ray transform on the icon's own paths that stretches
+    the ray along its axis from the centre (×1 at rest = no transform, ~×1.45 at
+    full speech, ×1.55 max; width unchanged). A level history feeds the rays in turn
+    (ray i = the level i·3 frames ago), so speech ripples around the star; thinking
+    = a pulse chasing round the rays. One rAF loop while mounted and visible. Tap
+    the star: talking → interrupt, hearing → send now.
+  - *Captions* are DOM text: the visitor's words bottom-anchored while they talk
+    (the newest words stay visible, no `line-clamp`). While Cue talks the dock says
+    "Talk or tap the star to interrupt" (the reply is already on screen above);
+    only the hero subtitles Cue one sentence at a time by playback progress.
+  - *Motion:* fades only (enter 240ms, leave 160ms). Reduced motion: no loop, the
+    static icon (its opacity pulses while thinking), 150ms opacity fades.
+  - *a11y:* one sr-only `role="status"` announces state changes ("Listening",
+    "Thinking", "Cue is talking", "Voice chat ended"); the transcript is never a live
+    region. While live the panel border (drawer: its top edge) turns `border-brand/35`.
+- **Cue bubble** (`ai/idle-circle.tsx`) — always a labelled pill, 40px high,
+  `bg-background/90 backdrop-blur-md border border-border/50 shadow-lg`, two hit
+  targets split by a 1px `border-border` rule: the main area (opens the chat) and a
+  40×40 waveform segment ("Talk to Cue": opens the chat AND starts voice chat; only
+  after mount and when a mic exists). Resting: static 18px spark + "Ask Cue". Awake:
+  "Ask Cue" turns `text-brand`, the suggestion fades in, border `border-brand/40`;
+  width grows with the CSS grid `0fr → 1fr` trick (350ms), no glow. Conversation:
+  "Cue" + the last question in quotes (`text-muted-foreground`, truncated). No
+  continuous animation (it is on every page): no pulse ring, no wiggle, no dot.
 - **shadcn/ui primitives in `src/components/ui/` are read-only** — wrap, don't edit.
 
 ### Code mapping

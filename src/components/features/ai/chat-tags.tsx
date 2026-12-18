@@ -316,7 +316,17 @@ export const ChatRatings = memo(function ChatRatings({
     return null;
   }
 
-  return <RatingsBar ratings={externalRatings} size="sm" maxVisible={4} className={className} />;
+  // The title says which film these scores belong to (a reply often names several).
+  return (
+    <span className={cn("inline-flex max-w-full items-center gap-2", className)}>
+      {title && (
+        <span className="max-w-[10rem] truncate text-[11px] font-medium text-white/70" title={title}>
+          {title}
+        </span>
+      )}
+      <RatingsBar ratings={externalRatings} size="sm" maxVisible={4} />
+    </span>
+  );
 });
 
 // =============================================================================
@@ -367,6 +377,8 @@ export const ChatWatchOptions = memo(function ChatWatchOptions({
     );
   }
 
+  const watchTitle = "title" in data ? data.title : "name" in data ? data.name : undefined;
+
   // Filter to flatrate (streaming) options first, then rent/buy
   const streamingLinks = data.watchLinks.filter((w) => w.type === "flatrate");
   const otherLinks = data.watchLinks.filter((w) => w.type !== "flatrate");
@@ -382,8 +394,20 @@ export const ChatWatchOptions = memo(function ChatWatchOptions({
         className
       )}
     >
-      <Play className="w-3 h-3 text-white/60 fill-current" />
-      <span className="text-[11px] text-white/60 pr-1 border-r border-white/15">Watch</span>
+      <Play className="w-3 h-3 shrink-0 text-white/60 fill-current" />
+      {/* "Watch <title>": which film these services are for, when a reply names several. */}
+      <span
+        className="max-w-[11rem] truncate text-[11px] text-white/60 pr-1 border-r border-white/15"
+        title={watchTitle ? `Watch ${watchTitle}` : undefined}
+      >
+        {watchTitle ? (
+          <>
+            Watch <span className="font-medium text-white/80">{watchTitle}</span>
+          </>
+        ) : (
+          "Watch"
+        )}
+      </span>
 
       {visibleLinks.map((link) => (
         <a

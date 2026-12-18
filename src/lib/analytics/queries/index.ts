@@ -149,6 +149,14 @@ export {
   type UnifiedCostBreakdown,
 } from "./costs";
 
+// Cue spend (chat + voice) summary for the Users tab strip
+export {
+  getCueSpendSummary,
+  type CueSpendPeriod,
+  type CueSpendPeriodKey,
+  type CueSpendSummary,
+} from "./cue-spend";
+
 // Utility queries
 export { hasAnalyticsData, getTableCounts, getDatabaseSize } from "./utils";
 
