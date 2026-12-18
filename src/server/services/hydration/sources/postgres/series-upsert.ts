@@ -17,7 +17,7 @@ import type { PrismaTx, SeasonWithEpisodes, UpsertOutcome, RowStamps } from "./t
 import { isPrismaError, getErrorMessage } from "./error-utils";
 import { hydrationDebug } from "../../debug-log";
 import { ensurePersons } from "./lookup-upserts";
-import { hasSeasonWrites, reconcileSeasons } from "./season-upserts";
+import { hasSeasonWrites, reconcileSeasons, seasonChangeIsDisplayed } from "./season-upserts";
 import { diffChildRows, hasChanges, keyPart } from "./diff-reconcile";
 import { upsertRatings, upsertScrapedWatchLinks } from "./rating-upserts";
 import {
@@ -89,7 +89,7 @@ export async function upsertSeriesToPostgres(
         if (enrichmentOnly) {
           await tx.series.update({ where: { id: tmdb.id }, data: stamps });
         } else {
-          await upsertSeriesCore(tx, tmdb, { ...stamps, tmdbUpdatedAt: new Date() });
+          displayedChanged += await upsertSeriesCore(tx, tmdb, { ...stamps, tmdbUpdatedAt: new Date() });
         }
 
         // Ratings (same pattern as movies)
@@ -141,8 +141,9 @@ export async function upsertSeriesToPostgres(
 /**
  * TMDB-sourced part of the series upsert: the series row, seasons/episodes and
  * every child table only TMDB feeds. Requires a REAL TMDB payload.
+ * Returns how many displayed changes it wrote (seasons; see seasonChangeIsDisplayed).
  */
-async function upsertSeriesCore(tx: PrismaTx, tmdb: TmdbSeriesData, stamps: RowStamps): Promise<void> {
+async function upsertSeriesCore(tx: PrismaTx, tmdb: TmdbSeriesData, stamps: RowStamps): Promise<number> {
   // 1. Upsert core series
   await tx.series.upsert({
     where: { id: tmdb.id },
@@ -234,7 +235,7 @@ async function upsertSeriesCore(tx: PrismaTx, tmdb: TmdbSeriesData, stamps: RowS
   await upsertImages(tx, tmdb.id, "series", tmdb.images);
 
   // 7. Upsert seasons
-  await upsertSeasons(tx, tmdb.id, tmdb.seasons || []);
+  const seasonsChanged = await upsertSeasons(tx, tmdb.id, tmdb.seasons || []);
 
   // 8. Upsert certifications (from content_ratings)
   if (tmdb.content_ratings?.results) {
@@ -295,6 +296,8 @@ async function upsertSeriesCore(tx: PrismaTx, tmdb: TmdbSeriesData, stamps: RowS
   if (tmdb.spoken_languages?.length) {
     await upsertSeriesLanguages(tx, tmdb.id, tmdb.spoken_languages);
   }
+
+  return seasonsChanged ? 1 : 0;
 }
 
 /**
@@ -311,14 +314,14 @@ async function upsertSeasons(
   tx: PrismaTx,
   seriesId: number,
   seasons: SeasonWithEpisodes[]
-): Promise<void> {
+): Promise<boolean> {
   // SUMMARY-ONLY GUARD (Oct 2026): seasons without episodes (PG round-trip,
   // hover-card partials, a failed per-season fetch) are not authoritative.
   // They may only seed seasons for a series that has none; they never rewrite
   // existing ones (that used to wipe episodes: ~1,619 deletes/min).
   if (isSummaryOnly(seasons)) {
     const existingCount = await tx.season.count({ where: { seriesId } });
-    if (existingCount > 0) return;
+    if (existingCount > 0) return false;
   }
 
   // In-place reconciliation (season-upserts.ts): zero writes when unchanged,
@@ -327,6 +330,8 @@ async function upsertSeasons(
   if (hasSeasonWrites(stats)) {
     logChildRewrite("seasons", "series", seriesId);
   }
+  // A changed season list / episode set is displayed → purge the cached page.
+  return seasonChangeIsDisplayed(stats);
 }
 
 /**

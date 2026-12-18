@@ -167,6 +167,13 @@ episodes 1,619 del/min vs 52 ins/min, persons 122 upd/min, movie_countries
    (`RUNNING_SERIES_MAX_THRESHOLD`), and `getDefaultSeasonNumber` skips trailing
    empty seasons so the page does not open on an empty row. Pinned by
    `sources/tmdb.test.ts`, `data-freshness.test.ts`, `season-episodes.test.ts`.
+   Second gap found while verifying: the stored season reached PG but the page
+   kept its cached HTML (origin ISR 1 h + edge 1 h), because `contentChanged`
+   (which drives the title purge, `cdn.md` → Title purge) counted only ratings
+   and watch links. `upsertSeasons` now reports `seasonChangeIsDisplayed`
+   (season rows inserted/updated/deleted, episode rows inserted/deleted; NOT
+   episode field edits, which TMDB makes often) into `contentChanged`
+   (`series-content-changed.test.ts`).
    Recipe that found it: pull `seasons` per running series with a
    `BEGIN READ ONLY` psql, fetch `/tv/{id}` for the same ids, list TMDB seasons
    missing from PG, and read `tmdb_updated_at` next to each.

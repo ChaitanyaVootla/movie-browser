@@ -127,6 +127,20 @@ export function hasSeasonWrites(s: SeasonWriteStats): boolean {
 }
 
 /**
+ * True when the reconcile changed something the series page shows from its
+ * cached HTML: the season list (picker, counts, dates) or which episodes exist.
+ * Feeds `contentChanged` → title purge (Dec 2026: a newly stored season stayed
+ * out of the cached page for up to ~2h). Episode field edits alone do not
+ * count: TMDB fills in stills/overviews often and those would spend the purge
+ * budget; ISR picks them up within the hour.
+ */
+export function seasonChangeIsDisplayed(s: SeasonWriteStats): boolean {
+  return (
+    s.seasonsInserted + s.seasonsUpdated + s.seasonsDeleted + s.episodesInserted + s.episodesDeleted > 0
+  );
+}
+
+/**
  * Reconcile a series' seasons + episodes against complete TMDB data.
  * Callers must already have rejected summary-only input (see isSummaryOnly).
  */
