@@ -58,7 +58,10 @@ import { isTmdbNotFound, tmdbGone } from "./tmdb-gone";
 import { getMovieFromPostgres } from "@/server/db/postgres/movies";
 import { getSeriesFromPostgres } from "@/server/db/postgres/series";
 import type { EnrichedData, HydrationResult, MediaType } from "./types";
-import { triggerProgressiveEnrichment } from "@/server/services/enrichment/progressive";
+import {
+  enrichIfMissingAI,
+  triggerProgressiveEnrichment,
+} from "@/server/services/enrichment/progressive";
 import { beginTitleWork } from "@/server/services/enrichment/title-work";
 import { triggerUserEpisodeReconcile } from "@/server/services/hydration/reconcile-user-episodes";
 import pLimit from "p-limit";
@@ -293,6 +296,9 @@ async function hydrateMovieImpl(
       const tmdbData = pgData as unknown as TmdbMovieData;
       const enriched = transformPostgresRatingsToEnriched(pgRaw);
       const enrichedFresh = isPostgresEnrichedFresh(pgRaw, pgRaw.releaseDate);
+      // Eligible but no AI yet: generate it now instead of waiting for the
+      // next ratings re-scrape (up to 90 days). Fire-and-forget, gated.
+      enrichIfMissingAI("movie", movieId, tmdbData);
 
       if (pgFresh && enrichedFresh) {
         hydrationDebug(`[Hydration] Movie ${movieId}: PostgreSQL fully fresh`);
@@ -483,6 +489,7 @@ async function hydrateSeriesImpl(
       const enriched = transformPostgresRatingsToEnriched(pgRaw);
       const enrichedFresh = isPostgresEnrichedFresh(pgRaw, pgRaw.firstAirDate);
       const coreFresh = pgFresh && !episodeGap;
+      enrichIfMissingAI("series", seriesId, tmdbData); // see the movie path
 
       if (coreFresh && enrichedFresh) {
         hydrationDebug(`[Hydration] Series ${seriesId}: PostgreSQL fully fresh`);

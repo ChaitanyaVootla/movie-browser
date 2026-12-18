@@ -324,6 +324,21 @@ AI enrichment fires automatically when a page visit triggers a hydration refresh
 6. Store in `ai_data` + `ai_insights` tables
 7. Regenerate embedding with AI themes/mood/hook included
 
+**Eligibility (Dec 2026, `enrichment/eligibility.ts`)**: an overview AND (popularity >= 10 OR TMDB
+`vote_count` >= `AI_ENRICH_MIN_VOTES`, default 100). Popularity alone skipped classics (TMDB
+popularity is CURRENT attention): ~9.8k movies + ~490 series with 100+ votes had no AI. Below 100
+votes the pool is ~850k titles, so the vote floor is the cost lever.
+
+**Catch-up (`enrichIfMissingAI`)**: the trigger above only runs after a ratings re-scrape (every
+90 days for titles older than 3 years), so the PG-serve paths in `hydrateMovie`/`hydrateSeries`
+also offer each served title to `enrichIfMissingAI`. Fire-and-forget; generates only when AI is
+MISSING (never regenerates), at most one try per title per 24h (`AttemptThrottle`, so a write-up
+that fails to parse cannot become a per-crawler-visit LLM loop), and skipped while 20+ enrichments
+wait for an LLM slot. Pinned by `progressive.test.ts`.
+
+**Cost (measured Dec 2026, ClickHouse `ai_usage`)**: ~$0.00115 per write-up (≈900 in / 590 out
+tokens, Kimi K2.5 Flex). Cue chat is ~10x that per turn (20-34k input tokens).
+
 **Dedup**: In-memory Map prevents duplicate LLM calls for concurrent visitors to the same page. Second caller awaits the first caller's Promise.
 
 **Concurrency**: `p-limit(5)` caps concurrent Bedrock calls across all enrichments.

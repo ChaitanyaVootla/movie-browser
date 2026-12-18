@@ -67,6 +67,7 @@ vi.mock("@/server/db/postgres/series", () => ({
 
 vi.mock("@/server/services/enrichment/progressive", () => ({
   triggerProgressiveEnrichment: vi.fn().mockResolvedValue(undefined),
+  enrichIfMissingAI: vi.fn(),
 }));
 
 import { hydrateMovie, hydrateSeries } from "./index";
@@ -90,7 +91,10 @@ import {
 } from "./sources/postgres";
 import { getMovieFromPostgres } from "@/server/db/postgres/movies";
 import { getSeriesFromPostgres } from "@/server/db/postgres/series";
-import { triggerProgressiveEnrichment } from "@/server/services/enrichment/progressive";
+import {
+  enrichIfMissingAI,
+  triggerProgressiveEnrichment,
+} from "@/server/services/enrichment/progressive";
 import { notifyIfContentChanged } from "@/server/services/cdn";
 import type { EnrichedData } from "./types";
 
@@ -107,6 +111,7 @@ const mockUpsertSeries = vi.mocked(upsertSeriesToPostgres);
 const mockGetMoviePg = vi.mocked(getMovieFromPostgres);
 const mockGetSeriesPg = vi.mocked(getSeriesFromPostgres);
 const mockTriggerEnrichment = vi.mocked(triggerProgressiveEnrichment);
+const mockEnrichIfMissingAI = vi.mocked(enrichIfMissingAI);
 const mockNotifyChanged = vi.mocked(notifyIfContentChanged);
 
 // ---------------------------------------------------------------------------
@@ -240,6 +245,18 @@ describe("hydrateMovie — serve-stale-then-refresh", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(mockUpsertMovie).not.toHaveBeenCalled();
     expect(mockFetchFromLambda).not.toHaveBeenCalled();
+  });
+
+  it("fully fresh PG row: still offers the title to the missing-AI catch-up (no 90-day wait)", async () => {
+    const id = 111;
+    mockFetchMovieRaw.mockResolvedValue(makePgRawMovie());
+    mockIsPostgresFresh.mockReturnValue(true);
+    mockIsPostgresEnrichedFresh.mockReturnValue(true);
+    mockGetMoviePg.mockResolvedValue(makePgMovie(id) as never);
+
+    await hydrateMovie(id);
+
+    expect(mockEnrichIfMissingAI).toHaveBeenCalledWith("movie", id, expect.objectContaining({ id }));
   });
 
   it("STALE core in PG: returns PG data immediately WITHOUT awaiting TMDB; background fetches TMDB and upserts", async () => {

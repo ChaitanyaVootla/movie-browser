@@ -33,6 +33,7 @@ import { getMediaPath } from "@/lib/utils";
 import type { InsightCategory, SpoilerLevel } from "@prisma/client";
 import { prisma } from "@/server/db/postgres";
 import { beginTitleWork } from "./title-work";
+import { AttemptThrottle, enrichmentSkipReason } from "./eligibility";
 
 // =============================================================================
 // Configuration
@@ -41,8 +42,15 @@ import { beginTitleWork } from "./title-work";
 /** Max concurrent LLM calls across all progressive enrichment */
 const MAX_CONCURRENT_LLM = 5;
 
-/** Minimum TMDB popularity score required for AI enrichment */
-const MIN_POPULARITY_FOR_ENRICHMENT = 10;
+/** Catch-up for titles served from PG without AI: one try per title per day. */
+const MISSING_AI_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Skip a catch-up while this many enrichments are already waiting for an LLM
+ * slot. The p-limit queue is unbounded and each waiter holds a TMDB payload,
+ * so a crawler sweep must not be able to pile thousands into it.
+ */
+const MAX_QUEUED_FOR_CATCH_UP = 20;
 
 /** Model ID for enrichment (Kimi K2.5 non-thinking) */
 const MODEL_ID = "moonshotai.kimi-k2.5";
@@ -430,21 +438,18 @@ export async function triggerProgressiveEnrichment(
 ): Promise<void> {
   const key = dedupKey(mediaType, id);
 
-  // Skip if no overview — not enough data for meaningful AI summary
-  if (!tmdbData.overview?.trim()) {
+  // Cost gate: an overview, and popularity >= 10 OR enough TMDB votes (eligibility.ts)
+  const skip = enrichmentSkipReason(tmdbData);
+  if (skip) {
     log.debug(
-      { mediaType, id, event: "enrichment.skipped.no-overview" },
-      "No overview available — skipping enrichment"
-    );
-    return;
-  }
-
-  // Skip low-popularity items to control enrichment costs
-  const popularity = tmdbData.popularity ?? 0;
-  if (popularity < MIN_POPULARITY_FOR_ENRICHMENT) {
-    log.debug(
-      { mediaType, id, popularity, event: "enrichment.skipped.low-popularity" },
-      `Popularity ${popularity} below threshold ${MIN_POPULARITY_FOR_ENRICHMENT} — skipping enrichment`
+      {
+        mediaType,
+        id,
+        popularity: tmdbData.popularity ?? 0,
+        voteCount: tmdbData.vote_count ?? 0,
+        event: `enrichment.skipped.${skip}`,
+      },
+      "Not eligible for AI enrichment — skipping"
     );
     return;
   }
@@ -480,4 +485,54 @@ export async function triggerProgressiveEnrichment(
 
   dedupMap.set(key, promise);
   return promise;
+}
+
+// =============================================================================
+// Catch-up for titles served straight from PostgreSQL
+// =============================================================================
+
+const missingAIThrottle = new AttemptThrottle(MISSING_AI_RETRY_WINDOW_MS, 20_000);
+
+async function hasStoredAI(mediaType: "movie" | "series", id: number): Promise<boolean> {
+  const row =
+    mediaType === "movie"
+      ? await prisma.aiData.findUnique({ where: { movieId: id }, select: { id: true } })
+      : await prisma.aiData.findUnique({ where: { seriesId: id }, select: { id: true } });
+  return row !== null;
+}
+
+/**
+ * Generate AI for an eligible title that has none, when the page is served
+ * from PostgreSQL.
+ *
+ * `triggerProgressiveEnrichment` only runs after a refresh that re-scraped
+ * ratings, which for a title older than 3 years happens at most every 90 days.
+ * So an eligible title with fresh ratings (or one that became eligible when the
+ * vote-count arm was added) waited months for its write-up.
+ *
+ * Fire-and-forget, never awaited by the render. Cheap for the common case: a
+ * pure gate, two in-memory checks, then one PK lookup for eligible titles only.
+ * Generates only when AI is MISSING (no regeneration from this path), once per
+ * title per day at most, and not while the LLM queue is backed up.
+ */
+export function enrichIfMissingAI(
+  mediaType: "movie" | "series",
+  id: number,
+  tmdbData: TMDBData
+): void {
+  if (enrichmentSkipReason(tmdbData)) return;
+  const key = dedupKey(mediaType, id);
+  if (dedupMap.has(key)) return;
+  if (llmLimit.pendingCount >= MAX_QUEUED_FOR_CATCH_UP) return;
+  if (!missingAIThrottle.tryAcquire(key, Date.now())) return;
+  void hasStoredAI(mediaType, id)
+    .then((has) => {
+      if (has) return;
+      log.info({ mediaType, id, event: "enrichment.catch_up" }, "Eligible title has no AI — enriching");
+      return triggerProgressiveEnrichment(mediaType, id, tmdbData);
+    })
+    .catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      log.warn({ mediaType, id, error: message }, "enrichment catch-up check failed");
+    });
 }
