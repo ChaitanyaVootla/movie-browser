@@ -69,8 +69,12 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
   },
   "moonshotai.kimi-k2.5": {
     name: "Kimi K2.5",
-    inputCostPer1k: 0.0006, // $0.60 per 1M input = $0.0006 per 1K
-    outputCostPer1k: 0.003, // $3.00 per 1M output = $0.003 per 1K (Bedrock list price, corrected Jul 2026)
+    // ap-south-1 (Mumbai) on-demand price, from the AWS Pricing API Dec 2026:
+    // $0.72 / $3.60 per 1M. The older $0.60 / $3.00 is the US price; using it
+    // made the admin Costs tab read ~17% under the bill (ClickHouse token
+    // counts matched AWS billed usage to within 1%). AWS also adds 18% GST.
+    inputCostPer1k: 0.00072,
+    outputCostPer1k: 0.0036,
     provider: "moonshot",
     notes: "Non-thinking model via AWS Bedrock (ap-south-1). Flex tier: 50% off.",
   },
