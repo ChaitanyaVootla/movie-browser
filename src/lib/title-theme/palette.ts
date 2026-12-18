@@ -57,6 +57,9 @@ const LOGO_MIN_STRONG = 0.03; // 3% of a logo's opaque pixels must be spot color
 const MONO_MAX_COLORED = 0.02; // fewer colored pixels than this = black and white
 const ISLAND_MIN = 0.003; // ...unless one saturated element covers 0.3%
 const ISLAND_CHROMA = 0.12;
+// A poster this full of spot color is a designed treatment (a duotone), not
+// incidental light: it colors even a black-and-white hero (analyzeTitleArt).
+const POSTER_BRAND_STRONG = 0.15;
 
 interface Bucket {
   count: number; // vivid pixels of this hue
@@ -208,6 +211,30 @@ export function analyzeArt(
   };
 }
 
+type Pixels = { pixels: Uint8Array | Uint8ClampedArray; channels: number };
+
+/**
+ * The art a title page's accent is read from: the poster and the hero backdrop
+ * together (a poster often carries the signature color: Psycho's printed title,
+ * The Matrix's green), EXCEPT when the backdrop the hero shows is black and
+ * white and the poster's color is incidental. Then the page reads as black and
+ * white, and a color found only in the poster (which the detail page does not
+ * show) is a color nobody sees there: The Odyssey (Dec 2026) had a grey hero
+ * with red embers, a slate logo and a gold accent from the poster's sunlit haze
+ * (2.5% of its pixels spot color). The backdrop alone then decides: mono, or its
+ * one saturated island (the red coat). A poster that IS one designed color
+ * (Frances Ha's pink duotone: 37% spot color) is the title's brand and still counts.
+ */
+export function analyzeTitleArt(poster: Pixels | null, backdrop: Pixels | null): ArtAnalysis | null {
+  if (backdrop) {
+    const alone = analyzeArt([backdrop]);
+    const posterIsBrand = poster !== null && (analyzeArt([poster])?.strongShare ?? 0) >= POSTER_BRAND_STRONG;
+    if (alone && alone.colorShare < MONO_MAX_COLORED && !posterIsBrand) return alone;
+  }
+  const images = [poster, backdrop].filter((x): x is Pixels => x !== null);
+  return images.length ? analyzeArt(images) : null;
+}
+
 /** Mean hue and chroma of a strip of pixels (the edge the hero fades into). */
 export function analyzeStrip(pixels: Uint8Array | Uint8ClampedArray, channels: number): { h: number; c: number } | null {
   let x = 0;
@@ -321,12 +348,15 @@ export function buildPalette({ art, logo, edge }: PaletteInputs): TitlePalette |
 
   if (!accentRank) {
     const h = edgeHue?.h ?? base0.overall.h;
+    // Truly grey art has no hue (atan2 of rounding noise read as ~326, a pink
+    // cast): keep the silver neutral unless the art or its edge has a real tint.
+    const k = edgeHue || base0.overall.c >= 0.005 ? 1 : 0;
     return {
-      accentDark: { l: 0.88, c: 0.02, h },
-      accentLight: { l: 0.42, c: 0.02, h },
-      secondary: { l: 0.75, c: 0.02, h },
-      tint: { l: 0.22, c: 0.008, h },
-      base: { l: 0.155, c: 0.004, h },
+      accentDark: { l: 0.88, c: 0.02 * k, h },
+      accentLight: { l: 0.42, c: 0.02 * k, h },
+      secondary: { l: 0.75, c: 0.02 * k, h },
+      tint: { l: 0.22, c: 0.008 * k, h },
+      base: { l: 0.155, c: 0.004 * k, h },
       mono: true,
       source: "mono",
     };

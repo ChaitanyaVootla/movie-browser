@@ -184,3 +184,27 @@ titles; diff before/after so a fix moves only the titles you meant), pin the cas
 `title-theme.test.ts` (prove the test FAILS on the old rule), fix the rule, and bump
 `PALETTE_VERSION` (cached palettes key on it). A title that one rule cannot fix without moving
 others (Spider-Man 2002: amber city light narrowly beats the red suit) gets an authored look.
+
+### The palette must read the art the page SHOWS (The Odyssey, Dec 18 2026)
+
+The Odyssey (`/movie/1368337`) served a gold accent over a grey hero with a slate-blue
+logo. Three different backdrops were in play: the hero shows our image CDN copy
+(`image.themoviebrowser.com/movie/{id}/backdrop.webp`, a grey forest; it matched TMDB's
+Spanish-tagged, zero-vote `/sVzUcEZWPRrIpRwRDTiregHOnRQ.jpg`), the cached page's
+`backdrop_path` was a sunlit beach, and TMDB's current `backdrop_path` is a burning city.
+The palette read TMDB's path, not the CDN copy, and the gold itself came from the
+POSTER's sunlit haze (hue 83, chroma 0.08), which the detail page does not show.
+- **The CDN copy is a snapshot that lags TMDB** (written by the external `tmb-images`
+  pipeline on AWS, not by this repo; do not touch the bucket). `heroArtSources`
+  (`src/lib/title-theme/hero-art.ts`) gives the palette the hero's own order: a look's
+  pinned image, else the CDN copy, else TMDB's path. Both are fetched at once
+  (`firstLoaded`), so a CDN miss costs no extra wait.
+- **A black-and-white hero is not coloured by the poster** (`analyzeTitleArt`), unless the
+  poster IS one designed color (`strongShare >= 0.15`: Frances Ha's pink duotone 0.37,
+  12 Angry Men's yellow; The Odyssey's haze was 0.025). Otherwise the poster still pools
+  with the backdrop: dropping it altogether turned The Matrix cyan and lost Psycho's yellow.
+- Pure grey art makes a NEUTRAL mono accent (hue of rounding noise read as ~326 = a pink cast).
+- Measured before shipping (PALETTE_VERSION 15) on the 109-title eval set: the rule moved
+  only Frances Ha before the duotone exception, nothing after; reading the CDN copies moved
+  4 (Pirates' red bandana, Rick and Morty's green glow, Spider-Man, Jurassic World mono),
+  each toward the art the hero shows.

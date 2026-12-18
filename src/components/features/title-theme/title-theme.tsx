@@ -60,7 +60,14 @@ async function resolveTitleLook(
   const palette =
     authoredPalette ??
     skin?.palette ??
-    (await getTitlePalette(mediaType, id, { posterPath: item.poster_path, backdropPath: item.backdrop_path, logoPath }));
+    (await getTitlePalette(mediaType, id, {
+      posterPath: item.poster_path,
+      backdropPath: item.backdrop_path,
+      logoPath,
+      // The hero shows a look's pinned images instead of the CDN copies; read those.
+      pinnedBackdropPath: look?.images?.backdrop?.tmdbPath,
+      pinnedLogoPath: look?.images?.logo?.tmdbPath,
+    }));
   const date = item.release_date ?? item.first_air_date ?? null;
   const combo = pickCombo({
     mediaType,

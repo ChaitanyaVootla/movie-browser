@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio, oklchToRgb, rgbToOklch, hueDistance } from "./color";
-import { analyzeArt, analyzeStrip, buildPalette, foregroundFor } from "./palette";
+import { analyzeArt, analyzeStrip, analyzeTitleArt, buildPalette, foregroundFor } from "./palette";
+import { heroArtSources } from "./hero-art";
 import { pickCombo } from "../title-fx/pick";
 
 type Part = { rgb: [number, number, number]; share: number; alpha?: number };
@@ -190,6 +191,63 @@ describe("palette", () => {
     expect(p?.accentDark.c ?? 0).toBeGreaterThanOrEqual(0.13);
   });
 
+  it("does not color a black-and-white hero from the poster (The Odyssey: grey hero, gold poster haze)", () => {
+    const poster = img([
+      { rgb: [200, 160, 90], share: 0.15 }, // the sunlit haze that became the gold accent
+      { rgb: [150, 60, 50], share: 0.1 }, // the red plume
+      { rgb: [30, 28, 26], share: 0.75 },
+    ]);
+    const greyHero = img([
+      { rgb: [60, 60, 62], share: 0.5 },
+      { rgb: [140, 140, 142], share: 0.5 },
+    ]);
+    const p = buildPalette({ art: analyzeTitleArt(poster, greyHero), logo: null, edge: null });
+    expect(p?.source).toBe("mono");
+    expect(p?.accentDark.c ?? 1).toBeLessThan(0.03);
+  });
+
+  it("still colors a black-and-white hero from a poster that IS one designed color (Frances Ha's pink duotone)", () => {
+    const pink: [number, number, number] = [225, 90, 150];
+    const poster = img([{ rgb: pink, share: 0.6 }, { rgb: [40, 20, 30], share: 0.4 }]);
+    const greyHero = img([{ rgb: [60, 60, 60], share: 0.5 }, { rgb: [180, 180, 180], share: 0.5 }]);
+    const p = buildPalette({ art: analyzeTitleArt(poster, greyHero), logo: null, edge: null });
+    expect(p?.source).toBe("art");
+    expect(hueDistance(p?.accentDark.h ?? 0, hueOf(pink))).toBeLessThan(15);
+  });
+
+  it("still takes a black-and-white hero's one saturated element (the red coat)", () => {
+    const poster = img([{ rgb: [200, 160, 60], share: 1 }]);
+    const hero = img([
+      { rgb: [10, 10, 10], share: 0.5 },
+      { rgb: [200, 200, 200], share: 0.49 },
+      { rgb: [200, 20, 25], share: 0.01 },
+    ]);
+    const p = buildPalette({ art: analyzeTitleArt(poster, hero), logo: null, edge: null });
+    expect(p?.source).toBe("island");
+    expect(hueDistance(p?.accentDark.h ?? 0, hueOf([200, 20, 25]))).toBeLessThan(15);
+  });
+
+  it("pools the poster with a colored hero (the poster can carry the signature: Psycho's printed title)", () => {
+    const yellow: [number, number, number] = [235, 200, 40];
+    const poster = img([{ rgb: yellow, share: 0.3 }, { rgb: [20, 20, 20], share: 0.7 }]);
+    const hero = img([{ rgb: [90, 70, 60], share: 0.6 }, { rgb: [40, 60, 110], share: 0.4 }]);
+    const p = buildPalette({ art: analyzeTitleArt(poster, hero), logo: null, edge: null });
+    expect(hueDistance(p?.accentDark.h ?? 0, hueOf(yellow))).toBeLessThan(15);
+  });
+
+  it("uses the poster alone when there is no backdrop", () => {
+    const red: [number, number, number] = [200, 30, 40];
+    const p = buildPalette({ art: analyzeTitleArt(img([{ rgb: red, share: 1 }]), null), logo: null, edge: null });
+    expect(hueDistance(p?.accentDark.h ?? 0, hueOf(red))).toBeLessThan(15);
+  });
+
+  it("keeps a pure grey palette neutral (no pink cast from a hue of rounding noise)", () => {
+    const p = buildPalette({ art: art([{ rgb: [128, 128, 128], share: 1 }]), logo: null, edge: null });
+    expect(p?.source).toBe("mono");
+    expect(p?.accentDark.c).toBe(0);
+    expect(p?.base?.c).toBe(0);
+  });
+
   it("keeps every accent readable on black, whatever the art", () => {
     const black = { r: 0, g: 0, b: 0 };
     for (const rgb of [
@@ -227,5 +285,31 @@ describe("effect combos", () => {
   });
   it("defaults the texture to film grain", () => {
     expect(pickCombo(base).texture).toBe("grain");
+  });
+});
+
+describe("hero art sources", () => {
+  const art = { posterPath: "/p.jpg", backdropPath: "/b.jpg", logoPath: "/l.png" };
+  it("reads the backdrop and logo the hero shows: the CDN copy first, TMDB as its fallback", () => {
+    const s = heroArtSources("movie", 1368337, art);
+    expect(s.poster).toBe("https://image.tmdb.org/t/p/w185/p.jpg");
+    expect(s.backdrop).toEqual([
+      "https://image.themoviebrowser.com/movie/1368337/backdrop.webp",
+      "https://image.tmdb.org/t/p/w300/b.jpg",
+    ]);
+    expect(s.logo).toEqual([
+      "https://image.themoviebrowser.com/movie/1368337/logo.webp",
+      "https://image.tmdb.org/t/p/w300/l.png",
+    ]);
+  });
+  it("reads a look's pinned images, which the hero shows instead of the CDN copies", () => {
+    const s = heroArtSources("series", 1399, { ...art, pinnedBackdropPath: "/pb.jpg", pinnedLogoPath: "/pl.png" });
+    expect(s.backdrop).toEqual(["https://image.tmdb.org/t/p/w300/pb.jpg"]);
+    expect(s.logo).toEqual(["https://image.tmdb.org/t/p/w300/pl.png"]);
+  });
+  it("still tries the CDN when TMDB has no path", () => {
+    const s = heroArtSources("movie", 1, { posterPath: null, backdropPath: null, logoPath: undefined });
+    expect(s.poster).toBeNull();
+    expect(s.backdrop).toEqual(["https://image.themoviebrowser.com/movie/1/backdrop.webp"]);
   });
 });

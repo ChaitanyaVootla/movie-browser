@@ -75,7 +75,14 @@ async function loadControl(spec: (typeof SPECS)[number]): Promise<ControlItem | 
   const autoSkin = getTitleSkin(mediaType, id);
   const palette = spec.palette?.accent
     ? paletteFromLook(spec.palette)
-    : (autoSkin?.palette ?? (await getTitlePalette(mediaType, id, { posterPath: item.poster_path, backdropPath: item.backdrop_path, logoPath })));
+    : (autoSkin?.palette ??
+      (await getTitlePalette(mediaType, id, {
+        posterPath: item.poster_path,
+        backdropPath: item.backdrop_path,
+        logoPath,
+        pinnedBackdropPath: spec.images?.backdrop?.tmdbPath,
+        pinnedLogoPath: spec.images?.logo?.tmdbPath,
+      })));
   const resolved = resolveLook({ look: spec, auto: { palette, combo: CURATED[spec.key] ?? {}, skin: autoSkin } });
   if (!resolved.palette) return null;
   const p = resolved.palette;

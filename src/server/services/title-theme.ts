@@ -2,21 +2,19 @@ import "server-only";
 
 import sharp from "sharp";
 import { cachedFetchPersistent } from "@/lib/cache-service";
-import { TMDB_IMAGE_BASE } from "@/lib/constants";
 import { dataLogger as logger } from "@/lib/logger";
-import { analyzeArt, analyzeStrip, buildPalette, type TitlePalette } from "@/lib/title-theme/palette";
+import { heroArtSources, type TitleArt } from "@/lib/title-theme/hero-art";
+import { analyzeArt, analyzeStrip, analyzeTitleArt, buildPalette, type TitlePalette } from "@/lib/title-theme/palette";
+
+export type { TitleArt } from "@/lib/title-theme/hero-art";
 
 /** Bump when the palette rules change, so cached palettes are recomputed. */
 // 13 (Dec 10 2026): vivid 90-110 hues stay yellow instead of snapping to moss green (Seinfeld).
 // 14 (Dec 10 2026): olive->green only for muted or 100-110 art hues, never a logo; metallic band to hue 110.
-const PALETTE_VERSION = 14;
+// 15 (Dec 18 2026): read the backdrop and logo the hero SHOWS (CDN copy first); a black-and-white
+//     hero backdrop is not coloured by the poster (The Odyssey: grey hero, gold accent from the poster).
+const PALETTE_VERSION = 15;
 const FETCH_TIMEOUT_MS = 2500;
-
-export interface TitleArt {
-  posterPath: string | null | undefined;
-  backdropPath: string | null | undefined;
-  logoPath: string | null | undefined;
-}
 
 interface Decoded {
   pixels: Uint8Array;
@@ -26,7 +24,8 @@ interface Decoded {
 }
 
 /**
- * A title's palette from its poster (w185), backdrop (w300) and logo (w300).
+ * A title's palette from its poster (w185) and the backdrop and logo the hero
+ * shows (`heroArtSources`: a look's pinned image, else the CDN copy, else TMDB).
  * Cached a day in the L1/L2 cache; fails open to null (the page keeps the
  * default accent). Each image fails on its own: a missing logo still leaves
  * the poster.
@@ -39,18 +38,27 @@ export async function getTitlePalette(
   id: number,
   art: TitleArt
 ): Promise<TitlePalette | null> {
-  if (!art.posterPath && !art.backdropPath && !art.logoPath) return null;
-  const key = `title-palette:v${PALETTE_VERSION}:${mediaType}:${id}:${art.posterPath ?? ""}:${art.backdropPath ?? ""}:${art.logoPath ?? ""}`;
+  if (!art.posterPath && !art.backdropPath && !art.logoPath && !art.pinnedBackdropPath && !art.pinnedLogoPath) {
+    return null;
+  }
+  const key = [
+    `title-palette:v${PALETTE_VERSION}:${mediaType}:${id}`,
+    art.posterPath ?? "",
+    art.backdropPath ?? "",
+    art.logoPath ?? "",
+    art.pinnedBackdropPath ?? "",
+    art.pinnedLogoPath ?? "",
+  ].join(":");
   try {
     return await cachedFetchPersistent<TitlePalette | null>("images", key, async () => {
+      const src = heroArtSources(mediaType, id, art);
       const [poster, backdrop, logo] = await Promise.all([
-        art.posterPath ? decode(`${TMDB_IMAGE_BASE}/w185${art.posterPath}`, 40, 60, false) : null,
-        art.backdropPath ? decode(`${TMDB_IMAGE_BASE}/w300${art.backdropPath}`, 64, 36, false) : null,
-        art.logoPath ? decode(`${TMDB_IMAGE_BASE}/w300${art.logoPath}`, 96, 48, true) : null,
+        src.poster ? decode(src.poster, 40, 60, false) : null,
+        firstLoaded(src.backdrop, (url) => decode(url, 64, 36, false)),
+        firstLoaded(src.logo, (url) => decode(url, 96, 48, true)),
       ]);
-      const artImages = [poster, backdrop].filter((x): x is Decoded => x !== null);
       return buildPalette({
-        art: artImages.length ? analyzeArt(artImages) : null,
+        art: analyzeTitleArt(poster, backdrop),
         logo: logo ? analyzeArt([logo]) : null,
         edge: backdrop ? fadeEdge(backdrop) : null,
       });
@@ -62,6 +70,16 @@ export async function getTitlePalette(
     );
     return null;
   }
+}
+
+/** The first of `urls` that decodes, in order. All start at once, so a miss costs no extra wait. */
+async function firstLoaded(urls: string[], load: (url: string) => Promise<Decoded | null>): Promise<Decoded | null> {
+  const pending = urls.map(load);
+  for (const p of pending) {
+    const d = await p;
+    if (d) return d;
+  }
+  return null;
 }
 
 async function decode(url: string, w: number, h: number, keepAlpha: boolean): Promise<Decoded | null> {
