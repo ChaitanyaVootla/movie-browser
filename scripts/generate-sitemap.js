@@ -28,6 +28,7 @@ import { fileURLToPath } from "url";
 import { createWriteStream } from "fs";
 import { execFileSync } from "child_process";
 import jobRunLib from "./lib/job-run.cjs";
+import { getTopicKey } from "./lib/sitemap-topic-key.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -155,21 +156,6 @@ CONFIG.URLS_PER_FILE = Math.min(
     );
     process.exit(0);
   }
-}
-
-/**
- * Helper functions to generate topic keys (matching the app logic)
- * Format: {type}-{sanitized-name}-{media}
- * Example: genre-action-movie, theme-superhero-tv
- */
-function getTopicKey(prefix, name, media) {
-  const sanitized = name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, "") // Keep spaces for now
-    .replace(/\s+/g, "-") // Convert spaces to hyphens
-    .replace(/-+/g, "-") // Collapse multiple hyphens
-    .replace(/^-|-$/g, ""); // Trim hyphens from ends
-  return `${prefix}-${sanitized}-${media}`;
 }
 
 /**

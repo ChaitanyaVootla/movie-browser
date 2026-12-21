@@ -51,6 +51,8 @@ export async function generateMetadata({ params }: TopicPageProps): Promise<Meta
     160,
   );
 
+  // Legacy -movies and -shows URLs resolve to the same topic as -movie and -tv.
+  const canonical = `${SITE_URL}/topics/${topic.key}`;
   return {
     // Layout template appends "- Movie Browser" — no brand suffix here
     title: topic.name,
@@ -58,7 +60,7 @@ export async function generateMetadata({ params }: TopicPageProps): Promise<Meta
     openGraph: {
       title: `${topic.name} | ${SITE_NAME}`,
       description,
-      url: `${SITE_URL}/topics/${topicKey}`,
+      url: canonical,
       siteName: SITE_NAME,
       type: "website",
     },
@@ -67,9 +69,7 @@ export async function generateMetadata({ params }: TopicPageProps): Promise<Meta
       title: `${topic.name} | ${SITE_NAME}`,
       description,
     },
-    alternates: {
-      canonical: `${SITE_URL}/topics/${topicKey}`,
-    },
+    alternates: { canonical },
   };
 }
 
