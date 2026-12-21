@@ -5,14 +5,14 @@ import { PageMain } from "@/components/features/layout/page-main";
 
 interface SearchPageProps {
   searchParams: Promise<{
-    q?: string;
+    q?: string | string[];
     type?: string;
   }>;
 }
 
 export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
   const { q } = await searchParams;
-  const query = q?.trim() || "";
+  const query = q?.toString().trim().slice(0, 100) || "";
 
   if (!query) {
     return {
@@ -48,7 +48,7 @@ function SearchSkeleton() {
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams;
-  const query = params.q?.trim() || "";
+  const query = params.q?.toString().trim().slice(0, 100) || "";
 
   return (
     // Full width, like /browse: results are a poster grid that fills the screen

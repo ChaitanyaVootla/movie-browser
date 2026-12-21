@@ -1,8 +1,5 @@
 /**
- * Hybrid Search API
- *
- * Provides advanced search capabilities combining fuzzy (pg_trgm) and
- * semantic (pgvector) search with Reciprocal Rank Fusion.
+ * Public catalog search. Keep GET requests free of model calls.
  *
  * @see docs/ADVANCED_SEARCH_IMPLEMENTATION_PLAN.md - Phase 3
  */
@@ -10,6 +7,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { hybridSearch, hybridQuickSearch } from "@/lib/search";
+import { checkSearchRateLimit } from "@/lib/search/rate-limit";
 import { apiLogger } from "@/lib/logger";
 
 // =============================================================================
@@ -18,9 +16,9 @@ import { apiLogger } from "@/lib/logger";
 
 const SearchParamsSchema = z.object({
   /** Search query */
-  q: z.string().min(1, "Query required").max(200, "Query too long"),
+  q: z.string().trim().min(1, "Query required").max(200, "Query too long"),
   /** Result limit (default: 20, max: 50) */
-  limit: z.coerce.number().min(1).max(50).optional().default(20),
+  limit: z.coerce.number().int().min(1).max(50).optional().default(20),
   /** Media type filter */
   type: z.enum(["all", "movie", "series", "person"]).optional().default("all"),
   /** Quick search mode (optimized for autocomplete) */
@@ -42,10 +40,6 @@ const SearchParamsSchema = z.object({
  * GET /api/search?q=inception
  *
  * @example
- * // Semantic search
- * GET /api/search?q=mind-bending%20sci-fi%20about%20dreams
- *
- * @example
  * // Quick search for autocomplete
  * GET /api/search?q=incep&quick=true
  *
@@ -62,10 +56,18 @@ export async function GET(request: NextRequest) {
     // Parse and validate parameters
     const params = SearchParamsSchema.parse({
       q: searchParams.get("q"),
-      limit: searchParams.get("limit"),
-      type: searchParams.get("type"),
-      quick: searchParams.get("quick"),
+      limit: searchParams.get("limit") ?? undefined,
+      type: searchParams.get("type") ?? undefined,
+      quick: searchParams.get("quick") ?? undefined,
     });
+
+    const retryAfter = checkSearchRateLimit(request.headers);
+    if (retryAfter) {
+      return NextResponse.json(
+        { error: "Too many searches" },
+        { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } }
+      );
+    }
 
     apiLogger.debug({
       event: "search_request",
@@ -89,12 +91,13 @@ export async function GET(request: NextRequest) {
     }
 
     // =======================================================================
-    // Full Hybrid Search
+    // Full lexical search
     // =======================================================================
     const mediaTypes =
       params.type === "all" ? (["movie", "series", "person"] as const) : ([params.type] as const);
 
     const response = await hybridSearch(params.q, {
+      semantic: false,
       limit: params.limit,
       mediaTypes: [...mediaTypes],
       boostPopular: true,
@@ -160,8 +163,8 @@ export async function GET(request: NextRequest) {
  * Search response structure:
  *
  * {
- *   "query": "mind-bending sci-fi",
- *   "intent": "semantic",
+ *   "query": "Inception",
+ *   "intent": "title",
  *   "intentConfidence": 0.85,
  *   "results": [
  *     {
@@ -172,18 +175,17 @@ export async function GET(request: NextRequest) {
  *       "posterPath": "/9gk7adHYeDvHkCSEqAvQNLV5Ber.jpg",
  *       "year": "2010",
  *       "overview": "Cobb, a skilled thief...",
- *       "matchSource": "both",
- *       "fuzzySimilarity": 0.35,
- *       "semanticScore": 0.42
+ *       "matchSource": "fuzzy",
+ *       "fuzzySimilarity": 1
  *     }
  *   ],
  *   "suggestions": [], // Only if no results
- *   "count": 15,
- *   "totalFound": 23,
+ *   "count": 1,
+ *   "totalFound": 1,
  *   "stats": {
- *     "fuzzyCount": 12,
- *     "semanticCount": 18,
- *     "mergedCount": 23,
+ *     "fuzzyCount": 1,
+ *     "semanticCount": 0,
+ *     "mergedCount": 1,
  *     "durationMs": 342,
  *     "totalDurationMs": 345
  *   }

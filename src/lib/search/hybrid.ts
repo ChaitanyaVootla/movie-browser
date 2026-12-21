@@ -1089,7 +1089,7 @@ async function runCoreSearch(params: CoreSearchParams): Promise<CoreSearchResult
       existing.result.genres = result.genres;
     } else {
       scoreMap.set(key, {
-        result: semanticToHybrid(result, rank),
+        result: semanticToHybrid(result),
         fuzzyRank: null,
         semanticRank: rank,
         rrfScore: rrfContribution,
@@ -1190,7 +1190,7 @@ export async function hybridSearch(
   // Step 2: LLM parsing for low-confidence queries (handled by classifyQueryIntentHybrid,
   // but we still support additional merging if needed for edge cases)
   // ==========================================================================
-  if (intent.needsLlmParsing && classificationMethod !== "llm") {
+  if (!lexicalOnly && intent.needsLlmParsing && classificationMethod !== "llm") {
     const llmResult = await parseQueryWithLlm(query);
     if (llmResult) {
       intent = mergeLlmWithIntent(intent, llmResult);
@@ -1453,45 +1453,14 @@ export async function hybridSearch(
 // Quick Search (Autocomplete)
 // =============================================================================
 
-/**
- * Fast search for autocomplete with limited results.
- * Prioritizes fuzzy search for speed, with optional semantic boost.
- */
-export async function hybridQuickSearch(query: string, limit = 8): Promise<HybridSearchResult[]> {
-  const intent = classifyQueryIntent(query);
-
-  // For short queries, just use fuzzy search (faster); guarded with FTS fallback
-  if (query.length < 5 || intent.intent === "title") {
-    const results = await runLexicalSearch(query, {
-      limit,
-      threshold: 0.15,
-      boostPopular: true,
-    });
-    return results.map((r, i) => fuzzyToHybrid(r, i, "fuzzy"));
-  }
-
-  // For longer/semantic queries, use hybrid
-  const { results } = await hybridSearch(query, {
-    limit,
-    skipFuzzy: false,
-    skipSemantic: query.length > 4, // Only semantic for longer queries
-  });
-
-  return results;
-}
+// Keep both public names on the same free path, even for long queries.
+export { hybridQuickSearchLexical as hybridQuickSearch };
 
 /**
  * STRICTLY pure-Postgres quick search — FTS (prefix) → trigram typo fallback ONLY.
  *
- * Unlike `hybridQuickSearch`, this NEVER classifies intent via embeddings and
- * NEVER parses via the LLM, on ANY query length. `hybridQuickSearch` looks
- * pure-PG but for queries >= 5 chars with non-title intent it delegates to
- * `hybridSearch`, whose step-1 `classifyQueryIntentHybrid` calls
- * `generateQueryEmbedding` (Cohere Embed v4 via Bedrock — a PAID call) on cache
- * miss. That is unacceptable on the cost-safe, UNAUTHENTICATED, scraper-shed-EXEMPT
- * `.md` surfaces (`/search.md` via `/api/md`): a crawler enumerating unique
- * queries would drive one Bedrock call per query and reopen the exact AI-crawler
- * cost hole the `.md` layer exists to close. Use THIS on those surfaces.
+ * Used by public autocomplete and /search.md. Never delegate to paid intent
+ * classification or embeddings on these unauthenticated surfaces.
  * See `.claude/rules/cdn.md` + `docs/superpowers/specs/2026-07-16-llm-friendly-site-design.md`.
  */
 export async function hybridQuickSearchLexical(
@@ -1530,7 +1499,7 @@ function fuzzyToHybrid(
   };
 }
 
-function semanticToHybrid(result: SemanticSearchResult, rank: number): HybridSearchResult {
+function semanticToHybrid(result: SemanticSearchResult): HybridSearchResult {
   return {
     id: result.id,
     title: result.title,

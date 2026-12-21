@@ -58,7 +58,9 @@ vi.mock("@/lib/logger", () => ({
   },
 }));
 
-import { hybridSearch, hybridQuickSearchLexical } from "./hybrid";
+import { hybridSearch, hybridQuickSearch, hybridQuickSearchLexical } from "./hybrid";
+import { parseQueryWithLlm } from "./llm-query-parser";
+import * as intent from "./intent";
 import {
   fuzzySearch,
   findExactMatch,
@@ -272,6 +274,23 @@ describe("hybridSearch error isolation (June 2026 zero-results regression)", () 
 // ---------------------------------------------------------------------------
 // Cost-safety: the .md agent-search path must be STRICTLY pure-Postgres
 // ---------------------------------------------------------------------------
+
+describe("public search cost boundaries", () => {
+  it("does not invoke paid models even when the parser requests LLM help", async () => {
+    const query = "that one movie with the guy";
+    const fallback = { ...intent.classifyQueryIntent(query), needsLlmParsing: true };
+    const classify = vi.spyOn(intent, "classifyQueryIntent").mockReturnValue(fallback);
+    try {
+      await hybridSearch(query, { semantic: false });
+      await hybridQuickSearch(query);
+      expect(parseQueryWithLlm).not.toHaveBeenCalled();
+      expect(mockClassify).not.toHaveBeenCalled();
+      expect(mockSemanticSearch).not.toHaveBeenCalled();
+    } finally {
+      classify.mockRestore();
+    }
+  });
+});
 
 describe("hybridQuickSearchLexical (cost-safe .md search)", () => {
   it("NEVER calls the paid embedding intent classifier or semantic leg, even for a long non-title query", async () => {

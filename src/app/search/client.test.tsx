@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { enhancedSearch, params } = vi.hoisted(() => ({
@@ -46,6 +46,34 @@ beforeEach(() => {
 });
 
 describe("SearchClient (after the module split)", () => {
+  it("never spends on a description URL, edits, or switching tabs", async () => {
+    params.value = new URLSearchParams("semantic=1&q=space");
+    renderClient("space");
+    const input = screen.getByRole("searchbox");
+    fireEvent.change(input, { target: { value: "a stranded astronaut" } });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(enhancedSearch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Find" }));
+    await screen.findByRole("tab", { name: "Movies" });
+    expect(enhancedSearch).toHaveBeenCalledWith({
+      query: "a stranded astronaut",
+      page: 1,
+      semantic: true,
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Movies" }));
+    fireEvent.change(input, { target: { value: "a new story" } });
+    expect(enhancedSearch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Dark")).not.toBeInTheDocument();
+  });
+
+  it("shows a recoverable error instead of empty results", async () => {
+    params.value = new URLSearchParams();
+    enhancedSearch.mockRejectedValueOnce(new Error("offline"));
+    renderClient("test");
+    expect(await screen.findByRole("alert")).toHaveTextContent("temporarily unavailable");
+    fireEvent.click(screen.getByText("Try again"));
+    await screen.findByRole("tab", { name: "Movies" });
+  });
   it("restores the type tab from ?type= and keeps the URL in place", async () => {
     params.value = new URLSearchParams("q=inc&type=movie");
     window.history.replaceState(null, "", "/search?q=inc&type=movie");

@@ -9,8 +9,6 @@
  * an 80px thumbnail and the overview beside it (about 145px per result, inside
  * a 1280px column that left 360px empty on each side of a 2000px screen).
  */
-import { Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getMediaPath } from "@/lib/utils";
 import { SectionHeading } from "@/components/features/layout/section-heading";
@@ -57,13 +55,17 @@ function TitleGrid({ titles, eager }: { titles: SearchTitle[]; eager: boolean })
   return (
     <div className={RESULTS_GRID}>
       {titles.map((r, i) => (
-        <MediaCard
-          key={`${r.mediaType}-${r.id}`}
-          item={toCardItem(r)}
-          subtitle={titleSubtitle(r)}
-          showBadges={false}
-          priority={eager && i < EAGER_POSTERS}
-        />
+        <div key={`${r.mediaType}-${r.id}`} className="min-w-0 space-y-2">
+          <MediaCard
+            item={toCardItem(r)}
+            subtitle={titleSubtitle(r)}
+            showBadges={false}
+            priority={eager && i < EAGER_POSTERS}
+          />
+          {r.matchSource === "semantic" && r.overview && (
+            <p className="line-clamp-3 text-xs text-muted-foreground">{r.overview}</p>
+          )}
+        </div>
       ))}
     </div>
   );
@@ -98,61 +100,6 @@ export function ResultsSkeleton() {
           <Skeleton className="h-4 w-3/4" />
         </div>
       ))}
-    </div>
-  );
-}
-
-export interface EmptyStateProps {
-  query: string;
-  suggestions?: string[];
-  onSuggestionClick: (suggestion: string) => void;
-}
-
-export function EmptyState({ query, suggestions, onSuggestionClick }: EmptyStateProps) {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <Search className="h-16 w-16 text-muted-foreground/30" />
-      <h2 className="mt-4 text-lg font-semibold">No results found</h2>
-      <p className="mt-1 text-muted-foreground">
-        We couldn&apos;t find anything for &ldquo;{query}&rdquo;
-      </p>
-
-      {/* Did You Mean? Suggestions */}
-      {suggestions && suggestions.length > 0 && (
-        <div className="mt-6">
-          <p className="text-sm text-muted-foreground mb-3">Did you mean:</p>
-          <div className="flex flex-wrap gap-2 justify-center">
-            {suggestions.map((suggestion) => (
-              <Button
-                key={suggestion}
-                variant="outline"
-                size="sm"
-                onClick={() => onSuggestionClick(suggestion)}
-                className="gap-2"
-              >
-                <Search className="h-3 w-3" />
-                {suggestion}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {!suggestions?.length && (
-        <p className="mt-4 text-sm text-muted-foreground">
-          Try different keywords or check for typos
-        </p>
-      )}
-    </div>
-  );
-}
-
-export function InitialState() {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <Search className="h-16 w-16 text-muted-foreground/30" />
-      <h2 className="mt-4 text-lg font-semibold">Search for anything</h2>
-      <p className="mt-1 text-muted-foreground">Find movies, TV shows, and people</p>
     </div>
   );
 }

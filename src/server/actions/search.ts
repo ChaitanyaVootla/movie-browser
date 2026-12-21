@@ -1,5 +1,10 @@
 "use server";
 
+import { headers } from "next/headers";
+import { guardedDescription } from "@/server/services/search/guarded-description";
+import { checkSearchRateLimit } from "@/lib/search/rate-limit";
+import { MOVIE_GENRES, TV_GENRES } from "@/lib/constants";
+import { prisma } from "@/server/db/postgres";
 import { z } from "zod";
 import { searchMulti, searchPerson } from "@/server/services/tmdb";
 import { dataLogger } from "@/lib/logger";
@@ -7,14 +12,8 @@ import type { MovieListItem, SeriesListItem } from "@/types";
 
 // Validation schemas
 const SearchQuerySchema = z.object({
-  query: z.string().min(1).max(100),
+  query: z.string().trim().min(1).max(100),
   page: z.number().int().positive().default(1),
-  /**
-   * Semantic/vector search. Omitted/false = lexical-only (exact → FTS → trigram),
-   * zero AWS Bedrock round-trips → instant (the /search page's default). true =
-   * embedding-based vibe search (the /search "Semantic" toggle). Ignored by the
-   * plain TMDB `search()`.
-   */
   semantic: z.boolean().optional(),
 });
 
@@ -137,13 +136,10 @@ export async function quickSearch(query: string): Promise<QuickSearchResponse> {
 // =============================================================================
 
 import {
-  hybridSearch,
-  hybridQuickSearch,
+  hybridQuickSearchLexical,
   classifyQueryIntent,
   type HybridSearchResult,
-  type HybridSearchResponse,
   type IntentAnalysis,
-  type QueryUnderstanding,
 } from "@/lib/search";
 
 export interface EnhancedSearchResponse {
@@ -151,148 +147,122 @@ export interface EnhancedSearchResponse {
   results: HybridSearchResult[];
   /** Detected query intent */
   intent: IntentAnalysis;
-  /** Spelling suggestions if no results */
-  suggestions?: string[];
-  /** TMDB fallback results (if PostgreSQL has limited coverage) */
-  tmdbFallback?: SearchResult[];
   /** Search stats */
   stats: {
     hybridResultCount: number;
     tmdbResultCount: number;
     durationMs: number;
   };
-  /** Query understanding for UI display (filter chips, summary) */
-  understanding?: QueryUnderstanding;
-  /** True if filters were relaxed due to few results */
-  relaxedFilters?: boolean;
-  /** Message explaining filter relaxation (e.g., "Expanded year range to find more results") */
-  relaxationMessage?: string;
+  issue?: "limited" | "unavailable" | "tooShort";
 }
 
-import { getTrendingMovies, getTrendingTV, getTrendingPeople } from "@/server/services/tmdb";
-
-interface TrendingIds {
-  /** Movie and series TMDB IDs */
-  media: Set<number>;
-  /** Person TMDB IDs (separate because person IDs use tmdb_id field) */
-  persons: Set<number>;
-}
-
-/**
- * Fetch trending IDs for search ranking boost.
- * Returns Sets of TMDB IDs that are currently trending.
- */
-async function getTrendingIds(): Promise<TrendingIds> {
-  try {
-    const [movies, tv, people] = await Promise.all([
-      getTrendingMovies("day").catch(() => ({ results: [] })),
-      getTrendingTV("day").catch(() => ({ results: [] })),
-      getTrendingPeople("day").catch(() => ({ results: [] })),
-    ]);
-
-    const media = new Set<number>();
-    const persons = new Set<number>();
-
-    for (const item of movies.results as Array<{ id: number }>) {
-      media.add(item.id);
-    }
-    for (const item of tv.results as Array<{ id: number }>) {
-      media.add(item.id);
-    }
-    for (const item of people.results as Array<{ id: number }>) {
-      persons.add(item.id);
-    }
-
-    return { media, persons };
-  } catch {
-    return { media: new Set(), persons: new Set() };
+// Prefix search returns only enough data to rank. Load the filter fields for
+// this small result set instead of filtering on missing genres and ratings.
+async function lookup(query: string, page: number) {
+  // Keep titles like "1917" and "Blade Runner 2049" intact. A year in
+  // parentheses is an explicit disambiguator for remakes.
+  const dated = query.match(/^(.+?)\s*\(((?:18|19|20)\d{2})\)$/);
+  const titleQuery = dated?.[1] ?? query;
+  const matches = await hybridQuickSearchLexical(titleQuery, 36);
+  const results = dated ? matches.filter((r) => r.year === dated[2]) : matches;
+  const select = {
+    id: true,
+    genres: { select: { genre: { select: { name: true } } } },
+    ratings: { where: { source: { slug: "tmdb" } }, select: { score: true, voteCount: true } },
+  };
+  const ids = (type: string) => results.filter((r) => r.mediaType === type).map((r) => r.id);
+  const [movies, series] = await Promise.all([
+    prisma.movie.findMany({ where: { id: { in: ids("movie") } }, select }),
+    prisma.series.findMany({ where: { id: { in: ids("series") } }, select }),
+  ]);
+  for (const item of results) {
+    if (item.mediaType === "person") continue;
+    const row = (item.mediaType === "movie" ? movies : series).find((r) => r.id === item.id);
+    if (!row) continue;
+    item.genres = row.genres.map((g) => g.genre.name);
+    item.voteAverage = row.ratings[0]?.score;
+    item.voteCount = row.ratings[0]?.voteCount;
   }
+
+  // Include missing catalog entries in the grid. The old separate fallback
+  // payload was never rendered. Never supplement a description with title hits.
+  const local = results.length;
+  if (local < 5 && query.length >= 3) {
+    try {
+      const { results: extra } = await search({ query: titleQuery, page });
+      for (const r of extra) {
+        const mediaType = r.media_type === "tv" ? "series" : r.media_type;
+        if (
+          ("adult" in r && r.adult) ||
+          results.some((hit) => hit.mediaType === mediaType && hit.id === r.id)
+        )
+          continue;
+        const title = r.media_type === "movie" ? r.title : r.name;
+        const year =
+          r.media_type === "person"
+            ? null
+            : (r.media_type === "movie" ? r.release_date : r.first_air_date)?.slice(0, 4) || null;
+        if (!title || (dated && dated[2] !== year)) continue;
+        results.push({
+          id: r.id,
+          title,
+          mediaType,
+          score: 0,
+          matchSource: "fuzzy",
+          posterPath: r.media_type === "person" ? r.profile_path : r.poster_path,
+          year,
+          ...(r.media_type === "person"
+            ? {}
+            : {
+                voteAverage: r.vote_average,
+                voteCount: r.vote_count,
+                genres: r.genre_ids
+                  ?.map((id) => (r.media_type === "movie" ? MOVIE_GENRES : TV_GENRES)[id])
+                  .filter(Boolean),
+              }),
+        });
+        if (results.length >= local + 10) break;
+      }
+    } catch {
+      dataLogger.warn({ event: "search_tmdb_fallback_failed" });
+    }
+  }
+  return { results, local };
 }
 
-/**
- * Enhanced search combining PostgreSQL hybrid search with TMDB fallback.
- *
- * Flow:
- * 1. Fetch trending IDs for ranking boost
- * 2. Run hybrid search (fuzzy + semantic in PostgreSQL)
- * 3. If limited results, supplement with TMDB search
- * 4. Deduplicate and merge
- *
- * @example
- * const results = await enhancedSearch({ query: "Incepton" }); // Handles typos
- * const results = await enhancedSearch({ query: "mind-bending sci-fi" }); // Semantic
- */
 export async function enhancedSearch(
   input: z.infer<typeof SearchQuerySchema>
 ): Promise<EnhancedSearchResponse> {
-  const startTime = Date.now();
-  const { query, page, semantic } = SearchQuerySchema.parse(input);
-
-  // Fetch trending IDs first (cached by TMDB service, very fast)
-  const trendingIds = await getTrendingIds();
-
-  // Run hybrid search with trending boost. `semantic` controls the vector leg:
-  // false (default) = lexical-only + regex intent, no Bedrock (fast); true =
-  // full embedding-based semantic path (the /search "Semantic" toggle).
-  const hybridResponse = await hybridSearch(query, {
-    limit: 20,
-    boostPopular: true,
-    mediaTypes: ["movie", "series", "person"],
-    trendingIds,
-    boostQuality: true,
-    boostRecency: true,
-    semantic,
-  });
-
-  const hybridResults = hybridResponse.results;
-  let tmdbFallback: SearchResult[] | undefined;
-
-  // If hybrid search has limited results, supplement with TMDB
-  // This handles items not in our PostgreSQL database.
-  // Guarded: a TMDB outage (500s observed in prod) must never discard the
-  // hybrid results we already have — the fallback is supplementary.
-  if (hybridResults.length < 10) {
-    try {
-      const tmdbResponse = await searchMulti(query, page);
-
-      // Filter out items already in hybrid results
-      const hybridIds = new Set(hybridResults.map((r) => `${r.mediaType}:${r.id}`));
-      const typedResults = tmdbResponse.results as Array<{
-        id: number;
-        media_type: "movie" | "tv" | "person";
-      }>;
-      const newTmdbResults = typedResults.filter((r) => {
-        const mediaType = r.media_type === "tv" ? "series" : r.media_type;
-        return !hybridIds.has(`${mediaType}:${r.id}`);
-      });
-
-      if (newTmdbResults.length > 0) {
-        tmdbFallback = newTmdbResults.slice(0, 10) as SearchResult[];
-      }
-    } catch (error: unknown) {
-      dataLogger.warn({
-        event: "search_tmdb_fallback_failed",
-        query,
-        hybridResultCount: hybridResults.length,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  return {
-    results: hybridResults,
-    intent: hybridResponse.intent,
-    suggestions: hybridResponse.suggestions,
-    tmdbFallback,
+  const start = Date.now();
+  const { query, page, semantic = false } = SearchQuerySchema.parse(input);
+  const requestHeaders = await headers();
+  const response = (
+    results: HybridSearchResult[],
+    local: number,
+    issue?: EnhancedSearchResponse["issue"]
+  ) => ({
+    results,
+    issue,
+    intent: classifyQueryIntent(query),
     stats: {
-      hybridResultCount: hybridResults.length,
-      tmdbResultCount: tmdbFallback?.length ?? 0,
-      durationMs: Date.now() - startTime,
+      hybridResultCount: local,
+      tmdbResultCount: results.length - local,
+      durationMs: Date.now() - start,
     },
-    understanding: hybridResponse.understanding,
-    relaxedFilters: hybridResponse.relaxedFilters,
-    relaxationMessage: hybridResponse.relaxationMessage,
-  };
+  });
+  if (checkSearchRateLimit(requestHeaders)) return response([], 0, "limited");
+  if (!semantic) {
+    const { results, local } = await lookup(query, page);
+    return response(results, local);
+  }
+  if (query.length < 4) return response([], 0, "tooShort");
+  try {
+    const results = await guardedDescription(query, requestHeaders);
+    return results ? response(results, results.length) : response([], 0, "limited");
+  } catch {
+    dataLogger.warn({ event: "description_search_unavailable" });
+    return response([], 0, "unavailable");
+  }
 }
 
 /**
@@ -303,14 +273,14 @@ export async function enhancedQuickSearch(query: string): Promise<{
   results: HybridSearchResult[];
   intent: IntentAnalysis;
 }> {
-  if (!query.trim()) {
+  if (!query.trim() || query.length > 100 || checkSearchRateLimit(await headers())) {
     return {
       results: [],
       intent: classifyQueryIntent(""),
     };
   }
 
-  const results = await hybridQuickSearch(query, 8);
+  const results = await hybridQuickSearchLexical(query, 8);
   const intent = classifyQueryIntent(query);
 
   return { results, intent };
