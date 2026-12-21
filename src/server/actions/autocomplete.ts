@@ -19,6 +19,7 @@ import {
   type FtsResult,
 } from "@/server/db/postgres/fts-search";
 import { MOOD_FILTERS } from "@/lib/search/moods";
+import { buildBrowseUrl } from "@/lib/discover";
 import { matchScore } from "@/lib/search/palette-ranking";
 import { dataLogger } from "@/lib/logger";
 
@@ -54,15 +55,22 @@ interface FilterSuggestion {
 }
 
 const FILTER_SUGGESTIONS: FilterSuggestion[] = [
-  { prefix: "199", label: "1990s movies", value: "1990s movies" },
-  { prefix: "200", label: "2000s movies", value: "2000s movies" },
-  { prefix: "201", label: "2010s movies", value: "2010s movies" },
-  { prefix: "202", label: "2020s movies", value: "2020s movies" },
-  { prefix: "netf", label: "on Netflix", value: "on Netflix" },
-  { prefix: "disn", label: "on Disney+", value: "on Disney+" },
-  { prefix: "prim", label: "on Prime Video", value: "on Prime Video" },
-  { prefix: "hbo", label: "on Max", value: "on Max" },
-  { prefix: "hulu", label: "on Hulu", value: "on Hulu" },
+  ...[1990, 2000, 2010, 2020].map((year) => ({
+    prefix: String(year).slice(0, 3),
+    label: `${year}s movies`,
+    value: buildBrowseUrl({ media_type: "movie", year_gte: year, year_lte: year + 9 }),
+  })),
+  ...([
+    ["netf", "Netflix", 8],
+    ["disn", "Disney+", 337],
+    ["prim", "Prime Video", 9],
+    ["hbo", "Max", 1899],
+    ["hulu", "Hulu", 15],
+  ] as const).map(([prefix, name, id]) => ({
+    prefix,
+    label: `on ${name}`,
+    value: buildBrowseUrl({ with_watch_providers: [id] }),
+  })),
 ];
 
 // =============================================================================
@@ -75,7 +83,11 @@ const FILTER_SUGGESTIONS: FilterSuggestion[] = [
 function getFilterSuggestions(query: string, max: number): AutocompleteSuggestion[] {
   const normalizedQuery = query.toLowerCase();
 
-  return FILTER_SUGGESTIONS.filter((f) => f.prefix.startsWith(normalizedQuery))
+  return FILTER_SUGGESTIONS.filter(
+    (f) =>
+      f.prefix.startsWith(normalizedQuery) ||
+      f.label.replace(/^on /, "").toLowerCase().startsWith(normalizedQuery)
+  )
     .slice(0, max)
     .map((f) => ({
       type: "filter" as const,

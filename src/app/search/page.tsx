@@ -7,17 +7,22 @@ interface SearchPageProps {
   searchParams: Promise<{
     q?: string | string[];
     type?: string;
+    semantic?: string;
   }>;
 }
 
+function firstQuery(q?: string | string[]) {
+  return (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 100) || "";
+}
+
 export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
-  const { q } = await searchParams;
-  const query = q?.toString().trim().slice(0, 100) || "";
+  const query = firstQuery((await searchParams).q);
 
   if (!query) {
     return {
       title: "Search",
-      description: "Search for movies, TV shows, and people.",
+      description: "Find movies, shows and people by name, or describe a plot, mood or similar title.",
+      alternates: { canonical: "/search" },
     };
   }
 
@@ -48,7 +53,7 @@ function SearchSkeleton() {
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams;
-  const query = params.q?.toString().trim().slice(0, 100) || "";
+  const query = firstQuery(params.q);
 
   return (
     // Full width, like /browse: results are a poster grid that fills the screen
@@ -58,7 +63,10 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         {query ? `Search results for “${query}”` : "Search movies, TV shows, and people"}
       </h1>
       <Suspense fallback={<SearchSkeleton />}>
-        <SearchClient initialQuery={query} />
+        <SearchClient
+          key={JSON.stringify([query, params.type, params.semantic])}
+          initialQuery={query}
+        />
       </Suspense>
     </PageMain>
   );

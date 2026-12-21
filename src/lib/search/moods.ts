@@ -5,8 +5,6 @@
  * for specific types of content.
  */
 
-import type { LucideIcon } from "lucide-react";
-
 export interface MoodFilter {
   /** Unique key for the mood */
   key: string;
@@ -28,56 +26,56 @@ export const MOOD_FILTERS: readonly MoodFilter[] = [
   {
     key: "feel-good",
     label: "Feel Good",
-    query: "uplifting heartwarming feel-good happy ending comfort inspiring",
+    query: "An uplifting story with a happy ending",
     icon: "Smile",
     description: "Uplifting movies that leave you feeling happy",
   },
   {
     key: "mind-bending",
     label: "Mind-Bending",
-    query: "mind-bending psychological twist complex puzzle surreal thought-provoking",
+    query: "A mind-bending mystery with a twist",
     icon: "Brain",
     description: "Movies that make you think and question reality",
   },
   {
     key: "intense",
     label: "Intense",
-    query: "intense suspenseful thrilling edge-of-seat gripping tense adrenaline",
+    query: "A tense thriller with high stakes",
     icon: "Zap",
     description: "High-stakes thrillers and suspenseful dramas",
   },
   {
     key: "dark",
     label: "Dark",
-    query: "dark gritty noir atmospheric moody disturbing bleak unsettling",
+    query: "A bleak, atmospheric noir story",
     icon: "Moon",
     description: "Dark and atmospheric stories",
   },
   {
     key: "cozy",
     label: "Cozy",
-    query: "cozy comfort charming wholesome relaxing gentle soothing warm",
+    query: "A cozy, gentle story for a quiet evening",
     icon: "Coffee",
     description: "Perfect for a relaxed movie night",
   },
   {
     key: "epic",
     label: "Epic",
-    query: "epic grand sweeping ambitious spectacular cinematic monumental breathtaking",
+    query: "An epic adventure on a grand scale",
     icon: "Mountain",
     description: "Large-scale productions with grand storytelling",
   },
   {
     key: "emotional",
     label: "Emotional",
-    query: "emotional moving tearjerker touching profound heartbreaking poignant",
+    query: "A moving story that will make me cry",
     icon: "Heart",
     description: "Movies that will make you feel deeply",
   },
   {
     key: "fun",
     label: "Fun",
-    query: "fun entertaining lighthearted comedic amusing playful enjoyable",
+    query: "A playful, lighthearted comedy",
     icon: "PartyPopper",
     description: "Light entertainment that's just pure fun",
   },

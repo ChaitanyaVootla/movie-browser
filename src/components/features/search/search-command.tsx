@@ -678,7 +678,7 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
   const handleSelectMood = React.useCallback(
     (moodQuery: string) => {
       trackAction({ action: "mood_select", metadata: { mood: moodQuery } });
-      goTo(`/search?q=${encodeURIComponent(moodQuery)}`);
+      goTo(`/search?q=${encodeURIComponent(moodQuery)}&semantic=1`);
     },
     [goTo, trackAction]
   );
@@ -706,11 +706,13 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
             );
           }
         }
-      } else if (suggestion.type === "filter" || suggestion.type === "mood") {
+      } else if (suggestion.type === "filter" && suggestion.value.startsWith("/browse?")) {
+        goTo(suggestion.value);
+      } else if (suggestion.type === "mood") {
         handleSelectMood(suggestion.value);
       }
     },
-    [handleSelectMedia, handleSelectMood, trackAction, debouncedQuery]
+    [goTo, handleSelectMedia, handleSelectMood, trackAction, debouncedQuery]
   );
 
   // Retry search after error
