@@ -6,6 +6,8 @@ import styles from "./year.module.css";
  * The year's numerals, cut out of a wall of stills (the knockout marquee of
  * year.module.css). Shared by the year hub and the country and language pages;
  * each wraps it in its own h1. The stills are `priority`: they are the hero.
+ * Each cell is at most 13.8rem tall. Use a single w500 source to keep the
+ * eight preloads small and let the TMDB fallback rewrite src on failures.
  */
 export function YearNumerals({ year, stills }: { year: number; stills: readonly string[] }) {
   return (
@@ -14,11 +16,10 @@ export function YearNumerals({ year, stills }: { year: number; stills: readonly 
         {stills.map((path) => (
           <span key={path} className={styles.wallPoster}>
             <Image
-              src={`${tmdbImage(path, "w780")}`}
+              src={`${tmdbImage(path, "w500")}`}
               alt=""
               fill
               priority
-              sizes="24vw"
               unoptimized
               className="object-cover"
             />
