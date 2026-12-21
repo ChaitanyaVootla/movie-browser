@@ -188,6 +188,10 @@ export function SaveButton({
   }
 
   // -- hero (desktop): split pill — one-tap toggle + caret ---------------------
+  // This branch is also the FIRST render on a phone (useMobile is false until
+  // its effect runs), so below md it is styled like the mobile icon button
+  // (label and caret hidden, fully rounded). Otherwise the wide pill wraps the
+  // action row onto two lines for ~2s and the page jumps when it collapses.
   return (
     <TooltipProvider>
       <div className={cn("flex items-center", className)}>
@@ -200,10 +204,10 @@ export function SaveButton({
               disabled={updating}
               aria-label={isInWatchlist ? "Remove from Watchlist" : "Add to Watchlist"}
               className={cn(
-                "gap-1.5 rounded-l-full rounded-r-none backdrop-blur-sm transition-all",
+                "gap-1.5 rounded-l-full rounded-r-none backdrop-blur-sm transition-all max-md:rounded-full",
                 isInWatchlist
-                  ? "border-2 border-r border-brand/70 bg-brand/40 text-white hover:bg-brand/50 shadow-[0_0_12px_rgba(var(--brand-rgb),0.3)]"
-                  : "border border-r-0 border-white/20 bg-white/10 text-white/80 hover:bg-white/20 hover:text-white"
+                  ? "border-2 border-r border-brand/70 bg-brand/40 text-white hover:bg-brand/50 shadow-[0_0_12px_rgba(var(--brand-rgb),0.3)] max-md:border-r-2"
+                  : "border border-r-0 border-white/20 bg-white/10 text-white/80 hover:bg-white/20 hover:text-white max-md:border-r"
               )}
             >
               <m.span
@@ -213,7 +217,7 @@ export function SaveButton({
               >
                 {glyph("h-3.5 w-3.5")}
               </m.span>
-              <span className="text-[13px] font-semibold">
+              <span className="text-[13px] font-semibold max-md:hidden">
                 {isInWatchlist ? "Listed" : "Watchlist"}
               </span>
             </Button>
@@ -279,7 +283,7 @@ function CaretButton({
       aria-haspopup="dialog"
       aria-label="Save to list"
       className={cn(
-        "min-w-[44px] rounded-l-none rounded-r-full px-2.5 backdrop-blur-sm transition-all",
+        "min-w-[44px] rounded-l-none rounded-r-full px-2.5 backdrop-blur-sm transition-all max-md:hidden",
         tone
       )}
     >

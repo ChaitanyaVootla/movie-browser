@@ -73,7 +73,17 @@ export function WatchedButton({
           )}
         >
           {icon}
-          <span className="hidden sm:inline">{w.isWatched ? "Watched" : "Seen it?"}</span>
+          {/* Always labelled: an unlabelled eye read as "watch it here" (users
+              marked and unmarked it within seconds). "Seen it" on phones keeps
+              the action row on one line. */}
+          {w.isWatched ? (
+            <span>Watched</span>
+          ) : (
+            <>
+              <span className="sm:hidden">Seen it</span>
+              <span className="hidden sm:inline">I&apos;ve seen it</span>
+            </>
+          )}
           {w.watchCount > 1 && <span className="opacity-90">×{w.watchCount}</span>}
         </button>
       ) : (

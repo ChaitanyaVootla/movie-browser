@@ -448,7 +448,7 @@ home, browse, person, library and similar rows.
 
 | Action | Idle → active glyph | Active fill |
 |--------|---------------------|-------------|
-| Watched (movie) | `Eye` → `Check` (the "eye/check tick") | brand tint |
+| Watched (movie) | `Eye` → `Check` (the "eye/check tick"); the hero button is always labelled ("Seen it" on phones, "I've seen it" from `sm`, "Watched" when active) because an unlabelled eye read as "watch it here". Diary is icon-only on phones to keep the row on one line | brand tint |
 | Watched (series) | `ListChecks` + `%` → `Check` when complete; links to the detail page (a series is a watch *position*) | brand tint once tracked |
 | Watchlist | `Plus` → `Check`, plus a caret that opens the list picker | brand tint |
 | Rate | `Star` → %-filled `PartialStar` + 1–10 score (+ heart) | brand tint |
@@ -1610,6 +1610,13 @@ alike: each kind of choice gets the control that fits it.
     only: JustWatch lists a cinema offer in the viewer's country, or the film is
     at most 45 days old with no streaming, rental or purchase option. The whole
     rule is in `release-state.ts`; a series never gets it.
+  - *No watch option* (detail hero, Dec 2026): when a released title has no
+    streaming, rental or purchase option (viewer's country and the fallback
+    countries), the Watch pill keeps its shell and height and reads "Watch |
+    No streaming options yet", plus a "Similar titles ↓" link that scrolls to
+    `#similar` when the page has recommendations. Nothing shows when a release
+    pill already explains it (unreleased, "In theaters", canceled). Never let
+    the Watch slot vanish without a word: one-visit users left looking for it.
   - *Card chip* (poster and wide cards, the preview art): the vote-chip recipe
     (`rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold text-white`)
     in the vote chip's own slot, with a 12px `CalendarDays` icon and the date

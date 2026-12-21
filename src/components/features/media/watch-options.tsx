@@ -3,12 +3,13 @@
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { m } from "framer-motion";
-import { Play, ChevronRight, Loader2 } from "lucide-react";
+import { Play, ChevronRight, Loader2, ArrowDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUserStore, selectCountryOverride } from "@/stores/user";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { type WatchOption, type ProcessedWatchOptions } from "@/lib/watch-options";
 import type { ProcessedWatchOptions as WatchOptionsType, WatchOptionsItem } from "@/types";
+import { useReleaseInfo, type ReleaseProps } from "./release-pills";
 
 interface WatchOptionsProps {
   /** Pre-processed watch options from server (for user's detected country) */
@@ -19,6 +20,14 @@ interface WatchOptionsProps {
   isMovie: boolean;
   /** Additional className */
   className?: string;
+  /**
+   * Release facts for the title. When given, a title with no watch option shows
+   * "No streaming options yet" instead of nothing, unless the release pills
+   * already explain it ("Coming Dec 16", "In theaters", "Canceled").
+   */
+  release?: Omit<ReleaseProps, "hasWatchOptions">;
+  /** Id of the similar-titles block that the empty state links to. */
+  similarAnchorId?: string;
 }
 
 // Animation variants
@@ -51,6 +60,8 @@ export function WatchOptions({
   item,
   isMovie,
   className,
+  release,
+  similarAnchorId,
 }: WatchOptionsProps) {
   const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -58,6 +69,13 @@ export function WatchOptions({
   const countryOverride = useUserStore(selectCountryOverride);
   const addToContinueWatching = useUserStore((s) => s.addToContinueWatching);
   const { trackWatchClick } = useAnalytics();
+  // Same inputs as the page's InTheatersPill (server watch data), so the two
+  // always agree on whether "In theaters" is showing.
+  const releaseInfo = useReleaseInfo({
+    mediaType: isMovie ? "movie" : "series",
+    ...release,
+    hasWatchOptions: !!serverWatchOptions?.options?.length,
+  });
 
   // Track the country we fetched for to avoid re-fetching
   const lastFetchedCountry = useRef<string | null>(null);
@@ -124,9 +142,18 @@ export function WatchOptions({
 
   const { options, sourceCountry, isFromFallback } = watchOptions;
 
-  // Don't render if no watch options and not loading
+  // Nothing to watch: say so (users looked for a play button that was not
+  // there and left), unless a release pill already says why.
   if (!options.length && !loading) {
-    return null;
+    if (
+      !release ||
+      releaseInfo.isUnreleased ||
+      releaseInfo.inTheaters ||
+      releaseInfo.phase === "canceled"
+    ) {
+      return null;
+    }
+    return <NoStreamingOptions className={className} similarAnchorId={similarAnchorId} />;
   }
 
   const visibleOptions = expanded || options.length <= 5 ? options : options.slice(0, 5);
@@ -232,5 +259,52 @@ export function WatchOptions({
         </div>
       </div>
     </m.div>
+  );
+}
+
+/**
+ * The empty state of the Watch pill: same shell and height as the pill with
+ * provider icons, so swapping one for the other (country detected after
+ * mount) does not move the page. Links down to similar titles when the page
+ * has them.
+ */
+function NoStreamingOptions({
+  className,
+  similarAnchorId,
+}: {
+  className?: string;
+  similarAnchorId?: string;
+}) {
+  const scrollToSimilar = () => {
+    if (!similarAnchorId) return;
+    document.getElementById(similarAnchorId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  return (
+    <div className={cn("flex", className)} data-testid="watch-options-empty">
+      <div
+        className={cn(
+          "flex items-center gap-2",
+          "bg-black/30 backdrop-blur-sm border border-white/10",
+          "pl-2.5 pr-3 py-1.5 rounded-full"
+        )}
+      >
+        <div className="flex items-center gap-1.5 text-white/80 pr-1.5 border-r border-white/10">
+          <Play className="h-3 w-3 fill-current" aria-hidden />
+          <span className="text-[11px] font-medium">Watch</span>
+        </div>
+        <span className="flex h-7 items-center text-xs text-white/70">No streaming options yet</span>
+        {similarAnchorId && (
+          <button
+            type="button"
+            onClick={scrollToSimilar}
+            className="relative flex h-7 items-center gap-1 text-xs font-medium text-white/90 underline-offset-2 transition-colors hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-white/70 before:absolute before:-inset-x-1.5 before:-inset-y-2 before:content-['']"
+          >
+            Similar titles
+            <ArrowDown className="h-3 w-3" aria-hidden />
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

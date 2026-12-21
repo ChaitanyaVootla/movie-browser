@@ -97,7 +97,8 @@ export function SeenCluster({ itemId, mediaType, title, onOpenDiary, hasReview }
         aria-label="Open your diary for this title"
       >
         <NotebookPen className="h-3.5 w-3.5" />
-        <span className="text-[13px]">Diary</span>
+        {/* Icon only on phones, to make room for the labelled Seen-it button. */}
+        <span className="hidden text-[13px] sm:inline">Diary</span>
       </button>
     </>
   );

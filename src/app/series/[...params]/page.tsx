@@ -20,6 +20,9 @@ const getSeries = cache(getSeriesBase);
 // CPU under crawler/repeat traffic; live ratings still stream via SSE per load.
 export const revalidate = 3600;
 
+/** Id of the similar-titles block; the empty Watch pill links to it. */
+const SIMILAR_ANCHOR_ID = "similar";
+
 // REQUIRED for ISR: without generateStaticParams, a dynamic route is rendered
 // per-request and `revalidate` above is a no-op (verified: no route-cache
 // entries ever written). Empty array = prerender nothing at build time, but
@@ -431,14 +434,25 @@ async function HeroContentAsync({ seriesId }: { seriesId: number }) {
       {/* Refresh indicator — subtle pulsing dot when enrichment is in progress */}
       <EnrichmentRefreshIndicator />
 
-      {/* Watch Options - using light item props to reduce RSC payload */}
-      {series.watch_options?.options?.length ? (
-        <WatchOptions
-          watchOptions={series.watch_options}
-          item={extractWatchOptionsItem(series, false)}
-          isMovie={false}
-        />
-      ) : null}
+      {/* Watch Options - using light item props to reduce RSC payload. With no
+          option it says "No streaming options yet" (unless a release pill
+          explains why) and links down to similar titles. */}
+      <WatchOptions
+        watchOptions={series.watch_options}
+        item={extractWatchOptionsItem(series, false)}
+        isMovie={false}
+        release={{
+          mediaType: "series",
+          date: series.first_air_date,
+          status: series.status,
+          ssrDay: todayString(),
+        }}
+        similarAnchorId={
+          series.recommendations?.results?.length || series.similar?.results?.length
+            ? SIMILAR_ANCHOR_ID
+            : undefined
+        }
+      />
     </div>
   );
 }
@@ -646,6 +660,7 @@ async function SeriesContentAsync({ seriesId }: { seriesId: number }) {
       )}
 
       {/* Similar - AI-powered embedding similarity with TMDB fallback */}
+      <div id={SIMILAR_ANCHOR_ID} className="md:scroll-mt-8">
       <Suspense fallback={<SimilarSectionSkeleton />}>
         <SimilarSection
           itemId={series.id}
@@ -655,6 +670,7 @@ async function SeriesContentAsync({ seriesId }: { seriesId: number }) {
           className="mt-8 md:mt-12"
         />
       </Suspense>
+      </div>
 
       {/* Discussion — series-level anchor; links to per-episode threads.
           Anon tier + locked teaser are ISR-safe; gated tier hydrates client-side. */}

@@ -16,6 +16,9 @@ const getAIDataCached = cache(getAIData);
 // ratings still arrive via the enrichment SSE stream on each client load.
 export const revalidate = 3600;
 
+/** Id of the similar-titles block; the empty Watch pill links to it. */
+const SIMILAR_ANCHOR_ID = "similar";
+
 // REQUIRED for ISR: without generateStaticParams, a dynamic route is rendered
 // per-request and `revalidate` above is a no-op (verified: no route-cache
 // entries ever written). Empty array = prerender nothing at build time, but
@@ -430,14 +433,28 @@ async function HeroContentAsync({ movieId }: { movieId: number }) {
         ssrDay={ssrDay}
       />
 
-      {/* Watch Options - using light item props to reduce RSC payload */}
-      {movie.watch_options?.options?.length ? (
-        <WatchOptions
-          watchOptions={movie.watch_options}
-          item={extractWatchOptionsItem(movie, true)}
-          isMovie={true}
-        />
-      ) : null}
+      {/* Watch Options - using light item props to reduce RSC payload. With no
+          option it says "No streaming options yet" (unless a release pill
+          explains why) and links down to similar titles. */}
+      <WatchOptions
+        watchOptions={movie.watch_options}
+        item={extractWatchOptionsItem(movie, true)}
+        isMovie={true}
+        release={{
+          mediaType: "movie",
+          date: movie.release_date,
+          status: movie.status,
+          releaseTypes: movie.release_types,
+          homeReleaseDate: movie.home_release_date,
+          cinemaCountries: movie.in_cinemas,
+          ssrDay,
+        }}
+        similarAnchorId={
+          movie.recommendations?.results?.length || movie.similar?.results?.length
+            ? SIMILAR_ANCHOR_ID
+            : undefined
+        }
+      />
     </div>
   );
 }
@@ -609,6 +626,7 @@ async function MovieContentAsync({ movieId }: { movieId: number }) {
       )}
 
       {/* Similar - AI-powered embedding similarity with TMDB fallback */}
+      <div id={SIMILAR_ANCHOR_ID} className="md:scroll-mt-8">
       <Suspense fallback={<SimilarSectionSkeleton />}>
         <SimilarSection
           itemId={movie.id}
@@ -620,6 +638,7 @@ async function MovieContentAsync({ movieId }: { movieId: number }) {
           excludeCollectionId={(movie.belongs_to_collection as { id?: number } | null)?.id}
         />
       </Suspense>
+      </div>
 
       {/* Discussion — anon tier + locked teaser are progress-independent (ISR-safe);
           gated tier hydrates client-side. */}
