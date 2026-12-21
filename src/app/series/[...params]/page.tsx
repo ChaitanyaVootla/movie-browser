@@ -399,6 +399,11 @@ async function HeroContentAsync({ seriesId }: { seriesId: number }) {
         tmdbLogoPath={logoPath}
         title={series.name}
       />
+      {/* No backdrop art anywhere: the hero starts in its compact layout
+          (globals.css, [data-hero-no-art]) instead of jumping once the image fails. */}
+      {!series.backdrop_path && !lookImages(getTitleLook("series", series.id)).backdropSrc && (
+        <span data-hero-no-art="" hidden />
+      )}
 
       {/* AI Hook - tagline above content (live-updated via SSE) */}
       <LiveAIHook initialHook={aiSummary?.hook ?? null} />

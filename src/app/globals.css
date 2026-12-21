@@ -1009,3 +1009,28 @@ body {
     animation: none !important;
   }
 }
+
+/* A title the server knows has no backdrop art (`[data-hero-no-art]`, emitted by
+   the movie/series hero content): lay out the compact hero from the first paint.
+   Mirrors HeroBackdropShell's "failed" layout, which the shell only reaches after
+   the image 404s on the client (a ~80px jump on phones and desktop). Unlayered on
+   purpose so it beats the Tailwind utilities on the same elements. */
+[data-hero-root]:has([data-hero-no-art]) [data-hero-art] {
+  display: none;
+}
+[data-hero-content]:has([data-hero-no-art]) {
+  margin-top: 0;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 2.5rem);
+}
+@media (min-width: 768px) {
+  .hero-container:has([data-hero-no-art]) {
+    height: auto;
+    max-height: none;
+  }
+  [data-hero-content]:has([data-hero-no-art]) {
+    position: static;
+    inset: auto;
+    padding: 5rem 0 0;
+    background-color: transparent;
+  }
+}

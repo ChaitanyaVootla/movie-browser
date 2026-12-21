@@ -150,7 +150,7 @@ export function HeroBackdropShell({
       {showBackdrop && currentSrc ? (
         <>
           {/* Mobile: Full-width image with natural aspect ratio (16:9) */}
-          <div className="relative w-full aspect-video md:hidden flex-shrink-0">
+          <div data-hero-art="" className="relative w-full aspect-video md:hidden flex-shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={mobileImgRef}
@@ -170,7 +170,7 @@ export function HeroBackdropShell({
           </div>
 
           {/* Desktop: Aspect-ratio preserving image aligned right, fills container */}
-          <div className="absolute inset-0 hidden md:flex justify-end">
+          <div data-hero-art="" className="absolute inset-0 hidden md:flex justify-end">
             {/* Image wrapper with gradient overlay that follows the image */}
             <div className="relative h-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -191,10 +191,10 @@ export function HeroBackdropShell({
       ) : loadState === "pending" ? (
         // Loading skeleton while waiting for TMDB path from context
         <>
-          <div className="relative w-full aspect-video md:hidden flex-shrink-0">
+          <div data-hero-art="" className="relative w-full aspect-video md:hidden flex-shrink-0">
             <div className="w-full h-full animate-pulse bg-gradient-to-t from-muted/40 via-muted/20 to-transparent" />
           </div>
-          <div className="absolute inset-0 hidden md:block">
+          <div data-hero-art="" className="absolute inset-0 hidden md:block">
             <div className="w-full h-full animate-pulse bg-gradient-to-l from-muted/40 via-muted/20 to-transparent" />
           </div>
         </>
@@ -216,8 +216,13 @@ export function HeroBackdropShell({
 
       {/* Content - mobile: normal flow below image, desktop: overlay.
           Compact (no backdrop): normal flow on both, desktop clears the 64px navbar. */}
+      {/* data-hero-content + data-hero-art: when the page's content carries a
+          [data-hero-no-art] marker (the server knows there is no backdrop),
+          globals.css lays out the compact hero from the first paint instead of
+          waiting for the image to fail (that wait moved the page ~80px). */}
       {children && (
         <div
+          data-hero-content=""
           className={cn(
             // hero-block-end: phones in light mode, the dark block eases into the
             // light page instead of ending on a line (globals.css)
