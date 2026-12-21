@@ -20,7 +20,7 @@ const result = (id: number, mediaType: "movie" | "series", title: string) => ({
   mediaType,
   title,
   year: "2010",
-  genres: [],
+  genres: mediaType === "movie" ? ["Action"] : ["Drama"],
   voteAverage: 8,
   posterPath: null,
 });
@@ -64,6 +64,23 @@ describe("SearchClient (after the module split)", () => {
     fireEvent.change(input, { target: { value: "a new story" } });
     expect(enhancedSearch).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Dark")).not.toBeInTheDocument();
+  });
+
+  it("counts filtered matches across tabs and removes a genre with the panel closed", async () => {
+    params.value = new URLSearchParams("q=inc&type=movie");
+    renderClient("inc");
+    fireEvent.click(await screen.findByRole("button", { name: "Filters" }));
+    expect(screen.getByLabelText("Year Range")).toBeInTheDocument();
+    expect(screen.getByLabelText("Minimum Rating")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Drama" }));
+    expect(screen.getByRole("tab", { name: /All/ })).toHaveTextContent("1");
+    expect(screen.getByText("No matches with these filters.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Drama filter" }));
+    expect(screen.getByRole("tab", { name: /All/ })).toHaveTextContent("2");
+    expect(screen.getByRole("tab", { name: "Movies" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByText("Inception").length).toBeGreaterThan(0);
+    expect(enhancedSearch).toHaveBeenCalledTimes(1);
   });
 
   it("shows a recoverable error instead of empty results", async () => {

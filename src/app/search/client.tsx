@@ -97,16 +97,11 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
       window.history.replaceState(null, "", qs ? "/search?" + qs : "/search");
   }, [debounced, type, semantic]);
 
-  // Filter results by type
-  const filteredResults = React.useMemo(() => {
+  // The All badge counts matches before narrowing to the current tab.
+  const allMatches = React.useMemo(() => {
     if (!results.length) return [];
 
     let filtered = results;
-
-    // Filter by media type
-    if (type !== "all") {
-      filtered = filtered.filter((r) => r.mediaType === type);
-    }
 
     // Filter by genre
     if (filters.genres?.length) {
@@ -134,16 +129,35 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
     }
 
     return filtered;
-  }, [results, type, filters]);
+  }, [results, filters]);
+  const filteredResults =
+    type === "all" ? allMatches : allMatches.filter((r) => r.mediaType === type);
 
-  // Count active filters
-  const activeFilterCount = React.useMemo(() => {
-    let count = 0;
-    if (filters.genres?.length) count++;
-    if (filters.yearRange) count++;
-    if (filters.minRating) count++;
-    return count;
-  }, [filters]);
+  function toggleGenre(id: number) {
+    setFilters((prev) => {
+      const current = prev.genres ?? [];
+      const genres = current.includes(id) ? current.filter((g) => g !== id) : [...current, id];
+      return { ...prev, genres: genres.length ? genres : undefined };
+    });
+  }
+
+  const activeFilters = (filters.genres ?? []).map((id) => ({
+    label: MOVIE_GENRES[id] ?? TV_GENRES[id],
+    remove: () => toggleGenre(id),
+  }));
+  if (filters.yearRange) {
+    const [start] = filters.yearRange;
+    activeFilters.push({
+      label: start === 1800 ? "1970s & earlier" : `${start}s`,
+      remove: () => setFilters((prev) => ({ ...prev, yearRange: undefined })),
+    });
+  }
+  if (filters.minRating) {
+    activeFilters.push({
+      label: `Rating ${filters.minRating}+`,
+      remove: () => setFilters((prev) => ({ ...prev, minRating: undefined })),
+    });
+  }
 
   function switchMode(describe: boolean) {
     setSemantic(describe);
@@ -237,19 +251,33 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
         {/* Filters (collapsible) */}
         {results.length > 0 && (
           <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen}>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <CollapsibleTrigger asChild>
                 <Button variant="outline" size="sm" className="min-h-10 gap-2">
                   <SlidersHorizontal className="h-4 w-4" />
                   Filters
-                  {activeFilterCount > 0 && (
+                  {filtersOpen && activeFilters.length > 0 && (
                     <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
-                      {activeFilterCount}
+                      {activeFilters.length}
                     </Badge>
                   )}
                 </Button>
               </CollapsibleTrigger>
-              {activeFilterCount > 0 && (
+              {!filtersOpen &&
+                activeFilters.map(({ label, remove }) => (
+                  <Button
+                    key={label}
+                    variant="secondary"
+                    size="sm"
+                    className="min-h-10 gap-1 rounded-full text-xs"
+                    aria-label={`Remove ${label} filter`}
+                    onClick={remove}
+                  >
+                    {label}
+                    <X className="size-3" />
+                  </Button>
+                ))}
+              {activeFilters.length > 0 && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -257,15 +285,15 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
                   className="min-h-10 gap-1 text-muted-foreground"
                 >
                   <X className="h-3 w-3" />
-                  Clear
+                  Clear all
                 </Button>
               )}
             </div>
             <CollapsibleContent className="pt-4">
               <div className="grid gap-4 rounded-lg border p-4 sm:grid-cols-3">
                 {/* Genre Filter */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Genres</label>
+                <fieldset className="min-w-0 space-y-2">
+                  <legend className="text-sm font-medium">Genres</legend>
                   <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
                     {GENRE_OPTIONS.map((genre) => (
                       <Button
@@ -275,25 +303,19 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
                         key={genre.id}
                         variant={filters.genres?.includes(genre.id) ? "default" : "outline"}
                         className="min-h-10 rounded-full text-xs"
-                        onClick={() => {
-                          setFilters((prev) => {
-                            const current = prev.genres || [];
-                            const newGenres = current.includes(genre.id)
-                              ? current.filter((g) => g !== genre.id)
-                              : [...current, genre.id];
-                            return { ...prev, genres: newGenres.length ? newGenres : undefined };
-                          });
-                        }}
+                        onClick={() => toggleGenre(genre.id)}
                       >
                         {genre.name}
                       </Button>
                     ))}
                   </div>
-                </div>
+                </fieldset>
 
                 {/* Year Range Filter */}
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Year Range</label>
+                  <label htmlFor="search-year" className="text-sm font-medium">
+                    Year Range
+                  </label>
                   <Select
                     value={
                       filters.yearRange ? `${filters.yearRange[0]}-${filters.yearRange[1]}` : "all"
@@ -307,7 +329,7 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
                       }
                     }}
                   >
-                    <SelectTrigger className="min-h-10 w-full">
+                    <SelectTrigger id="search-year" className="min-h-10 w-full">
                       <SelectValue placeholder="All years" />
                     </SelectTrigger>
                     <SelectContent>
@@ -324,7 +346,9 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
 
                 {/* Rating Filter */}
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Minimum Rating</label>
+                  <label htmlFor="search-rating" className="text-sm font-medium">
+                    Minimum Rating
+                  </label>
                   <Select
                     value={filters.minRating?.toString() || "any"}
                     onValueChange={(value) => {
@@ -335,7 +359,7 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
                       }
                     }}
                   >
-                    <SelectTrigger className="w-full">
+                    <SelectTrigger id="search-rating" className="min-h-10 w-full">
                       <SelectValue placeholder="Any rating" />
                     </SelectTrigger>
                     <SelectContent>
@@ -359,7 +383,7 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
               <TabsTrigger value="all" className="min-h-10 gap-2">
                 All
                 <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
-                  {results.length}
+                  {allMatches.length}
                 </Badge>
               </TabsTrigger>
               <TabsTrigger value="movie" className="min-h-10 gap-2">
