@@ -767,9 +767,12 @@ async function runLexicalSearch(
   //
   // Both legs are index-backed (~1-5ms) and each already fails soft (logs, returns
   // []), so running them together is cheap and strictly better.
+  // Prefix queries fetch by popularity before we rank by title. Even a caller
+  // requesting one hit needs enough candidates to see past popular sequels.
+  const candidates = { ...options, limit: Math.max(8, options.limit ?? 20) };
   const [fts, squashed] = await Promise.all([
-    runFtsLexicalSearch(query, options),
-    runSquashedLexicalSearch(query, options),
+    runFtsLexicalSearch(query, candidates),
+    runSquashedLexicalSearch(query, candidates),
   ]);
 
   if (fts.length > 0 || squashed.length > 0) {
@@ -1215,7 +1218,7 @@ export async function hybridSearch(
   // ==========================================================================
   if (intent.isExactLookup || intent.intent === "title") {
     const exactMatch = await findExactMatchSafe(query);
-    if (exactMatch) {
+    if (exactMatch && (!options.mediaTypes || options.mediaTypes.includes(exactMatch.mediaType))) {
       const result = fuzzyToHybrid(exactMatch, 0, "fuzzy");
       const understanding = generateQueryUnderstanding(query, intent);
       return {
@@ -1253,7 +1256,9 @@ export async function hybridSearch(
   const hasYearFilter = Boolean(intent.extractedFilters?.yearRange);
   const hasGenreFilter = Boolean(intent.extractedFilters?.genres?.length);
 
-  if (scoreMap.size < FALLBACK_THRESHOLD && (hasYearFilter || hasGenreFilter)) {
+  // The lexical leg does not consume these overrides. Retrying it repeats
+  // the same prefix and typo queries without changing the candidate set.
+  if (!lexicalOnly && scoreMap.size < FALLBACK_THRESHOLD && (hasYearFilter || hasGenreFilter)) {
     dataLogger.debug({
       event: "progressive_fallback_triggered",
       query,
@@ -1328,6 +1333,9 @@ export async function hybridSearch(
   const currentYear = new Date().getFullYear();
 
   scoredResults.forEach((item) => {
+    // The lexical leg already uses the palette's match tiers with popularity
+    // as a tie-breaker. Boosting a second time puts sequels above exact titles.
+    if (lexicalOnly) return;
     // Popularity boost
     if (boostPopular) {
       const popularity = item.result.popularity || 1;
@@ -1465,10 +1473,12 @@ export { hybridQuickSearchLexical as hybridQuickSearch };
  */
 export async function hybridQuickSearchLexical(
   query: string,
-  limit = 8
+  limit = 8,
+  mediaTypes?: FuzzySearchOptions["mediaTypes"]
 ): Promise<HybridSearchResult[]> {
   const results = await runLexicalSearch(query, {
     limit,
+    mediaTypes,
     threshold: 0.15,
     boostPopular: true,
   });

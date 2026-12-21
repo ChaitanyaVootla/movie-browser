@@ -162,6 +162,43 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("hybridSearch FTS-first lexical path", () => {
+  it("keeps the exact title ahead of popular sequels even with limit one", async () => {
+    const candidates = [
+      { ...ftsResult, id: 1, title: "Dune: Part Three", popularity: 900, year: "2026" },
+      { ...ftsResult, id: 2, title: "Dune: Part Two", popularity: 600, year: "2024" },
+      { ...ftsResult, id: 3, title: "Dune", popularity: 20, year: "2021" },
+    ];
+    mockFtsPrefixTitles.mockImplementation(async (_, limit) => candidates.slice(0, limit));
+    const full = await hybridSearch("dune", { semantic: false, limit: 1 });
+    const quick = await hybridQuickSearch("dune", 1);
+    expect(full.results.map(r => r.id)).toEqual([3]);
+    expect(quick.map(r => r.id)).toEqual([3]);
+  });
+
+  it("does not return a movie for a person-only exact lookup", async () => {
+    mockFindExactMatch.mockResolvedValue({ ...fuzzyResult, title: "Inception" });
+    const result = await hybridSearch("inception", { semantic: false, mediaTypes: ["person"] });
+    expect(mockFindExactMatch).toHaveBeenCalled();
+    expect(result.results).toEqual([]);
+    expect(mockFtsPrefixTitles).not.toHaveBeenCalled();
+  });
+
+  it("filters quick hits by media type before limiting", async () => {
+    mockFtsPrefixTitles.mockResolvedValue([
+      { ...ftsResult, title: "Dune" },
+      { ...ftsResult, title: "Dune: Prophecy", mediaType: "series" },
+    ]);
+    const quick = await hybridQuickSearch("dune", 1, ["series"]);
+    expect(quick.map(r => r.title)).toEqual(["Dune: Prophecy"]);
+    expect(mockFtsPrefixPeople).not.toHaveBeenCalled();
+  });
+
+  it("does not repeat identical lexical lookups for sparse genre results", async () => {
+    await hybridSearch("Korean thriller from the 1990s", { semantic: false });
+    expect(mockFtsPrefixTitles).toHaveBeenCalledTimes(1);
+    expect(mockFuzzySearch).toHaveBeenCalledTimes(1);
+  });
+
   it("serves prefix-FTS results WITHOUT ever calling trigram", async () => {
     mockFtsPrefixTitles.mockResolvedValue([ftsResult]);
 

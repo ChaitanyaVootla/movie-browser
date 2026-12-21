@@ -79,8 +79,10 @@ export async function GET(request: NextRequest) {
     // =======================================================================
     // Quick Search Mode
     // =======================================================================
+    const mediaTypes =
+      params.type === "all" ? (["movie", "series", "person"] as const) : ([params.type] as const);
     if (params.quick) {
-      const results = await hybridQuickSearch(params.q, params.limit);
+      const results = await hybridQuickSearch(params.q, params.limit, [...mediaTypes]);
 
       return NextResponse.json({
         query: params.q,
@@ -93,9 +95,6 @@ export async function GET(request: NextRequest) {
     // =======================================================================
     // Full lexical search
     // =======================================================================
-    const mediaTypes =
-      params.type === "all" ? (["movie", "series", "person"] as const) : ([params.type] as const);
-
     const response = await hybridSearch(params.q, {
       semantic: false,
       limit: params.limit,

@@ -45,6 +45,11 @@ describe("public search endpoint", () => {
     expect(hybridSearch).toHaveBeenCalledTimes(1);
   });
 
+  it("passes type restrictions to quick lookup", async () => {
+    await search("q=dune&quick=true&type=series&limit=1");
+    expect(hybridQuickSearch).toHaveBeenCalledWith("dune", 1, ["series"]);
+  });
+
   it("limits quick and full requests together before searching and resets", async () => {
     for (let i = 0; i < 12; i++) await search("q=inception&quick=true");
     expect(hybridQuickSearch).toHaveBeenCalledTimes(12);
