@@ -22,9 +22,11 @@ import {
   Heart,
   PartyPopper,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -34,7 +36,6 @@ import {
   Command,
   CommandInput,
   CommandList,
-  CommandEmpty,
   CommandGroup,
   CommandItem,
   CommandSeparator,
@@ -846,6 +847,7 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
           // Mobile: full screen, no padding, top-aligned
           "max-sm:top-0 max-sm:left-0 max-sm:translate-x-0 max-sm:translate-y-0",
           "max-sm:max-w-none max-sm:w-full max-sm:h-full max-sm:rounded-none max-sm:border-0",
+          "max-sm:[&_[data-slot=command-input-wrapper]]:h-12",
           // Desktop: centered, constrained width
           "sm:max-w-[600px]"
         )}
@@ -870,12 +872,24 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
           className="[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5"
         >
           <CommandInput
+            className="min-w-0 max-sm:pr-10"
             placeholder="Search movies, shows, people, genres..."
             value={query}
             onValueChange={setQuery}
             aria-label="Search for movies, TV shows, people, and genres"
           />
           <CommandList className="max-h-[400px]" style={{ minHeight: CONTENT_MIN_HEIGHT }}>
+            {/* Search all - first item so Enter goes here by default */}
+            {query.trim() && (
+              <CommandGroup>
+                <CommandItem value="search-all" onSelect={handleViewAll} className="gap-2 py-2">
+                  <Search className="h-4 w-4 text-muted-foreground" />
+                  <span>Search all for &ldquo;{query}&rdquo;</span>
+                  <ArrowRight className="ml-auto h-4 w-4 text-muted-foreground" />
+                </CommandItem>
+              </CommandGroup>
+            )}
+
             {/* Error state */}
             {showErrorState && (
               <div
@@ -895,28 +909,28 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
                 deterministic search comes up empty, offer Cue as an explicit
                 opt-in (no AI fires automatically — see handleAskCue). */}
             {showEmptyState && (
-              <CommandEmpty>
-                <div
-                  className="flex flex-col items-center justify-center gap-3 px-4"
-                  style={{ minHeight: CONTENT_MIN_HEIGHT }}
-                  role="status"
-                  aria-live="polite"
+              <div
+                className="flex flex-col items-center justify-center gap-3 px-4 py-6 text-center"
+                role="status"
+                aria-live="polite"
+              >
+                <Search className="h-10 w-10 text-muted-foreground/50" aria-hidden="true" />
+                <p className="text-sm text-muted-foreground">
+                  No results found for &ldquo;{debouncedQuery}&rdquo;
+                </p>
+                <button
+                  type="button"
+                  onClick={handleAskCue}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.stopPropagation();
+                  }}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-accent/10 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Search className="h-10 w-10 text-muted-foreground/50" aria-hidden="true" />
-                  <p className="text-sm text-muted-foreground">
-                    No results found for &ldquo;{debouncedQuery}&rdquo;
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleAskCue}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-accent/10 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <Sparkles className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
-                    Ask Cue about &ldquo;{debouncedQuery}&rdquo;
-                  </button>
-                  <p className="text-xs text-muted-foreground/60">or press Enter to search all</p>
-                </div>
-              </CommandEmpty>
+                  <Sparkles className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
+                  Ask Cue about &ldquo;{debouncedQuery}&rdquo;
+                </button>
+                <p className="text-xs text-muted-foreground/60">or press Enter to search all</p>
+              </div>
             )}
 
             {/* Initial state - Show recents and popular topics */}
@@ -1003,17 +1017,6 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
             {/* Active Search State - Show autocomplete suggestions with categorized groups */}
             {!showInitialState && !showEmptyState && (
               <>
-                {/* Search all - first item so Enter goes here by default */}
-                {query.trim() && (
-                  <CommandGroup>
-                    <CommandItem value="search-all" onSelect={handleViewAll} className="gap-2 py-2">
-                      <Search className="h-4 w-4 text-muted-foreground" />
-                      <span>Search all for &ldquo;{query}&rdquo;</span>
-                      <ArrowRight className="ml-auto h-4 w-4 text-muted-foreground" />
-                    </CommandItem>
-                  </CommandGroup>
-                )}
-
                 {/* Autocomplete Suggestions - Show fast results from fuzzy search */}
                 {(hasAutocompleteSuggestions || isAutocompleteLoading) && (
                   <>
@@ -1157,6 +1160,12 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
             </span>
           </div>
         </Command>
+        <DialogClose
+          aria-label="Close search"
+          className="absolute top-1 right-1 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+        >
+          <X className="size-5" aria-hidden="true" />
+        </DialogClose>
       </DialogContent>
     </Dialog>
   );
