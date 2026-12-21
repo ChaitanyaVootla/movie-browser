@@ -87,7 +87,11 @@ function CastCard({ cast }: { cast: MediaOverviewCast }) {
   const href = getMediaPath("person", cast.id, cast.name);
 
   return (
-    <Link href={href} className="group flex-shrink-0 w-[90px] sm:w-[100px] md:w-[110px]">
+    <Link
+      href={href}
+      prefetch={false}
+      className="group flex-shrink-0 w-[90px] sm:w-[100px] md:w-[110px]"
+    >
       <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-muted mb-1.5 ring-1 ring-white/10 group-hover:ring-brand/50 transition-all">
         <Image
           src={`https://image.tmdb.org/t/p/w185${cast.profile_path}`}
