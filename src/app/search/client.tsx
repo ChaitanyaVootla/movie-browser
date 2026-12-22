@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MOVIE_GENRES, TV_GENRES } from "@/lib/constants";
+import { MAX_SEARCH_QUERY_LENGTH, MOVIE_GENRES, TV_GENRES } from "@/lib/constants";
 import { enhancedSearch } from "@/server/actions/search";
 import { useScrollRestorationGate } from "@/components/features/layout/scroll-restoration";
 import { pickParam } from "@/lib/url-state";
@@ -69,7 +69,7 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
   const debounced = useDebounce(query.trim(), 350);
   const term = semantic ? query.trim() : debounced;
   const pendingEdit = !semantic && term !== query.trim();
-  const valid = term.length >= (semantic ? 4 : 1) && term.length <= 100;
+  const valid = term.length >= (semantic ? 4 : 1) && term.length <= MAX_SEARCH_QUERY_LENGTH;
   // A description in a URL is a draft. Only form submission starts paid work.
   // A disabled query can still restore cached results on Back.
   const searchResult = useQuery({
@@ -210,7 +210,7 @@ export function SearchClient({ initialQuery }: SearchClientProps) {
               ref={input}
               type="search"
               autoFocus
-              maxLength={100}
+              maxLength={MAX_SEARCH_QUERY_LENGTH}
               aria-label={semantic ? "Describe a movie or show" : "Search titles and people"}
               placeholder={semantic ? "Plot, mood or a similar title" : "Movie, series or person"}
               value={query}

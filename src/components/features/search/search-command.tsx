@@ -43,6 +43,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { cn, getMediaPath, getMediaHref, isMovieItem, getDisplayTitle } from "@/lib/utils";
 import {
+  MAX_SEARCH_QUERY_LENGTH,
   TMDB_IMAGE_BASE,
   TMDB_BACKDROP_SIZES,
   TMDB_POSTER_SIZES,
@@ -842,6 +843,7 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
           className="[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5"
         >
           <CommandInput
+            maxLength={MAX_SEARCH_QUERY_LENGTH}
             className="min-w-0 max-sm:pr-10"
             placeholder="Search movies, shows, people, genres..."
             value={query}

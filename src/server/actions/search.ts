@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { guardedDescription } from "@/server/services/search/guarded-description";
 import { checkSearchRateLimit } from "@/lib/search/rate-limit";
-import { MOVIE_GENRES, TV_GENRES } from "@/lib/constants";
+import { MAX_SEARCH_QUERY_LENGTH, MOVIE_GENRES, TV_GENRES } from "@/lib/constants";
 import { prisma } from "@/server/db/postgres";
 import { z } from "zod";
 import { searchMulti, searchPerson } from "@/server/services/tmdb";
@@ -12,7 +12,7 @@ import type { MovieListItem, SeriesListItem } from "@/types";
 
 // Validation schemas
 const SearchQuerySchema = z.object({
-  query: z.string().trim().min(1).max(100),
+  query: z.string().trim().min(1).max(MAX_SEARCH_QUERY_LENGTH),
   page: z.number().int().positive().default(1),
   semantic: z.boolean().optional(),
 });
@@ -118,7 +118,7 @@ export async function searchPeople(query: string, page = 1) {
  * Returns unified results in TMDB's relevance order
  */
 export async function quickSearch(query: string): Promise<QuickSearchResponse> {
-  if (!query.trim()) {
+  if (typeof query !== "string" || query.length > MAX_SEARCH_QUERY_LENGTH || !query.trim()) {
     return { results: [] };
   }
 
@@ -273,7 +273,7 @@ export async function enhancedQuickSearch(query: string): Promise<{
   results: HybridSearchResult[];
   intent: IntentAnalysis;
 }> {
-  if (!query.trim() || query.length > 100 || checkSearchRateLimit(await headers())) {
+  if (!query.trim() || query.length > MAX_SEARCH_QUERY_LENGTH || checkSearchRateLimit(await headers())) {
     return {
       results: [],
       intent: classifyQueryIntent(""),

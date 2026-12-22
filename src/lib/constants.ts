@@ -1,6 +1,7 @@
 // Site constants
 export const SITE_NAME = "Movie Browser";
 export const SITE_URL = "https://themoviebrowser.com";
+export const MAX_SEARCH_QUERY_LENGTH = 100;
 export const SITE_DESCRIPTION = "Track, discover and find where to watch TV shows and movies.";
 
 // TMDB Image base URLs

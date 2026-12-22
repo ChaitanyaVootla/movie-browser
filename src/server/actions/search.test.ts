@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from "vitest";
-import { enhancedSearch } from "./search";
+import { enhancedSearch, quickSearch } from "./search";
 
 const mocks = vi.hoisted(() => ({
   lexical: vi.fn(),
@@ -25,6 +25,11 @@ vi.mock("@/server/db/postgres", () => ({
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.rate.mockReturnValue(0);
+});
+
+it("rejects oversized palette input before TMDB lookup", async () => {
+  expect(await quickSearch("a".repeat(101))).toEqual({ results: [] });
+  expect(mocks.tmdb).not.toHaveBeenCalled();
 });
 
 it("keeps remakes distinct and merges only new, safe fallback results", async () => {

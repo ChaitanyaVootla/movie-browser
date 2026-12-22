@@ -19,6 +19,7 @@ import {
   type FtsResult,
 } from "@/server/db/postgres/fts-search";
 import { MOOD_FILTERS } from "@/lib/search/moods";
+import { MAX_SEARCH_QUERY_LENGTH } from "@/lib/constants";
 import { buildBrowseUrl } from "@/lib/discover";
 import { matchScore } from "@/lib/search/palette-ranking";
 import { dataLogger } from "@/lib/logger";
@@ -135,8 +136,7 @@ function getMoodSuggestions(query: string, max: number): AutocompleteSuggestion[
 export async function getAutocompleteSuggestions(query: string): Promise<AutocompleteResponse> {
   const startTime = Date.now();
 
-  // Return empty for short queries
-  if (!query || query.trim().length < 2) {
+  if (typeof query !== "string" || query.length > MAX_SEARCH_QUERY_LENGTH || query.trim().length < 2) {
     return {
       suggestions: [],
       durationMs: Date.now() - startTime,
