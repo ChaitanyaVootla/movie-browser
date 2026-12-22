@@ -183,12 +183,14 @@ export function BrowseClient({
   const handleChange = useCallback(
     (next: BrowseParams) => {
       const cleaned = clean(next);
+      // Leave an unchanged drawer entry for useHistoryDismiss to unwind.
+      if (sameBrowseParams(clean(params), cleaned)) return;
       setParams(cleaned);
       navigateBrowse(buildBrowseUrl(cleaned));
       clearTimeout(trackTimer.current);
       trackTimer.current = setTimeout(() => trackFilterApply({ ...cleaned }), 1000);
     },
-    [trackFilterApply]
+    [params, trackFilterApply]
   );
   const changeMedia = useCallback(
     (media: "movie" | "tv") => handleChange(switchMediaType(params, media)),
