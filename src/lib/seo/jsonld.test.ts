@@ -21,6 +21,10 @@ describe("titleAggregateRating", () => {
     });
   });
 
+  it("matches a displayed TMDB score of 90/100 at the rounding boundary", () => {
+    expect(titleAggregateRating(8.95, 18587, false)?.ratingValue).toBe(9);
+  });
+
   it("emits nothing without votes", () => {
     expect(titleAggregateRating(0, 0, false)).toBeUndefined();
     expect(titleAggregateRating(7, 0, false)).toBeUndefined();

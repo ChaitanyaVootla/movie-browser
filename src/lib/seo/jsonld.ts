@@ -29,8 +29,8 @@ export function titleAggregateRating(
   if (isUnreleased || !voteAverage || !voteCount) return undefined;
   return {
     "@type": "AggregateRating",
-    // Number, not string — Google's documented type for ratingValue
-    ratingValue: Number(voteAverage.toFixed(1)),
+    // Match the displayed whole-number TMDB score, expressed on a 10-point scale.
+    ratingValue: Math.round(voteAverage * 10) / 10,
     ratingCount: voteCount,
     bestRating: 10,
     worstRating: 0,
