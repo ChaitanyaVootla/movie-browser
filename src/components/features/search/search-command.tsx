@@ -88,7 +88,6 @@ const MAX_TOPIC_MATCHES = 4;
 const MAX_RECENT_ITEMS = 5;
 const MAX_POPULAR_TOPICS = 8;
 const CONTENT_MIN_HEIGHT = "360px";
-const CLOSE_ANIMATION_DELAY_MS = 300;
 
 // Popular topics (computed once at module load)
 const popularTopics = getPopularTopics();
@@ -401,10 +400,10 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
   // Get recent visits from user store
   const recents = useUserStore(selectRecents);
 
-  const requestIdRef = React.useRef(0);
-  const autocompleteRequestIdRef = React.useRef(0);
-  const debouncedQuery = useDebounce(query, SEARCH_DEBOUNCE_MS);
-  const debouncedAutocompleteQuery = useDebounce(query, AUTOCOMPLETE_DEBOUNCE_MS);
+  const [retry, handleRetry] = React.useReducer((attempt: number) => attempt + 1, 0);
+  const currentQuery = open ? query.trim() : "";
+  const debouncedQuery = useDebounce(currentQuery, SEARCH_DEBOUNCE_MS);
+  const debouncedAutocompleteQuery = useDebounce(currentQuery, AUTOCOMPLETE_DEBOUNCE_MS);
 
   // Memoize recent items slice
   const recentItems = React.useMemo(() => recents.slice(0, MAX_RECENT_ITEMS), [recents]);
@@ -425,18 +424,9 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
     });
   }, [query]);
 
-  // Clear state when dialog closes
+  // A quick reopen must not revive a search from the previous session.
   React.useEffect(() => {
-    if (!open) {
-      // Delay to allow animation to complete
-      const timer = setTimeout(() => {
-        setQuery("");
-        setResults({ results: [] });
-        setAutocompleteSuggestions([]);
-        setHasError(false);
-      }, CLOSE_ANIMATION_DELAY_MS);
-      return () => clearTimeout(timer);
-    }
+    if (!open) setQuery("");
   }, [open]);
 
   // Mobile Back button closes the search palette instead of navigating away.
@@ -468,71 +458,70 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
 
   // Fetch autocomplete suggestions on quick debounce (150ms)
   React.useEffect(() => {
-    const trimmedQuery = debouncedAutocompleteQuery.trim();
-
-    if (!trimmedQuery || trimmedQuery.length < MIN_SEARCH_LENGTH) {
+    if (currentQuery.length < MIN_SEARCH_LENGTH || currentQuery !== debouncedAutocompleteQuery) {
       setAutocompleteSuggestions([]);
       setIsAutocompleteLoading(false);
       return;
     }
 
-    const currentRequestId = ++autocompleteRequestIdRef.current;
+    let stale = false;
     setIsAutocompleteLoading(true);
 
-    getAutocompleteSuggestions(trimmedQuery)
+    getAutocompleteSuggestions(currentQuery)
       .then((data) => {
-        if (currentRequestId === autocompleteRequestIdRef.current) {
+        if (!stale) {
           setAutocompleteSuggestions(data.suggestions);
           setIsAutocompleteLoading(false);
         }
       })
       .catch(() => {
-        if (currentRequestId === autocompleteRequestIdRef.current) {
+        if (!stale) {
           setAutocompleteSuggestions([]);
           setIsAutocompleteLoading(false);
         }
       });
-  }, [debouncedAutocompleteQuery]);
+    return () => {
+      stale = true;
+    };
+  }, [currentQuery, debouncedAutocompleteQuery]);
 
   // Fetch API results on debounced query change
   React.useEffect(() => {
-    const trimmedQuery = debouncedQuery.trim();
-
-    if (!trimmedQuery) {
+    if (!currentQuery || currentQuery !== debouncedQuery) {
       setResults({ results: [] });
-      setIsLoading(false);
+      setIsLoading(Boolean(currentQuery));
       setHasError(false);
       return;
     }
 
-    const currentRequestId = ++requestIdRef.current;
+    let stale = false;
 
     const fetchResults = async () => {
       setIsLoading(true);
       setHasError(false);
       try {
-        const data = await quickSearch(trimmedQuery);
-        if (currentRequestId === requestIdRef.current) {
+        const data = await quickSearch(currentQuery);
+        if (!stale) {
           setResults(data);
-          trackSearch(trimmedQuery, data.results.length);
+          trackSearch(currentQuery, data.results.length);
         }
       } catch (error: unknown) {
+        if (stale) return;
         // Log error details for debugging (client-side, console is acceptable)
         const message = error instanceof Error ? error.message : String(error);
         console.error("Search error:", message);
-        if (currentRequestId === requestIdRef.current) {
-          setResults({ results: [] });
-          setHasError(true);
-        }
+        setResults({ results: [] });
+        setHasError(true);
       } finally {
-        if (currentRequestId === requestIdRef.current) {
-          setIsLoading(false);
-        }
+        if (!stale) setIsLoading(false);
       }
     };
 
     fetchResults();
-  }, [debouncedQuery, trackSearch]);
+    return () => {
+      stale = true;
+    };
+  }, [currentQuery, debouncedQuery, retry, trackSearch]);
 
   const hasApiResults = results.results.length > 0;
   const hasTopics = matchingTopics.length > 0;
@@ -617,14 +606,15 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
   }, [orderedMediaGroups]);
 
   const showEmptyState =
-    debouncedQuery.trim() &&
+    currentQuery &&
+    currentQuery === debouncedQuery &&
     !isLoading &&
     !isAutocompleteLoading &&
     !hasApiResults &&
     !hasTopics &&
     !hasAutocompleteSuggestions &&
     !hasError;
-  const showErrorState = debouncedQuery.trim() && !isLoading && hasError;
+  const showErrorState = currentQuery && currentQuery === debouncedQuery && !isLoading && hasError;
   const showInitialState = !query.trim() && !isLoading;
 
   // For initial state: show recents + popular topics
@@ -715,26 +705,6 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
     },
     [goTo, handleSelectMedia, handleSelectMood, trackAction, debouncedQuery]
   );
-
-  // Retry search after error
-  const handleRetry = React.useCallback(() => {
-    setHasError(false);
-    // Force re-fetch by incrementing request ID and triggering effect
-    requestIdRef.current++;
-    const trimmedQuery = debouncedQuery.trim();
-    if (trimmedQuery) {
-      setIsLoading(true);
-      quickSearch(trimmedQuery)
-        .then((data) => {
-          setResults(data);
-          setIsLoading(false);
-        })
-        .catch(() => {
-          setHasError(true);
-          setIsLoading(false);
-        });
-    }
-  }, [debouncedQuery]);
 
   // Render a media result item (movie, tv, person)
   const renderMediaResult = (result: SearchResult, index: number) => {
