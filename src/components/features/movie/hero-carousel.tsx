@@ -96,7 +96,9 @@ export function HeroCarousel({
 }: HeroCarouselProps) {
   const router = useRouter();
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(true);
+  const [pointerPaused, setPointerPaused] = useState(false);
+  const [keyboardPaused, setKeyboardPaused] = useState(false);
+  const isAutoPlaying = !pointerPaused && !keyboardPaused;
   // Key to reset CSS animation when slide changes or autoplay resumes
   const [animationKey, setAnimationKey] = useState(0);
   // False until the first advance or any user interaction (gates FIRST_ADVANCE_MS)
@@ -176,13 +178,13 @@ export function HeroCarousel({
       y: e.touches[0].clientY,
     };
     // Pause autoplay while touching
-    setIsAutoPlaying(false);
+    setPointerPaused(true);
   }, []);
 
   const handleTouchEnd = useCallback(
     (e: React.TouchEvent) => {
       if (!touchStartRef.current || slideCount <= 1) {
-        setIsAutoPlaying(true);
+        setPointerPaused(false);
         setAnimationKey((k) => k + 1);
         return;
       }
@@ -207,7 +209,7 @@ export function HeroCarousel({
 
       touchStartRef.current = null;
       // Resume autoplay
-      setIsAutoPlaying(true);
+      setPointerPaused(false);
       setAnimationKey((k) => k + 1);
     },
     [slideCount, goToPrevious, goToNext]
@@ -228,9 +230,9 @@ export function HeroCarousel({
   }, [isAutoPlaying, slideCount, cycleMs, animationKey, neighboursReady]);
 
   // Pause on hover
-  const handleMouseEnter = () => setIsAutoPlaying(false);
+  const handleMouseEnter = () => setPointerPaused(true);
   const handleMouseLeave = () => {
-    setIsAutoPlaying(true);
+    setPointerPaused(false);
     setAnimationKey((k) => k + 1); // Reset animation on resume
   };
 
@@ -266,6 +268,8 @@ export function HeroCarousel({
       className={cn("relative cursor-pointer touch-pan-y", className)}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onFocusCapture={(event) => setKeyboardPaused(event.target.matches(":focus-visible"))}
+      onBlurCapture={() => setKeyboardPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onClick={handleClick}
@@ -357,6 +361,7 @@ export function HeroCarousel({
                       !isCurrent && "pointer-events-none"
                     )}
                     aria-hidden={!isCurrent}
+                    inert={!isCurrent}
                   >
                     <FeatureHeroContent feature={slide.feature} active={isCurrent} />
                   </m.div>
@@ -383,6 +388,7 @@ export function HeroCarousel({
                     !isCurrent && "pointer-events-none"
                   )}
                   aria-hidden={!isCurrent}
+                  inert={!isCurrent}
                 >
                   <HeroContent
                     itemId={item.id}

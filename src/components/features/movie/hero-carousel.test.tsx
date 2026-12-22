@@ -74,9 +74,12 @@ describe("HeroCarousel slides", () => {
     expect(cta.getAttribute("href")).toBe("/year/2026");
     // Hidden slides keep their link out of the tab order.
     expect(cta.getAttribute("tabindex")).toBe("-1");
+    expect(cta.closest("[inert]")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Go to slide 2" }));
     expect(cta.getAttribute("tabindex")).toBeNull();
+    expect(cta.closest("[inert]")).toBeNull();
+    expect(screen.getByText("First").closest("[inert]")).toBeTruthy();
     const hero = screen.getByRole("link", { name: `View ${YEAR.title}` });
     fireEvent.keyDown(hero, { key: "Enter" });
     expect(push).toHaveBeenCalledWith("/year/2026");
@@ -160,6 +163,20 @@ describe("HeroCarousel loading order", () => {
     });
     // still slide 0: the first advance waits for the neighbours (cap at 15s)
     expect(screen.getByRole("link", { name: "View Title 1" })).toBeTruthy();
+  });
+
+  it("keeps the focused slide still after mouse leave until focus leaves", () => {
+    vi.useFakeTimers();
+    setReadyState("complete");
+    render(<HeroCarousel items={ITEMS} />);
+    const hero = screen.getByRole("link", { name: "View First" });
+    act(() => hero.focus());
+    fireEvent.mouseLeave(hero);
+    act(() => { vi.advanceTimersByTime(12_000); });
+    expect(hero.getAttribute("aria-label")).toBe("View First");
+    act(() => hero.blur());
+    act(() => { vi.advanceTimersByTime(12_000); });
+    expect(hero.getAttribute("aria-label")).toBe("View Second");
   });
 
   it("a click on a dot mounts the target slide at once", () => {
