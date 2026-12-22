@@ -9,13 +9,14 @@ import { PageMain } from "@/components/features/layout/page-main";
 import { buildBrowseUrl, type DiscoverParams } from "@/lib/discover";
 import type { TopicMeta } from "@/lib/topics";
 import type { MediaItem } from "@/types";
+import type { DiscoverResult } from "@/server/actions/discover";
 
 interface TopicDetailClientProps {
   topic: TopicMeta;
   initialResults: MediaItem[];
   totalPages: number;
   totalResults: number;
-  variationPreviews: Record<string, MediaItem[]>;
+  variationPreviews: Record<string, DiscoverResult>;
 }
 
 export function TopicDetailClient({
@@ -83,7 +84,7 @@ export function TopicDetailClient({
               <DiscoverScroller
                 key={variation.key}
                 title={variation.name}
-                initialResults={variationPreviews[variation.key] || []}
+                initialPage={variationPreviews[variation.key]}
                 params={variationParams}
                 // Only the first row is above the fold (eager = head preload).
                 eagerCount={i === 0 ? 8 : 0}

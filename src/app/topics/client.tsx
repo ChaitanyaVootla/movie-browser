@@ -10,14 +10,14 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DiscoverScroller } from "@/components/features/discover";
 import { PageMain } from "@/components/features/layout/page-main";
 import type { TopicMeta } from "@/lib/topics";
-import type { MediaItem } from "@/types";
+import type { DiscoverResult } from "@/server/actions/discover";
 import type { DiscoverParams } from "@/lib/discover";
 
 interface TopicsClientProps {
   genreTopics: TopicMeta[];
   themeTopics: TopicMeta[];
   allTopics: TopicMeta[];
-  topicPreviews: Record<string, MediaItem[]>;
+  topicPreviews: Record<string, DiscoverResult>;
 }
 
 // Limit quick links to prevent overwhelming UI
@@ -31,6 +31,9 @@ export function TopicsClient({
 }: TopicsClientProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
+  const [expanded, setExpanded] = useState(false);
+  const query = searchQuery.trim().toLowerCase();
+  const isFiltered = activeTab !== "all" || query !== "";
 
   // Filter topics based on search and tab
   const filteredTopics = useMemo(() => {
@@ -46,17 +49,16 @@ export function TopicsClient({
       topics = allTopics.filter((t) => t.filterParams.media_type === "tv");
     }
 
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
+    if (query) {
       topics = topics.filter((t) => t.name.toLowerCase().includes(query));
     }
 
     return topics;
-  }, [allTopics, genreTopics, themeTopics, activeTab, searchQuery]);
+  }, [allTopics, genreTopics, themeTopics, activeTab, query]);
 
   // Topics to display with scrollers (limit for performance)
   const displayTopics = filteredTopics.slice(0, 8);
-  const quickLinkTopics = filteredTopics.slice(0, MAX_QUICK_LINKS);
+  const quickLinkTopics = expanded ? filteredTopics : filteredTopics.slice(0, MAX_QUICK_LINKS);
 
   return (
     <PageMain className="px-0 md:px-0 lg:px-0">
@@ -75,9 +77,13 @@ export function TopicsClient({
             <div className="relative w-48 md:w-64">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                aria-label="Search topics"
                 placeholder="Search..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setExpanded(false);
+                }}
                 className="pl-8 h-9"
               />
             </div>
@@ -93,7 +99,14 @@ export function TopicsClient({
         </div>
 
         {/* Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-4">
+        <Tabs
+          value={activeTab}
+          onValueChange={(tab) => {
+            setActiveTab(tab);
+            setExpanded(false);
+          }}
+          className="mb-4"
+        >
           <div className="overflow-x-auto scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0">
             <TabsList className="h-9 w-max">
               <TabsTrigger value="all" className="gap-1.5 text-xs px-3">
@@ -141,11 +154,19 @@ export function TopicsClient({
               </Link>
             ))}
             {filteredTopics.length > MAX_QUICK_LINKS && (
-              <Link href="/topics/all">
-                <Badge variant="secondary" className="cursor-pointer text-xs py-0.5">
-                  +{filteredTopics.length - MAX_QUICK_LINKS} more
-                </Badge>
-              </Link>
+              <Badge asChild variant="secondary" className="cursor-pointer text-xs py-0.5">
+                {isFiltered ? (
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(!expanded)}
+                  >
+                    {expanded ? "Show fewer" : `+${filteredTopics.length - MAX_QUICK_LINKS} more`}
+                  </button>
+                ) : (
+                  <Link href="/topics/all">+{filteredTopics.length - MAX_QUICK_LINKS} more</Link>
+                )}
+              </Badge>
             )}
           </div>
         </div>
@@ -158,9 +179,10 @@ export function TopicsClient({
             key={topic.key}
             // Only the first row is above the fold; eager cards become head preloads.
             eagerCount={i === 0 ? 8 : 0}
+            initialVisibleCount={10}
             title={topic.name}
             seeAllHref={`/topics/${topic.key}`}
-            initialResults={topicPreviews[topic.key] || []}
+            initialPage={topicPreviews[topic.key]}
             params={topic.filterParams as Partial<DiscoverParams> & { media_type: "movie" | "tv" }}
           />
         ))}
@@ -172,7 +194,7 @@ export function TopicsClient({
           </div>
         )}
 
-        {filteredTopics.length > displayTopics.length && (
+        {!isFiltered && filteredTopics.length > displayTopics.length && (
           <div className="text-center pb-4">
             <Button asChild variant="outline">
               <Link href="/topics/all">

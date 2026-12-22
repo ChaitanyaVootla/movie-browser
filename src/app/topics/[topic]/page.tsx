@@ -97,7 +97,7 @@ export default async function TopicPage({ params }: TopicPageProps) {
   const initialResult = await discoverBatch(mainParams, 2);
 
   // Fetch preview data for scroll variations (if any)
-  const variationPreviews: Record<string, typeof initialResult.results> = {};
+  const variationPreviews: Record<string, typeof initialResult> = {};
 
   if (topic.scrollVariations && topic.scrollVariations.length > 0) {
     const variationResults = await Promise.all(
@@ -116,19 +116,17 @@ export default async function TopicPage({ params }: TopicPageProps) {
               } as Partial<DiscoverParams> & { media_type: "movie" | "tv" };
 
               const result = await discoverBatch(params, 1);
-              return { key: variation.key, results: result.results.slice(0, 15) };
+              return { key: variation.key, result };
             } catch {
-              return { key: variation.key, results: [] };
+              return { key: variation.key, result: undefined };
             }
           }
         )
     );
 
-    variationResults.forEach(
-      ({ key, results }: { key: string; results: typeof initialResult.results }) => {
-        variationPreviews[key] = results;
-      }
-    );
+    variationResults.forEach(({ key, result }) => {
+      if (result) variationPreviews[key] = result;
+    });
   }
 
   const breadcrumbs = breadcrumbList([

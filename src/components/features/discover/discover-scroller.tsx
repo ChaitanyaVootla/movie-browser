@@ -11,7 +11,7 @@ import { usePreferencesStore, selectCardDisplayMode } from "@/stores/preferences
 import { useScrollDrag } from "@/hooks/use-scroll-drag";
 import type { MediaItem } from "@/types";
 import type { DiscoverParams } from "@/lib/discover";
-import { discover } from "@/server/actions/discover";
+import { discover, type DiscoverResult } from "@/server/actions/discover";
 
 interface DiscoverScrollerProps {
   /** Title for the section */
@@ -20,12 +20,12 @@ interface DiscoverScrollerProps {
   seeAllHref?: string;
   /** Optional custom label for seeAllHref link */
   seeAllLabel?: string;
-  /** Initial results to display */
-  initialResults?: MediaItem[];
+  /** Full first page, when available. */
+  initialPage?: DiscoverResult;
   /** Filter parameters for fetching more */
   params: Partial<DiscoverParams> & { media_type: "movie" | "tv" };
-  /** Minimum items to maintain */
-  minItems?: number;
+  /** First-page cards shown before the viewer reaches the sentinel. */
+  initialVisibleCount?: number;
   /** Additional class names */
   className?: string;
   /** Content padding class */
@@ -42,17 +42,22 @@ export function DiscoverScroller({
   title,
   seeAllHref,
   seeAllLabel = "View All",
-  initialResults = [],
+  initialPage,
   params,
-  minItems = 15,
+  initialVisibleCount = 15,
   className,
   contentPadding = "px-4 md:px-8 lg:px-12",
   eagerCount = 8,
 }: DiscoverScrollerProps) {
   const loaderRef = useRef<HTMLDivElement>(null);
-  const [results, setResults] = useState<MediaItem[]>(initialResults);
-  const [page, setPage] = useState(1);
-  const [canLoadMore, setCanLoadMore] = useState(true);
+  const [results, setResults] = useState<MediaItem[]>(initialPage?.results ?? []);
+  const [expanded, setExpanded] = useState(false);
+  const [nextPage, setNextPage] = useState<number | null>(
+    !initialPage?.results.length ? 1 : initialPage.totalPages > 1 ? 2 : null
+  );
+  const requestedPage = useRef(0);
+  const hasHidden = !expanded && results.length > initialVisibleCount;
+  const visibleResults = hasHidden ? results.slice(0, initialVisibleCount) : results;
   const [isPending, startTransition] = useTransition();
   const displayMode = usePreferencesStore(selectCardDisplayMode);
 
@@ -67,58 +72,43 @@ export function DiscoverScroller({
   const posterCardClass = "w-[120px] sm:w-[135px] md:w-[150px] lg:w-[160px] flex-shrink-0";
   const wideCardClass = "w-[220px] sm:w-[260px] md:w-[300px] lg:w-[340px] flex-shrink-0";
 
-  // Load more function - defined before effects that use it
+  // Claim a page synchronously: StrictMode and observer callbacks can repeat
+  // before React commits the pending state.
   const loadMore = useCallback(() => {
-    if (isPending || !canLoadMore) return;
+    if (nextPage === null || requestedPage.current >= nextPage) return;
+    requestedPage.current = nextPage;
 
     startTransition(async () => {
-      const nextPage = page + 1;
       const result = await discover({ ...params, page: nextPage });
-
-      if (result.results.length < 20) {
-        setCanLoadMore(false);
-      }
-
+      if (nextPage > 1) setExpanded(true);
       setResults((prev) => [...prev, ...result.results]);
-      setPage(nextPage);
+      setNextPage(
+        result.results.length > 0 && nextPage < Math.min(result.totalPages, 500) ? nextPage + 1 : null
+      );
     });
-  }, [params, page, isPending, canLoadMore]);
+  }, [params, nextPage]);
 
-  // Initial fetch if no results provided
   useEffect(() => {
-    if (initialResults.length === 0 && canLoadMore) {
-      loadMore();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Load more when items fall below minimum
-  useEffect(() => {
-    if (results.length < minItems && canLoadMore && !isPending) {
-      loadMore();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results.length, minItems, canLoadMore, isPending]);
+    if (nextPage === 1) loadMore();
+  }, [nextPage, loadMore]);
 
   // Intersection observer for lazy loading at end
   useEffect(() => {
-    if (!canLoadMore || isPending) return;
+    if (!loaderRef.current || isPending) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && canLoadMore && !isPending) {
-          loadMore();
-        }
+        if (!entries[0].isIntersecting) return;
+        if (hasHidden) setExpanded(true);
+        else loadMore();
       },
       { root: scrollRef.current, rootMargin: "200px" }
     );
 
-    if (loaderRef.current) {
-      observer.observe(loaderRef.current);
-    }
+    observer.observe(loaderRef.current);
 
     return () => observer.disconnect();
-  }, [canLoadMore, isPending, loadMore, scrollRef]);
+  }, [hasHidden, isPending, loadMore, scrollRef]);
 
   return (
     <section className={cn("space-y-4", className)}>
@@ -175,7 +165,7 @@ export function DiscoverScroller({
           ))
         ) : (
           <>
-            {results.map((item, index) => (
+            {visibleResults.map((item, index) => (
               <MediaCard
                 key={`${item.id}-${index}`}
                 item={item}
@@ -185,7 +175,7 @@ export function DiscoverScroller({
               />
             ))}
             {/* Loader sentinel */}
-            {canLoadMore && (
+            {(hasHidden || (nextPage !== null && nextPage > 1)) && (
               <div ref={loaderRef} className="flex items-center justify-center w-16 flex-shrink-0">
                 {isPending && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
               </div>

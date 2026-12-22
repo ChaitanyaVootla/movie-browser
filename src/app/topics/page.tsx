@@ -3,9 +3,8 @@ import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { breadcrumbList } from "@/lib/seo/jsonld";
 import { TopicsClient } from "./client";
 import { ALL_TOPICS, GENRE_TOPICS, THEME_TOPICS } from "@/lib/topics";
-import { discoverBatch } from "@/server/actions/discover";
+import { discoverBatch, type DiscoverResult } from "@/server/actions/discover";
 import type { DiscoverParams } from "@/lib/discover";
-import type { MediaItem } from "@/types";
 
 // ISR: Revalidate every 30 minutes (matches discover cache TTL)
 export const revalidate = 1800;
@@ -45,23 +44,20 @@ async function getTopicPreviews() {
           topic.filterParams as Partial<DiscoverParams> & { media_type: "movie" | "tv" },
           1
         );
-        return {
-          key: topic.key,
-          results: result.results.slice(0, 10),
-        };
+        return { key: topic.key, result };
       } catch (error) {
         console.error(`Failed to fetch preview for ${topic.key}:`, error);
-        return { key: topic.key, results: [] };
+        return { key: topic.key, result: undefined };
       }
     })
   );
 
   return previews.reduce(
-    (acc, { key, results }) => {
-      acc[key] = results;
+    (acc, { key, result }) => {
+      if (result) acc[key] = result;
       return acc;
     },
-    {} as Record<string, MediaItem[]>
+    {} as Record<string, DiscoverResult>
   );
 }
 
