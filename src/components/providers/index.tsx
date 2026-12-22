@@ -60,12 +60,11 @@ export function Providers({ children }: ProvidersProps) {
                         touch long-press drawer (one shared PreviewBody). */}
                     <HoverCardOverlay />
                     <MobileQuickInfoDrawer />
-                    {/* Mobile has no top navbar — without an offset, toasts sit
-                        UNDER the h-14 bottom nav (+ its safe-area growth). Lift
-                        them clear of it so no toast hides behind the nav. The PWA
-                        install banner lives higher (bottom-32) so they don't overlap. */}
+                    {/* Sonner switches to desktop offsets above 600px. Keep the
+                        mobile offset until the bottom nav disappears at md. */}
                     <Toaster
                       position="bottom-right"
+                      className="toaster group max-md:bottom-[var(--mobile-offset-bottom)]!"
                       mobileOffset={{
                         bottom: "calc(4.5rem + env(safe-area-inset-bottom, 0px))",
                         left: "1rem",
