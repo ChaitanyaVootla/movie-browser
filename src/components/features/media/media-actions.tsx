@@ -4,8 +4,10 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Play, Share2 } from "lucide-react";
+import { toast } from "sonner";
 import { useAnalytics } from "@/hooks/use-analytics";
 import type { MediaType } from "@/stores/user";
+import { SITE_URL } from "@/lib/constants";
 import { getMediaPath } from "@/lib/utils";
 import { TitleActions } from "./title-actions/title-actions";
 
@@ -42,20 +44,29 @@ export function MediaActions({
   engagementSlot,
 }: MediaActionsProps) {
   const { trackShareClick } = useAnalytics();
+  const href = getMediaPath(mediaType, itemId, title);
 
   const handleShare = async () => {
-    const url = `${window.location.origin}/${mediaType}/${itemId}`;
+    const url = `${SITE_URL}${href}`;
     if (navigator.share) {
       try {
         await navigator.share({ title, url });
         trackShareClick(itemId, mediaType, "native_share", title);
-      } catch {
-        // User cancelled
+        return;
+      } catch (error) {
+        if (error && typeof error === "object" && "name" in error && error.name === "AbortError") {
+          return;
+        }
       }
-    } else {
-      await navigator.clipboard.writeText(url);
-      trackShareClick(itemId, mediaType, "clipboard", title);
     }
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      toast.error("Couldn't copy the link. Copy it from the address bar.");
+      return;
+    }
+    toast.success("Link copied");
+    trackShareClick(itemId, mediaType, "clipboard", title);
   };
 
   return (
@@ -65,7 +76,7 @@ export function MediaActions({
       mediaType={mediaType}
       title={title}
       posterPath={posterPath}
-      href={getMediaPath(mediaType, itemId, title)}
+      href={href}
       className={className}
       watchSlot={watchSlot}
       engagementSlot={engagementSlot}
