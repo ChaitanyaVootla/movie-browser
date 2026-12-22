@@ -20,107 +20,106 @@ export const THEME_DEFINITIONS: ThemeDefinition[] = [
     name: "Zombie",
     keywords: [
       { id: 12377, name: "zombie" },
-      { id: 286851, name: "zombie apocalypse" },
+      { id: 186565, name: "zombie apocalypse" },
     ],
   },
   {
     name: "Time Travel",
     keywords: [
       { id: 4379, name: "time travel" },
-      { id: 270999, name: "time loop" },
+      { id: 10854, name: "time loop" },
     ],
   },
   {
     name: "Superhero",
     keywords: [
       { id: 9715, name: "superhero" },
-      { id: 8828, name: "marvel cinematic universe" },
-      { id: 229266, name: "dc extended universe" },
+      { id: 180547, name: "marvel cinematic universe (mcu)" },
+      { id: 229266, name: "dc extended universe (dceu)" },
     ],
   },
   {
     name: "Space",
     keywords: [
-      { id: 1432, name: "space" },
-      { id: 4565, name: "space exploration" },
-      { id: 549, name: "spaceship" },
+      { id: 9882, name: "space" },
+      { id: 191132, name: "space exploration" },
+      { id: 252937, name: "spaceship" },
     ],
   },
   {
     name: "Artificial Intelligence",
     keywords: [
-      { id: 310, name: "artificial intelligence" },
-      { id: 9951, name: "robot" },
+      { id: 310, name: "artificial intelligence (a.i.)" },
+      { id: 14544, name: "robot" },
     ],
   },
   {
     name: "Heist",
     keywords: [
-      { id: 10291, name: "heist" },
-      { id: 4458, name: "bank robbery" },
+      { id: 10051, name: "heist" },
+      { id: 15363, name: "bank robbery" },
     ],
   },
   {
     name: "Serial Killer",
     keywords: [
       { id: 10714, name: "serial killer" },
-      { id: 6091, name: "psychopath" },
+      { id: 6259, name: "psychopath" },
     ],
   },
   {
     name: "Dystopia",
     keywords: [
-      { id: 4458, name: "dystopia" },
-      { id: 6124, name: "post-apocalyptic" },
+      { id: 4565, name: "dystopia" },
+      { id: 4458, name: "post-apocalyptic future" },
     ],
   },
   {
     name: "Survival",
     keywords: [
       { id: 10349, name: "survival" },
-      { id: 2035, name: "stranded" },
+      { id: 9743, name: "stranded" },
     ],
   },
   {
     name: "True Story",
     keywords: [
-      { id: 9673, name: "based on true story" },
-      { id: 818, name: "based on novel or book" },
+      { id: 9672, name: "based on true story" },
     ],
   },
   {
     name: "Martial Arts",
     keywords: [
       { id: 779, name: "martial arts" },
-      { id: 1328, name: "kung fu" },
+      { id: 780, name: "kung fu" },
     ],
   },
   {
     name: "Mafia",
     keywords: [
-      { id: 10517, name: "mafia" },
-      { id: 11800, name: "organized crime" },
+      { id: 10391, name: "mafia" },
+      { id: 10291, name: "organized crime" },
     ],
   },
   {
     name: "Spy",
     keywords: [
-      { id: 10617, name: "spy" },
-      { id: 1600, name: "secret agent" },
+      { id: 470, name: "spy" },
+      { id: 4289, name: "secret agent" },
     ],
   },
   {
     name: "Slasher",
     keywords: [
-      { id: 236204, name: "slasher" },
-      { id: 12339, name: "masked killer" },
+      { id: 12339, name: "slasher" },
+      { id: 305666, name: "masked killer" },
     ],
   },
   {
     name: "Coming of Age",
     keywords: [
       { id: 10683, name: "coming of age" },
-      { id: 14958, name: "teenager" },
+      { id: 296608, name: "teenager" },
     ],
   },
 ];
