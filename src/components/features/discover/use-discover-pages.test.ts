@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("@/server/actions/discover", () => ({ discover: vi.fn() }));
 
-import { dedupeResults, discoverParamsKey } from "./use-discover-pages";
+import { dedupeResults, discoverParamsKey, initialDiscoverPages } from "./use-discover-pages";
 import { browseParamsFromSearch } from "@/lib/discover";
 import type { MediaItem } from "@/types";
 
@@ -47,6 +47,24 @@ describe("discoverParamsKey", () => {
       hideWatched: true,
     });
     expect(server).not.toHaveProperty("page");
+  });
+});
+
+describe("initialDiscoverPages", () => {
+  const first = { results: [{ id: 1, media_type: "movie" } as MediaItem], totalPages: 4, totalResults: 70 };
+  const secondPage = { ...first, page: 2, results: [{ id: 21, media_type: "movie" } as MediaItem] };
+
+  it("keeps both topic pages so infinite scroll continues after page two", () => {
+    expect(initialDiscoverPages({ ...first, secondPage })).toEqual({
+      pages: [{ ...first, page: 1 }, secondPage],
+      pageParams: [1, 2],
+    });
+  });
+
+  it("keeps browse and failed topic previews on page one", () => {
+    const single = { pages: [{ ...first, page: 1 }], pageParams: [1] };
+    expect(initialDiscoverPages(first)).toEqual(single);
+    expect(initialDiscoverPages({ ...first, secondPage: { ...secondPage, results: [] } })).toEqual(single);
   });
 });
 

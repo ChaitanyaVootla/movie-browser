@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { discover } from "@/server/actions/discover";
 import type { MovieListItem } from "@/types";
@@ -90,6 +90,8 @@ it("fetches an unseeded row from page one only once under StrictMode", async () 
     </StrictMode>
   );
   await screen.findByText("Film 1");
+  // The observer is attached in a passive effect after the cards render.
+  await waitFor(() => expect(intersect).toBeTypeOf("function"));
   expect(discover).toHaveBeenCalledExactlyOnceWith({ ...params, page: 1 });
   expect(screen.getAllByText(/^Film /)).toHaveLength(15);
   act(() => intersect!());

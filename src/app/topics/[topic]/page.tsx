@@ -4,7 +4,7 @@ import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { getMediaPath, truncateAtWord } from "@/lib/utils";
 import { breadcrumbList } from "@/lib/seo/jsonld";
 import { getTopicByKey, getTopicMetaFromKey, ALL_TOPICS, THEME_DEFINITIONS } from "@/lib/topics";
-import { discoverBatch } from "@/server/actions/discover";
+import { discover, discoverBatch } from "@/server/actions/discover";
 import type { DiscoverParams } from "@/lib/discover";
 import { TopicDetailClient } from "./client";
 
@@ -94,7 +94,10 @@ export default async function TopicPage({ params }: TopicPageProps) {
     media_type: "movie" | "tv";
   };
 
-  const initialResult = await discoverBatch(mainParams, 2);
+  const [initialResult, secondPage] = await Promise.all([
+    discover({ ...mainParams, page: 1 }),
+    discover({ ...mainParams, page: 2 }).catch(() => undefined),
+  ]);
 
   // Fetch preview data for scroll variations (if any)
   const variationPreviews: Record<string, typeof initialResult> = {};
@@ -167,6 +170,7 @@ export default async function TopicPage({ params }: TopicPageProps) {
       <TopicDetailClient
         topic={topic}
         initialResults={initialResult.results}
+        secondPage={secondPage}
         totalPages={initialResult.totalPages}
         totalResults={initialResult.totalResults}
         variationPreviews={variationPreviews}

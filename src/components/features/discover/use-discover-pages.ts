@@ -37,6 +37,17 @@ export interface DiscoverInitial {
   results: MediaItem[];
   totalPages: number;
   totalResults: number;
+  secondPage?: DiscoverResult;
+}
+
+export function initialDiscoverPages({
+  secondPage,
+  ...first
+}: DiscoverInitial): InfiniteData<DiscoverResult, number> {
+  const pages = [{ ...first, page: 1 }];
+  // A failed discover action returns an empty page. Leave page 2 available for retry on scroll.
+  if (secondPage?.page === 2 && secondPage.results.length > 0) pages.push(secondPage);
+  return { pages, pageParams: pages.map((page) => page.page) };
 }
 
 /**
@@ -74,19 +85,7 @@ export function useDiscoverPages(params: DiscoverQueryParams, initial?: Discover
     initialPageParam: 1,
     getNextPageParam: (last) =>
       last.page < Math.min(last.totalPages, MAX_DISCOVER_PAGE) ? last.page + 1 : undefined,
-    initialData: initial
-      ? {
-          pages: [
-            {
-              page: 1,
-              results: initial.results,
-              totalPages: initial.totalPages,
-              totalResults: initial.totalResults,
-            },
-          ],
-          pageParams: [1],
-        }
-      : undefined,
+    initialData: initial ? initialDiscoverPages(initial) : undefined,
     // Keep the previous filter's grid on screen while the next one loads.
     placeholderData: keepPreviousData,
     staleTime: 10 * 60 * 1000,

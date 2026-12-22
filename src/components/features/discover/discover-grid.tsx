@@ -11,6 +11,7 @@ import { useScrollRestorationGate } from "@/components/features/layout/scroll-re
 import { usePreferencesStore, selectCardDisplayMode } from "@/stores/preferences";
 import { useUserStore } from "@/stores/user";
 import type { MediaItem } from "@/types";
+import type { DiscoverResult } from "@/server/actions/discover";
 import {
   discoverParamsKey,
   useDiscoverPages,
@@ -20,6 +21,8 @@ import {
 interface DiscoverGridProps {
   /** Initial (page 1) results, server-rendered for `initialParams` (or `params`). */
   initialResults?: MediaItem[];
+  /** Topic grids also render the second page on the server. */
+  secondPage?: DiscoverResult;
   /** Total pages available */
   totalPages?: number;
   /** Total results count */
@@ -71,6 +74,7 @@ interface DiscoverGridProps {
  */
 export function DiscoverGrid({
   initialResults,
+  secondPage,
   totalPages: initialTotalPages = 1,
   totalResults: initialTotalResults = 0,
   initialParams,
@@ -91,6 +95,7 @@ export function DiscoverGrid({
     discoverParamsKey(initialParams ?? params) === discoverParamsKey(params)
       ? {
           results: initialResults,
+          secondPage,
           totalPages: initialTotalPages,
           totalResults: initialTotalResults,
         }

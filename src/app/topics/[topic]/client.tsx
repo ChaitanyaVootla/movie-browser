@@ -14,6 +14,7 @@ import type { DiscoverResult } from "@/server/actions/discover";
 interface TopicDetailClientProps {
   topic: TopicMeta;
   initialResults: MediaItem[];
+  secondPage?: DiscoverResult;
   totalPages: number;
   totalResults: number;
   variationPreviews: Record<string, DiscoverResult>;
@@ -22,6 +23,7 @@ interface TopicDetailClientProps {
 export function TopicDetailClient({
   topic,
   initialResults,
+  secondPage,
   totalPages,
   totalResults,
   variationPreviews,
@@ -99,6 +101,7 @@ export function TopicDetailClient({
         <DiscoverGrid
           title={`All ${topic.name}`}
           initialResults={initialResults}
+          secondPage={secondPage}
           totalPages={totalPages}
           totalResults={totalResults}
           params={params}
