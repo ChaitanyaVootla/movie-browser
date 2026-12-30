@@ -1,7 +1,6 @@
 /* Gladiator's wheat (run-wheat.ts): inside the hero's text layer, under the logo
-   and text (z -1 in that layer's stacking context) and over the picture. It
-   covers the whole hero on desktop and the picture plus the text block on a
-   phone. Input is read on window, so this never takes a click. */
+   and text (z -1 in that layer's stacking context) and over the picture. Input
+   is read on window, so this never takes a click. */
 .layer {
   position: absolute;
   inset: 0;
@@ -11,23 +10,20 @@
 }
 
 /* A phone: the text layer starts under the 16:9 picture (pulled up 2rem), so
-   the layer reaches back up to the picture's top; the field stands in the
-   picture's own wheat, above the logo, never across the buttons (layout.ts). */
+   the layer reaches back up to the picture's top; the field runs on under the
+   logo and is gone before the ratings (layout.ts). */
 @media (max-width: 767.98px) {
   .layer {
     top: calc(-56.25vw + 2rem);
   }
 }
 
-/* The band the field stands in; its box is set from the measured layout, and a
-   CSS mask (painted once per layout) dims it behind the title's text rows. */
-.canvas {
+/* Our part of the field, over the whole hero; its size comes from the measured layout. */
+.front {
   position: absolute;
   left: 0;
   top: 0;
-  width: 0;
-  height: 0;
-  pointer-events: none;
+  opacity: 0;
 }
 
 /* Scrolling away from the hero: the field eases out with the page (the same

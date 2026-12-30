@@ -1,0 +1,63 @@
+/* The stage lantern: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+/* Pipe and lantern swing together from the grid above the picture. */
+.rig {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+/* What falls: the lamp and its tag, turning about the tilt bolt. */
+.load {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 0;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.pipe {
+  position: absolute;
+  top: -20px;
+  background: linear-gradient(to right, #08090a, #2b2d30 26%, #4a4c4e 36%, #1c1d1f 58%, #060607 88%, #14181d);
+}
+.glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: studio-light-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes studio-light-out {
+  to {
+    opacity: 0.15;
+  }
+}

@@ -4,6 +4,7 @@
  * cup and the tallest flame; the page places it with a CSS transform.
  */
 
+import { whenLinked } from "../kit/link";
 import type { CupMaps } from "./cup";
 import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shaders";
 
@@ -35,19 +36,6 @@ export interface GobletRenderer {
   dispose(): void;
 }
 
-function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader | null {
-  const sh = gl.createShader(type);
-  if (!sh) return null;
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    if (process.env.NODE_ENV !== "production") console.warn("[goblet-fire] shader:", gl.getShaderInfoLog(sh));
-    gl.deleteShader(sh);
-    return null;
-  }
-  return sh;
-}
-
 function upload(gl: WebGL2RenderingContext, unit: number, w: number, h: number, data: Uint8Array): WebGLTexture | null {
   const tex = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0 + unit);
@@ -61,28 +49,22 @@ function upload(gl: WebGL2RenderingContext, unit: number, w: number, h: number, 
   return tex;
 }
 
-export function createGobletRenderer(canvas: HTMLCanvasElement): GobletRenderer | null {
-  const gl = canvas.getContext("webgl2", {
-    alpha: true,
-    premultipliedAlpha: true,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    powerPreference: "low-power",
-    preserveDrawingBuffer: false,
-  });
-  if (!gl) return null;
-  const vs = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-  const program = gl.createProgram();
-  if (!vs || !fs || !program) return null;
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    if (process.env.NODE_ENV !== "production") console.warn("[goblet-fire] link:", gl.getProgramInfoLog(program));
-    return null;
-  }
+const CONTEXT: WebGLContextAttributes = {
+  alpha: true,
+  premultipliedAlpha: true,
+  antialias: false,
+  depth: false,
+  stencil: false,
+  powerPreference: "low-power",
+  preserveDrawingBuffer: false,
+};
+
+/** Calls `start` with the renderer once its shader is linked (off the main thread); what it returns is the teardown. Returns how to end it all. */
+export function createGobletRenderer(canvas: HTMLCanvasElement, start: (renderer: GobletRenderer) => () => void): () => void {
+  return whenLinked(canvas, CONTEXT, [[VERTEX_SHADER, FRAGMENT_SHADER]], "goblet-fire", (gl, program) => start(build(gl, program)));
+}
+
+function build(gl: WebGL2RenderingContext, program: WebGLProgram): GobletRenderer {
   const vao = gl.createVertexArray();
   const u = (name: string) => gl.getUniformLocation(program, name);
   const loc = {
@@ -143,9 +125,6 @@ export function createGobletRenderer(canvas: HTMLCanvasElement): GobletRenderer 
     dispose() {
       textures.forEach((t) => gl.deleteTexture(t));
       textures = [];
-      gl.deleteProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
       gl.deleteVertexArray(vao);
     },
   };

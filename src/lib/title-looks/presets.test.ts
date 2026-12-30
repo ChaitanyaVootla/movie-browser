@@ -113,36 +113,20 @@ describe("schema", () => {
   });
 });
 
-describe("the three converted titles resolve exactly as before", () => {
-  const before: Record<string, NonNullable<TitleLook["layers"]>> = {
-    "movie:278": {
-      air: [{ kind: "rain", zone: "full", intensity: 0.9, density: 0.8, speed: 1.1, wind: -40, color: "warm", mist: false, seed: 278 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
-    },
-    "movie:281957": {
+describe("a look converted to presets resolves exactly as its raw layers did", () => {
+  // Pinned on a fixed example (The Revenant's first look, Dec 10), not on the live title: titles get new looks.
+  it("snow and grain", () => {
+    const key = "movie:281957";
+    const raw: NonNullable<TitleLook["layers"]> = {
       air: [{ kind: "snow", zone: "full", intensity: 1, density: 0.8, speed: 0.7, scale: 0.75, wind: 30, color: "cool", seed: 281957 }],
       light: null,
       film: { kind: "grain", intensity: 0.6 },
       skin: null,
-    },
-    "movie:49026": {
-      air: [{ kind: "snow", zone: "full", intensity: 0.85, density: 0.45, speed: 0.6, scale: 0.8, wind: 15, color: "cool", seed: 49026 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
-    },
-  };
-  it.each(Object.keys(before).map((k) => [k]))("%s", (key) => {
-    const spec = SPECS.find((s) => s.key === key);
-    if (!spec) throw new Error(key);
-    expect(spec.layers?.presets).toBeDefined();
-    const old: TitleLook = { ...spec, layers: before[key] };
-    expect(resolve(spec)).toEqual(resolve(old));
-    expect(lookCost(resolve(spec))).toBe(lookCost(resolve(old)));
-    const [type, id] = key.split(":");
-    expect(getTitleLook(type as "movie", Number(id))?.layers).toEqual(before[key]);
+    };
+    const converted = mk({ presets: [{ id: "snow", intensity: 1, density: 0.8, speed: 0.7, wind: 30 }, { id: "film-grain", amount: 0.6 }] }, key);
+    expect(resolve(converted)).toEqual(resolve(mk(raw, key)));
+    expect(lookCost(resolve(converted))).toBe(lookCost(resolve(mk(raw, key))));
+    expect(expandLook(converted).layers).toEqual(raw);
   });
 });
 

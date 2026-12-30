@@ -1,0 +1,44 @@
+/* The Pensieve: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.body {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.part {
+  position: absolute;
+}
+.drop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+.glow {
+  position: absolute;
+  opacity: 0.5;
+  background: radial-gradient(closest-side, rgb(150 190 180 / 0.2), rgb(96 140 128 / 0.08) 50%, rgb(60 100 90 / 0) 100%);
+  will-change: opacity;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: pensieve-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes pensieve-out {
+  to {
+    opacity: 0.15;
+  }
+}

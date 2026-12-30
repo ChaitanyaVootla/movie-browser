@@ -5,26 +5,26 @@ export const BATCH_13D: TitleLook[] = [
   {
     key: "movie:348",
     version: 1,
-    frozenAt: "2026-12-11",
+    frozenAt: "2026-12-26",
     tier: "top",
     notes:
-      "Alien: the ribbed passage of the derelict, cold teal, nobody in it. White wide-spaced title, a sick yellow-green accent, the passage's teal secondary, blue-black ground. The one living thing is an egg from the chamber below, standing beside the logo in its own low lit mist: its four lips part slowly as the pointer comes near and close when it leaves; a click lights it from behind and something inside shifts. No catalog air (the mist belongs to the egg).",
+      "Alien: the ship's own long corridor, empty, and we stand in it with a torch. The still's pipes and ducts go on under the title as wet black metal of our own design in the same perspective, nearly invisible until the light finds them: drops, rust, frost, hanging cables, cold mist in the beam. Whatever hung at the edge of the light has just moved; there is never anything there. A valve lets off steam, one amber lamp under the ceiling fails and comes back; once everything goes out, and in the silence something breathes on the glass right in front of us. White wide-spaced title, the ceiling lamp's amber as the accent, the corridor's far cold light as secondary, blue-black ground. No creature, no egg, nothing copied from the film. No catalog air (the mist belongs to the torch).",
     images: {
-      // The derelict's passage, lit teal at its far end (centre-right), black on the left. No egg, no creature, no face.
-      // Runner-up /hwGxdaP9UA4buN8VQtQUWLz9F5G.jpg (Ripley with the flamethrower: a face at centre).
-      backdrop: { tmdbPath: "/pUs4xw6HtVBzTIfT41n1u8MOJJE.jpg", focal: { x: 0.7, y: 0.5 } },
+      // The long corridor with nobody in it: pipes run to a cold blue far end (0.89, 0.34), yellow lamps under the ceiling.
+      // dark-duct is fitted to this still's perspective (its layout.ts): another picture needs new numbers there.
+      backdrop: { tmdbPath: "/zUYFrUA9s9kmE8ngDm3NsVRXtn7.jpg", focal: { x: 0.8, y: 0.4 } },
       logo: { tmdbPath: "/lTXB6JCQ0k8kBcDIwZXuR6orx1w.png" },
     },
     palette: {
-      accent: { l: 0.84, c: 0.13, h: 125 },
-      secondary: { l: 0.62, c: 0.07, h: 200 },
-      base: { l: 0.1, c: 0.012, h: 215 },
+      accent: { l: 0.81, c: 0.12, h: 76 },
+      secondary: { l: 0.66, c: 0.06, h: 232 },
+      base: { l: 0.1, c: 0.012, h: 228 },
     },
     layers: {
       air: [],
       light: null,
       film: null,
-      skin: { id: "alien-egg" },
+      skin: { id: "dark-duct", slot: "behind-title" },
     },
   },
   {
@@ -33,49 +33,48 @@ export const BATCH_13D: TitleLook[] = [
     frozenAt: "2026-12-11",
     tier: "top",
     notes:
-      "The Silence of the Lambs: Lecter standing in his cell on the right, the dark stone wall on the left. The poster's orange title as the accent, the moth's ochre secondary, cold stone-black ground. The one living thing is a death's-head hawkmoth resting on a letter of the logo, wings opening and closing slowly; the pointer makes it shiver, lift and settle on another letter. Nothing in the air: the cell is still.",
+      "The Silence of the Lambs: the masked face looks straight at us, right of centre, strapped to its board; the left is dark. The title's own dried orange as the accent, the bone of the padding as secondary, a near-black ground with a trace of olive from the mask's leather. The one living thing is a big silk moth of a species of our own: it has just come out of the rough cocoon that hangs at the end of the title, its wings fill in front of you, then it sits on the letters, breathes, walks on. A slow pointer may carry it, a quick one is shown two pale rings; a knock sends it round the title. Never on or over the face; no hawkmoth, no mark on its back, nothing else from the film. Nothing in the air but the dust of its own wings.",
     images: {
-      // Lecter right of centre (face at 0.73, 0.21), stone wall and dark on the left. No moth in the frame.
-      // Runner-up /mbOx1wxMLikzwWUO9TKAcFIy6op.jpg (the wide cell: he stands left of centre, under the logo).
-      backdrop: { tmdbPath: "/aBuaXxmyD92wXbHOF16IXTc4R0J.jpg", focal: { x: 0.74, y: 0.2 } },
-      logo: { tmdbPath: "/6dR8wDGToUpEfPg9GVynSrOSemz.png" },
+      // The masked face in full light (head and straps x 0.28-0.68, eyes at y 0.4), dark board and pale room round it.
+      // The title is a little smaller, so that at 1024 it ends before his eye.
+      backdrop: { tmdbPath: "/mW2hISHs00yihyYQBqahGYoCcHy.jpg", focal: { x: 0.48, y: 0.4 } },
+      logo: { tmdbPath: "/6dR8wDGToUpEfPg9GVynSrOSemz.png", scale: 0.8 },
     },
     palette: {
-      accent: { l: 0.68, c: 0.2, h: 42 },
-      secondary: { l: 0.78, c: 0.11, h: 85 },
-      base: { l: 0.12, c: 0.012, h: 250 },
+      accent: { l: 0.67, c: 0.19, h: 40 },
+      secondary: { l: 0.8, c: 0.06, h: 82 },
+      base: { l: 0.11, c: 0.01, h: 95 },
     },
     layers: {
       air: [],
       light: null,
       film: null,
-      skin: { id: "hawkmoth" },
+      skin: { id: "silk-moth" },
     },
   },
   {
     key: "movie:321612",
     version: 1,
-    frozenAt: "2026-12-11",
+    frozenAt: "2026-12-26",
     tier: "top",
     notes:
-      "Beauty and the Beast (2017): the dance, set right, with the castle's dark on the left and the enchanted winter's snow in the air (it is in the still, and the castle's curse is winter). The logo's gold as the accent, rose red secondary, night-blue ground. The one living thing is the enchanted rose under its glass bell beside the logo: a petal falls now and then, a click drops one, the reflections on the glass move with the pointer. No rose in the still.",
+      "Beauty and the Beast (2017): the golden ballroom, the dance in front of the bright window, candles everywhere, dark to the left. The rose is the film's own clock, so a real old garden rose of ours grows out of the dark beside the stairs and winds round the title: woody stem, thorns, leaves with dew, big dark red velvet blooms lit by that same window from the right, gold dust in the air. It passes behind and in front of the letters. By itself a bud opens and a petal sails down; the hand bends the branch and plucks petals, a click opens a bud, the next shakes petals down, the third turns the whole branch to gold and sends golden petals round the title. Window, faces and edges are measured on this still (rose-vine/layout.ts), so a new image needs new numbers.",
     images: {
-      // The dance: the Beast's face at (0.70, 0.20), Belle's at (0.77, 0.33); dark left third with a few flakes.
-      // Runner-up /m3tdSyl11fhgXPDSEt3aBctTqGP.jpg (the same frame, 1920 wide, lighter).
-      backdrop: { tmdbPath: "/yx6XaA6YIDC2sOUcIB4GDxobSVf.jpg", focal: { x: 0.72, y: 0.22 } },
+      // The dance on the stairs: the Beast's face at (0.495, 0.23), Belle's at (0.545, 0.29), the window's light at (0.52, 0.25).
+      // Runner-up /yx6XaA6YIDC2sOUcIB4GDxobSVf.jpg (the two of them close, blue and dim, snow in the air).
+      backdrop: { tmdbPath: "/qM5BnuNyyR7PqE5DKoGLD7zUmTW.jpg", focal: { x: 0.52, y: 0.3 } },
       logo: { tmdbPath: "/6vXzw5USU3723C0NGlpm8GxOe3x.png" },
     },
     palette: {
-      accent: { l: 0.83, c: 0.12, h: 85 },
-      secondary: { l: 0.52, c: 0.2, h: 20 },
-      base: { l: 0.12, c: 0.03, h: 265 },
+      accent: { l: 0.82, c: 0.125, h: 80 },
+      secondary: { l: 0.5, c: 0.19, h: 22 },
+      base: { l: 0.105, c: 0.018, h: 50 },
     },
     layers: {
-      // The castle's own weather: sparse, slow snow (the Game of Thrones tuning, a touch lighter).
-      air: [{ kind: "snow", zone: "full", intensity: 0.75, density: 0.5, speed: 0.5, scale: 0.75, wind: 15, color: "cool", seed: 321612 }],
+      air: [],
       light: null,
       film: null,
-      skin: { id: "rose" },
+      skin: { id: "rose-vine" },
     },
   },
   {
@@ -84,13 +83,14 @@ export const BATCH_13D: TitleLook[] = [
     frozenAt: "2026-12-11",
     tier: "top",
     notes:
-      "Batman Begins: Batman against the burning sky on the right, his cape breaking up into the swarm; the left half is black. Fire-orange accent, ember-brown secondary, warm black ground. The one living thing is the part of the colony that has not left yet: bats hanging under the letters of the logo, wings folded. The pointer startles the nearest ones off; a click sends them all out toward the swarm and back. Nothing in the air: the still has the swarm.",
+      "Batman Begins: Batman against the burning sky on the right, his cape breaking up into bats; the left half is black. Fire-orange accent, ember-brown secondary, warm black ground. The still's own swarm is alive: bats peel off the cape, cross the dark and hang under the letters. They drop and follow the hand, gather round it in a ball while it is held, and burst when thrown. A click is the cave: the whole cape leaves, circles over the title against a flare of the same sky, and comes back; every second click it gathers far off behind him and comes at the lens instead, black for a blink. Nothing in the air: the still has the swarm.",
     images: {
       // Batman right of centre (cowl at 0.66, 0.2), bats streaming off him; pure black on the left for the logo and the roost.
+      // The prop knows this still by heart (his outline, the cape, six painted bats: bat-swarm/picture.ts); another one needs new numbers there.
       // Runner-up /fxuGd4ADkpuAQrqdG9KmfHArhNw.jpg (on the ledge at night, no bats: lit windows under the logo).
-      backdrop: { tmdbPath: "/4m1TvsCR8ktTfEldUZZxfQGwfOO.jpg", focal: { x: 0.68, y: 0.25 } },
+      backdrop: { tmdbPath: "/y9AuabF1SXnn3xZ0tAJLLhv33Uj.jpg", focal: { x: 0.68, y: 0.25 } },
       // The plain wide-spaced wordmark: one line, so every letter has a clear underside to hang from.
-      logo: { tmdbPath: "/g5lIFFaRA1bYU6u5QO6BbdyWkZm.png" },
+      logo: { tmdbPath: "/g5lIFFaRA1bYU6u5QO6BbdyWkZm.png", scale: 1.2 },
     },
     palette: {
       accent: { l: 0.72, c: 0.16, h: 55 },
@@ -101,7 +101,7 @@ export const BATCH_13D: TitleLook[] = [
       air: [],
       light: null,
       film: null,
-      skin: { id: "bats" },
+      skin: { id: "bat-swarm" },
     },
   },
 ];

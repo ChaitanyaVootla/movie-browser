@@ -4,6 +4,7 @@
  * (the loop sleeps at rest and the last frame stays on the canvas).
  */
 
+import { whenLinked } from "../kit/link";
 import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shaders";
 
 export interface HammerFrame {
@@ -29,41 +30,22 @@ export interface HammerRenderer {
   dispose(): void;
 }
 
-function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader | null {
-  const sh = gl.createShader(type);
-  if (!sh) return null;
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    if (process.env.NODE_ENV !== "production") console.warn("[mjolnir] shader:", gl.getShaderInfoLog(sh));
-    gl.deleteShader(sh);
-    return null;
-  }
-  return sh;
+const CONTEXT: WebGLContextAttributes = {
+  alpha: true,
+  premultipliedAlpha: true,
+  antialias: false,
+  depth: false,
+  stencil: false,
+  powerPreference: "low-power",
+  preserveDrawingBuffer: false,
+};
+
+/** Calls `start` with the renderer once its shader is linked (off the main thread); what it returns is the teardown. Returns how to end it all. */
+export function createHammerRenderer(canvas: HTMLCanvasElement, start: (renderer: HammerRenderer) => () => void): () => void {
+  return whenLinked(canvas, CONTEXT, [[VERTEX_SHADER, FRAGMENT_SHADER]], "mjolnir", (gl, program) => start(build(gl, program)));
 }
 
-export function createHammerRenderer(canvas: HTMLCanvasElement): HammerRenderer | null {
-  const gl = canvas.getContext("webgl2", {
-    alpha: true,
-    premultipliedAlpha: true,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    powerPreference: "low-power",
-    preserveDrawingBuffer: false,
-  });
-  if (!gl) return null;
-  const vs = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-  const program = gl.createProgram();
-  if (!vs || !fs || !program) return null;
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    if (process.env.NODE_ENV !== "production") console.warn("[mjolnir] link:", gl.getProgramInfoLog(program));
-    return null;
-  }
+function build(gl: WebGL2RenderingContext, program: WebGLProgram): HammerRenderer {
   const vao = gl.createVertexArray();
   const u = (name: string) => gl.getUniformLocation(program, name);
   const loc = { res: u("uRes"), px: u("uPx"), rot: u("uR"), strap: u("uStrap"), ground: u("uGround"), bolt: u("uBolt"), fast: u("uFast") };
@@ -89,9 +71,6 @@ export function createHammerRenderer(canvas: HTMLCanvasElement): HammerRenderer 
     },
     lost: () => gl.isContextLost(),
     dispose() {
-      gl.deleteProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
       gl.deleteVertexArray(vao);
     },
   };

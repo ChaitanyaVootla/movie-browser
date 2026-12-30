@@ -27,6 +27,7 @@ interface DiscussionPageHeaderProps {
     backdropSrc: string | null;
     logoSrc: string | null;
     logoScale?: number | null;
+    logoWidth?: number | null;
     focal: { x: number; y: number } | null;
   };
   /** TMDB backdrop path: fallback after the pinned and CDN backdrops. */
@@ -153,6 +154,7 @@ export function DiscussionPageHeader({
             tmdbLogoPath={tmdbLogoPath}
             exactSrc={pinned?.logoSrc}
             scale={pinned?.logoScale}
+            width={pinned?.logoWidth}
             viewTransitionName="hero-logo"
             className="max-h-[calc(4rem*var(--logo-scale,1))] max-w-[calc(260px*var(--logo-scale,1))] sm:max-h-[calc(5rem*var(--logo-scale,1))] sm:max-w-[calc(340px*var(--logo-scale,1))] md:max-h-[calc(6rem*var(--logo-scale,1))] md:max-w-[calc(420px*var(--logo-scale,1))]"
           />

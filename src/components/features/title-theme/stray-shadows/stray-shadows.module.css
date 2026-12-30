@@ -1,0 +1,37 @@
+/* In front of the title: the lamp and its light on the letters. Input is read on window. */
+.front {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  overflow: hidden;
+  pointer-events: none;
+}
+.front > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+}
+/* The wall lies in the hero's text block, under every word and over the picture. */
+.wall {
+  position: absolute;
+  z-index: -1;
+  max-width: none;
+  pointer-events: none;
+  visibility: hidden;
+}
+/* It goes with the hero when the page is scrolled on. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .front {
+      animation: stray-shadows-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 620px;
+    }
+  }
+}
+@keyframes stray-shadows-out {
+  to {
+    opacity: 0.15;
+  }
+}

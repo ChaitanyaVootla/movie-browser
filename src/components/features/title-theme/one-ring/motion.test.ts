@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  CALL_FIRST,
+  CALL_LUNGE,
+  CALL_MAX,
+  CALL_MIN,
+  CALL_SECONDS,
   COOL_SECONDS,
   CYCLE_MAX,
   CYCLE_MIN,
@@ -7,6 +12,8 @@ import {
   DRIFT_SPEED,
   HANG_TILT,
   LIE_SECONDS,
+  callPose,
+  callWait,
   clearOfLogo,
   createRing,
   cycleLength,
@@ -16,6 +23,8 @@ import {
   ringPose,
   stepHeat,
   stepRing,
+  swingAt,
+  swingRoom,
   type RingInputs,
   type RingScene,
 } from "./motion";
@@ -40,10 +49,11 @@ function run(seconds: number, s = createRing(scene, cold), input: RingInputs = s
 }
 
 describe("one-ring motion: hanging", () => {
-  it("hangs at home, nearly still, and breathes within ±1.5%", () => {
+  it("hangs from home, swings gently and breathes within ±1.5% before it calls", () => {
     const s = createRing(scene, cold);
     const scales: number[] = [];
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < Math.floor((CALL_FIRST - 0.1) / DT); i++) {
+      expect(Math.abs(ringPose(s).swing)).toBeLessThan(5);
       stepRing(s, DT, scene, cold, still);
       scales.push(ringPose(s).scale);
       expect(s.x).toBeCloseTo(scene.homeX, 6);
@@ -54,9 +64,9 @@ describe("one-ring motion: hanging", () => {
   });
 
   it("is cold at mood 0 and keeps an ember line at mood 0.5 and 1", () => {
-    expect(run(3).heat).toBe(0);
+    expect(run(2).heat).toBe(0);
     const warm = ringTraits(0.5);
-    const s = run(3, createRing(scene, warm), still, warm);
+    const s = run(2, createRing(scene, warm), still, warm);
     expect(s.heat).toBeGreaterThan(0.1);
     expect(ringTraits(1).baseHeat).toBeGreaterThan(warm.baseHeat);
   });
@@ -78,8 +88,8 @@ describe("one-ring motion: hanging", () => {
     }
   });
 
-  it("turns one full turn about its own axis in 30 s", () => {
-    const s = run(7.5);
+  it("turns one full turn about its own axis in 16 s", () => {
+    const s = run(4);
     expect(ringPose(s).spin).toBeCloseTo(90, 0);
   });
 
@@ -89,10 +99,63 @@ describe("one-ring motion: hanging", () => {
   });
 });
 
+describe("one-ring motion: it calls", () => {
+  it("lunges, spins once and blazes within 4 s of loading, then settles", () => {
+    const s = run(CALL_FIRST - 0.1);
+    let near = 0;
+    let heat = 0;
+    let far = 0;
+    for (let i = 0; i < CALL_SECONDS / DT; i++) {
+      stepRing(s, DT, scene, cold, still);
+      const p = ringPose(s);
+      near = Math.max(near, p.scale);
+      heat = Math.max(heat, p.heat);
+      far = Math.max(far, Math.abs(p.swing));
+    }
+    expect(near).toBeGreaterThan(1 + CALL_LUNGE * 0.8);
+    expect(heat).toBeGreaterThan(0.9);
+    expect(far).toBeGreaterThan(8);
+    run(1, s);
+    expect(s.call).toBeNull();
+    expect(ringPose(s).scale).toBeLessThanOrEqual(1.0151);
+  });
+
+  it("ends its spin where it began and leaves the swing without a jump", () => {
+    expect(callPose(0)).toEqual({ near: 0, turn: 0 });
+    expect(callPose(CALL_SECONDS)).toEqual({ near: 0, turn: 360 });
+    expect(swingAt(20, 20 - CALL_SECONDS)).toBeCloseTo(swingAt(20, null), 6);
+    expect(swingAt(20, 20)).toBeCloseTo(swingAt(20, null), 6);
+  });
+
+  it("calls again every 13 to 19 s, but not to someone who already woke it", () => {
+    for (let i = 0; i < 50; i++) {
+      expect(callWait(7, i)).toBeGreaterThanOrEqual(CALL_MIN);
+      expect(callWait(7, i)).toBeLessThanOrEqual(CALL_MAX);
+    }
+    const s = run(60, createRing(scene, cold), { pointer: { x: scene.homeX, y: scene.homeY, touch: false }, scrollY: 0 });
+    expect(s.heat).toBeGreaterThan(0.9);
+    expect(s.call).toBeNull();
+  });
+
+  it("swings less where the title and the screen edge are close (phones)", () => {
+    const phone: RingScene = { width: 390, height: 440, homeX: 356, homeY: 214, diameter: 50, floorY: 420, logo: { left: 65, top: 186, width: 260, height: 57 } };
+    expect(swingRoom(phone)).toBeLessThan(0.35);
+    expect(swingRoom({ ...scene, homeX: 640 })).toBe(1);
+  });
+
+  it("does not swing while it falls or lies", () => {
+    const s = run(CALL_FIRST + 0.6);
+    drop(s);
+    run(1.2, s);
+    expect(s.mode).toBe("lie");
+    expect(Math.abs(ringPose(s).swing)).toBeLessThan(0.05);
+  });
+});
+
 describe("one-ring motion: it comes to you", () => {
   const pointer = { x: 900, y: 240, touch: false };
 
-  it("drifts toward the pointer no faster than 30 px/s and no further than 60 px", () => {
+  it("drifts toward the pointer no faster than 80 px/s and no further than 60 px", () => {
     const s = createRing(scene, cold);
     let lastX = s.x;
     let lastY = s.y;

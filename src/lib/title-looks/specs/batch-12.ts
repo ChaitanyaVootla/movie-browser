@@ -7,82 +7,26 @@ export const BATCH_12: TitleLook[] = [
   {
     key: "movie:281957",
     version: 1,
-    frozenAt: "2026-12-07",
+    frozenAt: "2026-12-26",
     tier: "top",
     notes:
-      "The Revenant: Glass's frozen face in the cold teal light, frost in his beard. Ice-blue accent, firelight secondary; fine wind-driven snow crosses the whole frame, smaller and faster than a fairy-tale fall.",
+      "The Revenant: his scarred face with the forest in his brow, cold blue air and long red traces of sparks. A small fire burns in the snow at the foot of the title, and its sparks fly across to the ones in the picture. The pointer is the wind: a breath feeds it, a gust nearly puts it out.",
     images: {
-      // Glass's face on the right, the dark hill and trees on the left. Runner-up /tg2munh9vzWB0LpdNrhbZ2XYFc8.jpg.
-      backdrop: { tmdbPath: "/jklhsnAJLbA7XGesIphSL1lf3Nv.jpg", focal: { x: 0.72, y: 0.3 } },
-      logo: { tmdbPath: "/8VOJ1K9GYrcPXGUaBUHN8jZUOvp.png" },
+      // Runner-up /mNQtUJv1F3u0uSKILFrGjIHqkxx.jpg (the red glow low on the left).
+      backdrop: { tmdbPath: "/7LAHNbTToy7KDsAa2Z1IOG6wLGC.jpg", focal: { x: 0.8, y: 0.2 } },
+      logo: { tmdbPath: "/nmDxpqpztt10b17RKSCnLZLOy0x.png" },
     },
     palette: {
-      accent: { l: 0.84, c: 0.06, h: 225 },
-      secondary: { l: 0.76, c: 0.14, h: 55 },
-      base: { l: 0.13, c: 0.025, h: 235 },
+      accent: { l: 0.8, c: 0.06, h: 232 },
+      secondary: { l: 0.66, c: 0.19, h: 32 },
+      base: { l: 0.12, c: 0.025, h: 245 },
     },
     layers: {
-      // Render Dec 9: at density 0.45 only a scatter of flakes on the left; 0.8 / 1.0 reads as
-      // falling snow across the frame and into the picture. The snow kind's few near-field
-      // bokeh discs stay at any scale (fixed share of the flakes); faint, accepted.
-      // Presets (Dec 10): expands to exactly the raw layers it had (snow full, scale 0.75, cool,
-      // seed = id; grain 0.6; no light, no skin). Pinned in presets.test.ts.
-      presets: [
-        { id: "snow", intensity: 1, density: 0.8, speed: 0.7, wind: 30 },
-        { id: "film-grain", amount: 0.6 },
-      ],
-    },
-  },
-  {
-    key: "movie:78",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Blade Runner: the city at night, the spinner, the towers, the face on the billboard. Neon red-orange accent, sodium teal secondary; thin near-vertical rain between the camera and the city.",
-    images: {
-      // The city, spinner and billboard face; dark towers on the left. Runner-up /caeMVEJFGqMp98L4TTGuTdDCwg8.jpg.
-      backdrop: { tmdbPath: "/eIi3klFf7mp3oL5EEF4mLIDs26r.jpg", focal: { x: 0.6, y: 0.35 } },
-      logo: { tmdbPath: "/7QJZOLvyImCRw9k66321wS84BUJ.png" },
-    },
-    palette: {
-      accent: { l: 0.68, c: 0.2, h: 30 },
-      secondary: { l: 0.78, c: 0.08, h: 200 },
-      base: { l: 0.11, c: 0.02, h: 240 },
-    },
-    layers: {
-      // Render Dec 9: at 0.8 / 0.5 the streaks barely showed on desktop; 1.15 / 0.9 reads as fine
-      // blue-white rain over the black. Band keeps the splashes off the Watch row (phone).
-      air: [{ kind: "rain", zone: "full", intensity: 1.15, density: 0.9, speed: 1.2, wind: 8, color: "cool", mist: false, band: { from: 0, to: 0.8 }, seed: 78 }],
+      // The storm is the prop's own snow: no weather preset beside it.
+      air: [],
       light: null,
-      film: { kind: "grain", intensity: 0.8 },
-      skin: null,
-    },
-  },
-  {
-    key: "movie:807",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Se7en: Mills and Somerset in hard amber light on black. Sodium amber accent, sick green secondary; it rains in every scene but the last, so grey city rain falls in the black beside the title (the constant-weather case), never on the faces.",
-    images: {
-      // Mills and Somerset right of centre, the whole left black. Runner-up /noxYRqcrkymLxAGf3kgjaUueMoW.jpg.
-      backdrop: { tmdbPath: "/ofuRAvunP8yDynf1D2bQGBaRZF5.jpg", focal: { x: 0.66, y: 0.35 } },
-      logo: { tmdbPath: "/gGAh3tGqCKFCwxOUClyDvszJxL3.png" },
-    },
-    palette: {
-      accent: { l: 0.8, c: 0.13, h: 70 },
-      secondary: { l: 0.72, c: 0.08, h: 150 },
-      base: { l: 0.1, c: 0.01, h: 60 },
-    },
-    layers: {
-      // Colour unset on purpose: grey city rain. Render Dec 9: read at once; the band (added)
-      // keeps its splashes from lining up beside the Watch row.
-      air: [{ kind: "rain", zone: "stage", intensity: 1.2, density: 1.1, speed: 1.1, wind: 10, mist: false, band: { from: 0, to: 0.8 }, seed: 807 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.9 },
-      skin: null,
+      film: null,
+      skin: { id: "ember-bed" },
     },
   },
   {
@@ -105,31 +49,6 @@ export const BATCH_12: TitleLook[] = [
       air: [],
       light: null,
       film: { kind: "grain", intensity: 0.5 },
-      skin: null,
-    },
-  },
-  {
-    key: "movie:12",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Finding Nemo: Marlin and Dory in open teal water over the reef. Clownfish orange accent, Dory blue secondary, deep-water base so the bright still fades into sea. No layer: bubbles and caustics were tried and neither read.",
-    images: {
-      backdrop: { tmdbPath: "/jpnwNUmph2nFzLYXhD91Xe8DYhd.jpg", focal: { x: 0.72, y: 0.45 } },
-      logo: { tmdbPath: "/aTQuG0z538uhIfkqZp2cyBnvSdD.png" },
-    },
-    palette: {
-      accent: { l: 0.76, c: 0.18, h: 50 },
-      secondary: { l: 0.7, c: 0.15, h: 255 },
-      base: { l: 0.17, c: 0.05, h: 215 },
-    },
-    layers: {
-      // Tried and removed (render Dec 9): bubbles (0.9 / 0.5, then 1.3 / 0.8 at scale 1.3) stayed a
-      // few faint rings beside the logo; caustics at 0.4 did not show on the still at all.
-      air: [],
-      light: null,
-      film: null,
       skin: null,
     },
   },
@@ -186,13 +105,13 @@ export const BATCH_12: TitleLook[] = [
   {
     key: "movie:49047",
     version: 1,
-    frozenAt: "2026-12-07",
+    frozenAt: "2026-12-26",
     tier: "top",
     notes:
-      "Gravity: an astronaut adrift beside the lit edge of the Earth, black space on the left. Earth-light accent, sunlit orange secondary. No layer: the emptiness is the film; stars were tried and read as greeting-card sparkles.",
+      "Gravity: two astronauts adrift, the low sun and the thin blue edge of the Earth. The still's Earth goes on to the left and turns into night with its city lights, title and texts stand on it; the letters and a few pieces of wreckage float before it and turn slowly when pushed. The edge is a circle fitted to this still (weightless/orbit.ts): change the still only with a new fit.",
     images: {
-      backdrop: { tmdbPath: "/NPQyzyVb0ezZJlrp5sN4YKkOvq.jpg", focal: { x: 0.66, y: 0.45 } },
-      logo: { tmdbPath: "/xUJEJHI8kJsYfFVAEzxxfCzRuC2.png" },
+      backdrop: { tmdbPath: "/bPEmabzC7hRJl0VUpksgJPR7coV.jpg", focal: { x: 0.42, y: 0.42 } },
+      logo: { tmdbPath: "/xUJEJHI8kJsYfFVAEzxxfCzRuC2.png", scale: 1.25 },
     },
     palette: {
       accent: { l: 0.88, c: 0.05, h: 230 },
@@ -200,24 +119,22 @@ export const BATCH_12: TitleLook[] = [
       base: { l: 0.1, c: 0.01, h: 250 },
     },
     layers: {
-      // Stars tried (render Dec 9: stage, 1.0 / 0.9, cool, band 0-0.8): four-point twinkles, one by
-      // the logo, the generic space page. Removed.
       air: [],
       light: null,
       film: null,
-      skin: null,
+      skin: { id: "weightless", slot: "overlay" },
     },
   },
   {
     key: "movie:857",
     version: 1,
-    frozenAt: "2026-12-07",
+    frozenAt: "2026-12-26",
     tier: "top",
     notes:
-      "Saving Private Ryan: one soldier on the ridge against a wall of backlit smoke. Bleached khaki accent, smoke-lit amber secondary. The still's own smoke is enough: our smoke above the ridge did not read. The film's coarse bleached grain only.",
+      "Saving Private Ryan: a long white marble stone stands in the wet grass of the still's own ridge, the title cut into it like a name; rain, beads and runs of water, one autumn leaf. The hand wipes the stone dry. No crosses, no flags. Where the title stands on the soldier (upright tablet) there is no stone, the letters themselves are of marble.",
     images: {
-      backdrop: { tmdbPath: "/9oguZXYDMH6X4LOOLiXFf1EtQzP.jpg", focal: { x: 0.5, y: 0.55 } },
-      logo: { tmdbPath: "/jv2zZcZKcaCF1WgLWNqV5tIZhjv.png" },
+      backdrop: { tmdbPath: "/9oguZXYDMH6X4LOOLiXFf1EtQzP.jpg", focal: { x: 0.5, y: 0.8 } },
+      logo: { tmdbPath: "/jv2zZcZKcaCF1WgLWNqV5tIZhjv.png", scale: 1.1 },
     },
     palette: {
       accent: { l: 0.84, c: 0.05, h: 90 },
@@ -225,35 +142,10 @@ export const BATCH_12: TitleLook[] = [
       base: { l: 0.1, c: 0.01, h: 70 },
     },
     layers: {
-      // Smoke tried and removed (render Dec 9): 0.85 / 1.0, then 0.9 / 1.3, band 0.05-0.55: only faint
-      // cold wisps over the black above the logo, a different grey from the still's warm bank.
       air: [],
       light: null,
-      film: { kind: "grain", intensity: 1 },
-      skin: null,
-    },
-  },
-  {
-    key: "movie:238",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "The Godfather: Vito in the dark office, lit from above, the blinds behind. Old gold accent, the rose's red secondary. No layer: a still room and a still man; dust in the blinds would be the period-piece default. Gordon Willis's dark grain only.",
-    images: {
-      backdrop: { tmdbPath: "/rSPw7tgCH9c6NqICZef4kZjFOQ5.jpg", focal: { x: 0.74, y: 0.35 } },
-      logo: { tmdbPath: "/qM3ijO4nlgATOPtXci6hkKRccI7.png" },
-    },
-    palette: {
-      accent: { l: 0.8, c: 0.1, h: 80 },
-      secondary: { l: 0.56, c: 0.18, h: 25 },
-      base: { l: 0.1, c: 0.01, h: 60 },
-    },
-    layers: {
-      air: [],
-      light: null,
-      film: { kind: "grain", intensity: 0.9 },
-      skin: null,
+      film: null,
+      skin: { id: "rain-marble", slot: "overlay" },
     },
   },
   {

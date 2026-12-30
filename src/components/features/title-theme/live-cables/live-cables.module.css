@@ -1,0 +1,28 @@
+/* Over the title, never in the way of a click; gone with the hero when the page scrolls. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  overflow: hidden;
+  pointer-events: none;
+}
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: live-cables-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes live-cables-out {
+  to {
+    opacity: 0.15;
+  }
+}

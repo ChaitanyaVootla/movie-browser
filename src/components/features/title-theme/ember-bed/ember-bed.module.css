@@ -1,0 +1,38 @@
+/* The runner moves the storm's box into the text's own layer: over the picture and its fades, under every word. The title's light lies on the title. Input is read on window. */
+.layer,
+.storm,
+.title {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.storm {
+  z-index: -1;
+}
+.title {
+  z-index: 11;
+}
+.storm canvas,
+.title canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+}
+/* It goes with the hero when the page is scrolled on. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .storm,
+    .title {
+      animation: ember-bed-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 620px;
+    }
+  }
+}
+@keyframes ember-bed-out {
+  to {
+    opacity: 0.15;
+  }
+}

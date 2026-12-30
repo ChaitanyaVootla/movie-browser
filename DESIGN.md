@@ -297,6 +297,8 @@ so neither a step nor a Mach band shows under a bright still). Recipes live in
   the picture's left edge, the same smoothstep ramp over 35% / 45% / 55% of the
   picture by overlay strength. A curve that drops fast at its solid end (the old
   inline one lost 10% in its first 3%) draws a vertical line where the picture starts.
+- **Title props** (`title-theme/`): a canvas that reaches the hero's last row gets the
+  same edge as a mask, `endWithHero` in `kit/canvas.ts` (`--hero-fx-edge-mask`).
 - **Phones, light mode** (`.hero-block-end` on the shell's content block): the dark
   block's last 2.5rem ease into the light `--background` (padding grows to 3.5rem so
   nothing sits on the ramp). A no-op in dark mode.

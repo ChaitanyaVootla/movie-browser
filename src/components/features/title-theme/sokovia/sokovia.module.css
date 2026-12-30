@@ -1,0 +1,108 @@
+/* The torn piece of the city: over the whole hero, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.rise {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.ground,
+.rubble,
+.band,
+.crumb {
+  position: absolute;
+}
+/* Nothing falls off it before the ground itself is there. */
+.ground,
+.band,
+.crumb {
+  opacity: 0;
+}
+.ground,
+.band {
+  transition: opacity 900ms ease-out;
+}
+.layer[data-ready] .ground {
+  opacity: 1;
+}
+.layer[data-ready] .band {
+  opacity: var(--dust, 0.8);
+}
+/* Reduced motion: a few crumbs caught in the air under it. */
+.layer[data-ready] .crumb {
+  opacity: 1;
+  transform: translate3d(0, var(--hung, 0), 0) rotate(40deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ground {
+    animation: sokovia-sway 11s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  .band {
+    animation: sokovia-drift 17s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  .layer[data-ready] .crumb {
+    opacity: 0;
+    animation:
+      sokovia-fall var(--every, 5s) var(--wait, 0s) infinite,
+      sokovia-show var(--every, 5s) var(--wait, 0s) linear infinite;
+    will-change: transform, opacity;
+  }
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: sokovia-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes sokovia-sway {
+  from {
+    transform: translate3d(0, -3px, 0);
+  }
+  to {
+    transform: translate3d(0, 4px, 0);
+  }
+}
+@keyframes sokovia-drift {
+  from {
+    transform: translate3d(-9px, 1px, 0);
+  }
+  to {
+    transform: translate3d(11px, -2px, 0);
+  }
+}
+@keyframes sokovia-fall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.62);
+  }
+  36%,
+  100% {
+    transform: translate3d(3px, var(--fall, 100px), 0) rotate(250deg);
+  }
+}
+@keyframes sokovia-show {
+  0% {
+    opacity: 0;
+  }
+  4%,
+  26% {
+    opacity: 1;
+  }
+  36%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes sokovia-out {
+  to {
+    opacity: 0.15;
+  }
+}

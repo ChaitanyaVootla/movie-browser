@@ -1,0 +1,31 @@
+/* The spider and its silk: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.silk,
+.body {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.body {
+  will-change: transform;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: spider-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes spider-out {
+  to {
+    opacity: 0.15;
+  }
+}

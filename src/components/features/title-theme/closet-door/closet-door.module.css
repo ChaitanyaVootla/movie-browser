@@ -1,0 +1,70 @@
+/* The door: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+/* Cut off at the rail: what the hoist winds up is gone. */
+.hang {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.car {
+  composes: part;
+  will-change: transform;
+}
+/* The slow sway of something heavy on a chain; the ride's own swing sits inside it. */
+.sway {
+  composes: part;
+  animation: closet-door-sway 7.5s ease-in-out infinite alternate;
+}
+.lamp {
+  composes: part;
+  border-radius: 50%;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background: radial-gradient(closest-side, rgb(255 60 30 / 0.85), rgb(255 22 10 / 0.3) 30%, rgb(255 0 0 / 0));
+  will-change: opacity;
+}
+.spill {
+  composes: part;
+  opacity: 0;
+  mix-blend-mode: screen;
+  transform-origin: 100% 0;
+  will-change: transform, opacity;
+}
+@keyframes closet-door-sway {
+  from {
+    transform: rotate(-0.42deg);
+  }
+  to {
+    transform: rotate(0.5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sway {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: closet-door-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes closet-door-out {
+  to {
+    opacity: 0.15;
+  }
+}

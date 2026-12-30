@@ -1,0 +1,43 @@
+/* The lighthouse: over the whole hero, never catching a click. Only opacity changes per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part,
+.fade,
+.black {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+/* The rock goes down into black water. */
+.tower {
+  composes: part;
+  mask-image: linear-gradient(to bottom, #000 86%, transparent 95%);
+}
+.fade,
+.black {
+  opacity: 0;
+  will-change: opacity;
+}
+/* The night when the light fails: deepest round the tower, gone before the buttons. */
+.black {
+  background: radial-gradient(closest-side, rgb(0 1 5 / 0.92), rgb(0 1 5 / 0.72) 45%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: lighthouse-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes lighthouse-out {
+  to {
+    opacity: 0.15;
+  }
+}

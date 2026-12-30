@@ -84,7 +84,7 @@ export function runEywaWisps({ canvas, ctx, layer, params, reducedMotion }: Eywa
   if (debug) (window as Window & { __eywa?: EywaDebug }).__eywa = debug;
 
   const ink = bakeInk(params.tint);
-  const hero = layer.parentElement ?? layer;
+  const hero = layer.closest("section") ?? layer.parentElement ?? layer;
   const article = layer.closest<HTMLElement>("[data-title-theme]");
   const random = rng((params.tint === "sea" ? 76600 : 19995) + params.count * 7919);
 

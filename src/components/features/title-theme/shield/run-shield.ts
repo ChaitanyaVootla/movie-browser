@@ -13,6 +13,7 @@
  * are passive on window, and a click on a control stays the control's.
  */
 
+import { PAINTED_ONCE } from "../kit/link";
 import { propDpr, sizeCanvas, styleWriter } from "../kit/canvas";
 import { isInteractiveTarget, pageOrigin, watchHeroLayout } from "../kit/hero-dom";
 import { isTapClick, listenPassive } from "../kit/input";
@@ -113,7 +114,7 @@ export function runShield(parts: ShieldParts): () => void {
         const c = document.createElement("canvas");
         c.width = side;
         c.height = side;
-        const g = c.getContext("2d");
+        const g = c.getContext("2d", PAINTED_ONCE);
         if (g) paintFace(g, side / 2, face, SEED);
         return c;
       };
@@ -122,6 +123,7 @@ export function runShield(parts: ShieldParts): () => void {
       const pad = Math.ceil(R * 0.2);
       const sw = Math.ceil(STACK.w * R) + pad * 2;
       const sh = Math.ceil(STACK.h * R) + pad * 2;
+      crates.getContext("2d", PAINTED_ONCE);
       const stack = sizeCanvas(crates, sw, sh, want);
       if (stack) {
         stack.ctx.translate(pad, sh - pad);

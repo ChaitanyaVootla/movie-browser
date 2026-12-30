@@ -1,0 +1,29 @@
+/* The photograph's own canvas lies inside the backdrop, under the page's fades (kit/picture.ts puts it there);
+   this one carries the flare, the trail and their light over the hero. Never catches a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  overflow: hidden;
+  pointer-events: none;
+}
+.front {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: fire-bat-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes fire-bat-out {
+  to {
+    opacity: 0.15;
+  }
+}

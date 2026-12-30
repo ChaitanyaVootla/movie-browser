@@ -1,0 +1,28 @@
+/* The room lies in the hero's text layer: under the title and the text, over the page's picture. Input is read on window. */
+.room,
+.sign {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.room {
+  z-index: -1;
+}
+/* The shade on the title's letters lies on the letters. */
+.sign {
+  z-index: 1;
+}
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+/* A phone: the text layer starts under the 16:9 picture (pulled up 2rem); the room reaches back up to the picture's top. */
+@media (max-width: 767.98px) {
+  .room,
+  .sign {
+    top: calc(-56.25vw + 2rem);
+  }
+}

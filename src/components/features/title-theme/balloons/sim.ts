@@ -46,17 +46,17 @@ export function createRng(seed: number): Rng {
 
 const range = (rng: Rng, a: number, b: number) => a + (b - a) * rng.next();
 
-/** The film's party mix: red, orange, yellow, green, blue, pink, purple (+ sky and lime). */
+/** The film's party mix, in the hues of the big bunch in the picture: red, amber, yellow, teal, blue, magenta, purple (+ sky and lime). */
 export const BALLOON_COLORS = [
-  "#e8342c", // red
-  "#f2801f", // orange
-  "#f7c824", // yellow
-  "#3fb54d", // green
-  "#2f7fe6", // blue
-  "#f0679f", // pink
-  "#8c52cc", // purple
-  "#52c3ee", // sky
-  "#9ed23a", // lime
+  "#e6402a", // red
+  "#f08a26", // amber
+  "#f6c526", // yellow
+  "#24a596", // teal
+  "#4470d0", // blue
+  "#dd3f8c", // magenta
+  "#7a4bb0", // purple
+  "#5cbbe8", // sky
+  "#8fca2c", // lime
 ] as const;
 
 export type BalloonState = "tied" | "grow" | "free" | "pop";

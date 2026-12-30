@@ -12,19 +12,19 @@ export const BATCH_03: TitleLook[] = [
   {
     key: "movie:24428",
     version: 1,
-    frozenAt: "2026-12-07",
+    frozenAt: "2026-12-26",
     tier: "top",
     notes:
-      "The Avengers: the six together on the right, clean teal on the left for the steel title. Tesseract blue accent, Iron Man red secondary, the still's teal edge as the ground. The prop: the Tesseract floats beside the title, a glass cube with blue-white energy turning inside; it brightens and throws arcs toward the pointer, and a click opens a portal ring.",
+      "The Avengers: the whole team shoulder to shoulder in cold teal haze on the right, Iron Man's repulsor raised at us. Tesseract blue accent, Iron Man red secondary, the haze's dark teal as the ground. The prop: the cube everybody in it fights over, clear glass with a cold white core, big beside the title, and round it space itself has torn open: stars and blue gas stand behind the steel letters, light is bent into a ring round the cube, and its light lies on the haze and the team. Turn it and all that light turns; drag anywhere on the dark side and space tears open to the glowing heart of a galaxy, then heals; the third click unfolds the cube into the fourth dimension while the whole dark side stands open for two seconds.",
     images: {
-      // The team on the right, the only still where they are not under the title (1920 wide).
-      backdrop: { tmdbPath: "/7QTdhc1OoYItyQFFf6qNmFG6ro6.jpg", focal: { x: 0.7, y: 0.25 } },
+      // The team fills the right half, Hawkeye (0.51, 0.45) is the leftmost; the left half is empty haze, which the prop leads on under the title. Runner-up /kqn3odoKHHMnwbYKOXHQYFdk9PP.jpg (the circle shot): Thor stands beside the title, no room for the cube.
+      backdrop: { tmdbPath: "/yabUneBaMmB814L0NagN0jbF8v3.jpg", focal: { x: 0.72, y: 0.32 } },
       logo: { tmdbPath: "/2VLCNzMOGayRGdiSGyaOD0MzA3Y.png" },
     },
     palette: {
       accent: { l: 0.82, c: 0.12, h: 225 },
       secondary: { l: 0.62, c: 0.2, h: 27 },
-      base: { l: 0.15, c: 0.03, h: 215 },
+      base: { l: 0.15, c: 0.026, h: 215 },
     },
     layers: {
       air: [],
@@ -104,32 +104,6 @@ export const BATCH_03: TitleLook[] = [
       light: null,
       film: null,
       skin: { id: "snap-dust", params: { variant: "return" } },
-    },
-  },
-  {
-    key: "movie:99861",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Age of Ultron: Ultron himself, red eyes in cold blue-grey with debris in the air. Ultron red accent, cold steel secondary. The still alone: a debris layer did not read as debris, so nothing in the air. No light, no grain.",
-    images: {
-      // Ultron's face right of centre; debris already in the air.
-      backdrop: { tmdbPath: "/xnqust9Li4oxfhXD5kcPi3UC8i4.jpg", focal: { x: 0.52, y: 0.4 } },
-      logo: { tmdbPath: "/20LDr1XcZV7e9vIDZadm8iRsDcx.png" },
-    },
-    palette: {
-      accent: { l: 0.64, c: 0.21, h: 27 },
-      secondary: { l: 0.78, c: 0.04, h: 230 },
-      base: { l: 0.14, c: 0.02, h: 225 },
-    },
-    layers: {
-      // Falling debris (ash, stage, cool, density 0.6, scale 1.2) was tried and removed (render
-      // Dec 9): a few faint specks near the logo, not plainly falling debris.
-      air: [],
-      light: null,
-      film: null,
-      skin: null,
     },
   },
 ];

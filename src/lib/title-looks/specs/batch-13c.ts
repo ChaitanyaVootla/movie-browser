@@ -8,16 +8,16 @@ export const BATCH_13C: TitleLook[] = [
     frozenAt: "2026-12-11",
     tier: "top",
     notes:
-      "Toy Story: Andy's hands full of Buzz, the new favourite, in the bright bedroom; Woody is out of frame, and his hat is not in the picture. Logo yellow accent, the logo's red secondary, the wallpaper's deep blue as the ground. The one living thing is the cowboy's worn brown hat hooked on a corner of the logo: the pointer's wind lifts its brim, a click flips it through the air to another letter. No weather: it is a sunny room.",
+      "Toy Story: falling with style, Buzz carrying Woody through the open morning sky, the friendship and the joy of the film in one picture. Logo yellow accent, the logo's red secondary, a deep version of that sky's blue as the ground. The one living thing is the cowboy's worn brown hat hooked on a corner of the logo, the same felt as the one he wears up there: the pointer's wind lifts its brim, a click flips it through the air to another letter. No weather: it is a clear day.",
     images: {
-      // Andy's hand playing Buzz in the room, no hat in frame; runner-up /2lhpf6ymXxDHSPQ3TlcQFQrTDgK.jpg (the aliens).
-      backdrop: { tmdbPath: "/ed5mA8kaM5hhVT1k0pmhPKwoVhu.jpg", focal: { x: 0.42, y: 0.55 } },
+      // The two in the middle of a clear sky; runner-up /yarBuMXgUffnoNMJWaZuyaghIRq.jpg.
+      backdrop: { tmdbPath: "/1pFGRMwuVPcbk0fHeV5IFCj7w8W.jpg", focal: { x: 0.55, y: 0.42 } },
       logo: { tmdbPath: "/eX8LcW1zdjxvWNB5ZsZuhPO7NtP.png" },
     },
     palette: {
       accent: { l: 0.88, c: 0.17, h: 95 },
       secondary: { l: 0.62, c: 0.22, h: 27 },
-      base: { l: 0.17, c: 0.05, h: 255 },
+      base: { l: 0.21, c: 0.065, h: 247 },
     },
     layers: {
       air: [],

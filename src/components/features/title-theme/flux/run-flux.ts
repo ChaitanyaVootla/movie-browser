@@ -32,6 +32,7 @@ import {
 import { PAD, measureFluxScene, type FluxScene } from "./layout";
 import { paintLight } from "./light";
 import type { FluxParams } from "./params";
+import type { FluxLink } from "./run-picture";
 
 export interface FluxParts {
   layer: HTMLElement;
@@ -43,6 +44,8 @@ export interface FluxParts {
   params: FluxParams;
   reducedMotion: boolean;
   seed?: number;
+  /** Told when the lights meet in the hub and when it fires: the picture answers. */
+  link?: FluxLink;
 }
 
 /** Development counters and hooks for the render and perf checks (`window.__flux`). */
@@ -224,7 +227,11 @@ export function runFlux(parts: FluxParts): () => void {
       pendingScroll = 0;
       pendingPointer = 0;
     }
-    if (stepChase(chase, dt, traits, rng) && debug) debug.fires++;
+    const hub = chase.hub;
+    const fired = stepChase(chase, dt, traits, rng);
+    if (fired) parts.link?.fire?.();
+    else if (chase.hub > hub + 0.1) parts.link?.beat?.(chase.hub - hub);
+    if (fired && debug) debug.fires++;
     if (debug) {
       debug.level = chase.level;
       debug.charge = chase.charge;

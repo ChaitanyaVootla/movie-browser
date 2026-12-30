@@ -1,0 +1,39 @@
+/* The school board: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.board {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.moving {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: chalkboard-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes chalkboard-out {
+  to {
+    opacity: 0.15;
+  }
+}

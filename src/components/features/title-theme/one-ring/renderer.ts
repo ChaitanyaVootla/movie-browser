@@ -8,6 +8,7 @@
  * CAM_DIST; the projection maps radius 1 at that depth to `diameter / 2` CSS px.
  */
 
+import { whenLinked } from "../kit/link";
 import { HALO_FS, HALO_VS, RING_FS, RING_VS } from "./shaders";
 import { SCRIPT_HEIGHT, SCRIPT_WIDTH } from "./script";
 
@@ -132,27 +133,6 @@ export function buildBand(): { verts: Float32Array; index: Uint16Array } {
   return { verts, index };
 }
 
-function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
-  const v = gl.createShader(gl.VERTEX_SHADER);
-  const f = gl.createShader(gl.FRAGMENT_SHADER);
-  const p = gl.createProgram();
-  if (!v || !f || !p) throw new Error("one-ring: webgl object creation failed");
-  gl.shaderSource(v, vs);
-  gl.shaderSource(f, fs);
-  gl.compileShader(v);
-  gl.compileShader(f);
-  gl.attachShader(p, v);
-  gl.attachShader(p, f);
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-    const log = gl.getShaderInfoLog(f) || gl.getShaderInfoLog(v) || gl.getProgramInfoLog(p) || "unknown";
-    throw new Error(`one-ring shader failed: ${log}`);
-  }
-  gl.deleteShader(v);
-  gl.deleteShader(f);
-  return p;
-}
-
 function uniforms<N extends string>(gl: WebGL2RenderingContext, p: WebGLProgram, names: readonly N[]) {
   const out = {} as Record<N, WebGLUniformLocation | null>;
   for (const n of names) out[n] = gl.getUniformLocation(p, n);
@@ -162,18 +142,21 @@ function uniforms<N extends string>(gl: WebGL2RenderingContext, p: WebGLProgram,
 const RING_U = ["uModel", "uProj", "uCamDist", "uScale", "uScript", "uHeat", "uFlash", "uTime", "uWarmth", "uBand", "uExposure"] as const;
 const HALO_U = ["uRes", "uC", "uA", "uB", "uTube", "uHeat", "uFlash", "uDark", "uShimmer", "uTime", "uDpr"] as const;
 
-export function createRingRenderer(canvas: HTMLCanvasElement, script: Uint8Array): RingRenderer | null {
-  const gl = canvas.getContext("webgl2", {
-    alpha: true,
-    premultipliedAlpha: true,
-    antialias: true,
-    depth: true,
-    stencil: false,
-    powerPreference: "low-power",
-  });
-  if (!gl) return null;
-  const ringProg = compile(gl, RING_VS, RING_FS);
-  const haloProg = compile(gl, HALO_VS, HALO_FS);
+const CONTEXT: WebGLContextAttributes = {
+  alpha: true,
+  premultipliedAlpha: true,
+  antialias: true,
+  depth: true,
+  stencil: false,
+  powerPreference: "low-power",
+};
+
+/** Calls `start` with the renderer once its shader is linked (off the main thread); what it returns is the teardown. Returns how to end it all. */
+export function createRingRenderer(canvas: HTMLCanvasElement, script: Uint8Array, start: (renderer: RingRenderer) => () => void): () => void {
+  return whenLinked(canvas, CONTEXT, [[RING_VS, RING_FS], [HALO_VS, HALO_FS]], "one-ring", (gl, ring, halo) => start(build(gl, script, ring, halo)));
+}
+
+function build(gl: WebGL2RenderingContext, script: Uint8Array, ringProg: WebGLProgram, haloProg: WebGLProgram): RingRenderer {
   const ru = uniforms(gl, ringProg, RING_U);
   const hu = uniforms(gl, haloProg, HALO_U);
 
@@ -297,8 +280,6 @@ export function createRingRenderer(canvas: HTMLCanvasElement, script: Uint8Array
   return {
     draw,
     dispose() {
-      gl.deleteProgram(ringProg);
-      gl.deleteProgram(haloProg);
       gl.deleteBuffer(vbo);
       gl.deleteBuffer(ibo);
       gl.deleteBuffer(qbo);

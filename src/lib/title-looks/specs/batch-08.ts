@@ -8,24 +8,25 @@ export const BATCH_08: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Up: Carl and Russell close up, the sky behind them. Balloon red-orange accent, sky blue secondary. A bunch of balloons is tied to the title as if the logo were the house: it pulls up, sways, can be tugged and popped. The still has no balloons in it, so the prop carries the look alone. Digital animation, no grain.",
+      "Up: the house hanging under its cloud of balloons in the open blue sky, the picture everyone keeps of this film. Balloon red-orange accent, the house's yellow secondary, the sky's own blue as the ground. A small bunch is tied to the title as if the logo were a second house on the same lift-off: same colours, same wind (it leans up and left like the big one), it pulls up, sways, can be tugged and popped, and a balloon slips off now and then. Digital animation, no grain.",
     images: {
-      // Carl and Russell on the right, no balloons in the frame. Runner-up /hD8SaM0c8u8MmBjnSBjjpFVujVB.jpg
-      // (Carl hauling on the hose; but Russell stands at x 0.2, under the title).
-      backdrop: { tmdbPath: "/qLm3bhVuLOp75eM4nqNADWYRH51.jpg", focal: { x: 0.66, y: 0.3 } },
+      // The house at x 0.55-0.8, its balloons from the top left corner. Runner-up /4O9qGf2JBupQeKPK3BgI9Y96zLz.jpg
+      // (Paradise Falls, the house tiny over the canyon).
+      backdrop: { tmdbPath: "/pBhZUIXrtwqcztVuiP39d5dHjJb.jpg", focal: { x: 0.6, y: 0.5 } },
       // At 1.0 the tilted wordmark filled y 0.28-0.61 and left no sky above it for the balloon bunch.
-      logo: { tmdbPath: "/xi23eSwoibr5XeuZWBkTIBcA8O2.png", scale: 0.8 },
+      logo: { tmdbPath: "/xi23eSwoibr5XeuZWBkTIBcA8O2.png", scale: 0.8, stretch: true },
     },
     palette: {
-      accent: { l: 0.72, c: 0.19, h: 35 },
-      secondary: { l: 0.8, c: 0.1, h: 235 },
-      base: { l: 0.15, c: 0.02, h: 250 },
+      accent: { l: 0.72, c: 0.19, h: 38 },
+      secondary: { l: 0.87, c: 0.15, h: 95 },
+      base: { l: 0.2, c: 0.06, h: 243 },
     },
     layers: {
       air: [],
       light: null,
       film: null,
-      skin: { id: "balloons" },
+      // Keep-outs in the picture: the house, then its chimney with the strings.
+      skin: { id: "balloons", params: { side: -1, faceX: 0.66, faceY: 0.7, faceR: 0.14, face2X: 0.58, face2Y: 0.55, face2R: 0.05 } },
     },
   },
   {
@@ -60,48 +61,23 @@ export const BATCH_08: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Inside Out: the five emotions grouped on deep blue. Joy yellow accent, Sadness blue secondary; its prop is the memory orbs rolling on the title.",
+      "Inside Out: Joy shows Sadness a glowing golden memory on the train of thought, the friendship the film is about. The other memories lie on the title: seven orbs in the emotions' colours, rolling along the letter tops. The memory's gold as accent, Sadness blue secondary, the indigo of the carriage wall as ground.",
     images: {
-      // The five emotions right of centre, empty dark left. Runner-up /jJKZaTBNenlFclQyjrnvzkRmvWE.jpg.
-      backdrop: { tmdbPath: "/msaXOnTOSYN1LXWb4OoJe3jsu1G.jpg", focal: { x: 0.66, y: 0.35 } },
-      // Max scale so the letter tops hold seven memory orbs (one per emotion).
-      logo: { tmdbPath: "/u3GITN2zRM9p2yzFVzvU6UbYaU2.png", scale: 1.4 },
+      // Joy (0.46, 0.28), the orb (0.55, 0.48), Sadness (0.74, 0.43). Runner-up /j29ekbcLpBvxnGk6LjdTc2EI5SA.jpg.
+      backdrop: { tmdbPath: "/2IwDbObOTG0Qc2YIK6lXa1wQ4xe.jpg", focal: { x: 0.55, y: 0.4 } },
+      // Large enough for a row of orbs on the letter tops; at 1.4 the word and its orbs ran out of the hero's top at 1280 and below.
+      logo: { tmdbPath: "/u3GITN2zRM9p2yzFVzvU6UbYaU2.png", scale: 1.1, stretch: true },
     },
     palette: {
-      accent: { l: 0.88, c: 0.15, h: 98 },
-      secondary: { l: 0.7, c: 0.13, h: 250 },
-      base: { l: 0.12, c: 0.05, h: 270 },
+      accent: { l: 0.86, c: 0.15, h: 84 },
+      secondary: { l: 0.7, c: 0.13, h: 246 },
+      base: { l: 0.16, c: 0.08, h: 281 },
     },
     layers: {
       air: [],
       light: null,
       film: null,
       skin: { id: "memory-orbs" },
-    },
-  },
-  {
-    key: "movie:354912",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Coco: Miguel, Hector and Dante on the bridge of glowing marigold petals over the city of the dead. Marigold orange accent, city violet secondary. Atmosphere-led, but the engine's petals are fixed pink (only a pink-mixed accent leaks through), so none are added: the still carries its own marigolds. No grain.",
-    images: {
-      // Runner-up /gqk6fLXiJnuHRF3IC2sNAfnRJo6.jpg.
-      backdrop: { tmdbPath: "/bnkf3C2ZMF6i7MLOemWqEHDMqfh.jpg", focal: { x: 0.62, y: 0.32 } },
-      logo: { tmdbPath: "/piI1AMDUzJTZVcIjcJiJzdbzd4A.png" },
-    },
-    palette: {
-      accent: { l: 0.8, c: 0.17, h: 65 },
-      secondary: { l: 0.62, c: 0.16, h: 295 },
-      base: { l: 0.13, c: 0.05, h: 285 },
-    },
-    layers: {
-      // Marigold petals lifting off the bridge and drifting left past the picture (petals take `color` since Dec 10).
-      air: [{ kind: "petals", zone: "stage", intensity: 1.2, density: 1.4, speed: 0.5, wind: 200, color: "warm", band: { from: 0.35, to: 0.9 }, seed: 354912 }],
-      light: null,
-      film: null,
-      skin: null,
     },
   },
 ];

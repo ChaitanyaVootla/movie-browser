@@ -1,0 +1,39 @@
+/* The frame round the peephole: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.door {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.lens {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: peephole-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes peephole-out {
+  to {
+    opacity: 0.15;
+  }
+}

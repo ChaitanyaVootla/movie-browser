@@ -20,6 +20,9 @@ Docs: `D = .superpowers/sdd/2026-12-07-title-looks/`. Rules: `.claude/rules/titl
 
 ## 1. The owner's taste (apply before anything is built)
 
+**First read "What the owner rates high" in the rule file** (134 rated titles, Dec 26 2026): picture first, relevance in
+one second, integrated instead of pasted beside, best at rest. It wins where the older points below differ.
+
 - One **hero element** per title, **specific to the film** (an object or phenomenon that IS the
   film), or atmosphere the still already shows, or nothing. Never generic embers/stars/bokeh.
 - **Weather and props combine** (owner, Dec 11 2026: "why can't we have weather with props,
@@ -76,10 +79,14 @@ Wire: id in `SKIN_IDS` + `SKINS_IN_PROGRESS` + the `SKINS` entry, a weight in `c
 in `title-skin.tsx`, a placeholder lazy file. **Edit shared files with exact-match replacements,
 never a broad `sed`** (a `s/"web", //` once clipped the registry entry too). Build in
 `src/components/features/title-theme/<id>/` on the kit (`title-theme/kit/index.ts`:
-createPropLoop, watchHeroLayout, listenPassive, trackPointer, propDpr, logo-pixels for letter
-tops/perch points). Shapes to copy: `feather/` (sprite + physics), `compass/` (parts + spring),
+a material over the dark side starts from `kit/surface/` (README there); an object starts from runProp + besideLogo + litFragment/createGlProp, reference `locket/`, `gold-coin/`; underneath: createPropLoop, watchHeroLayout, listenPassive, trackPointer, propDpr, logo-pixels for letter
+tops/perch points). Shapes to copy: `compass/` (parts + spring), `dominoes/`, `oak-carving/`, `tiny-sun/` (surface),
 `one-ring/`/`mjolnir/`/`time-turner/` (WebGL2 lit 3D), `web/`, `memory-orbs/`, `wheat/`.
-Reuse other props' pure helpers read-only (e.g. joker-card's burn/fx, feather's air).
+Reuse other props' pure helpers read-only (e.g. joker-card's burn/fx).
+
+Fast loop without Docker or Next: `.superpowers/sdd/2026-12-24-top100-props/harness/` (serve on :4110, `shoot.mjs`,
+`arrive.mjs` (time until it shows), `ends.mjs` (lower edge), `lab.mjs` (compile time of one shader), `seq.mjs` (frames of a finale), `big.mjs` (hero at a real window size, use 1920x940), `wide.mjs` (all titles on a wide page), `real.mjs` + `same.mjs` + `why.mjs` (the production build: always before a release), `judge.sh`, `accept.mjs`; see the rule file), the owner's ratings at `/review`, and the
+builder rules `wave3.md` (three titles per builder; the newest and best of the briefs).
 
 ## 5. Verify, then ship
 

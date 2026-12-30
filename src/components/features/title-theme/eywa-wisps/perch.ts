@@ -5,6 +5,7 @@
  * a readable copy of the logo the hero shows and maps the points to the layer.
  */
 
+import { loadReadableCopy } from "../kit";
 import type { Box, Point } from "./layout";
 
 const INK = 110;
@@ -67,17 +68,6 @@ export function perchPoints(data: Uint8ClampedArray, w: number, h: number, reach
   return points;
 }
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.decoding = "async";
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = src;
-  });
-}
-
 /**
  * Landing points on the logo as shown, in layer space (`logo` = the `<img>`'s
  * box in the layer). Empty when the hero has a text title, or the logo cannot
@@ -85,9 +75,7 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
  */
 export async function readLogoPerches(shown: HTMLImageElement | null, logo: Box | null): Promise<Point[]> {
   if (!shown || !logo || logo.width < 8 || logo.height < 8) return [];
-  const src = shown.currentSrc || shown.src;
-  if (!src) return [];
-  const image = await loadImage(src);
+  const image = await loadReadableCopy(shown, "eywa");
   if (!image || image.naturalWidth <= 0 || image.naturalHeight <= 0) return [];
   // The <img> is `object-fit: contain`; where the picture sits in its box follows object-position.
   const scale = Math.min(logo.width / image.naturalWidth, logo.height / image.naturalHeight);

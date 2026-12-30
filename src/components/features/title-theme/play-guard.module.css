@@ -1,0 +1,9 @@
+/* Marks a hero that has a prop. A selection that starts outside the hero must not tint its photo or logo blue. */
+.guard {
+  display: none;
+}
+
+section:has(.guard) img {
+  -webkit-user-select: none;
+  user-select: none;
+}

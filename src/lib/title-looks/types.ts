@@ -58,7 +58,11 @@ export interface TitleLook {
   /** `null` = no pin (today's image). */
   images?: {
     backdrop?: { tmdbPath: string; focal?: { x: number; y: number } } | null;
-    logo?: { tmdbPath: string; scale?: number } | null;
+    /**
+     * `scale` (0.6-1.4) raises or lowers the size LIMITS (phones, tall logos); the art itself stays at most its
+     * natural 500 px wide. `stretch` also sets the width to 500 px x scale: use it only when judged that way.
+     */
+    logo?: { tmdbPath: string; scale?: number; stretch?: boolean } | null;
   };
   /** Dark theme values; light derives. `null` = auto for that color. */
   palette?: {
@@ -102,8 +106,10 @@ export interface ResolvedLook {
   images: {
     backdropSrc: string | null;
     logoSrc: string | null;
-    /** Pinned logo scale (0.6-1.4); null = today's size. */
+    /** Pinned logo scale (0.6-1.4) of the size limits; null = today's size. */
     logoScale: number | null;
+    /** Fixed logo width in px (`stretch`); null = the art's own width within the limits. */
+    logoWidth: number | null;
     focal: { x: number; y: number } | null;
   };
   authored: boolean;

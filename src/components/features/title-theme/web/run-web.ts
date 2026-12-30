@@ -127,6 +127,7 @@ export function runWeb(parts: WebParts): () => void {
   /** Strands held by the dev pluck hook (no pointer to go idle). */
   const held = new Set<number>();
   const t = () => performance.now() / 1000;
+  const born = t();
 
   const debug: WebDebug | null =
     process.env.NODE_ENV !== "production"
@@ -197,7 +198,9 @@ export function runWeb(parts: WebParts): () => void {
     pageTop = page.y;
     ensureCanvas();
     if (built && old && old.phone !== scene.phone) built = false;
-    if (!built && logoTried && scene.plan.length) build(t());
+    // The mask is known once the picture has loaded (this runs again then); strung before that, a line could cross it.
+    const blind = !scene.face && t() - born < 4 && !!section.querySelector("img[data-hero-backdrop]");
+    if (!built && logoTried && !blind && scene.plan.length) build(t());
     draw(t(), 0);
     loop.start();
   }

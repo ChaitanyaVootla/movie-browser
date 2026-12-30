@@ -1,0 +1,26 @@
+/* The layer only listens (on window) and measures. The wool's canvas lies in the hero's text layer, under the text; the
+   evening sky's lies on the still, under the page's own bottom fade. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wool {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  visibility: hidden;
+  max-width: none;
+}
+.sky {
+  position: absolute;
+  pointer-events: none;
+  max-width: none;
+  opacity: 0;
+  transition: opacity 0.6s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky {
+    transition: none;
+  }
+}

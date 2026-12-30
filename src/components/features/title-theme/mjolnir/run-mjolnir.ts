@@ -1,24 +1,20 @@
 /**
  * Mjolnir on Thor's title: the loop, the input and the page's rules.
  *
- * At rest it does nothing (the loop sleeps; a timer wakes it every 10 to 16 s
- * for a half-second thread of light over the head). Press and drag on it and it
- * will not come: it tips a degree or two toward the pull, strains, sparks run
- * on the head (more with a harder pull, never more movement), and on release it
- * settles back with one small rock. Click or tap on empty hero space and it is
- * called: it lifts, turns head first, flies one eased arc to the point, hangs a
- * beat, flies one eased arc back and lands on the letter with weight (the logo
- * dips 2px, light and dust run along the letter tops). Scrolling sways the strap.
+ * At rest it does nothing (the loop sleeps; a timer wakes it every 10 to 16 s for a half-second thread of light over
+ * the head). Press and drag on it and it will not come: it tips a degree or two toward the pull, strains, sparks run
+ * on the head (more with a harder pull, never more movement), and on release it settles back with one small rock.
+ * Click or tap on empty hero space and it is called: it lifts, turns head first, flies one eased arc to the point,
+ * hangs a beat, flies one eased arc back and lands on the letter with weight (the logo dips 2px, light and dust run
+ * along the letter tops). Scrolling sways the strap.
  *
- * The hammer is one small WebGL2 canvas (`shaders.ts`: a ray-marched block of
- * worn metal, handle, pommel and strap), moved with a transform and redrawn
- * only on a frame where something about it changed. The pointer near it turns
- * it a few degrees to be looked at, on a heavy spring. The two small 2D light
- * canvases (the head's, the logo's) repaint only while light is on them.
+ * The hammer is one small WebGL2 canvas (`shaders.ts`: a ray-marched block of worn metal, handle, pommel and strap),
+ * moved with a transform and redrawn only on a frame where something about it changed. The pointer near it turns it
+ * a few degrees to be looked at, on a heavy spring. The two small 2D light canvases (the head's, the logo's) repaint
+ * only while light is on them.
  *
- * Input never blocks the page: the layer is `pointer-events: none`, listeners
- * are passive on window, nothing calls preventDefault, a click on a control
- * stays the control's, and on a phone a finger that moves is a scroll.
+ * Input never blocks the page: the layer is `pointer-events: none`, listeners are passive on window, nothing calls
+ * preventDefault, a click on a control stays the control's, and on a phone a finger that moves is a scroll.
  */
 
 import { heroLogoElement, isInteractiveTarget, pageOrigin, watchHeroLayout } from "../kit/hero-dom";
@@ -76,10 +72,14 @@ export interface MjolnirParts {
 const RING_S = 0.95;
 
 export function runMjolnir(parts: MjolnirParts): () => void {
+  // No WebGL2: no hammer (the layer stays hidden, nothing listens). It fades in by itself, see reveal().
+  return createHammerRenderer(parts.hammer, (gl) => stand(parts, gl));
+}
+
+function stand(parts: MjolnirParts, first: HammerRenderer): () => void {
   const { layer, section, article, hammer, fx, light, shadow, streak, params, reducedMotion } = parts;
-  let gl: HammerRenderer | null = createHammerRenderer(hammer);
-  // No WebGL2: no hammer (the layer stays hidden, nothing listens).
-  if (!gl) return () => undefined;
+  let gl = first;
+  let endRestored = (): void => undefined;
   const rng = createRng(parts.seed ?? randomSeed());
   let scene: MjolnirScene | null = null;
   let disposed = false;
@@ -750,9 +750,13 @@ export function runMjolnir(parts: MjolnirParts): () => void {
 
   // ---- lifecycle --------------------------------------------------------------------
   const onRestored = (): void => {
-    gl = createHammerRenderer(hammer);
-    glDirty = true;
-    apply();
+    endRestored();
+    endRestored = createHammerRenderer(hammer, (next) => {
+      gl = next;
+      glDirty = true;
+      apply();
+      return () => undefined;
+    });
   };
   const onLost = (e: Event): void => e.preventDefault();
   hammer.addEventListener("webglcontextlost", onLost);
@@ -788,7 +792,8 @@ export function runMjolnir(parts: MjolnirParts): () => void {
     unlisten();
     hammer.removeEventListener("webglcontextlost", onLost);
     hammer.removeEventListener("webglcontextrestored", onRestored);
-    gl?.dispose();
+    gl.dispose();
+    endRestored();
     if (logoImg && logoTransform !== "") logoImg.style.transform = "";
     if (debug) delete (window as unknown as { __mjolnir?: MjolnirDebug }).__mjolnir;
   };

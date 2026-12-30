@@ -17,17 +17,10 @@ import type { MjolnirParams } from "./params";
 export { PHONE_WIDTH };
 
 /**
- * The faces in the still (`/cgRtc2ifBS9UHa0GbSmwg1Blahe.jpg`), as shares of the
- * picture, radius as a share of the picture's drawn width: Thor, Loki,
- * Heimdall, Odin, Jane. Measured on the phone render (the picture shown whole).
+ * The face in the still (`/1wOu8rdvPxU1ObHi20VcRhfNpbo.jpg`), as a share of the
+ * picture, radius as a share of the picture's drawn width.
  */
-export const FACES: readonly { u: number; v: number; r: number }[] = [
-  { u: 0.5, v: 0.33, r: 0.13 },
-  { u: 0.29, v: 0.27, r: 0.08 },
-  { u: 0.69, v: 0.24, r: 0.08 },
-  { u: 0.35, v: 0.68, r: 0.09 },
-  { u: 0.665, v: 0.68, r: 0.07 },
-];
+export const FACES: readonly { u: number; v: number; r: number }[] = [{ u: 0.5, v: 0.24, r: 0.075 }];
 
 /** A flat run on the letters' tops: columns x0..x1 (layer space) whose top is within 2px of `y`. */
 export interface FlatSpot {

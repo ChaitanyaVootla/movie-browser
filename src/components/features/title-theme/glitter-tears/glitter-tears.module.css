@@ -1,0 +1,46 @@
+/* Glitter on the logo's letters: one canvas over the hero, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.glitter {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.haze {
+  position: absolute;
+  opacity: 0.42;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .haze {
+    animation: glitter-tears-drift 31s ease-in-out infinite alternate;
+  }
+  .haze + .haze {
+    animation-duration: 43s;
+    animation-direction: alternate-reverse;
+  }
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: glitter-tears-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes glitter-tears-drift {
+  from {
+    transform: translate3d(-5%, 3%, 0) scale(0.96);
+  }
+  to {
+    transform: translate3d(5%, -4%, 0) scale(1.06);
+  }
+}
+@keyframes glitter-tears-out {
+  to {
+    opacity: 0.15;
+  }
+}

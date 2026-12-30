@@ -797,6 +797,7 @@ export default async function SeriesPage({ params, searchParams }: SeriesPagePro
                         mediaType="series"
                         exactSrc={pinned.logoSrc}
                         scale={pinned.logoScale}
+                        width={pinned.logoWidth}
                         viewTransitionName="hero-logo"
                         className="max-w-[calc(260px*var(--logo-scale,1))] sm:max-w-[calc(320px*var(--logo-scale,1))] md:max-w-[calc(500px*var(--logo-scale,1))] lg:max-w-[calc(600px*var(--logo-scale,1))] max-h-[calc(80px*var(--logo-scale,1))] sm:max-h-[calc(100px*var(--logo-scale,1))] md:max-h-[calc(160px*var(--logo-scale,1))] lg:max-h-[calc(180px*var(--logo-scale,1))]"
                       />

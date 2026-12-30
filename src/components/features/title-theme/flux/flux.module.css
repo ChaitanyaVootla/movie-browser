@@ -9,6 +9,12 @@
   pointer-events: none;
   overflow: hidden;
 }
+/* The lit letters (the living picture itself lies on the backdrop, under the page's fades). */
+.picture {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .box,
 .light {
   position: absolute;

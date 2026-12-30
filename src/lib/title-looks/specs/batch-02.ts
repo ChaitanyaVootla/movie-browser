@@ -92,7 +92,7 @@ export const BATCH_02: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Game of Thrones: the Iron Throne in the dark. Winter is coming: slow, sparse snow (a few large soft flakes near, many small far) falls across the whole hero, over the throne too, as in the season 2 vision. Steel-blue accent, dragon-fire secondary. The one living thing is the three-eyed raven on the logo: it perches on a letter top, turns its head to the pointer, and a click sends it up and round to another letter. The snow stays (the raven sits in the weather).",
+      "Game of Thrones: the Iron Throne in the dark. Winter is coming: slow, sparse snow (a few large soft flakes near, many small far) falls across the whole hero, over the throne too, as in the season 2 vision. Steel-blue accent, dragon-fire secondary. The one living thing is a raven on the title, about a quarter of the hero's height: a real 3D bird (feathers, hackles, wedge tail, wet eye) lit by the snow, with a little red from the throne. He looks about in quick jerks, eyes the pointer with one eye and then the other, leans in and hops over to it. A click sends him past the lens, across the throne and round behind its blades onto a pommel (or home again): the dragon's eyes in the photo flare and follow him, and red light runs up the swords. Hold and he comes to your hand, and lands where you let go. The third go opens the third eye: white eyes, a cold picture, and a flock out from behind the throne. The snow stays (the raven sits in the weather).",
     images: {
       // The Iron Throne on black; the throne sits right of the title on desktop and centred on phone.
       backdrop: { tmdbPath: "/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg", focal: { x: 0.5, y: 0.55 } },
@@ -113,15 +113,15 @@ export const BATCH_02: TitleLook[] = [
   },
   {
     key: "movie:98",
-    version: 2,
-    frozenAt: "2026-12-07",
+    version: 3,
+    frozenAt: "2026-12-26",
     tier: "top",
     notes:
-      "Gladiator: Maximus walking into the wheat at dusk; wheat gold and Roman crimson over a dusk-blue ground. Its prop is the wheat band along the bottom of the hero.",
+      "Gladiator: a man in the wheat at dusk; wheat gold and Roman crimson over a dusk-blue ground. Its prop is the picture's own field: it goes on past the picture under the title, one wind crosses both, and the visitor's hand parts it.",
     images: {
       // Maximus walking into the wheat on the right; runner-up /Ar7QuJ7sJEiC0oP3I8fKBKIQD9u.jpg.
       backdrop: { tmdbPath: "/hND7xAaxxBgaIspp9iMsaEXOSTz.jpg", focal: { x: 0.68, y: 0.5 } },
-      logo: { tmdbPath: "/liF6t2gp6C5JTCvfF3biCCqFDx9.png", scale: 1.2 },
+      logo: { tmdbPath: "/liF6t2gp6C5JTCvfF3biCCqFDx9.png", scale: 1.2, stretch: true },
     },
     palette: {
       accent: { l: 0.82, c: 0.11, h: 80 },
@@ -131,7 +131,7 @@ export const BATCH_02: TitleLook[] = [
     layers: {
       air: [],
       light: null,
-      film: { kind: "grain", intensity: 0.8 },
+      film: null,
       skin: { id: "wheat" },
     },
   },
@@ -162,105 +162,28 @@ export const BATCH_02: TitleLook[] = [
   },
   {
     key: "movie:11",
-    version: 2,
-    frozenAt: "2026-12-07",
+    version: 4,
+    frozenAt: "2026-12-26",
     tier: "top",
     notes:
-      "Star Wars (1977): Luke under Tatooine's twin suns. Binary-sunset amber accent, lightsaber blue secondary over the dusk ground. Luke's lightsaber lies under the title and ignites, its blue light falling on the logo; it carries the look alone (the stars are dropped), 70s film grain.",
+      "Star Wars (1977): the painted night in which the farm boy lifts his blade to the stars. A blade of light with a hilt of our own (worn steel, brass, leather) wakes at the foot of the painting; its black ground turns out to be rock that goes on under the title, and only the blade lights it. It goes where the hand goes with weight and a smear of light, cuts lines into rock and letters that glow and cool, slashes on a click, crosses it on the next, and on the third is thrown in a wheel of light behind the title. The skin's ground, the people it spares and its place are measured on this image: a new one needs new numbers in star-saber/layout.ts.",
     images: {
-      // The binary sunset: Luke and the suns right of centre, the homestead dark on the left.
-      // Runner-up /jBFxXKCrViA88hhO59fDx0Av4P.jpg (Luke on the right, pale desert on the left).
-      backdrop: { tmdbPath: "/4qCqAdHcNKeAHcK8tJ8wNJZa9cx.jpg", focal: { x: 0.62, y: 0.45 } },
+      // The raised blade under the stars, the mask behind it, black rock in front and an open sky on the left.
+      // Runner-up /6gKl2AECISVsMM2gMglxeeTJC61.jpg.
+      backdrop: { tmdbPath: "/zqkmTXzjkAgXmEWLRsY4UpTWCeo.jpg", focal: { x: 0.77, y: 0.35 } },
       logo: { tmdbPath: "/a9snrFoKRQjebd8fbHgV9SefmoO.png" },
     },
     palette: {
-      accent: { l: 0.82, c: 0.12, h: 62 },
-      secondary: { l: 0.76, c: 0.12, h: 245 },
-      // The dusk ground.
-      base: { l: 0.14, c: 0.02, h: 40 },
+      // The gold light on the figures, the blue of the painted sky, the night under the mountains.
+      accent: { l: 0.84, c: 0.12, h: 82 },
+      secondary: { l: 0.72, c: 0.13, h: 245 },
+      base: { l: 0.13, c: 0.03, h: 255 },
     },
     layers: {
-      // Stars dropped (Dec 10): with a prop, every catalog air layer comes off.
       air: [],
       light: null,
-      film: { kind: "grain", intensity: 0.9 },
-      skin: { id: "saber" },
-    },
-  },
-  {
-    key: "movie:140607",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "The Force Awakens: the Starkiller forest duel. Kylo Ren's crossguard red against snow-blue night, small fast snow blowing sideways through the trees and over the title, one Abrams flare.",
-    images: {
-      // Kylo Ren in the snow forest, red saber lowered, right of centre; dark trees on the left.
-      backdrop: { tmdbPath: "/4duv9lZltPGx7rCEv6Ir4EN4DRn.jpg", focal: { x: 0.62, y: 0.4 } },
-      logo: { tmdbPath: "/qFQtbbGKVtPv67JEnHWIdh5ZwJy.png" },
-    },
-    palette: {
-      accent: { l: 0.7, c: 0.19, h: 27 },
-      secondary: { l: 0.8, c: 0.06, h: 235 },
-      // The forest still is snow-blue night: a navy ground, the red stays for the saber.
-      base: { l: 0.155, c: 0.035, h: 245 },
-    },
-    layers: {
-      air: [{ kind: "snow", intensity: 0.9, density: 0.6, scale: 0.75, wind: 70, color: "cool", seed: 140607 }],
-      light: { kind: "lens-flare", intensity: 0.5 },
-      film: { kind: "grain", intensity: 0.8 },
-      skin: null,
-    },
-  },
-  {
-    key: "series:82856",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "The Mandalorian: Din Djarin and Grogu on a mirror salt flat at dusk. Beskar steel-blue accent, Tatooine amber as the secondary (the Star Wars family). The dusk sky over the flat is dark beside the title, and a starfield comes out there: the galaxy he travels.",
-    images: {
-      // Mando and Grogu on the right; empty sky and salt flat to the left.
-      backdrop: { tmdbPath: "/mleEJUPlGvckJWHMNZVjpPGMSL8.jpg", focal: { x: 0.78, y: 0.45 } },
-      logo: { tmdbPath: "/qowGjblJme2BV2z5zOnKUR6zQVy.png" },
-    },
-    palette: {
-      accent: { l: 0.8, c: 0.07, h: 245 },
-      secondary: { l: 0.8, c: 0.12, h: 62 },
-      base: null,
-    },
-    layers: {
-      air: [{ kind: "stars", intensity: 1.3, density: 1.4, seed: 82856 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
-    },
-  },
-  {
-    key: "movie:597",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Titanic: Jack and Rose flying at the bow at sunset. Rose-gold sunset accent, Heart of the Ocean blue secondary, the dusk sky's edge as the ground. The still is strong enough alone: no air (spray read as motes) and no sunset light (the still holds the real one). Grain.",
-    images: {
-      // The bow at sunset: the couple right of centre, open sea to the left.
-      backdrop: { tmdbPath: "/AjoaBmNAmEPkAcQyhOk08u0mCcu.jpg", focal: { x: 0.6, y: 0.4 } },
-      logo: { tmdbPath: "/rLzHguwcdni9Jam8rMtMlg5XG2D.png", scale: 0.85 },
-    },
-    palette: {
-      accent: { l: 0.8, c: 0.1, h: 55 },
-      secondary: { l: 0.72, c: 0.12, h: 250 },
-      // The dusk sky's edge.
-      base: { l: 0.14, c: 0.03, h: 265 },
-    },
-    layers: {
-      // Warm spray (dust, wind 180, speed 2) was tried and removed (render Dec 9): it read as
-      // motes hanging round the title, down by the Watch row too, not spray off the bow.
-      air: [],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      film: null,
+      skin: { id: "star-saber" },
     },
   },
 ];

@@ -19,7 +19,7 @@ export const BATCH_01: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "cream",
     notes:
-      "Philosopher's Stone: the first sight of Hogwarts, lit across the Black Lake from the boats. Candle gold and Gryffindor scarlet over a night-blue ground. The Golden Snitch prop is the star; light grain is its only support.",
+      "Philosopher's Stone: a castle over a black lake at night. The still's own water runs on under the title, and small dishes of beeswax with one flame each drift on it: they come out of the picture, touch and part, and light the gold letters from below. A breath of wind takes a flame, a neighbour gives it back. A click drops wax that becomes a lamp; the third lays the wind, and the lights go out to the horizon over a mirror. Our own lamps, nothing from the film.",
     images: {
       // Hogwarts on its cliff at night, the first-years' boats below; sea and cloud on the left.
       backdrop: { tmdbPath: "/geApSZDagp7679GPkrK4cq7dfxI.jpg", focal: { x: 0.62, y: 0.4 } },
@@ -34,8 +34,8 @@ export const BATCH_01: TitleLook[] = [
     layers: {
       air: [],
       light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: { id: "golden-snitch", params: { mood: 0 } },
+      film: null,
+      skin: { id: "night-lights", slot: "behind-title" },
     },
   },
   {
@@ -112,102 +112,6 @@ export const BATCH_01: TitleLook[] = [
       light: null,
       film: { kind: "grain", intensity: 0.7 },
       skin: { id: "goblet-fire" },
-    },
-  },
-  {
-    key: "movie:675",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "cream",
-    notes:
-      "Order of the Phoenix: Harry riding a thestral over night-time London to the Ministry. Storm teal accent, phoenix-fire secondary. The Golden Snitch prop is the star; light grain is its only support.",
-    images: {
-      // Harry low on the right over the Thames; storm cloud and city on the left.
-      backdrop: { tmdbPath: "/5cQS2j4jOT9bu8e2YnSLcSwVtTK.jpg", focal: { x: 0.82, y: 0.4 } },
-      logo: { tmdbPath: "/zumi4t98VB09Xsq99AKimF5kKMA.png" },
-    },
-    palette: {
-      accent: { l: 0.84, c: 0.07, h: 200 },
-      secondary: { l: 0.7, c: 0.17, h: 40 },
-      base: null,
-    },
-    layers: {
-      air: [],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: { id: "golden-snitch", params: { mood: 0.5 } },
-    },
-  },
-  {
-    key: "movie:767",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "cream",
-    notes:
-      "Half-Blood Prince: the cave. Harry by the crystal basin under a single light; pale potion green-gold and the Dark Mark's green, white motes hanging in that light beside the title. The Snitch is the star: one supporting layer, no grain.",
-    images: {
-      // Harry's silhouette right of centre under the light; black rock on the left.
-      backdrop: { tmdbPath: "/umFmJKUYVKrsNUcqw1a3C2Xo6NH.jpg", focal: { x: 0.68, y: 0.4 } },
-      logo: { tmdbPath: "/lrYMQm87y5lj8PN4BAfKnNZijt0.png" },
-    },
-    palette: {
-      accent: { l: 0.84, c: 0.08, h: 115 },
-      secondary: { l: 0.7, c: 0.14, h: 150 },
-      base: { l: 0.14, c: 0.015, h: 150 },
-    },
-    layers: {
-      air: [{ kind: "dust", intensity: 0.9, density: 0.6, color: "white", seed: 767 }],
-      light: null,
-      film: null,
-      skin: { id: "golden-snitch", params: { mood: 0.65 } },
-    },
-  },
-  {
-    key: "movie:12444",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "cream",
-    notes:
-      "Deathly Hallows Part 1: on the run, the tent hidden in a winter forest under a beam of light. Cold steel accent, a lamp-warm secondary; a cold snow for the Forest of Dean falls in the dark by the title (stage zone). The Snitch is the star: one supporting layer, no grain.",
-    images: {
-      // The forest at night, the beam and the tent at its foot in the middle; dark hills on the left.
-      backdrop: { tmdbPath: "/mvUKh8lfFLVj4mVCNWS9AgvSs4b.jpg", focal: { x: 0.5, y: 0.5 } },
-      logo: { tmdbPath: "/jIR5aWOBsjPVoCwDMQcrY4iaxcd.png" },
-    },
-    palette: {
-      accent: { l: 0.84, c: 0.04, h: 220 },
-      secondary: { l: 0.76, c: 0.08, h: 70 },
-      base: null,
-    },
-    layers: {
-      air: [{ kind: "snow", intensity: 0.8, density: 0.4, wind: 10, color: "cool", zone: "stage", seed: 12444 }],
-      light: null,
-      film: null,
-      skin: { id: "golden-snitch", params: { mood: 0.8 } },
-    },
-  },
-  {
-    key: "movie:12445",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "cream",
-    notes:
-      "Deathly Hallows Part 2: the Battle of Hogwarts. Harry in the ruined courtyard with the towers burning; ember amber over a cold ash-grey ground, embers lifting off the burning castle beside the title. The Snitch is the star: one supporting layer, no grain.",
-    images: {
-      // Harry right of centre in the ruins, a burning tower behind him; mist and rubble on the left.
-      backdrop: { tmdbPath: "/jcxG63rpUvwxDl1Q159RyqpUV8F.jpg", focal: { x: 0.7, y: 0.35 } },
-      logo: { tmdbPath: "/gBrlHtCEOljXlJiVme4YfbsAk4k.png" },
-    },
-    palette: {
-      accent: { l: 0.78, c: 0.13, h: 55 },
-      secondary: { l: 0.75, c: 0.12, h: 155 },
-      base: { l: 0.155, c: 0.02, h: 200 },
-    },
-    layers: {
-      air: [{ kind: "embers", intensity: 0.8, density: 0.35, seed: 12445 }],
-      light: null,
-      film: null,
-      skin: { id: "golden-snitch", params: { mood: 0.85 } },
     },
   },
   {

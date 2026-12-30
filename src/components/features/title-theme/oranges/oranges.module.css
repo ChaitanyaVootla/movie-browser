@@ -1,0 +1,40 @@
+/* The oranges: over the whole hero, never catching a click. Only opacity changes outside the canvas. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.view {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+/* The breath of darkness: heavy over the picture, light over the words. */
+.dark {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(to right, rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.55) 40%, rgb(0 0 0 / 1) 62%);
+  will-change: opacity;
+}
+@media (max-width: 767px) {
+  .dark {
+    background: linear-gradient(to bottom, rgb(0 0 0 / 1) 30%, rgb(0 0 0 / 0.4) 60%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: oranges-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes oranges-out {
+  to {
+    opacity: 0.15;
+  }
+}

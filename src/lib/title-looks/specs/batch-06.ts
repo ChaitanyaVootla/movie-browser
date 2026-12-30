@@ -88,37 +88,12 @@ export const BATCH_06: TitleLook[] = [
     },
   },
   {
-    key: "movie:76600",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "cream",
-    notes:
-      "The Way of Water: the open sea seen from below, Jake's green eye in deep water. Reef aqua accent, coral secondary; the Eywa woodsprite prop is the star, with a few bubbles rising in the dark water beside the title as its one support. No caustics: they would refract the face.",
-    images: {
-      // The teaser: a Na'vi face underwater on the right, deep teal water on the left.
-      backdrop: { tmdbPath: "/zENT3sNfL2HONYS99sFEYlE6R28.jpg", focal: { x: 0.75, y: 0.5 } },
-      logo: { tmdbPath: "/r5gjwzikHYWw6MC2Loq77ZDYCeP.png" },
-    },
-    palette: {
-      accent: { l: 0.82, c: 0.12, h: 195 },
-      secondary: { l: 0.76, c: 0.13, h: 50 },
-      // Deep-sea blue ground, the still's own edge.
-      base: { l: 0.15, c: 0.04, h: 235 },
-    },
-    layers: {
-      air: [{ kind: "bubbles", intensity: 1, density: 0.7, speed: 0.6, color: "white", seed: 76600 }],
-      light: null,
-      film: null,
-      skin: { id: "eywa-wisps", params: { tint: "sea" } },
-    },
-  },
-  {
     key: "movie:335984",
-    version: 1,
-    frozenAt: "2026-12-07",
+    version: 2,
+    frozenAt: "2026-12-26",
     tier: "top",
     notes:
-      "Blade Runner 2049: K walking into the orange haze of Las Vegas. Haze orange accent, rain-city teal secondary; large slow motes of the radioactive orange dust hang in the dark beside the title, the haze reaching off the picture.",
+      "Blade Runner 2049: one man alone in the orange haze. The haze goes on over the whole hero, colossal slabs of our own stand in it (each with a slit of light, like the cut through the title's letters), and the title stands as dark as he does on the crest of a dune. The hand pushes the dust aside: behind it lies a cold, clear evening. The horizon and the man's outline are measured on this still (orange-haze/orange-haze.ts): change it only with a new trace.",
     images: {
       // K alone in the orange haze, just right of centre; flat haze to the left.
       backdrop: { tmdbPath: "/ilRyazdMJwN05exqhwK4tMKBYZs.jpg", focal: { x: 0.5, y: 0.5 } },
@@ -130,60 +105,10 @@ export const BATCH_06: TitleLook[] = [
       base: null,
     },
     layers: {
-      air: [{ kind: "dust", intensity: 1.2, density: 1.3, speed: 0.6, scale: 1.3, color: "accent", seed: 335984 }],
+      air: [],
       light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
-    },
-  },
-  {
-    key: "movie:286217",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "The Martian: Watney sitting alone under a cliff on the red sand. Mars rust accent, the blue Martian sunset as the secondary; rust-red Martian dust blows off the plain into the dark by the title (the storm that strands him).",
-    images: {
-      // Watney seated on the right under the cliff; open sand and sky to the left.
-      backdrop: { tmdbPath: "/qJfF062BqxitA5v0hbyGVz9wvFl.jpg", focal: { x: 0.8, y: 0.6 } },
-      logo: { tmdbPath: "/aLQGKtChgaTIjt2TF7gtzgEfm2R.png" },
-    },
-    palette: {
-      accent: { l: 0.76, c: 0.14, h: 45 },
-      secondary: { l: 0.78, c: 0.07, h: 230 },
-      base: null,
-    },
-    layers: {
-      air: [{ kind: "dust", intensity: 1.3, density: 1.5, speed: 1.6, scale: 1.2, wind: 195, color: "accent", seed: 286217 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
-    },
-  },
-  {
-    key: "movie:135397",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Jurassic World: Owen riding with the raptor squad through the rainy night jungle. Mosquito-in-amber accent, jungle green secondary over a blue-night ground; the night's rain carries on hard through the dark beside the title (stage zone, off the raptors).",
-    images: {
-      // Owen on the motorbike on the right, the raptors around him; dark jungle to the left.
-      backdrop: { tmdbPath: "/dF6FjTZzRTENfB4R17HDN20jLT2.jpg", focal: { x: 0.72, y: 0.45 } },
-      // The round badge is tall: 1.15 brings it to the other wordmarks' weight.
-      logo: { tmdbPath: "/vleUbBFlEGdxaazvzBMoZ5dHDoY.png", scale: 1.15 },
-    },
-    palette: {
-      accent: { l: 0.8, c: 0.14, h: 70 },
-      secondary: { l: 0.72, c: 0.1, h: 150 },
-      // The still is blue night: a navy ground, the amber stays for the accent.
-      base: { l: 0.15, c: 0.03, h: 230 },
-    },
-    layers: {
-      air: [{ kind: "rain", intensity: 1.2, density: 1.3, zone: "stage", seed: 135397 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      film: null,
+      skin: { id: "orange-haze", slot: "overlay" },
     },
   },
   {
@@ -192,7 +117,7 @@ export const BATCH_06: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Back to the Future: the DeLorean hitting 88 mph in a burst of flux light and fire trails. The logo's flame gold as the accent, flux-capacitor blue secondary over a violet-night ground. The flux capacitor above the title chases faster with your scroll until it fires; it carries the look alone (the lightning is dropped), 1985 film grain.",
+      "Back to the Future: the DeLorean hitting 88 mph in a burst of flux light and fire trails. The logo's flame gold as the accent, flux-capacitor blue secondary over a violet-night ground. The flux capacitor above the title chases faster with your scroll until it fires; the lightning is dropped. Behind it the still is alive (Dec 26): its fire burns, light runs along its own streaks and leaves them as sparks, the smoke drifts; when the box fires, a surge runs through all of it. The pointer draws the sparks, hold and let go for a surge; the third opens the smoke on stars over a wet road. The car stays the photo.",
     images: {
       // The DeLorean right of centre, trailing fire; black on the left for the title.
       // Runner-up /mh2f2iwNgoGwDzjmjspszW6oesU.jpg (3840, the car parked at night) if this 1920 is soft at 2x.
@@ -209,31 +134,8 @@ export const BATCH_06: TitleLook[] = [
       air: [],
       // Lightning dropped (Dec 10): with a prop, every catalog light layer comes off.
       light: null,
-      film: { kind: "grain", intensity: 0.8 },
+      film: null,
       skin: { id: "flux" },
-    },
-  },
-  {
-    key: "movie:76341",
-    version: 2,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Mad Max: Fury Road: Max beside the wrecked Interceptor on the orange flat under a teal storm sky. Desert orange accent, storm teal secondary, the sky's dark edge as the ground; grit streams right to left along the ground, the dust kind with wind (sand never read).",
-    images: {
-      backdrop: { tmdbPath: "/9hdEQmLC14EbBVnGSjI4WM1ElZB.jpg", focal: { x: 0.62, y: 0.5 } },
-      logo: { tmdbPath: "/iuQ4XVqH8S6ztJopadow5QgEpod.png" },
-    },
-    palette: {
-      accent: { l: 0.8, c: 0.16, h: 65 },
-      secondary: { l: 0.74, c: 0.1, h: 205 },
-      base: { l: 0.14, c: 0.03, h: 215 },
-    },
-    layers: {
-      air: [{ kind: "dust", zone: "stage", intensity: 1.25, density: 1.4, speed: 2, scale: 1.1, wind: 180, color: "warm", band: { from: 0.35, to: 0.7 }, seed: 76341 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.5 },
-      skin: null,
     },
   },
   {

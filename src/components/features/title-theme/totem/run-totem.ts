@@ -15,6 +15,7 @@
  * a control stays the control's.
  */
 
+import { fadeIn } from "../kit/link";
 import { axisOf, createRng, createTop, flick, nudge, stepTop, tiltDeg, type TopMotion } from "./motion";
 import type { TotemParams } from "./params";
 import { ROOF, TOP_HEIGHT, besideLogo, imagePoint, parseObjectPosition, type Fit } from "./placement";
@@ -71,9 +72,16 @@ function asFit(raw: string): Fit {
 }
 
 export function runTotem(parts: TotemParts): () => void {
+  return createTopRenderer(parts.canvas, (gl) => {
+    fadeIn(parts.layer);
+    return spinTotem(parts, gl);
+  });
+}
+
+function spinTotem(parts: TotemParts, first: TopRenderer): () => void {
   const { canvas, layer, section, article, params, reducedMotion } = parts;
-  let renderer: TopRenderer | null = createTopRenderer(canvas);
-  if (!renderer) return () => {};
+  let renderer: TopRenderer | null = first;
+  let endRestored = () => {};
   const rng = createRng((Math.random() * 2 ** 32) >>> 0);
   const top: TopMotion = createTop(rng, { pace: params.pace, depth: params.depth });
   const debugOn = process.env.NODE_ENV !== "production";
@@ -351,9 +359,13 @@ export function runTotem(parts: TotemParts): () => void {
     renderer = null;
   }
   function onRestored(): void {
-    renderer = createTopRenderer(canvas);
-    measure();
-    start();
+    endRestored();
+    endRestored = createTopRenderer(canvas, (next) => {
+      renderer = next;
+      measure();
+      start();
+      return () => {};
+    });
   }
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
@@ -388,6 +400,7 @@ export function runTotem(parts: TotemParts): () => void {
     window.removeEventListener("scroll", onScroll);
     document.removeEventListener("visibilitychange", onVisibility);
     renderer?.dispose();
+    endRestored();
     if (debug) delete (window as unknown as { __totem?: TotemDebug }).__totem;
   };
 }

@@ -31,7 +31,7 @@ function readable(image: HTMLImageElement): boolean {
   const probe = document.createElement("canvas");
   probe.width = 1;
   probe.height = 1;
-  const ctx = probe.getContext("2d");
+  const ctx = probe.getContext("2d", { willReadFrequently: true }); // read back at once: 4x faster on a big backdrop
   if (!ctx) return false;
   try {
     ctx.drawImage(image, 0, 0, 1, 1);

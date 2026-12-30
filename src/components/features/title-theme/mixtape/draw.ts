@@ -8,6 +8,7 @@
  * fast enough for their size to change.
  */
 
+import { PAINTED_ONCE } from "../kit/link";
 import { drawScrawl, drawSwash, scrawlWidth, seeded } from "./scrawl";
 import { FACE_H, FACE_W, FULL_R, HUB_HOLE_R, HUB_LEFT, HUB_R, HUB_RIGHT } from "./reels";
 
@@ -36,7 +37,7 @@ export function unitContext(canvas: HTMLCanvasElement, cssW: number, cssH: numbe
   if (canvas.height !== h) canvas.height = h;
   canvas.style.width = `${cssW}px`;
   canvas.style.height = `${cssH}px`;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", PAINTED_ONCE);
   if (!ctx) return null;
   const k = w / unitsW;
   ctx.setTransform(k, 0, 0, k, 0, 0);

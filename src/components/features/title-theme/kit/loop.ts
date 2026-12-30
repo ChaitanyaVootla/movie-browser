@@ -66,9 +66,16 @@ export function frameBudgetMs(level: number, fps = 60, cheapFps = 30): number {
   return 1000 / (level >= 2 ? cheapFps : fps);
 }
 
-/** A rAF timestamp is early for the budget (with 1.5 ms slack for jitter). */
+/**
+ * Slack on the budget, the same as the weather engine's (`title-fx/particles/engine.ts`).
+ * It covers jitter and picks the refresh nearest to the budget: a 144 Hz screen draws every
+ * 2nd refresh (72 fps) and a 75 Hz one every refresh. With 1.5 ms they fell to 48 and 37.5.
+ */
+const SLACK_MS = 3.5;
+
+/** A rAF timestamp is early for the budget. */
 export function tooSoon(now: number, last: number, budgetMs: number): boolean {
-  return last !== 0 && now - last < budgetMs - 1.5;
+  return last !== 0 && now - last < budgetMs - SLACK_MS;
 }
 
 /** The simulation step in seconds: clamped to 50 ms, 1/60 s on the first frame. */

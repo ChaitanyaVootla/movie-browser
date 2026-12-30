@@ -1,0 +1,63 @@
+/* The last shot. The picture's own canvas lies inside the backdrop, under the page's fades (picture.ts puts it there);
+   this layer only carries its light over the rest of the hero. Never catches a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.air,
+.title {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.air {
+  z-index: 2;
+}
+.title {
+  z-index: 11;
+}
+.wash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+}
+/* What falls out of the window onto the rest of the hero: a soft pool from the picture's side (`--edge`), under it on phones. The picture lights itself. */
+.fire {
+  background: radial-gradient(ellipse 26% 92% at calc(var(--edge, 33%) + 3%) 52%, rgb(255 146 70 / 0.15), rgb(240 118 52 / 0.095) 38%, rgb(226 98 40 / 0.035) 70%, transparent);
+}
+.dust {
+  background: radial-gradient(ellipse 26% 96% at calc(var(--edge, 33%) + 3%) 58%, rgb(104 144 152 / 0.2), rgb(92 128 138 / 0.12) 42%, rgb(80 112 122 / 0.04) 72%, transparent);
+}
+@media (max-width: 767px) {
+  .fire {
+    background: radial-gradient(ellipse 90% 24% at 50% 53%, rgb(255 146 70 / 0.17), rgb(236 112 48 / 0.08) 45%, transparent);
+  }
+  .dust {
+    background: radial-gradient(ellipse 100% 26% at 50% 53%, rgb(104 144 152 / 0.24), rgb(92 128 138 / 0.1) 50%, transparent);
+  }
+}
+.letters {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  will-change: opacity;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .air,
+    .title {
+      animation: last-shot-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes last-shot-out {
+  to {
+    opacity: 0.15;
+  }
+}

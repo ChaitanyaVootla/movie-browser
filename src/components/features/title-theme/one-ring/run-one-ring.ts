@@ -18,7 +18,8 @@
  * a control is the control's, never a drop.
  */
 
-import { createRing, drop, isLively, ringPose, stepRing, type RingPointer, type RingScene } from "./motion";
+import { fadeIn } from "../kit/link";
+import { CHAIN, createRing, drop, isLively, ringPose, stepRing, swingRoom, type RingPointer, type RingScene } from "./motion";
 import { measureRingScene } from "./layout";
 import { ringTraits, type RingParams } from "./params";
 import { createRingRenderer, type RingRenderer } from "./renderer";
@@ -64,19 +65,17 @@ function quality(article: HTMLElement | null): number {
 }
 
 export function runOneRing(parts: RingParts): () => void {
-  const { layer, canvas, warm, section, article, params, reducedMotion } = parts;
-  const traits = ringTraits(params.mood);
   const script = renderScript();
   if (!script) return () => {};
-  let renderer: RingRenderer | null = null;
-  try {
-    renderer = createRingRenderer(canvas, script);
-  } catch (error: unknown) {
-    if (process.env.NODE_ENV !== "production") console.warn("one-ring: no WebGL2", error);
-    renderer = null;
-  }
-  if (!renderer) return () => {};
-  const gl: RingRenderer = renderer;
+  return createRingRenderer(parts.canvas, script, (gl) => {
+    fadeIn(parts.layer);
+    return hang(parts, gl);
+  });
+}
+
+function hang(parts: RingParts, gl: RingRenderer): () => void {
+  const { layer, canvas, warm, section, article, params, reducedMotion } = parts;
+  const traits = ringTraits(params.mood);
 
   let scene: RingScene = measureRingScene(layer, section);
   const state = createRing(scene, traits, (Math.random() * 1000) | 0);
@@ -98,6 +97,7 @@ export function runOneRing(parts: RingParts): () => void {
   let disposed = false;
   let pointer: RingPointer | null = null;
   let touchUntil = 0;
+  let hovered = false;
   let scrollY = window.scrollY;
 
   function size(): void {
@@ -136,12 +136,16 @@ export function runOneRing(parts: RingParts): () => void {
     const still = stillFrame || reducedMotion;
     const pose = ringPose(state);
     const d = scene.diameter;
-    const left = pose.x - boxW / 2;
-    const top = pose.y - boxH * BOX_CY;
+    // It hangs from a point CHAIN diameters above it, so a swing carries it along an arc.
+    const arc = (pose.swing * Math.PI) / 180;
+    const px = pose.x + Math.sin(arc) * d * CHAIN * swingRoom(scene);
+    const py = pose.y - (1 - Math.cos(arc)) * d * CHAIN * swingRoom(scene);
+    const left = px - boxW / 2;
+    const top = py - boxH * BOX_CY;
     canvas.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0)`;
     const heat = still ? 0.5 : pose.heat;
     const glow = Math.round(d * 7);
-    warm.style.transform = `translate3d(${(pose.x - glow / 2).toFixed(1)}px, ${(pose.y - glow / 2).toFixed(1)}px, 0)`;
+    warm.style.transform = `translate3d(${(px - glow / 2).toFixed(1)}px, ${(py - glow / 2).toFixed(1)}px, 0)`;
     warm.style.opacity = Math.min(1, heat * heat * 0.9 + pose.flash * 0.8).toFixed(3);
     gl.draw({
       width: canvas.width,
@@ -217,6 +221,11 @@ export function runOneRing(parts: RingParts): () => void {
     }
     const p = toHero(e);
     pointer = onHero(p.x, p.y) ? { x: p.x, y: p.y, touch: false } : null;
+    const over = !reducedMotion && pointer !== null && Math.hypot(p.x - state.x, p.y - state.y) <= Math.max(44, scene.diameter * DROP_REACH);
+    if (over !== hovered) {
+      hovered = over;
+      section.style.cursor = over ? "pointer" : "";
+    }
     start();
   }
 
@@ -300,6 +309,7 @@ export function runOneRing(parts: RingParts): () => void {
 
   return () => {
     disposed = true;
+    if (hovered) section.style.cursor = "";
     stop();
     remeasure.forEach((t) => window.clearTimeout(t));
     io.disconnect();

@@ -34,8 +34,8 @@ export const BATCH_04: TitleLook[] = [
     notes:
       "Thor: Thor's face on black, cape red and lightning blue-white; its prop is Mjolnir set down on the title.",
     images: {
-      // Thor's face at centre, no hammer in frame. Fallback /dLUC0N4veThQioKZInvaxp6ChyK.jpg (Asgard).
-      backdrop: { tmdbPath: "/cgRtc2ifBS9UHa0GbSmwg1Blahe.jpg", focal: { x: 0.52, y: 0.28 } },
+      // Thor on one knee in blue lightning and flying rubble. Before: his face among four others (/cgRtc2ifBS9UHa0GbSmwg1Blahe.jpg).
+      backdrop: { tmdbPath: "/1wOu8rdvPxU1ObHi20VcRhfNpbo.jpg", focal: { x: 0.5, y: 0.3 } },
       logo: { tmdbPath: "/hMsEkmuORDx0ohIU3pAFdTVCxME.png" },
     },
     palette: {
@@ -56,22 +56,22 @@ export const BATCH_04: TitleLook[] = [
     frozenAt: "2026-12-07",
     tier: "top",
     notes:
-      "Spider-Man: Homecoming: Spider-Man crouched on the rooftop edge. Suit red accent, suit blue secondary; its prop is web strands strung from the title.",
+      "Spider-Man: Homecoming: Peter lying on a ledge over the East River in the suit, the school blazer and headphones, the city behind: a kid's summer with a mask on. Suit red accent, the blazer's yellow secondary, the river's deep blue as ground. Its prop is web strands strung from the title, kept clear of the mask.",
     images: {
-      // Crouched on the roof edge on the right, no webs. Runner-up /tPpYGm2mVecue7Bk3gNVoSPA5qn.jpg.
-      backdrop: { tmdbPath: "/7w6BrrKiJOUyoEGaNgxevkPzxL7.jpg", focal: { x: 0.72, y: 0.4 } },
+      // 1920 wide; the mask at (0.9, 0.42), his knee at (0.29, 0.2), no webs shot. Runner-up /sDClXq6niPCHY2I6wwbYw2FZUU2.jpg.
+      backdrop: { tmdbPath: "/tPpYGm2mVecue7Bk3gNVoSPA5qn.jpg", focal: { x: 0.75, y: 0.5 } },
       logo: { tmdbPath: "/dBuI6v9X484QeG3fb4oH8RJ7021.png" },
     },
     palette: {
-      accent: { l: 0.64, c: 0.21, h: 27 },
-      secondary: { l: 0.66, c: 0.14, h: 255 },
-      base: { l: 0.14, c: 0.015, h: 250 },
+      accent: { l: 0.63, c: 0.22, h: 25 },
+      secondary: { l: 0.8, c: 0.15, h: 85 },
+      base: { l: 0.165, c: 0.035, h: 245 },
     },
     layers: {
       air: [],
       light: null,
       film: null,
-      skin: { id: "web" },
+      skin: { id: "web", params: { faceX: 0.9, faceY: 0.42, faceR: 0.08 } },
     },
   },
   {

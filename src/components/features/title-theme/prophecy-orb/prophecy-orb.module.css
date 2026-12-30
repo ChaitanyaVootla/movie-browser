@@ -1,0 +1,42 @@
+/* The prophecy: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part,
+.answer,
+.moving {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.answer {
+  opacity: 0;
+  will-change: opacity;
+}
+.moving {
+  will-change: transform;
+}
+.halo {
+  position: absolute;
+  opacity: 0.4;
+  background: radial-gradient(closest-side, rgb(96 170 214 / 0.42), rgb(64 134 178 / 0.16) 45%, rgb(40 100 140 / 0) 100%);
+  will-change: opacity;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: prophecy-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes prophecy-out {
+  to {
+    opacity: 0.15;
+  }
+}

@@ -8,6 +8,7 @@
  * Coordinates: box space, origin at the box's top-left, S = the box's height.
  */
 
+import { PAINTED_ONCE } from "../kit/link";
 import { createRng } from "./chase";
 
 export interface Pt {
@@ -340,7 +341,7 @@ export function paintBox(canvas: HTMLCanvasElement, g: FluxGeometry, pad: number
   const ch = S + pad * 2;
   canvas.width = Math.max(1, Math.round(cw * dpr));
   canvas.height = Math.max(1, Math.round(ch * dpr));
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", PAINTED_ONCE);
   if (!ctx) return;
   const rng = createRng(1985);
   ctx.setTransform(dpr, 0, 0, dpr, pad * dpr, pad * dpr);

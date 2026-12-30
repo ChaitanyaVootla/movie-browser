@@ -1,0 +1,30 @@
+/* The sign: over the whole hero, never catching a click. One small canvas moved by transform; the newspaper is the browser's to move. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.news {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: go-sign-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes go-sign-out {
+  to {
+    opacity: 0.15;
+  }
+}

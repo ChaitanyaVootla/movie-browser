@@ -1,0 +1,13 @@
+/* Over the hero, under nothing it could block: input is read on window. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  overflow: hidden;
+}
+.layer canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}

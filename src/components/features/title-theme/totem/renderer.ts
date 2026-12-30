@@ -4,6 +4,7 @@
  * shadow), so the whole frame is a single cheap draw call.
  */
 
+import { whenLinked } from "../kit/link";
 import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shader";
 
 export interface TopFrame {
@@ -40,41 +41,22 @@ const LIGHT: [number, number, number] = (() => {
   return [v[0] / n, v[1] / n, v[2] / n];
 })();
 
-function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader | null {
-  const sh = gl.createShader(type);
-  if (!sh) return null;
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    if (process.env.NODE_ENV !== "production") console.warn("[totem] shader:", gl.getShaderInfoLog(sh));
-    gl.deleteShader(sh);
-    return null;
-  }
-  return sh;
+const CONTEXT: WebGLContextAttributes = {
+  alpha: true,
+  premultipliedAlpha: true,
+  antialias: false,
+  depth: false,
+  stencil: false,
+  powerPreference: "low-power",
+  preserveDrawingBuffer: false,
+};
+
+/** Calls `start` with the renderer once its shader is linked (off the main thread); what it returns is the teardown. Returns how to end it all. */
+export function createTopRenderer(canvas: HTMLCanvasElement, start: (renderer: TopRenderer) => () => void): () => void {
+  return whenLinked(canvas, CONTEXT, [[VERTEX_SHADER, FRAGMENT_SHADER]], "totem", (gl, program) => start(build(gl, program)));
 }
 
-export function createTopRenderer(canvas: HTMLCanvasElement): TopRenderer | null {
-  const gl = canvas.getContext("webgl2", {
-    alpha: true,
-    premultipliedAlpha: true,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    powerPreference: "low-power",
-    preserveDrawingBuffer: false,
-  });
-  if (!gl) return null;
-  const vs = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-  const program = gl.createProgram();
-  if (!vs || !fs || !program) return null;
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    if (process.env.NODE_ENV !== "production") console.warn("[totem] link:", gl.getProgramInfoLog(program));
-    return null;
-  }
+function build(gl: WebGL2RenderingContext, program: WebGLProgram): TopRenderer {
   const vao = gl.createVertexArray();
   const u = (name: string) => gl.getUniformLocation(program, name);
   const loc = {
@@ -118,9 +100,6 @@ export function createTopRenderer(canvas: HTMLCanvasElement): TopRenderer | null
       gl.clear(gl.COLOR_BUFFER_BIT);
     },
     dispose() {
-      gl.deleteProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
       gl.deleteVertexArray(vao);
     },
   };

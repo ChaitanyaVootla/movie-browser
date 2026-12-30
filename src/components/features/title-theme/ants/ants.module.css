@@ -1,0 +1,27 @@
+/* The trail over the hero, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: ants-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes ants-out {
+  to {
+    opacity: 0.15;
+  }
+}

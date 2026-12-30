@@ -1,5 +1,5 @@
 /**
- * A small tileable 3D noise volume for the Tesseract's energy: four
+ * A small tileable 3D noise volume for the clouds, threads, frost and flaws of the block: four
  * independent channels of seeded random values, softened with two passes of a
  * [1 2 1] blur along each axis (wrapping), then stretched back to the full
  * 0..255 range. Sampled with trilinear filtering and REPEAT, it is smooth
@@ -30,7 +30,7 @@ function blurAxis(src: Float32Array, dst: Float32Array, n: number, stride: numbe
 }
 
 /** RGBA8 voxels, x fastest, NOISE_SIZE on a side. */
-export function buildNoiseVolume(seed: number, n = NOISE_SIZE): Uint8Array {
+export function* noiseWork(seed: number, n = NOISE_SIZE): Generator<void, Uint8Array, void> {
   const rnd = mulberry(seed);
   const total = n * n * n;
   const out = new Uint8Array(total * 4);
@@ -41,6 +41,7 @@ export function buildNoiseVolume(seed: number, n = NOISE_SIZE): Uint8Array {
     for (let pass = 0; pass < 2; pass++) {
       for (const stride of [1, n, n * n]) {
         blurAxis(a, b, n, stride);
+        yield;
         const t = a;
         a = b;
         b = t;
@@ -57,4 +58,13 @@ export function buildNoiseVolume(seed: number, n = NOISE_SIZE): Uint8Array {
     for (let i = 0; i < total; i++) out[i * 4 + ch] = Math.round(((a[i] ?? 0) - lo) * k);
   }
   return out;
+}
+
+/** The same in one go. */
+export function buildNoiseVolume(seed: number, n = NOISE_SIZE): Uint8Array {
+  const work = noiseWork(seed, n);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
 }

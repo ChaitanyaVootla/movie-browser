@@ -732,6 +732,17 @@ body {
     --hero-left-fade-w: 55%;
   }
 
+  /* Upright tablets: the picture is wider than the window, so its left edge (and the fade on it) is
+     off screen and a designed title's text sat on the bare picture. The fade starts at the window's
+     edge there, reaches under the whole tagline and stays lighter. */
+  @media (min-width: 768px) and (max-aspect-ratio: 1/1) {
+    [data-title-theme] .hero-left-fade {
+      --hero-left-fade-w: 92%;
+      left: max(0px, calc(100% - 100vw));
+      opacity: 0.82;
+    }
+  }
+
   @media (min-width: 768px) {
     .hero-container {
       height: clamp(var(--hero-height-min), var(--hero-height-target), var(--hero-height-max));

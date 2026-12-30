@@ -17,6 +17,7 @@
  * control is the control's, never a turn.
  */
 
+import { fadeIn } from "../kit/link";
 import { levelTable, sandLevels, streamLength } from "./hourglass";
 import { measureTurnerScene } from "./layout";
 import { applyT } from "./math3";
@@ -72,16 +73,14 @@ function quality(article: HTMLElement | null): number {
 }
 
 export function runTimeTurner(parts: TurnerParts): () => void {
+  return createTurnerRenderer(parts.canvas, (gl) => {
+    fadeIn(parts.layer);
+    return hang(parts, gl);
+  });
+}
+
+function hang(parts: TurnerParts, gl: TurnerRenderer): () => void {
   const { layer, canvas, section, article, params, reducedMotion } = parts;
-  let renderer: TurnerRenderer | null = null;
-  try {
-    renderer = createTurnerRenderer(canvas);
-  } catch (error: unknown) {
-    if (process.env.NODE_ENV !== "production") console.warn("time-turner: no WebGL2", error);
-    renderer = null;
-  }
-  if (!renderer) return () => {};
-  const gl: TurnerRenderer = renderer;
   const table = levelTable();
 
   let scene: TurnerScene = measureTurnerScene(layer, section);

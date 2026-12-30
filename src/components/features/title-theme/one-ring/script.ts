@@ -10,6 +10,8 @@
  * of them (the heat bleeding under the metal).
  */
 
+import { PAINTED_ONCE } from "../kit/link";
+
 export const SCRIPT_WIDTH = 1024;
 export const SCRIPT_HEIGHT = 64;
 
@@ -170,7 +172,7 @@ export function renderScript(seed = 1954): Uint8Array | null {
   const sharp = document.createElement("canvas");
   sharp.width = W;
   sharp.height = H;
-  const sc = sharp.getContext("2d");
+  const sc = sharp.getContext("2d", PAINTED_ONCE);
   if (!sc) return null;
   const { path } = buildScriptPath(seed);
   sc.fillStyle = "#000";
@@ -184,7 +186,7 @@ export function renderScript(seed = 1954): Uint8Array | null {
   const glow = document.createElement("canvas");
   glow.width = W;
   glow.height = H;
-  const gc = glow.getContext("2d");
+  const gc = glow.getContext("2d", PAINTED_ONCE);
   if (!gc) return null;
   gc.fillStyle = "#000";
   gc.fillRect(0, 0, W, H);

@@ -1,0 +1,17 @@
+/** Runs a long calculation a few milliseconds at a time, between the page's own work. Returns how to stop it. */
+export function piecemeal<T>(work: Generator<void, T, void>, done: (result: T) => void, slice = 6): () => void {
+  let timer = 0;
+  const go = () => {
+    const until = performance.now() + slice;
+    do {
+      const r = work.next();
+      if (r.done) {
+        done(r.value);
+        return;
+      }
+    } while (performance.now() < until);
+    timer = window.setTimeout(go, 0);
+  };
+  timer = window.setTimeout(go, 0);
+  return () => window.clearTimeout(timer);
+}

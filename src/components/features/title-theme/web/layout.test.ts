@@ -77,6 +77,27 @@ describe("web scene", () => {
     }
   });
 
+  it("a mask at the picture's right end on a phone: the right lines go under it and up past it", () => {
+    const face = { x: 351, y: 92, r: 48 };
+    const s = webScene({
+      ...desk,
+      width: 390,
+      height: 450,
+      phone: true,
+      logo: { left: 65, top: 187, width: 260, height: 63 },
+      perch: Array.from({ length: 8 }, (_, k) => ({ x: 70 + k * 34, y: 189 })),
+      nav: [],
+      face,
+    });
+    expect(s.plan).toHaveLength(6);
+    for (const p of s.plan) {
+      const a = anchorPoint(s, p.a);
+      const b = anchorPoint(s, p.b);
+      if (!a || !b) throw new Error("anchor");
+      expect(segmentHitsCircle(a, b, face)).toBe(false);
+    }
+  });
+
   it("works without the logo's pixels (letters spread over the box) and without a logo", () => {
     expect(webScene({ ...desk, perch: null, gap: null }).plan.length).toBe(4);
     expect(webScene({ ...desk, logo: null }).plan).toHaveLength(0);

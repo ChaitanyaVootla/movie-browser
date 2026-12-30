@@ -1,0 +1,44 @@
+/* The lake lies in the hero's text layer: under the title and the text, over the picture. Input is read on window. */
+.lake,
+.gold {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.lake {
+  z-index: -1;
+}
+/* The lamps' light on the letters lies on the letters. */
+.gold {
+  z-index: 1;
+}
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+}
+/* A phone: the text layer starts under the 16:9 picture (pulled up 2rem); the lake reaches back up to the picture's top. */
+@media (max-width: 767.98px) {
+  .lake,
+  .gold {
+    top: calc(-56.25vw + 2rem);
+  }
+}
+/* It goes with the hero when the page is scrolled on. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .lake,
+    .gold {
+      animation: night-lights-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 620px;
+    }
+  }
+}
+@keyframes night-lights-out {
+  to {
+    opacity: 0.15;
+  }
+}

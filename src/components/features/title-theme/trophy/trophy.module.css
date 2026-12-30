@@ -1,0 +1,126 @@
+/* The cup: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.cup,
+.mirror {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.cup {
+  will-change: transform;
+}
+/* The bare wall left of the class: light may fall here, never on a face. */
+.wall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, #000 40%, rgb(0 0 0 / 0.5) 49%, transparent 58%);
+}
+/* The pool next door on that wall: two sheets of the same water sliding over each other, gone before the tagline. */
+.pool {
+  position: absolute;
+  inset: 0 0 36% 0;
+  overflow: hidden;
+  opacity: 0.2;
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.55), #000 34%, transparent);
+}
+.water {
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* Four tiles across, three down (pool.ts); it slides by exactly one. */
+  width: 1480px;
+  height: 720px;
+}
+.water + .water {
+  opacity: 0.75;
+}
+/* The light goes round above the words: little of it is left at the tagline, less at the ratings. */
+.round {
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(180deg, #000 60%, rgb(0 0 0 / 0.3) 74%, rgb(0 0 0 / 0.12) 82%);
+}
+.beam {
+  position: absolute;
+  left: 0;
+  top: -45%;
+  width: 46%;
+  height: 190%;
+  opacity: 0;
+  /* Closed on every side: no edge of the box may ever show. */
+  background: radial-gradient(closest-side, rgb(58 116 255 / 0.36), rgb(34 88 255 / 0.22) 34%, rgb(16 60 220 / 0.07) 68%, transparent);
+  will-change: transform, opacity;
+}
+.flash {
+  position: absolute;
+  margin: -420px 0 0 -420px;
+  width: 840px;
+  height: 840px;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgb(236 240 255 / 0.5), rgb(190 204 240 / 0.2) 38%, transparent);
+  will-change: opacity;
+}
+.shade {
+  position: absolute;
+  background: radial-gradient(closest-side, rgb(0 3 8 / 0.8), rgb(0 3 8 / 0.4) 60%, transparent);
+}
+:global([data-fx-quality="3"]) .layer .water {
+  animation-play-state: paused;
+}
+/* A phone has the class above the title: the wall there is the dark band the title stands on. */
+@media (max-width: 767px) {
+  .pool {
+    inset: 36% 0 36% 0;
+    mask-image: linear-gradient(180deg, transparent, #000 40%, transparent);
+  }
+  .water {
+    width: 880px;
+    height: 420px;
+  }
+  .wall {
+    mask-image: linear-gradient(180deg, transparent 38%, #000 56%);
+  }
+  .round {
+    mask-image: linear-gradient(180deg, #000 54%, rgb(0 0 0 / 0.3) 63%, rgb(0 0 0 / 0.1) 72%);
+  }
+  .beam {
+    width: 96%;
+  }
+  .flash {
+    margin: -160px 0 0 -160px;
+    width: 320px;
+    height: 320px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .water {
+    animation: trophy-water 31s linear infinite;
+  }
+  .water + .water {
+    animation: trophy-water 23s linear infinite reverse;
+  }
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: trophy-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes trophy-water {
+  to {
+    transform: translate3d(-25%, -33.3333%, 0);
+  }
+}
+@keyframes trophy-out {
+  to {
+    opacity: 0.15;
+  }
+}

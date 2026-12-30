@@ -1,0 +1,37 @@
+/* The anemone and the swim: over the hero, never catching a click. Only the two light sheets move by CSS. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.rays {
+  position: absolute;
+  left: -8%;
+  top: -12%;
+  width: 55%;
+  height: 128%;
+  opacity: 0;
+  transform-origin: 62% 0;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: anemone-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes anemone-out {
+  to {
+    opacity: 0.15;
+  }
+}

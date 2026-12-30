@@ -1,0 +1,23 @@
+/* Like the surface under it: below the title and the texts. Seen as soon as the block has its place. */
+.figures {
+  position: absolute;
+  z-index: -1;
+  max-width: none;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Scrolling away from the hero: it goes with the page, like the surface. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .figures {
+      animation: figures-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 640px;
+    }
+  }
+}
+@keyframes figures-out {
+  to {
+    opacity: 0.15;
+  }
+}

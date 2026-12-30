@@ -1,0 +1,29 @@
+/* The leaves lie in front of the letters' feet; they never lie on the text, so nothing has to be clickable through them. Input is read on window. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  overflow: hidden;
+}
+.layer canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+}
+/* It goes with the hero when the page is scrolled on. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: leaf-pile-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 620px;
+    }
+  }
+}
+@keyframes leaf-pile-out {
+  to {
+    opacity: 0.15;
+  }
+}

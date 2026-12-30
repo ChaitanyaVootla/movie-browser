@@ -1,0 +1,20 @@
+/*
+ * The whole hero belongs to it, but it never catches a click. It must not fade as a whole (not on scroll either):
+ * while space is bent it covers the page's own logo and photograph, and they would show through.
+ */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.room {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: opacity;
+}
+.atom {
+  position: absolute;
+}

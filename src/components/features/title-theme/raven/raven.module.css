@@ -1,5 +1,4 @@
-/* Game of Thrones' raven: over the whole hero section (it stands on the logo
-   and flies above it), never catching a click. */
+/* Game of Thrones' raven: over the whole hero (he stands on the title and flies through the picture), never catching a click. */
 .layer {
   position: absolute;
   inset: 0;

@@ -19,6 +19,7 @@
  * control is the control's, never a choosing.
  */
 
+import { fadeIn } from "../kit/link";
 import { buildCup, type CupMaps } from "./cup";
 import {
   choose,
@@ -74,16 +75,14 @@ function quality(article: HTMLElement | null): number {
 }
 
 export function runGobletFire(parts: GobletParts): () => void {
+  return createGobletRenderer(parts.canvas, (gl) => {
+    fadeIn(parts.layer);
+    return burn(parts, gl);
+  });
+}
+
+function burn(parts: GobletParts, gl: GobletRenderer): () => void {
   const { layer, canvas, glow, glowRed, section, article, params, reducedMotion } = parts;
-  let renderer: GobletRenderer | null = null;
-  try {
-    renderer = createGobletRenderer(canvas);
-  } catch (error: unknown) {
-    if (process.env.NODE_ENV !== "production") console.warn("goblet-fire: no WebGL2", error);
-    renderer = null;
-  }
-  if (!renderer) return () => {};
-  const gl: GobletRenderer = renderer;
   const seed = parts.seed ?? (Math.random() * 1e6) | 0;
   const flame = createFlame(seed);
   const scrapView = createScrapView(parts.scrap, mulberry32(seed + 1));

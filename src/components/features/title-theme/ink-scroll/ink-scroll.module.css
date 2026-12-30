@@ -1,0 +1,21 @@
+/* Over the title and the texts, for the smoke. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  overflow: hidden;
+  pointer-events: none;
+}
+.smoke {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+}
+/* In the hero's text layer: under the title and the texts, over the page's picture. */
+.paper {
+  position: absolute;
+  z-index: -1;
+  max-width: none;
+  pointer-events: none;
+}

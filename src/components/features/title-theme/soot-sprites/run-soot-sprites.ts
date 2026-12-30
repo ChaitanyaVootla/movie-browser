@@ -60,7 +60,7 @@ interface SootDebug {
 
 export function runSootSprites({ layer, canvas, ctx, params, reducedMotion, candyAt }: SootParts): () => void {
   let disposed = false;
-  const hero = layer.parentElement ?? layer;
+  const hero = layer.closest("section") ?? layer.parentElement ?? layer;
   const article = layer.closest<HTMLElement>("[data-title-theme]");
   const debug: SootDebug | null =
     process.env.NODE_ENV !== "production"

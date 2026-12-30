@@ -116,6 +116,33 @@ describe("canvas + loop timing", () => {
     expect(tooSoon(1010, 1000, frameBudgetMs(0))).toBe(true);
     expect(tooSoon(1016, 1000, frameBudgetMs(0))).toBe(false);
     expect(tooSoon(5, 0, 16)).toBe(false);
+  });
+
+  it.each([
+    [60, 60, 30],
+    [75, 75, 25],
+    [90, 45, 30],
+    [120, 60, 30],
+    [144, 72, 28.8],
+    [165, 55, 33],
+    [240, 60, 30],
+  ])("on a %i Hz screen draws %f fps, and %f at level 2", (hz, full, cheap) => {
+    const drawn = (level: number) => {
+      let last = 0;
+      let frames = 0;
+      for (let i = 1; i <= hz * 10; i++) {
+        const now = 1000 + (i * 1000) / hz;
+        if (tooSoon(now, last, frameBudgetMs(level))) continue;
+        last = now;
+        frames++;
+      }
+      return frames / 10;
+    };
+    expect(Math.abs(drawn(0) - full)).toBeLessThan(0.2);
+    expect(Math.abs(drawn(2) - cheap)).toBeLessThan(0.2);
+  });
+
+  it("steps the simulation by real time", () => {
     expect(stepSeconds(1000, 0)).toBeCloseTo(1 / 60);
     expect(stepSeconds(1200, 1000)).toBe(0.05);
   });

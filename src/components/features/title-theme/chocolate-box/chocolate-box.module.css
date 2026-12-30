@@ -1,0 +1,7 @@
+/* Only for measuring and input: the picture itself is a canvas beside the still. */
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}

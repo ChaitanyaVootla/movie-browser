@@ -7,11 +7,11 @@
 import type { SkinParams } from "../skin-params";
 
 export interface TesseractParams {
-  /** 0.7..1.5 [1]: the cube's size multiplier (edge 11.5% of the hero's height at 1). */
+  /** 0.7..1.5 [1]: the block's size (edge 24 % of the hero's height at 1). */
   size: number;
-  /** 0.5..1.5 [1]: how bright the energy inside burns (and how far its light falls). */
+  /** 0.5..1.5 [1]: how bright it burns inside and on the picture. */
   energy: number;
-  /** 0..10000 [24428]: seeds the surge timing and the arcs, so a visit looks the same. */
+  /** 0..10000 [24428]: seeds its flaws, the crumbs round it and when it moves by itself. */
   seed: number;
 }
 

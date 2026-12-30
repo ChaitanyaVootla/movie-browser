@@ -16,7 +16,8 @@ const TAU = Math.PI * 2;
 /** The sprite's box round the hook point, in hat widths: left, top, width, height. */
 export const HAT_BOX = { left: -0.56, top: -0.3, width: 1.12, height: 0.62 };
 
-const FELT = { light: "#a8743f", mid: "#84552a", dark: "#5a3618", deep: "#35200d" };
+/** The red-brown of the one he wears in the picture, in open daylight. */
+const FELT = { light: "#ad6640", mid: "#86452a", dark: "#562819", deep: "#33170d" };
 
 function brimPath(ctx: Ctx, S: number): void {
   const p = (x: number, y: number): [number, number] => [x * S, y * S];
@@ -121,7 +122,7 @@ export function paintHat(ctx: Ctx, S: number, seed: number): void {
   // The crown.
   crownPath(ctx, S);
   const cg = ctx.createLinearGradient(-0.24 * S, -0.2 * S, 0.26 * S, 0.1 * S);
-  cg.addColorStop(0, "#b07d47");
+  cg.addColorStop(0, "#b56c44");
   cg.addColorStop(0.4, FELT.mid);
   cg.addColorStop(1, FELT.dark);
   ctx.fillStyle = cg;
@@ -164,9 +165,9 @@ export function paintHat(ctx: Ctx, S: number, seed: number): void {
   ctx.bezierCurveTo(...p(0.15, 0.21), ...p(-0.15, 0.21), ...p(-0.24, 0.16));
   ctx.closePath();
   const band = ctx.createLinearGradient(-0.24 * S, 0, 0.24 * S, 0);
-  band.addColorStop(0, "#4a2c13");
-  band.addColorStop(0.35, "#5b3719");
-  band.addColorStop(1, "#22130a");
+  band.addColorStop(0, "#4a2414");
+  band.addColorStop(0.35, "#5b2e1a");
+  band.addColorStop(1, "#22100a");
   ctx.fillStyle = band;
   ctx.fill();
   ctx.strokeStyle = "rgba(226, 198, 150, 0.6)";

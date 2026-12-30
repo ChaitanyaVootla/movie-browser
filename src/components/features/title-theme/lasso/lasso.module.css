@@ -1,0 +1,52 @@
+/* The lasso over the hero, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part,
+.lit,
+.breathe {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.coil {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.lit {
+  opacity: 0;
+}
+.breathe {
+  opacity: 0.85;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Opacity only: the compositor runs it, the prop's loop stays asleep. */
+  .breathe {
+    animation: lasso-breathe 3.4s ease-in-out infinite alternate;
+  }
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: lasso-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes lasso-breathe {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes lasso-out {
+  to {
+    opacity: 0.15;
+  }
+}

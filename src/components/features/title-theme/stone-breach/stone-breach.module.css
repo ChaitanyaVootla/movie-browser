@@ -1,0 +1,28 @@
+/* The layer only listens (on window) and measures; the wall's canvas lies in the hero's text layer, under the words. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wall {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  visibility: hidden;
+  max-width: none;
+}
+/* It goes with the hero when the page is scrolled on. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .wall {
+      animation: stone-breach-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 620px;
+    }
+  }
+}
+@keyframes stone-breach-out {
+  to {
+    opacity: 0.15;
+  }
+}

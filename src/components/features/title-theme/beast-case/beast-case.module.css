@@ -1,0 +1,37 @@
+/* The case on the wet street and what gets out of it: over the photograph and its fades, under every word, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.stage,
+.glow {
+  position: absolute;
+  pointer-events: none;
+}
+/* In the hero's content (its own stacking context): over that layer's ground, under the title and the text. */
+.stage {
+  z-index: -1;
+}
+/* The case's gold on the letters: their own shape, lit from the side the case stands on. */
+.glow {
+  z-index: 1;
+  background: radial-gradient(120% 190% at 112% 96%, rgb(255 206 120 / 0.95) 0%, rgb(255 168 64 / 0.7) 26%, rgb(214 112 28 / 0.38) 52%, rgb(120 52 12 / 0) 88%);
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .stage {
+      animation: beast-case-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes beast-case-out {
+  to {
+    opacity: 0.15;
+  }
+}

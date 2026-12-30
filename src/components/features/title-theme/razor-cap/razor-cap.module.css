@@ -1,0 +1,54 @@
+/* The cap: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.cap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.soot {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+/* The cap's shade on the letter that holds it. */
+.shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: radial-gradient(closest-side, rgb(0 6 6 / 0.85), rgb(0 6 6 / 0.55) 55%, transparent);
+}
+/* Light off a ground edge: a tight core and one long, one short streak. */
+.star {
+  position: absolute;
+  left: -90px;
+  top: -90px;
+  width: 180px;
+  height: 180px;
+  opacity: 0;
+  background:
+    radial-gradient(closest-side, rgb(236 246 240 / 0.95), rgb(200 226 220 / 0.32) 7%, rgb(150 190 186 / 0.09) 22%, transparent 60%),
+    radial-gradient(50% 0.9% at 50% 50%, rgb(232 246 240 / 0.95), transparent),
+    radial-gradient(0.8% 26% at 50% 50%, rgb(232 246 240 / 0.8), transparent);
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: razor-cap-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes razor-cap-out {
+  to {
+    opacity: 0.15;
+  }
+}

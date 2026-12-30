@@ -53,6 +53,25 @@ export function sizeCanvas(
 }
 
 /**
+ * Ends an element that reaches the hero's last row on the same soft edge as the page's picture (`--hero-fx-edge-mask`,
+ * DESIGN.md -> Hero fades). Without it our ground, wall or water stops in a hard line beside a picture that fades out.
+ * `gap`: how far its lower edge lies above the hero's; one that ends well above the fade is left as it is.
+ */
+export function endWithHero(el: HTMLElement, heroHeight: number, gap = 0): void {
+  const reaches = gap < heroHeight * 0.22;
+  const set = (name: string, value: string) => {
+    for (const p of ["-webkit-mask-", "mask-"]) {
+      if (reaches) el.style.setProperty(p + name, value);
+      else el.style.removeProperty(p + name);
+    }
+  };
+  set("image", "var(--hero-fx-edge-mask)");
+  set("size", `100% ${heroHeight}px`);
+  set("position", `left 0 bottom ${gap === 0 ? 0 : -gap}px`);
+  set("repeat", "no-repeat");
+}
+
+/**
  * Writes a style property only when its value changed (a frame writes only what
  * moved, so nothing invalidates style needlessly). Keep one per element+property.
  */

@@ -1,0 +1,13 @@
+/* The layer only listens (on window) and measures. The wall's canvas lies in the hero's text layer, under the text. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wall {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  visibility: hidden;
+  max-width: none;
+}

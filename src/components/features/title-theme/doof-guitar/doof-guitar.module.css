@@ -1,0 +1,85 @@
+/* The guitar on its cords and the storm's own canvas over the whole hero (the photograph's lies inside the backdrop). Never catches a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  overflow: hidden;
+}
+.rig {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.front {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+.rig > canvas:first-child {
+  position: static;
+  display: block;
+}
+.cord {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+.pilot {
+  position: absolute;
+  transform-origin: 42% 62%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pilot {
+    animation: doof-pilot 2.9s linear infinite;
+  }
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: doof-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+/* The wind at a small gas flame: it never does the same thing twice in a row. */
+@keyframes doof-pilot {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  9% {
+    transform: scale(1.06, 0.8) skewX(9deg);
+  }
+  17% {
+    transform: scale(0.95, 1.12) skewX(-4deg);
+  }
+  31% {
+    transform: scale(1.02, 0.92) skewX(6deg);
+  }
+  38% {
+    transform: scale(1.1, 0.68) skewX(16deg);
+  }
+  52% {
+    transform: scale(0.94, 1.16) skewX(-6deg);
+  }
+  69% {
+    transform: scale(1, 0.95) skewX(3deg);
+  }
+  81% {
+    transform: scale(1.04, 0.76) skewX(12deg);
+  }
+}
+@keyframes doof-out {
+  to {
+    opacity: 0.15;
+  }
+}

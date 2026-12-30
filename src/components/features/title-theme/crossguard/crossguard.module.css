@@ -1,0 +1,42 @@
+/* The crossguard saber: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.light {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: opacity;
+}
+/* Light on the snow is added to it, not laid over it. */
+.red {
+  mix-blend-mode: plus-lighter;
+}
+.saber {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: crossguard-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes crossguard-out {
+  to {
+    opacity: 0.15;
+  }
+}

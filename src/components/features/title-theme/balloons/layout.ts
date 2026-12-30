@@ -5,6 +5,8 @@
  * the faces in the backdrop to keep clear of. `balloonScene` is pure.
  */
 
+import { loadReadableCopy, readAlpha } from "../kit";
+
 export const PHONE_WIDTH = 768;
 /** Desktop navbar height (DESIGN.md: exactly 64px). */
 const NAVBAR = 64;
@@ -258,8 +260,8 @@ function parsePos(raw: string): { x: number; y: number } {
 }
 
 export interface LogoShape {
-  /** The logo image's URL (for the alpha mask) and its drawn glyph box. */
-  src: string;
+  /** The logo on screen (its alpha is read from a CORS copy) and its drawn glyph box. */
+  shown: HTMLImageElement;
   box: Rect;
 }
 
@@ -276,37 +278,17 @@ export function measureLogo(layer: HTMLElement, section: HTMLElement): LogoShape
   const pos = parsePos(cs.objectPosition);
   const a = imagePoint(box, { w: img.naturalWidth, h: img.naturalHeight }, fit, pos, 0, 0);
   const b = imagePoint(box, { w: img.naturalWidth, h: img.naturalHeight }, fit, pos, 1, 1);
-  return { src: img.currentSrc || img.src, box: { left: a.x, top: a.y, width: b.x - a.x, height: b.y - a.y } };
+  return { shown: img, box: { left: a.x, top: a.y, width: b.x - a.x, height: b.y - a.y } };
 }
 
 /** Loads the logo again with CORS and reads its alpha; resolves null if it cannot (a tainted canvas, an error). */
-export function loadLogoProfile(shape: LogoShape): Promise<Profile | null> {
-  return new Promise((resolve) => {
-    const im = new Image();
-    im.crossOrigin = "anonymous";
-    im.decoding = "async";
-    im.onload = () => {
-      try {
-        const w = Math.max(2, Math.min(400, Math.round(shape.box.width)));
-        const h = Math.max(2, Math.round((w * im.naturalHeight) / Math.max(1, im.naturalWidth)));
-        const c = document.createElement("canvas");
-        c.width = w;
-        c.height = h;
-        const ctx = c.getContext("2d", { willReadFrequently: true });
-        if (!ctx) return resolve(null);
-        ctx.drawImage(im, 0, 0, w, h);
-        const data = ctx.getImageData(0, 0, w, h).data;
-        const alpha = new Uint8ClampedArray(w * h);
-        for (let i = 0; i < w * h; i++) alpha[i] = data[i * 4 + 3];
-        resolve(profileFromAlpha(alpha, w, h, shape.box));
-      } catch (error: unknown) {
-        void error;
-        resolve(null);
-      }
-    };
-    im.onerror = () => resolve(null);
-    im.src = shape.src;
-  });
+export async function loadLogoProfile(shape: LogoShape): Promise<Profile | null> {
+  const im = await loadReadableCopy(shape.shown, "balloons");
+  if (!im) return null;
+  const w = Math.max(2, Math.min(400, Math.round(shape.box.width)));
+  const h = Math.max(2, Math.round((w * im.naturalHeight) / Math.max(1, im.naturalWidth)));
+  const alpha = readAlpha(im, w, h);
+  return alpha ? profileFromAlpha(alpha, w, h, shape.box) : null;
 }
 
 /** The faces in the backdrop, in layer space. */

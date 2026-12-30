@@ -45,7 +45,7 @@ const backdrop = z
   .object({ tmdbPath: z.string().startsWith("/"), focal: z.object({ x: unit, y: unit }).optional() })
   .strict();
 const logo = z
-  .object({ tmdbPath: z.string().startsWith("/"), scale: z.number().min(0.6).max(1.4).optional() })
+  .object({ tmdbPath: z.string().startsWith("/"), scale: z.number().min(0.6).max(1.4).optional(), stretch: z.boolean().optional() })
   .strict();
 const skin = z
   .object({

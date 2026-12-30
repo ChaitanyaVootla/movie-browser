@@ -1,0 +1,19 @@
+/* The layer only listens (on window) and measures. The curtain's canvas lies in the hero's text layer, under the text; the
+   night's lies under the still, whose edges melt into it. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cloth {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  visibility: hidden;
+  max-width: none;
+}
+.night {
+  position: absolute;
+  pointer-events: none;
+  max-width: none;
+}

@@ -3,12 +3,16 @@
  * in hero CSS px, angles in degrees), so it is unit-tested without a browser.
  *
  * The motion is the likeness: the Ring is heavy and wants to be found.
- * - It hangs almost still on an unseen chain: a slow breath (scale ±1.5% over
- *   5 s), one turn round its own axis in 30 s (the writing travels round),
- *   and a slow twist on the chain that every 20 to 30 s it undoes with one
- *   deliberate quarter turn back to face the viewer.
+ * - It swings on an unseen chain, never quite the same twice, breathes (scale
+ *   ±1.5% over 5 s), turns round its own axis in 16 s (the writing travels
+ *   round), and twists slowly on the chain; every 20 to 30 s it undoes that
+ *   with one deliberate quarter turn back to face the viewer.
+ * - It calls (owner, Dec 25 2026: "ring can move more to let the user know to
+ *   interact"): 2.2 s in, then every 13 to 19 s while nobody is near, it lunges
+ *   at the viewer, spins once round on the chain with its writing ablaze, and
+ *   swings itself out.
  * - It comes to you: with a pointer on the hero it leans and drifts toward it
- *   (at most 30 px/s, at most 60 px from home), and the writing wakes as the
+ *   (at most 80 px/s, at most 60 px from home), and the writing wakes as the
  *   pointer nears; taken away, the letters cool over 2 s and it goes home.
  * - Dropped, it falls with weight, lands flat with a dead stop (no bounce),
  *   lies 2.5 s glowing faintly, then lifts back to its place.
@@ -73,6 +77,11 @@ export interface RingState {
   twistDir: 1 | -1;
   cycleEnd: number;
   turn: { from: number; to: number; start: number } | null;
+  /** When the running call began, or null; and when the next one is due. */
+  call: number | null;
+  nextCall: number;
+  /** How much of the swing on the chain is let through: 1 hanging, 0 falling or lying. */
+  sway: number;
   /** Scroll turn (a damped spring following the scroll). */
   scrollYaw: number;
   scrollYawVel: number;
@@ -97,7 +106,8 @@ export interface RingPose {
   yaw: number;
   /** Plane tilt: HANG_TILT hanging, -90 lying flat; plus the lean toward the pointer. */
   tilt: number;
-  /** Small pendulum roll, degrees. */
+  /** Swing on the chain, degrees (the runner moves it along that arc), and the roll that goes with it. */
+  swing: number;
   roll: number;
   /** Turn about its own axis, degrees. */
   spin: number;
@@ -110,7 +120,7 @@ export interface RingPose {
 export const BREATH_PERIOD = 5;
 export const BREATH_AMOUNT = 0.015;
 /** One turn about its own axis. */
-export const SPIN_PERIOD = 30;
+export const SPIN_PERIOD = 16;
 /** The chain's slow twist, deg/s, and how far it may twist before it turns back. */
 export const TWIST_RATE = 1.8;
 export const TWIST_MAX = 62;
@@ -120,8 +130,17 @@ export const TURN_SECONDS = 3.2;
 export const CYCLE_MIN = 20;
 export const CYCLE_MAX = 30;
 /** The pull toward the pointer. */
-export const DRIFT_SPEED = 30;
+export const DRIFT_SPEED = 80;
 export const DRIFT_MAX = 60;
+/** The call: when the first one comes, how long one takes, and the wait between them. */
+export const CALL_FIRST = 2.2;
+export const CALL_SECONDS = 4.6;
+export const CALL_MIN = 13;
+export const CALL_MAX = 19;
+/** How much nearer it comes at the peak of a call. */
+export const CALL_LUNGE = 0.2;
+/** Length of the unseen chain, in Ring diameters. */
+export const CHAIN = 1.9;
 /** The letters cool from full blaze to nothing in this long. */
 export const COOL_SECONDS = 2;
 export const HEAT_RISE = 0.35;
@@ -155,6 +174,39 @@ export function cycleLength(seed: number, i: number): number {
   return CYCLE_MIN + (CYCLE_MAX - CYCLE_MIN) * hash01(seed, i);
 }
 
+export function callWait(seed: number, i: number): number {
+  return CALL_MIN + (CALL_MAX - CALL_MIN) * hash01(seed + 7, i);
+}
+
+/** Swing on the chain at time `t`, degrees: two slow periods that never line up, plus the call dying away. */
+export function swingAt(t: number, call: number | null): number {
+  const rest = 3.1 * Math.sin((t / 4.3) * Math.PI * 2) + 1.3 * Math.sin((t / 7.1) * Math.PI * 2 + 1);
+  if (call === null) return rest;
+  const p = t - call;
+  const out = 1 - smoothstep(CALL_SECONDS - 1.2, CALL_SECONDS, p);
+  return rest + 13 * Math.exp(-0.75 * p) * Math.sin(p * 0.62 * Math.PI * 2) * smoothstep(0, 0.25, p) * out;
+}
+
+/**
+ * How much of the arc there is room for, 0..1: on a phone the Ring hangs
+ * between the title and the edge of the screen and must not swing into either.
+ */
+export function swingRoom(scene: RingScene): number {
+  const r = (scene.diameter / 2) * (1 + CALL_LUNGE * 0.5);
+  const right = scene.width - scene.homeX - r;
+  const beside = scene.logo !== null && scene.homeX > scene.logo.left + scene.logo.width;
+  const left = beside && scene.logo ? scene.homeX - r - (scene.logo.left + scene.logo.width) : scene.homeX - r;
+  const widest = scene.diameter * CHAIN * Math.sin((12 * Math.PI) / 180);
+  return clamp(Math.min(left, right) / widest, 0.12, 1);
+}
+
+/** What a call adds `p` seconds in: how far it has come at the viewer (0..1) and its one quick turn, degrees. */
+export function callPose(p: number): { near: number; turn: number } {
+  const near = smoothstep(0, 0.42, p) * (1 - smoothstep(0.75, 2.1, p));
+  const k = clamp((p - 0.12) / 2.6, 0, 1);
+  return { near, turn: 360 * (1 - (1 - k) ** 3) };
+}
+
 export function createRing(scene: RingScene, traits: RingTraits, seed = 1): RingState {
   return {
     mode: "hang",
@@ -170,6 +222,9 @@ export function createRing(scene: RingScene, traits: RingTraits, seed = 1): Ring
     // The first turn comes sooner, so a visitor sees one.
     cycleEnd: 11,
     turn: null,
+    call: null,
+    nextCall: CALL_FIRST,
+    sway: 0,
     scrollYaw: 0,
     scrollYawVel: 0,
     leanYaw: 0,
@@ -277,6 +332,15 @@ export function stepRing(s: RingState, dt: number, scene: RingScene, traits: Rin
     }
   }
 
+  // ---- the call: only while it hangs and nobody has woken it ----
+  s.sway += ((s.mode === "hang" ? 1 : 0) - s.sway) * (1 - Math.exp(-dt / (s.mode === "hang" ? 0.6 : 0.12)));
+  if (s.call !== null && t - s.call >= CALL_SECONDS) s.call = null;
+  if (s.mode !== "hang") s.nextCall = Math.max(s.nextCall, t + CALL_MIN * 0.6);
+  else if (s.call === null && t >= s.nextCall) {
+    if (s.heat < 0.45) s.call = t;
+    s.nextCall = t + callWait(s.seed, Math.round(t));
+  }
+
   // ---- scroll turns it, like a ring on a chain (a little overshoot) ----
   const target = input.scrollY * SCROLL_YAW;
   const k = 14;
@@ -288,6 +352,7 @@ export function stepRing(s: RingState, dt: number, scene: RingScene, traits: Rin
   let heatTarget = traits.baseHeat;
 
   if (s.mode === "hang") {
+    if (s.call !== null && t - s.call < 1.5) heatTarget = 1;
     const [tx, ty] = driftTarget(scene, pointer);
     [s.ox, s.oy] = approach(s.ox, s.oy, tx, ty, DRIFT_SPEED, dt);
     s.x = scene.homeX + s.ox;
@@ -355,15 +420,17 @@ export function stepRing(s: RingState, dt: number, scene: RingScene, traits: Rin
 /** The pose to draw at the state's current time. */
 export function ringPose(s: RingState): RingPose {
   const t = s.time;
-  const hanging = s.mode === "hang" ? 1 : 0;
+  const { near, turn } = s.call === null ? { near: 0, turn: 0 } : callPose(t - s.call);
+  const swing = s.sway * swingAt(t, s.call);
   const breath = 1 + BREATH_AMOUNT * Math.sin((t / BREATH_PERIOD) * Math.PI * 2);
   return {
     x: s.x,
     y: s.y,
-    scale: breath,
-    yaw: s.twist + s.scrollYaw + s.leanYaw,
+    scale: breath * (1 + CALL_LUNGE * near * s.sway),
+    yaw: s.twist + s.scrollYaw + s.leanYaw + turn,
     tilt: s.tilt + s.leanPitch,
-    roll: hanging * 1.1 * Math.sin((t / 6.3) * Math.PI * 2),
+    swing,
+    roll: -swing,
     spin: ((t / SPIN_PERIOD) * 360) % 360,
     heat: s.heat,
     flash: s.flash,
@@ -377,6 +444,7 @@ export function isLively(s: RingState, pointerActive: boolean): boolean {
     s.mode !== "hang" ||
     pointerActive ||
     s.turn !== null ||
+    s.call !== null ||
     Math.abs(s.scrollYawVel) > 2 ||
     s.flash > 0
   );

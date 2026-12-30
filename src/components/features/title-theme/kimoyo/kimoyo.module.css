@@ -1,0 +1,27 @@
+/* The bracelet: over the whole hero, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 700ms ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: kimoyo-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes kimoyo-out {
+  to {
+    opacity: 0.15;
+  }
+}

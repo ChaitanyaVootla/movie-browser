@@ -1,0 +1,31 @@
+/* Under the page's words, over its picture; gone with the hero when the page scrolls. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.works,
+.letter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+}
+.works {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .works {
+      animation: brass-works-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 40px 520px;
+    }
+  }
+}
+@keyframes brass-works-out {
+  to {
+    opacity: 0.1;
+  }
+}

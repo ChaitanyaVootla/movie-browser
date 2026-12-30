@@ -1,0 +1,76 @@
+/* The box that holds the spell: over the whole hero, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sky {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+.body {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  transition: opacity 700ms ease-out;
+}
+.air,
+.halo,
+.glow {
+  position: absolute;
+  inset: 0;
+}
+.halo {
+  opacity: 0.3;
+}
+.glow {
+  background:
+    radial-gradient(38% 38% at 44% 56%, rgb(255 158 54 / 0.42), transparent 100%),
+    radial-gradient(50% 50% at 54% 47%, rgb(124 62 255 / 0.55), transparent 96%);
+}
+.box {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .air {
+    animation: runic-box-hang 9s ease-in-out infinite alternate;
+  }
+  .glow {
+    animation: runic-box-breathe 5.3s ease-in-out infinite alternate;
+  }
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: runic-box-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes runic-box-hang {
+  from {
+    transform: translate3d(0, -3px, 0) rotate(-1.1deg);
+  }
+  to {
+    transform: translate3d(0, 4px, 0) rotate(1.1deg);
+  }
+}
+@keyframes runic-box-breathe {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes runic-box-out {
+  to {
+    opacity: 0.15;
+  }
+}

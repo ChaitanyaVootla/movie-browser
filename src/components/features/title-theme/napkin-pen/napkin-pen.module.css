@@ -1,0 +1,42 @@
+/* The table, the napkin and the pen: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part,
+.moves,
+.sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.moves {
+  transform-origin: 0 0;
+}
+.sheet > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .moves,
+  .sheet {
+    will-change: transform, opacity;
+  }
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: napkin-pen-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes napkin-pen-out {
+  to {
+    opacity: 0.15;
+  }
+}

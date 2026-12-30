@@ -8,6 +8,7 @@
  * CAM_DIST; radius 1 at that depth maps to `diameter / 2` CSS px.
  */
 
+import { whenLinked } from "../kit/link";
 import { buildMeshes, BAIL_Y, CAP_Y, INNER, KNOB_Y, OUTER, type Mesh } from "./geometry";
 import { apply, DEG, mul, rx, ry, rz, type Mat3, type Vec3 } from "./math3";
 import { GLASS_FS, GOLD_FS, HALO_FS, HALO_VS, MESH_VS, SAND_FS, STREAM_FS, STREAM_VS } from "./shaders";
@@ -47,27 +48,6 @@ export interface TurnerFrame {
 export interface TurnerRenderer {
   draw(frame: TurnerFrame): void;
   dispose(): void;
-}
-
-function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
-  const v = gl.createShader(gl.VERTEX_SHADER);
-  const f = gl.createShader(gl.FRAGMENT_SHADER);
-  const p = gl.createProgram();
-  if (!v || !f || !p) throw new Error("time-turner: webgl object creation failed");
-  gl.shaderSource(v, vs);
-  gl.shaderSource(f, fs);
-  gl.compileShader(v);
-  gl.compileShader(f);
-  gl.attachShader(p, v);
-  gl.attachShader(p, f);
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-    const log = gl.getShaderInfoLog(f) || gl.getShaderInfoLog(v) || gl.getProgramInfoLog(p) || "unknown";
-    throw new Error(`time-turner shader failed: ${log}`);
-  }
-  gl.deleteShader(v);
-  gl.deleteShader(f);
-  return p;
 }
 
 function uniforms<N extends string>(gl: WebGL2RenderingContext, p: WebGLProgram, names: readonly N[]) {
@@ -115,21 +95,22 @@ function colMajor(m: Mat3, out: Float32Array): Float32Array {
 const QUARTER_Y = ry(90 * DEG);
 const QUARTER_X = rx(90 * DEG);
 
-export function createTurnerRenderer(canvas: HTMLCanvasElement): TurnerRenderer | null {
-  const gl = canvas.getContext("webgl2", {
-    alpha: true,
-    premultipliedAlpha: true,
-    antialias: true,
-    depth: true,
-    stencil: false,
-    powerPreference: "low-power",
-  });
-  if (!gl) return null;
-  const goldP = compile(gl, MESH_VS, GOLD_FS);
-  const sandP = compile(gl, MESH_VS, SAND_FS);
-  const glassP = compile(gl, MESH_VS, GLASS_FS);
-  const streamP = compile(gl, STREAM_VS, STREAM_FS);
-  const haloP = compile(gl, HALO_VS, HALO_FS);
+const CONTEXT: WebGLContextAttributes = {
+  alpha: true,
+  premultipliedAlpha: true,
+  antialias: true,
+  depth: true,
+  stencil: false,
+  powerPreference: "low-power",
+};
+
+/** Calls `start` with the renderer once its shader is linked (off the main thread); what it returns is the teardown. Returns how to end it all. */
+export function createTurnerRenderer(canvas: HTMLCanvasElement, start: (renderer: TurnerRenderer) => () => void): () => void {
+  const pairs = [[MESH_VS, GOLD_FS], [MESH_VS, SAND_FS], [MESH_VS, GLASS_FS], [STREAM_VS, STREAM_FS], [HALO_VS, HALO_FS]] as const;
+  return whenLinked(canvas, CONTEXT, pairs, "time-turner", (gl, ...programs) => start(build(gl, programs)));
+}
+
+function build(gl: WebGL2RenderingContext, [goldP, sandP, glassP, streamP, haloP]: WebGLProgram[]): TurnerRenderer {
   const gu = uniforms(gl, goldP, GOLD_U);
   const su = uniforms(gl, sandP, SAND_U);
   const lu = uniforms(gl, glassP, MESH_U);
@@ -311,7 +292,6 @@ export function createTurnerRenderer(canvas: HTMLCanvasElement): TurnerRenderer 
   return {
     draw,
     dispose() {
-      for (const p of [goldP, sandP, glassP, streamP, haloP]) gl.deleteProgram(p);
       for (const m of Object.values(g)) {
         gl.deleteBuffer(m.vbo);
         gl.deleteBuffer(m.ibo);

@@ -1,0 +1,35 @@
+/* Only the cup lies here. The canvas of the fall is put into the hero itself, under the page's words (run-sunken-place.ts). Never catches a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  overflow: hidden;
+}
+.cup {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 0.5s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cup {
+    opacity: 1;
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: sunken-place-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes sunken-place-out {
+  to {
+    opacity: 0.15;
+  }
+}

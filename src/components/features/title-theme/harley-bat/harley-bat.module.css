@@ -1,0 +1,58 @@
+/* The bat: over the whole hero, never catching a click. The bat turns by transform; the smoke is the browser's to move. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.crack {
+  opacity: 0;
+}
+.smoke {
+  position: absolute;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .smokeA {
+    animation: harley-smoke-a 34s ease-in-out infinite alternate;
+  }
+  .smokeB {
+    animation: harley-smoke-b 41s ease-in-out infinite alternate;
+  }
+  .smokeC {
+    animation: harley-smoke-a 53s ease-in-out -20s infinite alternate-reverse;
+  }
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: harley-bat-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes harley-smoke-a {
+  from {
+    transform: translate3d(-9%, 6%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(13%, -7%, 0) scale(1.14, 1.08);
+  }
+}
+@keyframes harley-smoke-b {
+  from {
+    transform: translate3d(12%, 4%, 0) scale(1.12, 1);
+  }
+  to {
+    transform: translate3d(-12%, -5%, 0) scale(0.98, 1.1);
+  }
+}
+@keyframes harley-bat-out {
+  to {
+    opacity: 0.15;
+  }
+}

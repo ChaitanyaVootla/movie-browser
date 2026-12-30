@@ -1,0 +1,13 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* In the hero's text layer: under the texts, over the page's picture. The shader leaves his face alone. */
+.canvas {
+  position: absolute;
+  z-index: -1;
+  max-width: none;
+  pointer-events: none;
+}

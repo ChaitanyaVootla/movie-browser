@@ -1,0 +1,43 @@
+/* The box: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part,
+.box {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.box {
+  will-change: transform;
+}
+.drop {
+  position: absolute;
+  left: -1px;
+  top: 0;
+  width: 1.5px;
+  height: 30px;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  border-radius: 1px;
+  background: linear-gradient(to bottom, transparent, rgb(196 204 204 / 0.5));
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: box-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes box-out {
+  to {
+    opacity: 0.15;
+  }
+}

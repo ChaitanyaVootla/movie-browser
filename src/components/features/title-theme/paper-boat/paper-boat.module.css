@@ -1,0 +1,29 @@
+/* The rain and the water: over the whole hero, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.water {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+}
+/* It goes with the hero when the page is scrolled on. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: paper-boat-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes paper-boat-out {
+  to {
+    opacity: 0.15;
+  }
+}

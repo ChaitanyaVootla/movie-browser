@@ -128,12 +128,13 @@ export function webScene(input: WebSceneInput): WebScene {
   }
   const taken = new Set<number>();
   const pt = (x: number, y: number): AnchorRef => ({ kind: "point", u: x / width, v: y / height });
-  const tryAdd = (share: number, outer: Point, sag: number) => {
+  const tryAdd = (share: number, outer: Point, sag: number): boolean => {
     const i = letterNear(letters, logo, share, taken);
-    if (i < 0) return;
-    if (!segmentClear(letters[i], outer, navOut, face)) return;
+    if (i < 0) return false;
+    if (!segmentClear(letters[i], outer, navOut, face)) return false;
     taken.add(i);
     plan.push({ a: pt(outer.x, outer.y), b: { kind: "letter", i }, sag });
+    return true;
   };
 
   let zone: Rect;
@@ -146,9 +147,9 @@ export function webScene(input: WebSceneInput): WebScene {
     tryAdd(0.33, { x: Math.min(width * 0.2, logo.left + logo.width * 0.02), y: 0 }, params.sag * 0.9);
     // A phone's picture is small and busy (owner, Dec 10 2026: "not visible on
     // phone"): two more lines to the right edge frame the logo from both sides
-    // (each dropped if it would cross the face), and the hyphen's tie.
-    if (params.strands >= 4) tryAdd(0.97, { x: width, y: Math.max(16, logo.top * 0.42) }, params.sag);
-    if (params.strands >= 5) tryAdd(0.8, { x: width, y: Math.max(8, logo.top * 0.08) }, params.sag * 0.9);
+    // and the hyphen's tie. With the face on that side they go under it and up past it; dropped if neither is clear.
+    if (params.strands >= 4 && !tryAdd(0.97, { x: width, y: Math.max(16, logo.top * 0.42) }, params.sag)) tryAdd(0.97, { x: width, y: logo.top * 0.84 }, params.sag);
+    if (params.strands >= 5 && !tryAdd(0.8, { x: width, y: Math.max(8, logo.top * 0.08) }, params.sag * 0.9) && face) tryAdd(0.8, { x: face.x - face.r - 12, y: 0 }, params.sag * 0.6);
     if (params.strands >= 5 && input.gap) {
       const [l, r] = input.gap;
       const li = letters.push(l) - 1;

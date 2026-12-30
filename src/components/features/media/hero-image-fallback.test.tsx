@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CDN_IMAGE_BASE, TMDB_IMAGE_BASE } from "@/lib/constants";
 import { HeroLogoShell } from "./hero-logo-shell";
@@ -222,14 +222,17 @@ describe("pinned images (title looks)", () => {
     expect(srcs.every((s) => s === `${TMDB_IMAGE_BASE}/w1280/fallback.jpg`)).toBe(true);
   });
 
-  it("logo: scale sets --logo-scale and the img width (box, not transform)", () => {
+  it("logo: scale moves the size limits only, a given width stretches the box (never a transform)", () => {
     render(
       <HeroLogoShell mediaId={157336} mediaType="movie" fallbackText="Interstellar" exactSrc={PINNED_LOGO} scale={1.2} />
     );
     const img = screen.getByRole("img") as HTMLImageElement;
     expect(img.style.getPropertyValue("--logo-scale")).toBe("1.2");
-    expect(img.style.width).toBe("600px");
+    expect(img.style.width).toBe("");
     expect(img.style.transform).toBe("");
+    cleanup();
+    render(<HeroLogoShell mediaId={157336} mediaType="movie" exactSrc={PINNED_LOGO} scale={1.2} width={600} />);
+    expect((screen.getByRole("img") as HTMLImageElement).style.width).toBe("600px");
   });
 
   it("logo: scale 1 or absent leaves the img unstyled", () => {

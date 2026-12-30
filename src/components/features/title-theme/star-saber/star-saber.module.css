@@ -1,0 +1,37 @@
+/* The ground moves into the words' own layer: over the painting and its fades, under every word. The saber and its light lie over the hero. Input is read on window. */
+.layer,
+.ground {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.layer {
+  z-index: 11;
+}
+.ground {
+  z-index: -1;
+}
+.layer canvas,
+.ground canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+}
+/* It goes with the hero when the page is scrolled on. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer,
+    .ground {
+      animation: star-saber-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 620px;
+    }
+  }
+}
+@keyframes star-saber-out {
+  to {
+    opacity: 0.15;
+  }
+}

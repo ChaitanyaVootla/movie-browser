@@ -1,471 +1,296 @@
 /**
- * The raven on Game of Thrones' logo: the loop, the input and the page's rules.
+ * The raven on the title: the canvas, the light, the snow and the page's rules
+ * (`runProp`). What he does is `director.ts`, how he stands `stand.ts` and `acts.ts`,
+ * how he flies `flight.ts`, what he is made of `rig.ts`, `wing.ts`, `plumage.ts`.
  *
- * Cost model: the bird is one small canvas (about 3.6 x 3.8 body lengths)
- * moved with a CSS transform and redrawn only on frames where something
- * moves: a head turn (about 150 ms), a blink, a flight (about 2.4 s). Between
- * those it sleeps: no rAF, a timer wakes it for the next glance. Nothing in
- * the frame loop or the input handlers reads layout.
- *
- * Input never blocks the page: the layer is `pointer-events: none`, listeners
- * are passive on window, and a click on a control stays the control's.
+ * Cost: standing, only a small canvas round him is drawn, and only while something moves;
+ * between two glances nothing runs. In the air it is the whole hero at 1x.
  */
-
-import { propDpr, sizeCanvas, styleWriter } from "../kit/canvas";
-import { isInteractiveTarget, pageOrigin, watchHeroLayout } from "../kit/hero-dom";
-import { isTapClick, listenPassive } from "../kit/input";
-import { letterTops, loadReadableCopy, readAlpha } from "../kit/logo-pixels";
-import { createPropLoop } from "../kit/loop";
-import { createRng, randomSeed } from "../kit/rng";
-
-import { drawRaven, PERCHED, REACH, type RavenPose } from "./draw";
-import { flightFrame, planFlight, type FlightPlan, type Pt } from "./flight";
-import { aimHead, createHead, lookAt, stepHead, type HeadPose } from "./head";
-import { fallbackPerches, measureRavenScene, nearestPerch, perchesFromTops, type RavenScene } from "./layout";
+import { exposed } from "./dev";
+import { bladeShape, PHOTO, PHOTO_SIZE } from "./blades";
+import { createDirector } from "./director";
+import type { Frame } from "./flight";
+import { createFlock } from "./flock";
+import { createRavenGl, POINT_FLOATS, type View } from "./gl-raven";
+import { FAR, layStage, seen, type Stage } from "./layout";
 import type { RavenParams } from "./params";
+import { buildRig, createRig } from "./rig";
+import { createSnow } from "./snow";
+import { createThrone } from "./throne";
+import { at, basis } from "./vec";
+import { createRng, randomSeed, fromPicture, rasterMask, runProp, sizeGlCanvas, viewPicture, type LogoLedge, type PropDef, type Rect } from "../kit";
 
-export interface RavenParts {
+interface Parts {
   layer: HTMLElement;
-  section: HTMLElement;
-  /** The title's <article> (carries `data-fx-quality`). */
-  article: HTMLElement | null;
-  bird: HTMLCanvasElement;
+  canvas: HTMLCanvasElement;
   params: RavenParams;
-  reducedMotion: boolean;
   seed?: number;
 }
 
-/** Development counters and shoot hooks (`window.__raven`). */
-interface RavenDebug {
-  frames: number;
-  workMs: number;
-  mode: string;
-  flights: number;
-  x: number;
-  y: number;
-  scene: () => (RavenScene & { perches: Pt[]; perch: number }) | null;
-  /** Fly to perch i (or the next one). */
-  fly: (i?: number) => void;
-  /** Freeze the flight at a share of its length (stills). */
-  flyAt: (share: number, i?: number) => void;
-  look: (yaw: number, pitch?: number, tilt?: number) => void;
-}
+const HOLD_MS = 240;
+/** Every so many goes the third eye opens instead. */
+const OMEN_EVERY = 4;
+const OMEN_FIRST = 3;
+const NO_RED = [0, 0, 0, 0] as const;
+const MASK = { width: 720, height: 405 } as const;
 
-const BLINK_MS = 150;
-const RUFFLE_MS = 1150;
-const TURN_MS = 320;
-const DUCK_MS = 750;
-
-export function runRaven(parts: RavenParts): () => void {
-  const { layer, section, article, bird, params, reducedMotion } = parts;
-  const rng = createRng(parts.seed ?? randomSeed());
-  const setTransform = styleWriter(bird, "transform");
-
-  let scene: RavenScene | null = null;
-  let perches: Pt[] = [];
-  let perch = -1;
-  let dir: 1 | -1 = 1;
-  let mode: "perch" | "fly" = "perch";
-  let plan: FlightPlan | null = null;
-  let target = -1;
-  let frozen: number | null = null;
-  let pos: Pt = { x: 0, y: 0 };
-  const head = createHead(PERCHED.head);
-  let ctx: CanvasRenderingContext2D | null = null;
-  let paintKey = "";
-  let dpr = 1;
-  let pageLeft = 0;
-  let pageTop = 0;
-  let disposed = false;
-  let ready = false;
-  let readable: HTMLImageElement | null | undefined;
-  let readableFor = "";
-  let alphaKey = "";
-  let tops: Float32Array | null = null;
-  // Pointer in layer px, and when it last moved.
-  let px = 0;
-  let py = 0;
-  let movedAt = -1e9;
-  let behindSince = 0;
-  let lastTouch = -1e9;
-  let blinkAt = -1e9;
-  let ruffleAt = -1e9;
-  let turnAt = -1e9;
-  let turned = true;
-  let duckAt = -1e9;
-
-  const debug: RavenDebug | null =
-    process.env.NODE_ENV !== "production"
-      ? {
-          frames: 0,
-          workMs: 0,
-          mode: "perch",
-          flights: 0,
-          x: 0,
-          y: 0,
-          scene: () => (scene ? { ...scene, logoImg: null, perches, perch } : null),
-          fly: (i) => flyTo(i ?? (perch + 1) % Math.max(1, perches.length)),
-          flyAt: (share, i) => {
-            frozen = null;
-            flyTo(i ?? (perch + 1) % Math.max(1, perches.length));
-            frozen = share;
-            render(performance.now());
-          },
-          look: (yaw, pitch = 0, tilt = 0) => {
-            head.pose = { yaw, pitch, tilt };
-            head.to = { ...head.pose };
-            head.t1 = 0;
-            head.holdUntil = performance.now() + 60000;
-            render(performance.now());
-          },
-        }
-      : null;
-  if (debug) (window as unknown as { __raven?: RavenDebug }).__raven = debug;
-
-  // ---- drawing -----------------------------------------------------------------------
-  function paintSize(): void {
-    if (!scene) return;
-    dpr = propDpr(loop.level());
-    const key = `${scene.unit}@${dpr}`;
-    if (key === paintKey) return;
-    paintKey = key;
-    const S = scene.unit;
-    const sized = sizeCanvas(bird, Math.ceil((REACH.left + REACH.right) * S), Math.ceil((REACH.up + REACH.down) * S), dpr);
-    ctx = sized?.ctx ?? null;
-    dpr = sized?.size.dpr ?? dpr;
-  }
-
-  function draw(pose: RavenPose, x: number, y: number): void {
-    if (!scene || !ctx) return;
-    const S = scene.unit;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, (REACH.left + REACH.right) * S, (REACH.up + REACH.down) * S);
-    ctx.translate(REACH.left * S, REACH.up * S);
-    ctx.scale(dir * S, S);
-    drawRaven(ctx, pose);
-    setTransform(`translate3d(${(x - REACH.left * S).toFixed(1)}px, ${(y - REACH.up * S).toFixed(1)}px, 0)`);
-    if (debug) {
-      debug.mode = mode;
-      debug.x = x;
-      debug.y = y;
-    }
-  }
-
-  /** The head's target for the pointer, in the bird's frame. */
-  function pointerLook(): HeadPose & { behind: boolean } {
-    const S = scene?.unit ?? 60;
-    const hx = pos.x + dir * 0.62 * S;
-    const hy = pos.y - 1.05 * S;
-    const dx = ((px - hx) * dir) / S;
-    const dy = (py - hy) / S;
-    return { ...lookAt(dx, dy), behind: dx < -1.6 };
-  }
-
-  /** Composes and draws the frame for `now`. Returns true while something is moving. */
-  function render(now: number): boolean {
-    if (!scene || perch < 0) return false;
-    if (mode === "fly" && plan) {
-      const at = frozen === null ? now : plan.t0 + frozen * (plan.crouchMs + plan.airMs + plan.settleMs);
-      const f = flightFrame(plan, at);
-      // In the air the head leads: forward, a touch toward us, pitched along the path.
-      const k = f.phase === "crouch" ? 0.25 : 0.4;
-      head.pose = {
-        yaw: head.pose.yaw + (0.14 - head.pose.yaw) * k,
-        pitch: head.pose.pitch + (f.lookPitch - head.pose.pitch) * k,
-        tilt: head.pose.tilt * (1 - k),
-      };
-      pos = { x: f.x, y: f.y };
-      draw({ ...f.pose, head: head.pose, blink: 0, ruffle: 0 }, f.x, f.y);
-      if (f.phase === "done" && frozen === null) {
-        mode = "perch";
-        perch = target;
-        pos = { ...perches[perch] };
-        plan = null;
-        head.to = { ...head.pose };
-        head.t1 = now;
-        head.holdUntil = now + 500;
-        // It shakes its feathers down as it settles.
-        ruffleAt = now - 120;
-        behindSince = 0;
-        // Home: one look at whoever sent it.
-        movedAt = Math.max(movedAt, now - 500);
-      }
-      return frozen === null;
-    }
-
-    let active = false;
-    const pose: RavenPose = { ...PERCHED };
-    pos = { ...perches[perch] };
-    let y = pos.y;
-
-    // The pointer: look at it, in jumps with holds between.
-    const watching = now - movedAt < 3200;
-    if (watching) {
-      const want = pointerLook();
-      aimHead(head, want, now, rng(), 0.26);
-      active = true;
-      if (want.behind) {
-        if (!behindSince) behindSince = now;
-        else if (now - behindSince > 2200 && now - turnAt > 4000) {
-          turnAt = now;
-          turned = false;
-        }
-      } else behindSince = 0;
-    }
-    if (stepHead(head, now)) active = true;
-
-    // A hop round to face the other way.
-    const tk = (now - turnAt) / TURN_MS;
-    if (tk < 1) {
-      active = true;
-      const up = Math.sin(Math.PI * tk);
-      if (tk >= 0.5 && !turned) {
-        turned = true;
-        dir = dir === 1 ? -1 : 1;
-        // The head keeps looking where it was looking.
-        const flip = (h: HeadPose): HeadPose => ({ yaw: Math.PI - h.yaw, pitch: h.pitch, tilt: -h.tilt });
-        head.pose = flip(head.pose);
-        head.from = flip(head.from);
-        head.to = flip(head.to);
-      }
-      y -= up * 0.16 * scene.unit;
-      pose.crouch = tk < 0.2 ? tk * 3 : 0;
-      pose.wing = 0.3 * up;
-      pose.flap = 0.9;
-      pose.fold = 0.9;
-      pose.tailFan = 0.4 * up;
-      pose.legs = 0.25 * up;
-    }
-
-    // Scrolling: it ducks and watches the page go.
-    const dk = (now - duckAt) / DUCK_MS;
-    if (dk < 1) {
-      active = true;
-      const d = Math.sin(Math.PI * Math.min(1, dk * 1.15)) * (1 - dk * 0.3);
-      pose.crouch = Math.max(pose.crouch, 0.45 * d);
-      pose.bodyAngle -= 0.1 * d;
-      pose.tailAngle += 0.12 * d;
-    }
-
-    const bk = (now - blinkAt) / BLINK_MS;
-    if (bk < 1) {
-      active = true;
-      pose.blink = Math.sin(Math.PI * bk);
-    }
-    const rk = (now - ruffleAt) / RUFFLE_MS;
-    if (rk < 1) {
-      active = true;
-      const r = Math.sin(Math.PI * rk);
-      pose.ruffle = r;
-      pose.bodyAngle += 0.035 * Math.sin(rk * 44) * r;
-      pose.tailFan = 0.35 * r;
-      pose.wing = Math.max(pose.wing, 0.12 * r);
-      pose.flap = 0.8;
-      pose.fold = 1;
-    }
-
-    pose.head = head.pose;
-    draw(pose, pos.x, y);
-    return active;
-  }
-
-  // ---- behaviour ------------------------------------------------------------------------
-  /** Something to do on its own: a glance, sometimes with a blink, a cocked head or a ruffle. */
-  function idleAct(): void {
-    const now = performance.now();
-    if (mode !== "perch" || now - movedAt < 3200) return;
-    const r = rng();
-    if (r < 0.1) ruffleAt = now;
-    else {
-      // Mostly it watches the visitor's side of the glass; now and then it looks away.
-      const yaw = r < 0.6 ? 1.1 + rng() * 0.6 : 0.1 + rng() * 0.9;
-      aimHead(head, { yaw, pitch: -0.12 + (rng() - 0.5) * 0.3, tilt: rng() < 0.15 ? (rng() - 0.5) * 0.35 : 0 }, now, rng(), 0.05);
-    }
-    // It hardly ever blinks.
-    if (rng() < 0.1) blinkAt = now + 400;
-  }
-
-  function scheduleIdle(): void {
-    if (params.restless <= 0) return;
-    const wait = (4200 + rng() * 5200) / params.restless;
-    loop.sleepFor(wait, () => {
-      idleAct();
+export function runRaven({ layer, canvas, params, seed }: Parts): () => void {
+  return runProp<Stage>(layer, (api): PropDef<Stage> => {
+    const rng = createRng(seed ?? randomSeed());
+    const gl = createRavenGl(canvas, () => {
+      const s = api.scene();
+      if (!s) return;
+      setMask(s);
+      if (api.reducedMotion) def.still(s);
+      else api.wake();
     });
-  }
+    const snow = createSnow(rng);
+    const throne = createThrone();
+    const flock = createFlock(rng);
+    const rig = createRig();
+    let tops: LogoLedge["tops"] = null;
+    let dpr = 1;
+    let rect: Rect = { left: 0, top: 0, width: 1, height: 1 };
+    let sized = "";
+    let view: View | null = null;
+    let last: Frame | null = null;
+    let pressed: { x: number; y: number; at: number } | null = null;
+    let held = false;
+    let letGo = -1e9;
+    let rounds = 0;
+    /** Last frame in the air. */
+    let aloft = -1e9;
+    let landedAt = -1e9;
+    let ready = Infinity;
+    let passed = false;
 
-  function flyTo(i: number): void {
-    if (!scene || mode === "fly" || perch < 0 || i < 0 || i >= perches.length || i === perch) return;
-    const now = performance.now();
-    target = i;
-    plan = planFlight(perches[perch], perches[i], scene.unit, scene.top, now, rng());
-    dir = plan.dir;
-    mode = "fly";
-    frozen = null;
-    turnAt = -1e9;
-    if (debug) debug.flights++;
-    loop.start();
-  }
+    const director = createDirector(rng, params.restless, {
+      leap: (from) => {
+        const s = api.scene();
+        if (!s) return;
+        const places = topsNear(s, from.x, s.unit * 1.5, s.phone ? 34 : 56);
+        snow.burst(places, from, 1);
+      },
+      land: (p) => {
+        const s = api.scene();
+        landedAt = performance.now();
+        if (p.on === "throne") throne.wave(landedAt, 0.8);
+        if (s) snow.burst(topsNear(s, p.x, s.unit * 0.5, p.on === "letter" ? 14 : 0), p, 0.55);
+      },
+      croak: () => {
+        const s = api.scene();
+        if (!s || !last) return;
+        const q = last.pose;
+        const b = basis(q.hyaw, q.hpitch, q.hroll);
+        const m = at(b, [q.hx, q.hy, q.hz], 0.32, -0.02, 0);
+        snow.breath({ x: last.x + m[0] * s.unit, y: last.y - m[1] * s.unit, z: last.z + m[2] * s.unit }, Math.sign(b.f[0]) || 1, s.unit);
+      },
+    });
 
-  // ---- layout --------------------------------------------------------------------------
-  function findPerches(): void {
-    if (!scene) return;
-    const ink = scene.ink;
-    let next: Pt[] = [];
-    if (ink && readable) {
-      const w = Math.max(8, Math.round(ink.width));
-      const h = Math.max(8, Math.round(ink.height));
-      const key = `${w}x${h}`;
-      if (key !== alphaKey) {
-        alphaKey = key;
-        const alpha = readAlpha(readable, w, h);
-        tops = alpha ? letterTops(alpha, w, h, { depth: Math.max(3, Math.round(scene.unit * 0.07)) }) : null;
+    /** Snow lies on the tops of the letters. */
+    const topsNear = (s: Stage, x: number, reach: number, count: number): { x: number; y: number }[] => {
+      const out: { x: number; y: number }[] = [];
+      if (!s.ink) return out;
+      for (let i = 0; i < count; i++) {
+        const px = x + (rng() * 2 - 1) * reach;
+        const col = tops ? Math.floor(((px - s.ink.left) / s.ink.width) * tops.length) : -1;
+        const y = tops && col >= 0 && col < tops.length ? tops[col] : Infinity;
+        if (tops && !Number.isFinite(y)) continue;
+        if (px < s.ink.left || px > s.ink.left + s.ink.width) continue;
+        out.push({ x: px, y: s.ink.top + (tops ? y * (s.ink.width / tops.length) : 0) });
       }
-      if (tops) next = perchesFromTops(tops, ink, scene.unit);
+      return out;
+    };
+    function setMask(s: Stage): void {
+      if (!s.view || !gl) return;
+      const shape = rasterMask(MASK.width, MASK.height, PHOTO_SIZE, [{ shapes: [bladeShape()] }]);
+      if (!shape) return;
+      gl.mask(shape, MASK.width, MASK.height);
     }
-    if (next.length < 2 && ink) next = fallbackPerches(ink, scene.unit);
-    if (next.length < 2) next = [
-      { x: scene.width * 0.2, y: scene.height * 0.5 },
-      { x: scene.width * 0.4, y: scene.height * 0.5 },
-    ];
-    const keepX = perch >= 0 && perches[perch] ? perches[perch].x : ink ? ink.left + ink.width * params.perch : next[0].x;
-    perches = next;
-    if (mode === "perch") {
-      perch = Math.max(0, nearestPerch(perches, keepX));
-      pos = { ...perches[perch] };
-    } else target = Math.min(target, perches.length - 1);
-  }
 
-  function measure(): void {
-    if (disposed) return;
-    scene = measureRavenScene(layer, section, params);
-    const page = pageOrigin(layer);
-    pageLeft = page.x;
-    pageTop = page.y;
-    paintSize();
-    const img = scene.logoImg;
-    const src = img ? img.currentSrc || img.src : "";
-    if (img && src && src !== readableFor) {
-      readableFor = src;
-      readable = undefined;
-      alphaKey = "";
-      void loadReadableCopy(img, "raven").then((copy) => {
-        if (disposed || readableFor !== src) return;
-        readable = copy;
-        show();
+    /** The part of the hero to draw: round him while he stands, all of it in the air. */
+    const frameRect = (s: Stage, f: Frame, wide: boolean): Rect => {
+      if (wide) return { left: 0, top: 0, width: s.width, height: s.height };
+      const u = s.unit;
+      return { left: Math.round(f.x - u * 1.75), top: Math.round(f.y - u * 1.8), width: Math.round(u * 3.5), height: Math.round(u * 2.6) };
+    };
+    const place = (r: Rect, wide: boolean) => {
+      const key = [r.left, r.top, r.width, r.height, wide, dpr].join();
+      if (key === sized) return;
+      sized = key;
+      rect = r;
+      view = null;
+      sizeGlCanvas(canvas, r.width, r.height, wide ? Math.min(dpr, 1.25) : dpr, wide ? 1_000_000 : 900_000);
+      canvas.style.transform = `translate(${r.left}px,${r.top}px)`;
+    };
+    const shade = new Float32Array(4 * POINT_FLOATS);
+
+    const draw = (s: Stage, f: Frame, wide: boolean, now = 0) => {
+      if (!gl?.ready) return;
+      const flying = flock.flying(now);
+      place(frameRect(s, f, wide), wide);
+      const u = s.unit;
+      view ??= { rect, cx: s.width / 2, cy: s.height / 2, far: FAR, width: s.width, height: s.height, picture: s.view ? { x: s.view.x, y: s.view.y, width: PHOTO_SIZE.width * s.view.scale, height: PHOTO_SIZE.height * s.view.scale } : null };
+      gl.begin(view);
+      const p = f.pose;
+      // His shadow on the letters: under the feet and along the tail, away from the snow light.
+      const ground = director.perch();
+      const down = director.mode() === "stand" && ground.on === "letter" ? 1 : 0;
+      if (down) {
+        const back = -Math.cos(p.yaw);
+        shade.set([f.x + u * 0.03, f.y + u * 0.05, 0, u * 0.42, 0.7, 1, f.x + back * u * 0.2 + u * 0.05, f.y + u * 0.16, 0, u * 0.5, 0.5, 1, f.x + back * u * 0.36 + u * 0.06, f.y + u * 0.32, 0, u * 0.42, 0.34, 1]);
+        gl.points(shade, 3, true);
+      }
+      buildRig(p, rig);
+      gl.bird({
+        rig, x: f.x, y: f.y, z: f.z, unit: u, ruffle: p.ruffle, hackle: p.hackle, blink: p.blink, white: p.white, gape: p.gape, dim: 1,
+        red: throne.glow(f.x),
       });
-    } else if (!img && scene.ink) readable = null;
-    if (readable !== undefined || !img) show();
-  }
-
-  /** The perches are known (or never will be): stand on one and appear. */
-  function show(): void {
-    if (!scene) return;
-    findPerches();
-    if (!ready) {
-      ready = true;
-      // Face the picture.
-      dir = pos.x < scene.width * 0.55 ? 1 : -1;
-      bird.dataset.on = "1";
-    }
-    render(performance.now());
-    if (!reducedMotion && !loop.queued() && !loop.sleeping()) scheduleIdle();
-  }
-
-  // ---- the loop ------------------------------------------------------------------------
-  const loop = createPropLoop({
-    section,
-    article,
-    reducedMotion,
-    ready: () => ready && !!scene,
-    stats: debug,
-    onLevel: (next, previous) => {
-      if (next < 3 && (next >= 2) !== (previous >= 2)) {
-        paintSize();
-        render(performance.now());
+      if (flying) {
+        let sent = -1;
+        for (const b of flock.birds(now)) {
+          gl.bird({ rig: flock.rig(b.phase), x: b.x, y: b.y, z: b.z, unit: b.unit, ruffle: 0, hackle: 0, blink: 0, white: 0, gape: 0, dim: b.dim, red: NO_RED, flock: { turn: b.turn, same: b.phase === sent } });
+          sent = b.phase;
+        }
       }
-    },
-    frame: (now) => {
-      if (frozen !== null) return false;
-      const more = render(now);
-      if (!more) scheduleIdle();
-      return more;
-    },
+      const bits = snow.fill();
+      gl.points(bits.data, bits.count, false);
+      if (!canvas.dataset.on) canvas.dataset.on = "1";
+    };
+
+    /** His eyes go white, the picture turns cold, and they come out from behind the throne. */
+    const omen = (s: Stage, now: number) => {
+      director.act(now, "omen");
+      throne.freeze(now + 120, 3300);
+      flock.start(now + 520, s);
+      const mid = s.view ? fromPicture(s.view, 640, 330) : { x: s.width * 0.62, y: s.height * 0.5 };
+      for (let i = -3; i <= 3; i++) snow.stir({ x: mid.x + i * s.unit * 0.55, y: mid.y - Math.abs(3 - Math.abs(i)) * s.unit * 0.2, z: -120 }, s.unit, 6, i * 70);
+    };
+
+    /** The dragon in the throne sees him go by, or sit on its head. */
+    const watchedBy = (s: Stage, f: Frame, now: number, dt: number): boolean => {
+      if (!s.view) return false;
+      ready = Math.min(ready, now);
+      if (now - ready > 700) throne.prepare();
+      const c = seen(s, { x: f.x, y: f.y - s.unit * 0.45, z: f.z });
+      const [left, right] = [fromPicture(s.view, 300, 0).x, fromPicture(s.view, 980, 0).x];
+      const flying = director.mode() !== "stand";
+      const by = c.x > left && c.x < right;
+      if (flying && by && !passed) throne.wave(now, director.rounding() ? 1 : 0.55);
+      passed = flying && by;
+      const sat = !flying && director.perch().on === "throne" && now - landedAt < 2600;
+      return throne.step(now, dt, (flying && c.x > left - s.unit * 2) || sat ? c : null, by ? (director.rounding() ? 1 : 0.7) : sat ? 0.6 : 0.25);
+    };
+
+    const def: PropDef<Stage> = {
+      id: "raven",
+      place: (ledge, section, origin) => {
+        tops = ledge.tops;
+        const photo = viewPicture(section, origin, PHOTO, PHOTO_SIZE);
+        throne.follow(photo?.img ?? null, photo?.view ?? null);
+        return layStage(ledge, photo?.view ?? null, params.perch, params.size);
+      },
+      paint: (s, ratio) => {
+        dpr = ratio;
+        sized = "";
+        director.enter(s);
+        throne.paint(ratio);
+        if (gl?.ready) setMask(s);
+      },
+      frame: (now, dt) => {
+        const s = api.scene();
+        if (!s || !gl || gl.lost || !gl.ready) return false;
+        if (pressed && !held && now - pressed.at > HOLD_MS) {
+          held = true;
+          director.hold(now, pressed.x, pressed.y);
+        }
+        const f = director.step(now, dt);
+        const mode = director.mode();
+        if (mode !== "stand" && f.press > 0.35) snow.press(f, s.unit, f.press * Math.min(1, dt * 60));
+        const loose = snow.step(dt);
+        last = f;
+        const watched = watchedBy(s, f, now, dt);
+        if (mode !== "stand" || flock.flying(now)) aloft = now;
+        draw(s, f, mode !== "stand" || flock.flying(now) || (loose && now - aloft < 1600), now);
+        const busy = director.busy(now) || loose || watched || pressed !== null || flock.flying(now);
+        if (!busy) api.wakeIn(director.nextIn(now));
+        return busy;
+      },
+      still: (s) => {
+        if (!gl?.ready) return;
+        const f = director.step(0, 0);
+        last = f;
+        draw(s, f, false);
+      },
+      box: () => {
+        const s = api.scene();
+        if (!s || !last) return null;
+        const c = seen(s, last);
+        const u = s.unit * c.scale;
+        return { left: c.x - u * 0.6, top: c.y - u * 0.95, width: u * 1.2, height: u * 1.25 };
+      },
+      onPointer: (p) => {
+        director.watch(performance.now(), p);
+        return director.mode() === "stand";
+      },
+      cursor: (x, y) => {
+        const s = api.scene();
+        if (!s || !last || director.mode() !== "stand") return null;
+        return Math.abs(x - last.x) < s.unit * 0.65 && y > last.y - s.unit * 1.05 && y < last.y + s.unit * 0.3 ? "pointer" : null;
+      },
+      onPress: (x, y) => {
+        const s = api.scene();
+        if (!s) return false;
+        // The words keep their own hand.
+        if (s.ink && y > s.ink.top + s.ink.height + 4 && x < Math.max(s.width * 0.42, s.ink.left + s.ink.width)) return false;
+        pressed = { x, y, at: performance.now() };
+        held = false;
+        return true;
+      },
+      onDrag: (p) => {
+        if (pressed) pressed = { ...pressed, x: p.x, y: p.y };
+        director.drag(p.x, p.y);
+      },
+      onRelease: (p) => {
+        if (held) {
+          letGo = performance.now();
+          director.release(letGo, p?.x ?? pressed?.x ?? null, p?.y ?? pressed?.y ?? null);
+        }
+        pressed = null;
+        held = false;
+      },
+      onClick: (x, y) => {
+        const s = api.scene();
+        const now = performance.now();
+        if (!s || now - letGo < 400) return false;
+        if (director.mode() !== "stand") return true;
+        const p = director.perch();
+        const onHim = Math.hypot(x - p.x, y - (p.y - s.unit * 0.45)) < s.unit * 0.8;
+        if (!onHim && director.goTo(now, x, y)) return true;
+        rounds++;
+        if (rounds % OMEN_EVERY === OMEN_FIRST % OMEN_EVERY) omen(s, now);
+        else director.round(now);
+        return true;
+      },
+      clickAt: () => {
+        const s = api.scene();
+        const p = director.perch();
+        return s && { x: p.x, y: p.y - s.unit * 0.45 };
+      },
+      force: {
+        ...exposed(director, api, api.scene),
+        third: () => {
+          const s = api.scene();
+          if (s) omen(s, performance.now());
+          api.wake();
+        },
+      },
+      maxDpr: 2,
+      dispose: () => {
+        gl?.dispose();
+        throne.dispose();
+      },
+    };
+    return def;
   });
-
-  // ---- input ---------------------------------------------------------------------------
-  function track(clientX: number, clientY: number): void {
-    px = clientX + window.scrollX - pageLeft;
-    py = clientY + window.scrollY - pageTop;
-    movedAt = performance.now();
-    if (ready && !loop.queued()) loop.start();
-  }
-
-  function onPointerMove(e: PointerEvent): void {
-    if (e.pointerType === "touch") return;
-    track(e.clientX, e.clientY);
-  }
-
-  function onTouch(e: TouchEvent): void {
-    const t = e.touches[0];
-    if (!t) return;
-    if (e.type === "touchstart") lastTouch = performance.now();
-    track(t.clientX, t.clientY);
-  }
-
-  function send(clientX: number, clientY: number, to: EventTarget | null): void {
-    if (!scene || !ready || mode === "fly" || !loop.running()) return;
-    if (isInteractiveTarget(to)) return;
-    const x = clientX + window.scrollX - pageLeft;
-    const y = clientY + window.scrollY - pageTop;
-    if (y < 0 || y > scene.height || x < 0 || x > scene.width) return;
-    // To the letter nearest the click; if that is where it stands, to any other.
-    let i = nearestPerch(perches, x, perches[perch], scene.unit * 1.5);
-    if (i < 0) i = nearestPerch(perches, x, perches[perch], 1);
-    flyTo(i);
-  }
-
-  function onPointerDown(e: PointerEvent): void {
-    if (e.pointerType === "touch" || e.button !== 0) return;
-    send(e.clientX, e.clientY, e.target);
-  }
-
-  function onClick(e: MouseEvent): void {
-    if (!isTapClick(lastTouch, performance.now())) return;
-    send(e.clientX, e.clientY, e.target);
-  }
-
-  let lastScrollY = window.scrollY;
-  function onScroll(): void {
-    const y = window.scrollY;
-    const d = y - lastScrollY;
-    lastScrollY = y;
-    const now = performance.now();
-    if (!ready || mode === "fly" || Math.abs(d) < 4 || now - duckAt < DUCK_MS) return;
-    duckAt = now;
-    // Watch the page go: down past its feet.
-    aimHead(head, { yaw: 0.5, pitch: d > 0 ? -0.5 : 0.35, tilt: 0 }, now, rng(), 0.05);
-    if (!loop.queued()) loop.start();
-  }
-
-  // ---- lifecycle -----------------------------------------------------------------------
-  const unwatch = watchHeroLayout(section, measure);
-  measure();
-  const unlisten = reducedMotion
-    ? () => undefined
-    : listenPassive({
-        pointermove: onPointerMove,
-        pointerdown: onPointerDown,
-        click: onClick,
-        touchstart: onTouch,
-        touchmove: onTouch,
-        scroll: onScroll,
-      });
-
-  return () => {
-    disposed = true;
-    loop.dispose();
-    unwatch();
-    unlisten();
-    if (debug) delete (window as unknown as { __raven?: RavenDebug }).__raven;
-  };
 }

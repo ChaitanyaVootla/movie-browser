@@ -6,6 +6,7 @@
  * runner shows the lit one only where the light is. Nothing here runs per frame.
  */
 
+import { PAINTED_ONCE } from "../kit/link";
 import { sizeCanvas } from "../kit/canvas";
 import { createRng } from "../kit/rng";
 import { STONE_ASPECT } from "./layout";
@@ -226,6 +227,7 @@ function mosquito(ctx: CanvasRenderingContext2D, cx: number, cy: number, m: numb
 function canvasFor(canvas: HTMLCanvasElement, W: number, dpr: number): { ctx: CanvasRenderingContext2D; sprite: StoneSprite } | null {
   const w = Math.ceil(W * 1.5);
   const h = Math.ceil(W * STONE_ASPECT * 1.75);
+  canvas.getContext("2d", PAINTED_ONCE);
   const sized = sizeCanvas(canvas, w, h, dpr);
   if (!sized) return null;
   return { ctx: sized.ctx, sprite: { w, h, cx: w / 2, cy: h * 0.46 } };
@@ -448,6 +450,7 @@ export function paintLit(canvas: HTMLCanvasElement, W: number, dpr: number): Sto
 /** The glow the lit stone throws round itself, and the light's own soft disc. */
 export function paintGlow(canvas: HTMLCanvasElement, size: number, dpr: number, kind: "halo" | "torch"): boolean {
   // Soft gradients: half resolution is plenty.
+  canvas.getContext("2d", PAINTED_ONCE);
   const sized = sizeCanvas(canvas, size, size, Math.max(0.5, dpr * 0.5));
   if (!sized) return false;
   const { ctx } = sized;

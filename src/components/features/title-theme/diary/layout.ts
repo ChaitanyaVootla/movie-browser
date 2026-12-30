@@ -7,6 +7,7 @@
  * short letters and clear the tall ones) and never under the navbar.
  */
 
+import { loadReadableCopy, readAlpha } from "../kit";
 import type { DiaryParams } from "./params";
 
 export const PHONE_WIDTH = 768;
@@ -197,44 +198,26 @@ export function measureLogo(layer: HTMLElement, section: HTMLElement): Rect | nu
  * Loads a CORS copy of the logo and reads, per 2px column, where its ink
  * starts. Resolves null when it cannot (no picture, a tainted canvas, an error).
  */
-export function loadInkTops(img: HTMLImageElement, rect: Rect): Promise<InkTops | null> {
-  const src = img.currentSrc || img.src;
-  if (!src || rect.width < 8) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const im = new Image();
-    im.crossOrigin = "anonymous";
-    im.decoding = "async";
-    im.onload = () => {
-      try {
-        const step = 2;
-        const w = Math.max(2, Math.round(rect.width / step));
-        const h = Math.max(2, Math.round(rect.height / step));
-        const c = document.createElement("canvas");
-        c.width = w;
-        c.height = h;
-        const ctx = c.getContext("2d", { willReadFrequently: true });
-        if (!ctx) return resolve(null);
-        ctx.drawImage(im, 0, 0, w, h);
-        const data = ctx.getImageData(0, 0, w, h).data;
-        const tops: number[] = [];
-        const sy = rect.height / h;
-        for (let x = 0; x < w; x++) {
-          let top = NaN;
-          for (let y = 0; y < h; y++) {
-            if ((data[(y * w + x) * 4 + 3] ?? 0) > 48) {
-              top = rect.top + y * sy;
-              break;
-            }
-          }
-          tops.push(top);
-        }
-        resolve({ left: rect.left, step: rect.width / w, tops });
-      } catch (error: unknown) {
-        void error; // a tainted canvas: no profile, the box is the limit
-        resolve(null);
+export async function loadInkTops(img: HTMLImageElement, rect: Rect): Promise<InkTops | null> {
+  if (rect.width < 8) return null;
+  const im = await loadReadableCopy(img, "diary");
+  if (!im) return null;
+  const step = 2;
+  const w = Math.max(2, Math.round(rect.width / step));
+  const h = Math.max(2, Math.round(rect.height / step));
+  const alpha = readAlpha(im, w, h);
+  if (!alpha) return null; // no profile: the box is the limit
+  const tops: number[] = [];
+  const sy = rect.height / h;
+  for (let x = 0; x < w; x++) {
+    let top = NaN;
+    for (let y = 0; y < h; y++) {
+      if ((alpha[y * w + x] ?? 0) > 48) {
+        top = rect.top + y * sy;
+        break;
       }
-    };
-    im.onerror = () => resolve(null);
-    im.src = src;
-  });
+    }
+    tops.push(top);
+  }
+  return { left: rect.left, step: rect.width / w, tops };
 }

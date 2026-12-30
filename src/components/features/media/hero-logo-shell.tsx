@@ -22,12 +22,13 @@ interface HeroLogoShellProps {
    */
   exactSrc?: string | null;
   /**
-   * Pinned logo scale (0.6-1.4, 1 = today). Sets `--logo-scale` (which the
-   * call sites' max-w/max-h classes multiply by) and the img's width, so the
-   * img box itself is the scaled size (no transform: the Dune sand logo reads
-   * this box).
+   * Pinned logo scale (0.6-1.4, 1 = today). Sets `--logo-scale`, which the
+   * call sites' max-w/max-h classes multiply by: it moves the LIMITS, the art
+   * stays at most its natural 500px wide. No transform: props read this box.
    */
   scale?: number | null;
+  /** Fixed img width in px, for the few looks that were judged stretched. */
+  width?: number | null;
   /**
    * Opt-in `view-transition-name` for the logo's root element — used ONLY by
    * the detail-page hero so a detail→discussions View Transition morphs this
@@ -64,6 +65,7 @@ export function HeroLogoShell({
   className,
   exactSrc,
   scale,
+  width,
   viewTransitionName,
 }: HeroLogoShellProps) {
   const heroContext = useHeroMedia();
@@ -120,10 +122,9 @@ export function HeroLogoShell({
   const currentSrc = loadState === "cdn" ? cdnUrl : loadState === "tmdb" ? tmdbUrl : null;
   const imgRef = useMissedImageError(currentSrc, handleError);
 
-  // The logo art is the w500 TMDB size, so its natural width is 500px.
   const scaleStyle =
     scale && scale !== 1
-      ? ({ "--logo-scale": scale, width: `${Math.round(500 * scale)}px` } as CSSProperties)
+      ? ({ "--logo-scale": scale, ...(width ? { width: `${width}px` } : {}) } as CSSProperties)
       : undefined;
 
   // Loading/pending state - show skeleton while waiting for context data

@@ -2,9 +2,9 @@
  * Balloon sprites, drawn once per balloon in code (no studio art): a latex
  * party balloon, a little uneven, slightly egg-shaped with a pinched neck and
  * a tied nub. Soft, not glossy: light comes through the latex (a brighter,
- * more saturated core), the edge is thicker and darker, a broad soft highlight
- * sits upper left, a faint sky-blue rim on the right picks up the still's
- * sky, and a soft shadow under it darkens whatever balloon is behind.
+ * more saturated core), the sun of the still catches its edge like the big
+ * bunch in the picture, a broad soft highlight sits upper left, a faint
+ * sky-blue rim on the right picks up the still's sky, and a soft shadow under it darkens whatever balloon is behind.
  */
 
 export interface BalloonSprite {
@@ -89,9 +89,9 @@ export function paintBalloon(hex: string, r: number, dpr: number, shade: number,
   const g = ctx.createRadialGradient(r * 0.12, r * 0.15, r * 0.05, 0, 0, r * 1.25);
   g.addColorStop(0, mix(base, white, 0.18));
   g.addColorStop(0.45, mix(base, white, 0.02));
-  g.addColorStop(0.8, mix(base, dark, 0.32));
-  g.addColorStop(1, mix(base, dark, 0.7));
-  ctx.globalAlpha = 0.94;
+  g.addColorStop(0.8, mix(base, dark, 0.26));
+  g.addColorStop(1, mix(base, dark, 0.52));
+  ctx.globalAlpha = 0.92;
   ctx.fillStyle = g;
   ctx.fill(body);
   ctx.globalAlpha = 1;
@@ -104,6 +104,15 @@ export function paintBalloon(hex: string, r: number, dpr: number, shade: number,
   neck.addColorStop(1, rgba(dark.map(Math.round) as [number, number, number], 0.55));
   ctx.fillStyle = neck;
   ctx.fillRect(-r, rv * 0.5, r * 2, rv * 0.7);
+  // The still's sun shines through the thin latex: a pale, saturated edge, strongest low and left.
+  const lit = ctx.createLinearGradient(-r * 0.8, rv * 0.8, r * 0.8, -rv * 0.8);
+  const pale = mix(base, white, 0.5).slice(4, -1);
+  lit.addColorStop(0, `rgb(${pale} / 0.55)`);
+  lit.addColorStop(0.5, `rgb(${pale} / 0.18)`);
+  lit.addColorStop(1, `rgb(${pale} / 0.28)`);
+  ctx.strokeStyle = lit;
+  ctx.lineWidth = r * 0.13;
+  ctx.stroke(body);
   // Sky rim on the right (the still is lit by a blue sky).
   const rim = ctx.createRadialGradient(-r * 0.25, -r * 0.1, r * 0.95, -r * 0.1, 0, r * 1.25);
   rim.addColorStop(0, "rgb(170 215 255 / 0)");
@@ -136,8 +145,8 @@ export function paintBalloon(hex: string, r: number, dpr: number, shade: number,
   ctx.restore();
 
   // Edge: the darker, thicker latex at the silhouette.
-  ctx.lineWidth = Math.max(0.6, r * 0.045);
-  ctx.strokeStyle = rgba(dark.map(Math.round) as [number, number, number], 0.38);
+  ctx.lineWidth = Math.max(0.5, r * 0.03);
+  ctx.strokeStyle = rgba(dark.map(Math.round) as [number, number, number], 0.3);
   ctx.stroke(body);
 
   // The tied nub under the neck.

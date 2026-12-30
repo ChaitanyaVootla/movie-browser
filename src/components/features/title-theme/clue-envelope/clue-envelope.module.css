@@ -1,0 +1,43 @@
+/* The envelope: over the whole hero, never catching a click. Only transforms and opacity change per frame. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.part,
+.moving,
+.sugar {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.moving {
+  will-change: transform;
+}
+.sugar {
+  will-change: opacity;
+}
+/* It stands on its low left corner. */
+.body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 100%;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: envelope-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes envelope-out {
+  to {
+    opacity: 0.15;
+  }
+}

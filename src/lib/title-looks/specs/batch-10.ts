@@ -56,30 +56,6 @@ export const BATCH_10: TitleLook[] = [
     },
   },
   {
-    key: "series:1402",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "The Walking Dead: Rick on the overturned bus at the prison, gun pointed toward the title. The show's sick olive-sepia grade as the accent, dried-blood rust secondary; smoke from the burning prison yard curls up through the grey beside the title.",
-    images: {
-      // Rick on the bus right of centre, the prison wall and an open grey sky on the left.
-      backdrop: { tmdbPath: "/qpUAdvHZDe7Cl7X2uHO3K8swW6A.jpg", focal: { x: 0.6, y: 0.4 } },
-      logo: { tmdbPath: "/7CIJHjFz2fh4bo6kg1gfE51oENa.png" },
-    },
-    palette: {
-      accent: { l: 0.82, c: 0.08, h: 100 },
-      secondary: { l: 0.62, c: 0.15, h: 30 },
-      base: null,
-    },
-    layers: {
-      air: [{ kind: "smoke", intensity: 0.9, density: 1, seed: 1402 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.8 },
-      skin: null,
-    },
-  },
-  {
     key: "series:93405",
     version: 2,
     frozenAt: "2026-12-07",
@@ -104,170 +80,27 @@ export const BATCH_10: TitleLook[] = [
     },
   },
   {
-    key: "series:71446",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Money Heist: the crew in red jumpsuits inside the Dalí mask on black. Jumpsuit red accent, Mint gold secondary; police searchlights sweep the black outside the Mint beside the title (the siege), light grain.",
-    images: {
-      // The red mask and the crew on the right; pure black on the left.
-      backdrop: { tmdbPath: "/jfl5bCKQSI6oU00NAbJ3kaySDti.jpg", focal: { x: 0.62, y: 0.45 } },
-      logo: { tmdbPath: "/rYE1Jv1dzoCyjf0oES7L12gwH3D.png" },
-    },
-    palette: {
-      accent: { l: 0.7, c: 0.2, h: 27 },
-      secondary: { l: 0.82, c: 0.12, h: 85 },
-      base: null,
-    },
-    layers: {
-      air: [],
-      light: { kind: "searchlight", intensity: 0.8, seed: 71446 },
-      film: { kind: "grain", intensity: 0.6 },
-      skin: null,
-    },
-  },
-  {
-    key: "series:60574",
-    version: 2,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Peaky Blinders: Tommy in cap and coat, the street behind him lost in smoke and steam. Furnace amber accent, steel grey-blue secondary; grey smoke drifts out of the still's own smoke, held off the Watch row. The embers are dropped.",
-    images: {
-      backdrop: { tmdbPath: "/aKy57ZG61xTOk7ho9Rn82drz4PS.jpg", focal: { x: 0.8, y: 0.3 } },
-      logo: { tmdbPath: "/eKsi6bSHYJp6pGABTFjTp2uG8Ux.png" },
-    },
-    palette: {
-      accent: { l: 0.78, c: 0.13, h: 65 },
-      secondary: { l: 0.72, c: 0.04, h: 240 },
-      base: { l: 0.15, c: 0.01, h: 240 },
-    },
-    layers: {
-      air: [{ kind: "smoke", zone: "stage", intensity: 0.9, density: 1.3, speed: 0.5, band: { from: 0, to: 0.7 }, seed: 60574 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.8 },
-      skin: null,
-    },
-  },
-  {
     key: "series:100088",
     version: 1,
-    frozenAt: "2026-12-07",
+    frozenAt: "2026-12-26",
     tier: "top",
     notes:
-      "The Last of Us: Joel and Ellie on the wreck above overgrown Boston. Moss green accent, cordyceps amber secondary; cordyceps spores drift up through the dark beside the title, the infection in the air of the ruined city.",
+      "The Last of Us: Joel and Ellie before a stained concrete wall on which the fungus already grows. It grows on: out of the picture's own rust-red branches it creeps along the wall, over the edges of the letters and opens there in banded shelves like those on dead wood, our own kinds. The hand tears it off, the threads come back. The two of them and the growth are measured on this still (mycelium/), so a new image needs new numbers.",
     images: {
-      // Joel and Ellie on the right, the ruined towers in the middle, wreckage on the left.
-      backdrop: { tmdbPath: "/kQdyZtEo4iBjoJ82SX5oTCoRwjR.jpg", focal: { x: 0.65, y: 0.45 } },
+      // Joel and Ellie on the right, the dark wall with the growth on the left.
+      backdrop: { tmdbPath: "/SqAZjEqqBAYvyu3KSrWq1d0QLB.jpg", focal: { x: 0.75, y: 0.2 } },
       logo: { tmdbPath: "/msYtgZbEo8tAOJ37T50kgqulpKf.png" },
     },
     palette: {
-      accent: { l: 0.82, c: 0.08, h: 135 },
-      secondary: { l: 0.72, c: 0.13, h: 55 },
-      base: null,
+      accent: { l: 0.74, c: 0.12, h: 58 },
+      secondary: { l: 0.8, c: 0.07, h: 140 },
+      base: { l: 0.13, c: 0.014, h: 165 },
     },
     layers: {
-      air: [{ kind: "spores", intensity: 1, density: 1.2, scale: 1.2, seed: 100088 }],
+      air: [],
       light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
-    },
-  },
-  {
-    key: "series:76479",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "The Boys: Homelander standing over a burning Earth, cape in the flag. Supe-blood red accent, Vought navy secondary; red embers off the burning planet drift through the dark space by the title.",
-    images: {
-      // Homelander on the right edge of the Earth; dark space on the left.
-      backdrop: { tmdbPath: "/bq28ajZaoMyzEIm6REelqyqtEDZ.jpg", focal: { x: 0.72, y: 0.4 } },
-      logo: { tmdbPath: "/xawDgfkBQaocXR9CljBMjkYpXNK.png" },
-    },
-    palette: {
-      accent: { l: 0.7, c: 0.2, h: 25 },
-      secondary: { l: 0.72, c: 0.1, h: 255 },
-      base: null,
-    },
-    layers: {
-      air: [{ kind: "embers", intensity: 1, density: 0.5, color: "accent", seed: 76479 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
-    },
-  },
-  {
-    key: "series:119051",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "Wednesday: under her black umbrella in the purple storm over Nevermore. Pale violet accent on the storm's purple ground; the still's rain carries on hard beside the title (stage zone). No added lightning: the bolts would land on her face.",
-    images: {
-      // Wednesday and her umbrella right of centre; storm cloud and Nevermore spires on the left.
-      backdrop: { tmdbPath: "/boR3zZPyrO2DzSdsLQO0MqKgdLX.jpg", focal: { x: 0.62, y: 0.4 } },
-      logo: { tmdbPath: "/tfFLrJbiv64mo8PANcTSI2kuhM8.png" },
-    },
-    palette: {
-      accent: { l: 0.8, c: 0.08, h: 295 },
-      secondary: { l: 0.7, c: 0.1, h: 260 },
-      base: null,
-    },
-    layers: {
-      air: [{ kind: "rain", intensity: 1.3, density: 1.3, zone: "stage", seed: 119051 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
-    },
-  },
-  {
-    key: "series:75006",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "The Umbrella Academy: the siblings under umbrellas at Reginald's funeral. Academy-blazer crimson accent on a rain-slate ground; the funeral's downpour falls hard beside the title and fades out over the picture.",
-    images: {
-      // The family in a row under umbrellas, Luther scattering the ashes on the right.
-      backdrop: { tmdbPath: "/8IZ2UxuFePxmMhzyqpBGNN6VznQ.jpg", focal: { x: 0.6, y: 0.5 } },
-      logo: { tmdbPath: "/w1q14sj3wqwIqH2cqLvJLm0DVd5.png" },
-    },
-    palette: {
-      accent: { l: 0.72, c: 0.15, h: 20 },
-      secondary: { l: 0.74, c: 0.05, h: 240 },
-      base: { l: 0.155, c: 0.025, h: 250 },
-    },
-    layers: {
-      air: [{ kind: "rain", intensity: 1.4, density: 1.4, zone: "stage", seed: 75006 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
-    },
-  },
-  {
-    key: "series:60735",
-    version: 1,
-    frozenAt: "2026-12-07",
-    tier: "top",
-    notes:
-      "The Flash: Barry running down a Central City street inside the Speed Force's golden lightning. Lightning gold accent, suit red secondary; fast gold sparks thrown off the Speed Force stream through the dark beside the title. No light layer: the still is already full of lightning, an added bolt vanished into it.",
-    images: {
-      // The Flash small in the centre of the street, lightning spreading out; dark buildings on the left.
-      backdrop: { tmdbPath: "/gFkHcIh7iE5G0oVOgpmY8ONQjhl.jpg", focal: { x: 0.5, y: 0.45 } },
-      logo: { tmdbPath: "/6Pdq7hLfWyuuA83IwwWbjlXfJGc.png" },
-    },
-    palette: {
-      accent: { l: 0.84, c: 0.14, h: 85 },
-      secondary: { l: 0.64, c: 0.2, h: 28 },
-      base: null,
-    },
-    layers: {
-      air: [{ kind: "embers", intensity: 1.2, density: 0.55, speed: 2, color: "accent", seed: 60735 }],
-      light: null,
-      film: { kind: "grain", intensity: 0.7 },
-      skin: null,
+      film: null,
+      skin: { id: "mycelium", slot: "overlay" },
     },
   },
 ];

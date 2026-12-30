@@ -1,0 +1,47 @@
+/* The broken hammer: over the whole hero, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.hang {
+  position: absolute;
+  inset: 0;
+}
+.metal {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 900ms ease-out;
+}
+.arcs {
+  position: absolute;
+}
+/* It hangs on nothing: a slow sway on the compositor. */
+@media (prefers-reduced-motion: no-preference) {
+  .hang {
+    animation: shards-sway 9s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: shards-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes shards-sway {
+  from {
+    transform: translate3d(0, -3px, 0);
+  }
+  to {
+    transform: translate3d(1.5px, 4px, 0);
+  }
+}
+@keyframes shards-out {
+  to {
+    opacity: 0.15;
+  }
+}

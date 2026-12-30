@@ -8,6 +8,7 @@ import { COST_CAP, lookCost } from "./cost";
 import { SPECS } from "./specs";
 import { tmdbFallbackArt } from "./fallback-art";
 import { CONTROL_SET, CONTROL_SET_EXTRAS } from "./control-set";
+import { NEXT_SET } from "./next-set";
 import { ATMOSPHERE_BASE } from "./control-set-base";
 import { ATMOSPHERE_ZONE } from "@/lib/title-fx/catalog";
 
@@ -40,8 +41,8 @@ describe("registry", () => {
     const dupes = SPECS.map((s) => s.key).filter((k) => (seen.has(k) ? true : (seen.add(k), false)));
     expect(dupes).toEqual([]);
   });
-  it("every spec in SPECS passes the strict schema and is in the control set", () => {
-    const known = new Set<string>([...CONTROL_SET, ...CONTROL_SET_EXTRAS, ...ATMOSPHERE_BASE].map((e) => e.key));
+  it("every spec in SPECS passes the strict schema and is one of the chosen titles", () => {
+    const known = new Set<string>([...CONTROL_SET, ...CONTROL_SET_EXTRAS, ...NEXT_SET, ...ATMOSPHERE_BASE].map((e) => e.key));
     for (const s of SPECS) {
       expect(strictTitleLookSchema.safeParse(s).success, s.key).toBe(true);
       expect(known.has(s.key), s.key).toBe(true);
@@ -165,7 +166,7 @@ describe("skinTraits (resolved skin, not the auto one)", () => {
 
 describe("lookImages", () => {
   it("null look pins nothing", () => {
-    expect(lookImages(null)).toEqual({ backdropSrc: null, logoSrc: null, logoScale: null, focal: null });
+    expect(lookImages(null)).toEqual({ backdropSrc: null, logoSrc: null, logoScale: null, logoWidth: null, focal: null });
   });
   it("builds sized TMDB urls and the focal point", () => {
     const l = mk(full, { images: { backdrop: { tmdbPath: "/b.jpg", focal: { x: 0.7, y: 0.4 } }, logo: { tmdbPath: "/l.png", scale: 1.2 } } });
@@ -173,6 +174,7 @@ describe("lookImages", () => {
       backdropSrc: "https://image.tmdb.org/t/p/w1280/b.jpg",
       logoSrc: "https://image.tmdb.org/t/p/w500/l.png",
       logoScale: 1.2,
+      logoWidth: null,
       focal: { x: 0.7, y: 0.4 },
     });
   });

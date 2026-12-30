@@ -1,0 +1,36 @@
+/* The doors: over the whole hero, never catching a click. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.stand {
+  position: absolute;
+  inset: 0;
+}
+.doors,
+.air,
+.grass,
+.shade {
+  position: absolute;
+}
+/* Where the frame meets the dirt. */
+.shade {
+  background: radial-gradient(closest-side, rgb(4 4 0 / 0.9), rgb(4 4 0 / 0.55) 50%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: chained-doors-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 600px;
+    }
+  }
+}
+@keyframes chained-doors-out {
+  to {
+    opacity: 0.15;
+  }
+}

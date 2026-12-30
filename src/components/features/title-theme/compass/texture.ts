@@ -5,6 +5,7 @@
  * `ctx.filter`). Everything here runs once per size, never per frame.
  */
 
+import { PAINTED_ONCE } from "../kit/link";
 import type { Affine } from "./geometry";
 import { createRng, type Rng } from "./needle";
 
@@ -24,7 +25,7 @@ export function sheet(canvas: HTMLCanvasElement, dpr: number, left: number, top:
   canvas.height = Math.ceil(h * dpr);
   canvas.style.width = `${w}px`;
   canvas.style.height = `${h}px`;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", PAINTED_ONCE);
   if (!ctx) return null;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);

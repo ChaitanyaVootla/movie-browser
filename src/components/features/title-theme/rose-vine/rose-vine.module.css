@@ -1,0 +1,29 @@
+/* The branch grows round the letters, in front of them and behind; it stays clear of the text, so nothing has to be clickable through it. Input is read on window. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  overflow: hidden;
+}
+.layer canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+}
+/* It goes with the hero when the page is scrolled on. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .layer {
+      animation: rose-vine-out linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 620px;
+    }
+  }
+}
+@keyframes rose-vine-out {
+  to {
+    opacity: 0.15;
+  }
+}
