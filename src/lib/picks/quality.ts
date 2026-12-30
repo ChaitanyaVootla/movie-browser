@@ -4,9 +4,10 @@
  *
  * Fact lists (trending, top 10, in theaters, coming soon...) are reported as
  * they are and use none of this. Our picks (tonight's pick, Streaming now, Just
- * added, a title page's Similar / Recommended rows) never offer a poorly rated
- * title to anyone, nor (client side, after hydration, `useViewerHistory`) one the
- * viewer has watched or disliked.
+ * added) never offer a poorly rated title to anyone, nor (client side, after
+ * hydration, `useViewerHistory`) one the viewer has watched or disliked. A title
+ * page's Similar / Recommended rows take the quality floor only: they keep what
+ * the viewer has seen, marked on the card.
  *
  * Why the numbers differ:
  * - `PICK_FLOOR` (6.5, 200 votes): the home page CHOOSES these from a large,

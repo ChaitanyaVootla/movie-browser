@@ -1344,10 +1344,11 @@ A real image (a portrait, a logo, a still) is always fine.
   view count; no liked share there, because dislike estimates are only fetched for
   a video somebody opened). The chosen entry is `bg-muted` with its thumbnail
   dimmed under the play disc; hover only brightens.
-- **Similar / Recommended / More like this** are our recommendation: titles rated
-  below 5.5 by 20 or more voters are left out for everyone (`SIMILAR_FLOOR`,
-  `@/lib/picks/quality`), and after the store hydrates, what the viewer watched
-  or disliked (`media/similar-filter.ts`, `useViewerHistory`). A plain heading.
+- **Similar / Recommended / More like this**: titles rated below 5.5 by 20 or more
+  voters are left out for everyone (`SIMILAR_FLOOR`, `@/lib/picks/quality`).
+  Titles the viewer has watched or disliked STAY, in place, with the cards' own
+  marks (owner, 30 Dec 2026: hiding them left the row empty for anyone who has
+  seen a lot). A plain heading.
 - **Gallery** (movie and series; `MediaGallery`, `components/features/media/gallery/`,
   Dec 2026; chosen from six prototypes): ONE strip of 35mm film, padded with
   `PAGE_PADDING_X`. Header: `SectionHeading` "Gallery" + the total, a segmented
